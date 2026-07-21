@@ -1,0 +1,21 @@
+unpackage/
+.DS_Store
+.hbuilderx/
+
+# dependencies
+node_modules/
+
+# generated Python/runtime files
+__pycache__/
+*.py[cod]
+*.log
+
+# local environment files
+.env
+.env.*
+!.env.example
+
+# private payment certificates
+**/cert/*.pem
+**/cert/*.p12
+**/apiclient_key.pem

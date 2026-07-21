@@ -1,0 +1,265 @@
+{
+	"pages": [ //pages数组中第一项表示应用启动页，参考：https://uniapp.dcloud.io/collocation/pages
+		{
+			"path": "pages/relationshipTree/relationshipTree",
+			"style": {
+				"navigationBarTitleText": "族谱",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/discover/discover",
+			"style": {
+				"navigationBarTitleText": "发现",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/discover/timeCapsule/timeCapsule",
+			"style": {
+				"navigationBarTitleText": "时光胶囊",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/discover/timeCapsule/create",
+			"style": {
+				"navigationBarTitleText": "创建胶囊",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/discover/timeCapsule/detail",
+			"style": {
+				"navigationBarTitleText": "胶囊详情",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/discover/timeCapsule/mine",
+			"style": {
+				"navigationBarTitleText": "我的胶囊",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8",
+				"enablePullDownRefresh": true
+			}
+		},
+		{
+			"path": "pages/discover/engraving/engraving",
+			"style": {
+				"navigationBarTitleText": "无限画布",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/discover/organization/index",
+			"style": {
+				"navigationBarTitleText": "组织关系",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/discover/organization/tree/index",
+			"style": {
+				"navigationBarTitleText": "组织树",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/career/career",
+			"style": {
+				"navigationBarTitleText": "生涯",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8",
+				"enablePullDownRefresh": true
+			}
+		},
+		{
+			"path": "pages/career/shareView",
+			"style": {
+				"navigationBarTitleText": "分享查看",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/career/shareCreate",
+			"style": {
+				"navigationBarTitleText": "新建分享",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/career/editEvent",
+			"style": {
+				"navigationBarTitleText": "编辑事件",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/career/eventDetail",
+			"style": {
+				"navigationBarTitleText": "事件详情",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/career/addEvent",
+			"style": {
+				"navigationBarTitleText": "添加事件",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/career/careerDetail",
+			"style": {
+				"navigationBarTitleText": "生涯详情",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8",
+				"enablePullDownRefresh": true
+			}
+		},
+		{
+			"path": "pages/message/message",
+			"style": {
+				"navigationBarTitleText": "消息",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8",
+				"enablePullDownRefresh": true
+			}
+		},
+		{
+			"path": "pages/message/messageDetail",
+			"style": {
+				"navigationBarTitleText": "消息详情",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/profile/profile",
+			"style": {
+				"navigationBarTitleText": "个人中心",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8",
+				"enablePullDownRefresh": true
+			}
+		},
+		{
+			"path": "pages/profile/login/login",
+			"style": {
+				"navigationBarTitleText": "登录",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/profile/login/agreement/agreement",
+			"style": {
+				"navigationBarTitleText": "协议内容",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/profile/viewUserinfo/viewUserinfo",
+			"style": {
+				"navigationBarTitleText": "个人资料",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/profile/storageGallery/storageGallery",
+			"style": {
+				"navigationBarTitleText": "存储相册",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8",
+				"enablePullDownRefresh": true
+			}
+		},
+		{
+			"path": "pages/profile/completeProfile/completeProfile",
+			"style": {
+				"navigationBarTitleText": "完善资料",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/profile/inviteRegistry/inviteRegistry",
+			"style": {
+				"navigationBarTitleText": "邀请注册",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/profile/miniProgramGuide/miniProgramGuide",
+			"style": {
+				"navigationBarTitleText": "使用说明",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		}
+	],
+	"globalStyle": {
+		"navigationBarTextStyle": "black",
+		"navigationBarTitleText": "青史",
+		"navigationBarBackgroundColor": "#F5F0E8",
+		"backgroundColor": "#F5F0E8"
+	},
+	"tabBar": {
+		"color": "#9C8B78",
+		"selectedColor": "#A67C52",
+		"backgroundColor": "#FAF6F0",
+		"borderStyle": "white",
+		"list": [
+			{
+				"pagePath": "pages/relationshipTree/relationshipTree",
+				"text": "族谱",
+				"iconPath": "static/navigationbar/book.png",
+				"selectedIconPath": "static/navigationbar/book-active.png"
+			},
+			{
+				"pagePath": "pages/discover/discover",
+				"text": "发现",
+				"iconPath": "static/navigationbar/discover.png",
+				"selectedIconPath": "static/navigationbar/discover-active.png"
+			},
+			{
+				"pagePath": "pages/career/career",
+				"text": "生涯",
+				"iconPath": "static/navigationbar/career.png",
+				"selectedIconPath": "static/navigationbar/career-avtive.png"
+			},
+			{
+				"pagePath": "pages/message/message",
+				"text": "消息",
+				"iconPath": "static/navigationbar/message.png",
+				"selectedIconPath": "static/navigationbar/message-avtive.png"
+			},
+			{
+				"pagePath": "pages/profile/profile",
+				"text": "我的",
+				"iconPath": "static/navigationbar/profile.png",
+				"selectedIconPath": "static/navigationbar/profile-active.png"
+			}
+		]
+	},
+	"uniIdRouter": {}
+}

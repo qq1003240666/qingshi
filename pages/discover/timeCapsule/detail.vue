@@ -1,0 +1,663 @@
+<template>
+	<view class="detail-page">
+		<view class="top-nav" :style="{ paddingTop: statusBarHeight + 'px' }">
+			<view class="nav-left" @click="goBack">
+				<uni-icons type="left" size="22" color="#333"></uni-icons>
+			</view>
+			<view class="nav-center">
+				<image class="nav-avatar" :src="navAvatar" mode="aspectFill"></image>
+				<text class="nav-name">{{ navTitle }}</text>
+			</view>
+			<view class="nav-right"></view>
+		</view>
+
+		<scroll-view class="page-body" scroll-y="true" show-scrollbar="false" :style="{ paddingTop: navBarHeight + 'px' }">
+			<view v-if="capsuleData">
+				<view class="media-area" v-if="allMediaList.length">
+					<swiper class="media-swiper" :indicator-dots="allMediaList.length > 1" indicator-color="rgba(255,255,255,0.4)" indicator-active-color="#fff" :circular="true" :current="swiperCurrent" @change="onSwiperChange">
+						<swiper-item v-for="(item, idx) in allMediaList" :key="idx">
+							<view class="media-slide" @click="onMediaTap(idx)">
+								<image v-if="item.media_type === 'image'" class="media-image" :src="item.url" mode="aspectFit"></image>
+								<template v-else>
+									<video
+										:id="`capsule-video-${idx}`"
+										class="media-video"
+										:src="item.url"
+										:controls="false"
+										:autoplay="true"
+										:loop="true"
+										:show-progress="false"
+										:enable-progress-gesture="false"
+										object-fit="contain"
+									></video>
+									<view class="video-touch-layer" @click.stop="onMediaTap(idx)">
+										<view v-if="pausedVideoIndex !== idx" class="center-pause-btn" @click.stop="toggleVideoPause(idx)">
+											<image class="center-pause-icon" src="/static/base/暂停.png" mode="aspectFit"></image>
+										</view>
+										<view v-if="pausedVideoIndex === idx" class="center-pause-btn" @click.stop="resumeVideo(idx)">
+											<image class="center-pause-icon" src="/static/base/播放.png" mode="aspectFit"></image>
+										</view>
+										<view class="video-controls-bottom">
+											<view class="bottom-control-btn" @click.stop="openVideoPlayer(idx)">
+												<image class="control-icon" src="/static/base/全屏.png" mode="aspectFit"></image>
+												<text class="fullscreen-label">全屏播放</text>
+											</view>
+										</view>
+									</view>
+								</template>
+							</view>
+						</swiper-item>
+					</swiper>
+				</view>
+
+				<view v-if="fullscreenVideo" class="video-fullscreen">
+					<view class="video-fullscreen-header">
+						<view class="fullscreen-back-btn" @click="closeVideoPlayer">
+							<uni-icons type="back" size="22" color="#fff"></uni-icons>
+							<text class="fullscreen-back-text">返回</text>
+						</view>
+					</view>
+					<video
+						class="fullscreen-video"
+						:src="fullscreenVideo.url"
+						:controls="true"
+						:autoplay="true"
+						:direction="0"
+						object-fit="contain"
+					></video>
+				</view>
+
+				<view class="content-area">
+					<view class="tag-row">
+						<view class="tag-badge">{{ getCapsuleTypeText(capsuleData) }}</view>
+						<view class="status-badge" :class="capsuleData.is_unlocked ? 'delivered' : 'pending'">{{ capsuleData.is_unlocked ? '已解锁' : '待解锁' }}</view>
+					</view>
+
+					<text class="event-title">{{ capsuleData.title || '时光胶囊' }}</text>
+
+					<view v-if="capsuleData.can_view_content && capsuleData.text_content" class="event-body">
+						<text class="body-text" user-select>{{ capsuleData.text_content }}</text>
+					</view>
+
+					<view v-if="!capsuleData.can_view_content" class="event-body sealed-body">
+						<view class="sealed-title">胶囊尚未解锁</view>
+						<text class="sealed-desc">到 {{ capsuleData.unlock_date }} 后才能查看完整内容，请把这份期待留给未来。</text>
+					</view>
+
+					<view class="info-card">
+						<text class="section-title">胶囊信息</text>
+						<view class="info-list">
+							<view v-if="source === 'send'" class="info-row">
+								<text class="info-label">标题</text>
+								<text class="info-text">{{ capsuleData.title || '--' }}</text>
+							</view>
+							<view class="info-row">
+								<text class="info-label">发送人</text>
+								<text class="info-text">{{ getUserDisplay(capsuleData.sender_uid).name }}</text>
+							</view>
+							<view class="info-row">
+								<text class="info-label">接收人</text>
+								<text class="info-text">{{ receiverNamesText }}</text>
+							</view>
+							<view class="info-row">
+								<text class="info-label">解锁时间</text>
+								<text class="info-text">{{ formatDateTime(capsuleData.unlock_at || capsuleData.unlock_date) }}</text>
+							</view>
+							<view class="info-row">
+								<text class="info-label">创建时间</text>
+								<text class="info-text">{{ formatDateTime(capsuleData.create_time) }}</text>
+							</view>
+						</view>
+					</view>
+				</view>
+
+				<view v-if="source === 'send'" class="bottom-bar">
+					<view class="bottom-btn delete-btn" @click="handleDeleteCapsule">
+						<uni-icons type="trash" size="18" color="#c0392b"></uni-icons>
+						<text>删除</text>
+					</view>
+				</view>
+			</view>
+
+			<view v-else class="loading-block">{{ loadingText }}</view>
+		</scroll-view>
+	</view>
+</template>
+
+<script setup>
+import { computed, ref } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
+import { getOptimizedImageUrl } from '@/utils/image'
+import {
+	deleteTimeCapsule,
+	formatDateTime,
+	formatUnlockText,
+	getCapsuleTypeText,
+	getTimeCapsuleDetail,
+	getUserDisplay,
+	markTimeCapsuleRead
+} from './shared'
+
+const statusBarHeight = ref(uni.getSystemInfoSync().statusBarHeight || 44)
+const navBarHeight = computed(() => statusBarHeight.value + 56)
+
+const source = ref('send')
+const loadingText = ref('正在加载胶囊详情...')
+const capsuleData = ref(null)
+const deleting = ref(false)
+const swiperCurrent = ref(0)
+const pausedVideoIndex = ref(-1)
+const fullscreenVideo = ref(null)
+let previousVideoIndex = -1
+
+const senderDisplay = computed(() => getUserDisplay(capsuleData.value?.sender_uid || ''))
+const navTitle = computed(() => source.value === 'receive' ? `来自 ${senderDisplay.value.name}` : '我的胶囊')
+const navAvatar = computed(() => source.value === 'receive' ? senderDisplay.value.avatar : (getUserDisplay(capsuleData.value?.sender_uid || '').avatar || '/static/base/profile.png'))
+
+const allMediaList = computed(() => {
+	if (!capsuleData.value?.media_list) return []
+	return capsuleData.value.media_list.map(item => ({
+		...item,
+		url: String(item?.media_type || '').trim() === 'image' ? getContentImageUrl(item.url) : item.url
+	}))
+})
+
+const imageMediaList = computed(() => allMediaList.value.filter(item => String(item?.media_type || '').trim() !== 'video'))
+const videoMediaList = computed(() => allMediaList.value.filter(item => String(item?.media_type || '').trim() === 'video'))
+
+const receiverNamesText = computed(() => {
+	const receiverUidList = Array.isArray(capsuleData.value?.receiver_uid_list) ? capsuleData.value.receiver_uid_list : []
+	if (!receiverUidList.length) return '--'
+	return receiverUidList.map(uid => getUserDisplay(uid).name).join('、')
+})
+
+function getContentImageUrl(url = '') {
+	return getOptimizedImageUrl(url, { width: 400, quality: 70, format: 'webp' })
+}
+
+function goBack() {
+	uni.navigateBack()
+}
+
+function onSwiperChange(e) {
+	const current = e.detail.current
+	swiperCurrent.value = current
+	playCurrentVideo(current)
+}
+
+function onMediaTap(index) {
+	const item = allMediaList.value[index]
+	if (item && item.media_type === 'video') {
+		toggleVideoPause(index)
+		return
+	}
+	if (item && item.media_type === 'image') {
+		previewImage(index)
+	}
+}
+
+function toggleVideoPause(index) {
+	if (pausedVideoIndex.value === index) {
+		resumeVideo(index)
+		return
+	}
+	if (pausedVideoIndex.value >= 0) {
+		resumeVideo(pausedVideoIndex.value)
+	}
+	const ctx = uni.createVideoContext(`capsule-video-${index}`)
+	ctx.pause()
+	pausedVideoIndex.value = index
+}
+
+function resumeVideo(index) {
+	const ctx = uni.createVideoContext(`capsule-video-${index}`)
+	ctx.play()
+	pausedVideoIndex.value = -1
+}
+
+function openVideoPlayer(index) {
+	pauseCurrentVideo()
+	fullscreenVideo.value = allMediaList.value[index]
+}
+
+function closeVideoPlayer() {
+	fullscreenVideo.value = null
+	setTimeout(() => playCurrentVideo(swiperCurrent.value), 200)
+}
+
+function pauseCurrentVideo() {
+	if (previousVideoIndex >= 0) {
+		const ctx = uni.createVideoContext(`capsule-video-${previousVideoIndex}`)
+		ctx.pause()
+	}
+}
+
+function playCurrentVideo(index) {
+	if (previousVideoIndex >= 0 && previousVideoIndex !== index) {
+		const prevCtx = uni.createVideoContext(`capsule-video-${previousVideoIndex}`)
+		prevCtx.pause()
+	}
+	const item = allMediaList.value[index]
+	if (item && item.media_type === 'video') {
+		const ctx = uni.createVideoContext(`capsule-video-${index}`)
+		ctx.play()
+		previousVideoIndex = index
+	} else {
+		previousVideoIndex = -1
+	}
+}
+
+function previewImage(index) {
+	const urls = imageMediaList.value.map(item => item.url).filter(Boolean)
+	if (!urls.length) return
+	uni.previewImage({ current: urls[index] || urls[0], urls })
+}
+
+async function handleDeleteCapsule() {
+	if (!capsuleData.value?.capsule_id || deleting.value) return
+
+	const confirmed = await new Promise(resolve => {
+		uni.showModal({
+			title: '删除胶囊',
+			content: '删除后将同步移除关联媒体和接收关系，当前版本不支持恢复，确定删除吗？',
+			confirmText: '删除',
+			cancelText: '取消',
+			success: res => resolve(!!res.confirm),
+			fail: () => resolve(false)
+		})
+	})
+	if (!confirmed) return
+
+	deleting.value = true
+	try {
+		const response = await deleteTimeCapsule(capsuleData.value.capsule_id)
+		if (response?.code !== 200) {
+			uni.showToast({ title: response?.message || '删除失败', icon: 'none' })
+			return
+		}
+		uni.showToast({ title: '胶囊已删除', icon: 'success' })
+		setTimeout(() => {
+			uni.redirectTo({ url: '/pages/discover/timeCapsule/mine' })
+		}, 320)
+	} finally {
+		deleting.value = false
+	}
+}
+
+onLoad(async options => {
+	source.value = options?.source === 'receive' ? 'receive' : 'send'
+	try {
+		const detailData = await getTimeCapsuleDetail(String(options?.capsule_id || ''), source.value)
+		if (!detailData) {
+			loadingText.value = '未找到胶囊详情'
+			uni.showToast({ title: '未找到胶囊详情', icon: 'none' })
+			setTimeout(() => uni.navigateBack(), 380)
+			return
+		}
+		capsuleData.value = detailData
+		if (source.value === 'receive' && detailData.can_view_content && !detailData.is_read) {
+			const markResult = await markTimeCapsuleRead(detailData.capsule_id)
+			if (markResult?.code === 200) {
+				capsuleData.value.is_read = true
+				capsuleData.value.read_status = 'read'
+				capsuleData.value.read_at = markResult?.data?.read_at || markResult?.read_at || ''
+			}
+		}
+	} catch (error) {
+		loadingText.value = '胶囊详情加载失败'
+		uni.showToast({ title: '胶囊详情加载失败', icon: 'none' })
+		setTimeout(() => uni.navigateBack(), 380)
+	}
+})
+</script>
+
+<style scoped>
+.detail-page {
+	width: 100vw;
+	min-height: 100vh;
+	background: linear-gradient(180deg, #f8f3ea 0%, #efe4d1 100%);
+	position: relative;
+}
+
+.top-nav {
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	z-index: 50;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 12rpx 24rpx;
+	background: rgba(245, 236, 222, 0.96);
+	backdrop-filter: blur(12px);
+	border-bottom: 1rpx solid rgba(138, 109, 59, 0.08);
+}
+
+.nav-left {
+	width: 64rpx;
+	height: 64rpx;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 50%;
+	background: rgba(138, 109, 59, 0.08);
+	flex-shrink: 0;
+}
+
+.nav-center {
+	display: flex;
+	align-items: center;
+	gap: 12rpx;
+	flex: 1;
+	min-width: 0;
+	padding: 0 16rpx;
+}
+
+.nav-avatar {
+	width: 56rpx;
+	height: 56rpx;
+	border-radius: 50%;
+	flex-shrink: 0;
+}
+
+.nav-name {
+	font-size: 28rpx;
+	font-weight: 600;
+	color: #5d4037;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.nav-right {
+	min-width: 80rpx;
+	display: flex;
+	justify-content: flex-end;
+}
+
+.page-body {
+	height: 100vh;
+}
+
+.media-area {
+	width: 100vw;
+	height: 50vh;
+	background: #f5f5f5;
+}
+
+.media-swiper {
+	width: 100%;
+	height: 100%;
+}
+
+.media-slide {
+	width: 100%;
+	height: 100%;
+	background: #000;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.media-image {
+	width: 100%;
+	height: 100%;
+}
+
+.media-video {
+	width: 100%;
+	height: 100%;
+}
+
+.video-touch-layer {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.center-pause-btn {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.center-pause-icon {
+	width: 100rpx;
+	height: 100rpx;
+	opacity: 0.5;
+}
+
+.video-controls-bottom {
+	position: absolute;
+	bottom: 60rpx;
+	left: 50%;
+	transform: translateX(-50%);
+	display: flex;
+	align-items: center;
+}
+
+.bottom-control-btn {
+	display: flex;
+	align-items: center;
+	gap: 10rpx;
+	padding: 14rpx 28rpx;
+	border-radius: 999rpx;
+	background: rgba(0, 0, 0, 0.5);
+	backdrop-filter: blur(8px);
+}
+
+.control-icon {
+	width: 36rpx;
+	height: 36rpx;
+}
+
+.fullscreen-label {
+	font-size: 24rpx;
+	color: #fff;
+	font-weight: 500;
+}
+
+.video-fullscreen {
+	position: fixed;
+	inset: 0;
+	z-index: 100;
+	background: #000;
+}
+
+.video-fullscreen-header {
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	z-index: 10;
+	display: flex;
+	align-items: center;
+	justify-content: flex-start;
+	padding: calc(var(--status-bar-height, 44px) + 12rpx) 24rpx 12rpx;
+	background: linear-gradient(180deg, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0) 100%);
+}
+
+.fullscreen-back-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 8rpx;
+	padding: 12rpx 22rpx;
+	border-radius: 999rpx;
+	background: rgba(255, 255, 255, 0.18);
+}
+
+.fullscreen-back-text {
+	font-size: 26rpx;
+	color: #fff;
+	font-weight: 600;
+}
+
+.fullscreen-video {
+	width: 100%;
+	height: 100%;
+}
+
+.content-area {
+	padding: 28rpx 28rpx 40rpx;
+}
+
+.tag-row {
+	display: flex;
+	align-items: center;
+	gap: 12rpx;
+	margin-bottom: 16rpx;
+}
+
+.tag-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 8rpx 16rpx;
+	border-radius: 999rpx;
+	font-size: 22rpx;
+	font-weight: 600;
+	color: #5f3e28;
+	background: rgba(138, 109, 59, 0.08);
+}
+
+.status-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 8rpx 16rpx;
+	border-radius: 999rpx;
+	font-size: 22rpx;
+	font-weight: 600;
+}
+
+.status-badge.pending {
+	background: #f5ecdf;
+	color: #8a653b;
+}
+
+.status-badge.delivered {
+	background: #e2f2ea;
+	color: #2f7c58;
+}
+
+.event-title {
+	display: block;
+	font-size: 36rpx;
+	font-weight: 700;
+	color: #5d4037;
+	line-height: 1.4;
+	margin-bottom: 20rpx;
+}
+
+.event-body {
+	padding: 24rpx;
+	margin-bottom: 20rpx;
+	background: rgba(255, 251, 244, 0.96);
+	border: 1rpx solid rgba(138, 109, 59, 0.12);
+	border-radius: 16rpx;
+}
+
+.body-text {
+	font-size: 28rpx;
+	line-height: 1.8;
+	color: #7a6358;
+}
+
+.sealed-body {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 12rpx;
+	padding: 40rpx 24rpx;
+	text-align: center;
+}
+
+.sealed-title {
+	font-size: 28rpx;
+	font-weight: 700;
+	color: #5d4037;
+}
+
+.sealed-desc {
+	font-size: 24rpx;
+	line-height: 1.7;
+	color: #8a7a70;
+}
+
+.info-card {
+	padding: 24rpx;
+	margin-bottom: 20rpx;
+	background: rgba(255, 251, 244, 0.96);
+	border: 1rpx solid rgba(138, 109, 59, 0.1);
+	border-radius: 16rpx;
+}
+
+.section-title {
+	display: block;
+	font-size: 26rpx;
+	font-weight: 600;
+	color: #5d4037;
+	margin-bottom: 18rpx;
+}
+
+.info-list {
+	display: flex;
+	flex-direction: column;
+	gap: 16rpx;
+}
+
+.info-row {
+	display: flex;
+	align-items: flex-start;
+	gap: 16rpx;
+}
+
+.info-label {
+	width: 140rpx;
+	flex-shrink: 0;
+	font-size: 24rpx;
+	color: #9c8879;
+}
+
+.info-text {
+	flex: 1;
+	min-width: 0;
+	font-size: 24rpx;
+	line-height: 1.6;
+	color: #5d4037;
+	word-break: break-all;
+}
+
+.loading-block {
+	padding: 80rpx 28rpx;
+	text-align: center;
+	font-size: 26rpx;
+	color: #8a7868;
+}
+
+.bottom-bar {
+	display: flex;
+	gap: 20rpx;
+	padding: 20rpx 0 28rpx;
+}
+
+.bottom-btn {
+	flex: 1;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10rpx;
+	padding: 22rpx 0;
+	border-radius: 16rpx;
+	font-size: 28rpx;
+	font-weight: 600;
+}
+
+.delete-btn {
+	background: rgba(192, 57, 43, 0.04);
+	color: #c0392b;
+	border: 1rpx solid rgba(192, 57, 43, 0.12);
+}
+</style>

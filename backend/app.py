@@ -1,0 +1,48 @@
+from importlib import import_module
+from typing import Iterable
+
+from fastapi import APIRouter, FastAPI
+
+from utils.logging_utils import get_logger, setup_logging
+from utils.middleware_utils import create_request_log_middleware
+from db.init_mongodb import init_mongodb_collections
+
+
+MODULE_ROUTER_NAMES = (
+    'common',
+    'profile',
+    'family',
+    'career',
+    'message',
+    'organization',
+    'time_capsule',
+    'engraving',
+)
+
+
+def load_module_routers(fastapi_app: FastAPI, module_names: Iterable[str] = MODULE_ROUTER_NAMES) -> None:
+    for module_name in module_names:
+        router_module = import_module(f'modules.{module_name}.router')
+        router = getattr(router_module, 'router', None)
+        if not isinstance(router, APIRouter):
+            logger.warning('模块路由未定义或类型无效，已跳过: %s', module_name)
+            continue
+        fastapi_app.include_router(router)
+        logger.info('已加载模块路由: %s', module_name)
+
+
+setup_logging()
+logger = get_logger('APP')
+init_mongodb_collections()
+
+app = FastAPI(title='青史永存后端', version='2.0.0')
+app.middleware('http')(create_request_log_middleware())
+load_module_routers(app)
+
+from shared.audit_trigger import set_audit_fn
+from modules.common.service import audit_text_fields_before_save
+set_audit_fn(audit_text_fields_before_save)
+
+if __name__ == '__main__':
+    import uvicorn
+    uvicorn.run('app:app', host='0.0.0.0', port=8000, reload=True)

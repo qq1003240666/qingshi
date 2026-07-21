@@ -1,0 +1,21 @@
+export const APP_CONFIG = {
+	appName: '青史永存',
+	apiBaseUrl: 'https://api2.iyouwc.cn',
+	loginPagePath: '/pages/profile/login/login',
+	agreementEndpoint: '/agreement_content',
+	requestTimeout: 15000,
+	experienceUser: {
+		uid: '100000000000000000',
+		accessToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1aWQiOiIxMDAwMDAwMDAwMDAwMDAwMDAiLCJpYXQiOjE3Nzg3MjQyMDMsImV4cCI6OTk5OTk5OTk5OX0.jml0OwrG9V7WsfZHRX09V-NfRwW9xBxXafMU7_vDecM',
+		refreshToken: ''
+	},
+	storageKeys: {
+		accessToken: 'accessToken',
+		refreshToken: 'refreshToken',
+		myUid: 'myUid',
+		allUserinfo: 'allUserinfo',
+		allOrginfo: 'allOrginfo',
+		profileQuotaInfo: 'profileQuotaInfo',
+		avatarImageCache: 'avatarImageCache'
+	}
+}

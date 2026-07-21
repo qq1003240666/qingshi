@@ -1,0 +1,138 @@
+<template>
+	<view class="right-menu-userinfo">
+		<view class="title-avatar">
+			<image class="title-avatar-img" :src="avatarUrl" mode="aspectFill"></image>
+		</view>
+		<view class="title-copy">
+			<view class="title-name-row">
+				<view class="title-username" :class="{ 'title-username-long': isLongName }">{{ displayName }}</view>
+				<view v-if="showBack" class="title-back" @click="$emit('back')">返回</view>
+			</view>
+			<view class="title-uid-row">
+				<view class="title-uid">{{ uid }}</view>
+				<view v-if="uid" class="title-uid-copy" @click.stop="copyUid">
+					<image class="title-uid-copy-icon" src="/static/base/copy.png" mode="aspectFit"></image>
+				</view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup>
+import { computed } from 'vue'
+
+const props = defineProps({
+	uid: { type: String, default: '' },
+	userinfo: { type: Object, default: () => ({}) },
+	showBack: { type: Boolean, default: false },
+})
+
+defineEmits(['back'])
+
+const avatarUrl = computed(() => props.userinfo.avatar_display_url || props.userinfo.avatar || props.userinfo.avatar_url || '/static/base/profile.png ')
+const displayName = computed(() => props.userinfo.nickname || props.userinfo.username || props.uid || '未知成员')
+const isLongName = computed(() => displayName.value.length > 6)
+
+function copyUid() {
+	const uid = String(props.uid || '').trim()
+	if (!uid) {
+		uni.showToast({ title: 'UID 不存在', icon: 'none' })
+		return
+	}
+	uni.setClipboardData({
+		data: uid,
+		success: () => {
+			uni.showToast({ title: 'UID 已复制', icon: 'success' })
+		},
+		fail: () => {
+			uni.showToast({ title: '复制失败', icon: 'none' })
+		}
+	})
+}
+</script>
+
+<style scoped>
+.right-menu-userinfo {
+	display: flex;
+	align-items: center;
+	gap: 16rpx;
+	padding-bottom: 18rpx;
+	border-bottom: 2rpx solid rgba(138, 109, 59, 0.08);
+}
+
+.title-avatar {
+	width: 74rpx;
+	height: 74rpx;
+	border-radius: 50%;
+	overflow: hidden;
+	background: #eadcc9;
+	flex-shrink: 0;
+}
+
+.title-avatar-img {
+	width: 100%;
+	height: 100%;
+}
+
+.title-copy {
+	flex: 1;
+	min-width: 0;
+}
+
+.title-name-row {
+	display: flex;
+	align-items: center;
+	gap: 12rpx;
+}
+
+.title-username {
+	flex: 1;
+	min-width: 0;
+	font-size: 28rpx;
+	font-weight: 700;
+	color: #5f3621;
+	line-height: 1.3;
+	word-break: break-all;
+}
+
+.title-username-long {
+	font-size: 22rpx;
+}
+
+.title-uid-row {
+	margin-top: 6rpx;
+	display: flex;
+	align-items: center;
+	gap: 8rpx;
+	flex-wrap: wrap;
+}
+
+.title-uid {
+	font-size: 18rpx;
+	color: #9c7f65;
+	word-break: break-all;
+}
+
+.title-uid-copy {
+	width: 36rpx;
+	height: 36rpx;
+	border-radius: 999rpx;
+	background: rgba(138, 75, 42, 0.08);
+	flex-shrink: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.title-uid-copy-icon {
+	width: 22rpx;
+	height: 22rpx;
+}
+
+.title-back {
+	font-size: 22rpx;
+	font-weight: 600;
+	color: #8a4b2a;
+	flex-shrink: 0;
+}
+</style>
