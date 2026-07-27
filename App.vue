@@ -71,17 +71,17 @@
 
 	export default {
 		onLaunch: function() {
-			console.log('App Launch')
+			// console.log('App Launch')
 			preloadExperienceAuth()
 			checkNeedCompleteProfile()
 		},
 		onShow: function() {
-			console.log('App Show')
+			// console.log('App Show')
 			preloadExperienceAuth()
 			checkNeedCompleteProfile()
 		},
 		onHide: function() {
-			console.log('App Hide')
+			// console.log('App Hide')
 		}
 	}
 </script>

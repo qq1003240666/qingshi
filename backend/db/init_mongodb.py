@@ -1,4 +1,4 @@
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
 from pymongo import ASCENDING, DESCENDING, IndexModel
 
@@ -7,6 +7,12 @@ from utils.mongodb_utils import db_operator
 
 
 logger = get_logger('DB_INIT')
+
+
+def _normalize_index_key(key: Any) -> List[Tuple[str, int]]:
+    if isinstance(key, dict):
+        return list(key.items())
+    return list(key or [])
 
 
 COLLECTION_DEFINITIONS: List[Dict[str, Any]] = [
@@ -154,7 +160,7 @@ COLLECTION_DEFINITIONS: List[Dict[str, Any]] = [
     {
         'name': 'storage_quota_redeem_codes',
         'indexes': [
-            IndexModel([('redeem_code', ASCENDING)], name='redeem_code_unique', unique=True),
+            IndexModel([('redeem_code', ASCENDING)], name='redeem_code_unique', unique=True, sparse=True),
         ],
     },
     {
@@ -205,7 +211,7 @@ def reconcile_ttl_indexes(collection, ttl_definitions: List[Dict[str, Any]]) -> 
         for existing_name, existing_index in list(index_information.items()):
             if existing_name == '_id_':
                 continue
-            existing_key = list(existing_index.get('key') or [])
+            existing_key = _normalize_index_key(existing_index.get('key'))
             existing_expire_after_seconds = existing_index.get('expireAfterSeconds')
             same_key = existing_key == desired_key
             same_name = existing_name == index_name
@@ -220,21 +226,36 @@ def reconcile_conflicting_indexes(collection, desired_indexes: List[IndexModel])
     index_information = collection.index_information()
     for desired in desired_indexes:
         desired_name = str(desired.document.get('name', '')).strip()
-        desired_key = list(desired.document.get('key') or [])
+        desired_key = _normalize_index_key(desired.document.get('key'))
         desired_sparse = bool(desired.document.get('sparse', False))
         desired_unique = bool(desired.document.get('unique', False))
         existing = index_information.get(desired_name)
         if existing:
-            existing_key = list(existing.get('key') or [])
+            existing_key = _normalize_index_key(existing.get('key'))
             existing_sparse = bool(existing.get('sparse', False))
             existing_unique = bool(existing.get('unique', False))
-            if existing_key != desired_key or existing_sparse != desired_sparse or existing_unique != desired_unique:
+            key_changed = existing_key != desired_key
+            sparse_changed = existing_sparse != desired_sparse
+            unique_changed = existing_unique != desired_unique
+            if key_changed or sparse_changed or unique_changed:
                 collection.drop_index(desired_name)
-                logger.info('MongoDB 已删除属性冲突的旧索引 | collection=%s | index=%s', collection.name, desired_name)
+                reasons = []
+                if key_changed:
+                    reasons.append(f'key: {existing_key} -> {desired_key}')
+                if sparse_changed:
+                    reasons.append(f'sparse: {existing_sparse} -> {desired_sparse}')
+                if unique_changed:
+                    reasons.append(f'unique: {existing_unique} -> {desired_unique}')
+                logger.info(
+                    'MongoDB 已删除属性冲突的旧索引 | collection=%s | index=%s | reasons=%s',
+                    collection.name, desired_name, ', '.join(reasons),
+                )
+            else:
+                continue
         for existing_name, existing_index in list(index_information.items()):
             if existing_name == '_id_' or existing_name == desired_name:
                 continue
-            existing_key = list(existing_index.get('key') or [])
+            existing_key = _normalize_index_key(existing_index.get('key'))
             existing_sparse = bool(existing_index.get('sparse', False))
             existing_unique = bool(existing_index.get('unique', False))
             if existing_key == desired_key and (existing_sparse != desired_sparse or existing_unique != desired_unique or existing_name != desired_name):
@@ -273,7 +294,8 @@ def init_mongodb_collections() -> Dict[str, Any]:
                 collection = database[collection_name]
                 reconcile_ttl_indexes(collection, TTL_INDEX_DEFINITIONS.get(collection_name, []))
                 indexes = reconcile_conflicting_indexes(collection, indexes)
-                collection.create_indexes(indexes)
+                if indexes:
+                    collection.create_indexes(indexes)
             indexed_collections.append(collection_name)
         except Exception as error:
             logger.exception('MongoDB 集合初始化失败 | collection=%s | error=%s', collection_name, error)

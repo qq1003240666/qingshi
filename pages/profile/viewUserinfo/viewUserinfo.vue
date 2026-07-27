@@ -182,6 +182,7 @@
 				<button class="tag-confirm-button" :loading="savingLabels" @click="handleConfirmLabels">确认</button>
 			</view>
 		</view>
+		<AiFloatingAssistant />
 	</view>
 </template>
 
@@ -192,6 +193,7 @@ import UserPickerPopup from '@/components/user-picker-popup/user-picker-popup.vu
 import { httpRequest } from '@/utils/request'
 import { clearUserCache, getUserinfo, userCache } from '@/utils/userCache'
 import { chooseAndUploadImagesWithOss } from '@/utils/upload'
+import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
 const uid = ref('')
 const myUid = ref('')

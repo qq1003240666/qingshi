@@ -1,5 +1,6 @@
 from typing import Dict, Any, Optional
 
+from fastapi import Depends
 from fastapi.security import OAuth2PasswordBearer
 
 from utils.jwt_utils import verify_jwt_token
@@ -8,7 +9,7 @@ from config import EXPERIENCE_USER_UID
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl='get_token', auto_error=False)
 
 
-def require_valid_token(token: str) -> Dict[str, Any]:
+def require_valid_token(token: str = Depends(oauth2_scheme)) -> Dict[str, Any]:
     payload = verify_jwt_token(token)
     return payload if payload.get('code') == 200 else payload
 

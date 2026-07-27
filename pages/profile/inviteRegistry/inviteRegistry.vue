@@ -58,6 +58,7 @@
 				</text>
 			</view>
 		</view>
+		<AiFloatingAssistant />
 	</view>
 </template>
 
@@ -65,6 +66,7 @@
 	import { ref } from 'vue'
 	import { onLoad } from '@dcloudio/uni-app'
 	import { httpRequest, setAuthStorage } from '@/utils/request.js'
+	import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
 	const platform = ref('web')
 	const isLoading = ref(false)

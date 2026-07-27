@@ -1,4 +1,4 @@
-﻿<template>
+<template>
 	<view class="tree-page">
 		<OrgCanvasBoard
 			:canvas-container-style="canvasContainerStyle"
@@ -203,6 +203,7 @@
 			@select-canvas="handleSelectCanvas"
 			@select-card="handleSelectCard"
 		/>
+		<AiFloatingAssistant />
 	</view>
 </template>
 
@@ -235,6 +236,7 @@ import {
 } from '../adapters/organizationApi'
 import { getCachedUser, getUserinfo, getUserinfoBySelect, searchCachedUsers } from '@/utils/userCache'
 import { saveOrganizationInfo } from '../services/orgProfileEditor'
+import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
 const ORGANIZATION_TREE_REFRESH_EVENT = 'organization-tree-refresh'
 

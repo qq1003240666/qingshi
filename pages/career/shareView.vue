@@ -188,6 +188,7 @@
 				</view>
 			</view>
 		</scroll-view>
+		<AiFloatingAssistant />
 	</view>
 </template>
 
@@ -199,6 +200,7 @@ import { getCachedUser, getUserinfo } from '@/utils/userCache'
 import { useCareerDateTools } from './useCareerDateTools'
 import { CAREER_EVENT_TYPE_OPTIONS, getCareerLabelIcon, getCareerLabelText, getCareerLabelTheme, getCareerPhaseColor, formatCareerDate } from './useCareerDisplay'
 import { useCareerTimelineScroll2 } from './useCareerTimelineScroll2'
+import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
 const CONSTS = {
 	SCROLL_DEBOUNCE_TIME: 5, SCROLL_TIMEOUT_DELAY: 50, MAX_AGE: 120,

@@ -271,6 +271,7 @@
 		/>
 
 		<experience-login-banner :visible="showExperienceLoginBanner" />
+		<AiFloatingAssistant />
 	</view>
 	<ai-voice-assistant />
 </template>
@@ -294,6 +295,7 @@ import {
 	requestToggleOrganizationFavorite,
 } from './adapters/organizationApi'
 import { normalizeOrganizationTagOptions, saveOrganizationInfo } from './services/orgProfileEditor'
+import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
 const experienceUid = APP_CONFIG.experienceUser?.uid || '100000000000'
 const defaultOrgAvatar = '/static/base/profile.png'

@@ -103,6 +103,7 @@
 				</view>
 			</view>
 		</view>
+		<AiFloatingAssistant />
 	</scroll-view>
 </template>
 
@@ -118,6 +119,7 @@
 		getUserDisplay,
 		isUnlockable
 	} from './shared'
+	import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
 	const loading = ref(false)
 	const refreshing = ref(false)

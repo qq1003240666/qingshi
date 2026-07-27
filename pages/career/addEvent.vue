@@ -1,6 +1,7 @@
 <template>
 	<view>
 		<event-form
+			ref="eventFormRef"
 			page-title="添加生涯事件"
 			submit-text="发布"
 			submitting-text="发布中"
@@ -16,21 +17,29 @@
 				<text class="upload-progress-text">{{ uploadProgressText }}</text>
 				<view class="upload-progress-track">
 					<view class="upload-progress-bar" :style="{ width: `${uploadProgress}%` }"></view>
-				</view>
 			</view>
 		</view>
+		</view>
+		<AiFloatingAssistant />
 	</view>
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, provide, ref, onMounted, onUnmounted } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import EventForm from './components/EventForm.vue'
 import { httpRequest } from '@/utils/request'
 import { uploadFilesWithOss } from '@/utils/upload'
+import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
 const submitting = ref(false)
 const uploadingMedia = ref(false)
+const eventFormRef = ref(null)
+
+provide('aiFormContext', computed(() => {
+	const fd = eventFormRef.value?.formData
+	return fd ? { title: fd.title || '', content: fd.content || '' } : null
+}))
 const uploadProgress = ref(0)
 const targetUid = ref('')
 const targetType = ref('user')
@@ -166,6 +175,21 @@ onShow(() => {
 	// #ifdef MP-TOUTIAO
 	tt.setSwipeBackMode(0)
 	// #endif
+})
+
+function applyPolishContent(data) {
+	if (!eventFormRef.value || !eventFormRef.value.formData) return
+	const fd = eventFormRef.value.formData
+	if (data.title) fd.title = data.title
+	if (data.content) fd.content = data.content
+}
+
+onMounted(() => {
+	uni.$on('ai-polish-content', applyPolishContent)
+})
+
+onUnmounted(() => {
+	uni.$off('ai-polish-content', applyPolishContent)
 })
 </script>
 

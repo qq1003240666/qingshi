@@ -59,6 +59,7 @@
 		</scroll-view>
 
 		<experience-login-banner :visible="showExperienceLoginBanner" />
+		<AiFloatingAssistant />
 	</view>
 </template>
 
@@ -68,6 +69,7 @@ import { onLoad, onPullDownRefresh, onShow, onUnload } from '@dcloudio/uni-app'
 import { APP_CONFIG } from '@/config/app'
 import { httpRequest } from '@/utils/request'
 import { getUserinfo, userCache } from '@/utils/userCache'
+import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
 const PAGE_SIZE = 20
 const DEFAULT_AVATAR = '/static/base/profile.png '

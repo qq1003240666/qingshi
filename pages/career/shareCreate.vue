@@ -143,6 +143,7 @@
 				</view>
 			</view>
 		</view>
+		<AiFloatingAssistant />
 	</view>
 </template>
 
@@ -154,6 +155,7 @@
 	import { useCareerDateTools } from './useCareerDateTools.js'
 	import { CAREER_EVENT_TYPE_OPTIONS, getCareerLabelIcon, getCareerLabelText, getCareerLabelTheme, getCareerPhaseColor, formatCareerDate } from './useCareerDisplay.js'
 	import { useCareerTimelineScroll2 } from './useCareerTimelineScroll2.js'
+	import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
 	const CONSTS = { SCROLL_DEBOUNCE_TIME: 5, BLANK_SPACE_RATIO: 0.5, SCROLL_TIMEOUT_DELAY: 50, MAX_AGE: 120, PHASE_EVENT_HEIGHT: 20, PHASE_EVENT_GAP: 8, PHASE_EVENT_BASE_TOP: 120,
 		MAX_PHASE_EVENT_LAYER: 3 }

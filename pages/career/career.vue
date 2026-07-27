@@ -266,6 +266,7 @@
 			@update:visible="privacyPickerVisible = $event"
 			@confirm="handleConfirmPrivacyUsers"
 		/>
+		<AiFloatingAssistant ref="aiFabRef" />
 	</view>
 </template>
 
@@ -281,6 +282,7 @@ import { useCareerPageLoader } from './useCareerPageLoader'
 import { useCareerTimelineScroll2 } from './useCareerTimelineScroll2'
 import ExperienceLoginBanner from '@/components/experience-login-banner/experience-login-banner.vue'
 import UserPickerPopup from '@/components/user-picker-popup/user-picker-popup.vue'
+import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
 const CONSTS = {
 	SCROLL_DEBOUNCE_TIME: 5,
@@ -297,7 +299,12 @@ const experienceUid = APP_CONFIG.experienceUser?.uid || '100000000000'
 const experienceAccessToken = APP_CONFIG.experienceUser?.accessToken || ''
 const loginPagePath = APP_CONFIG.loginPagePath || '/pages/profile/login/login'
 const instance = getCurrentInstance()
+const aiFabRef = ref(null)
 const screenWidth = uni.getSystemInfoSync().windowWidth
+
+onShow(() => {
+	aiFabRef.value?.resetToInitial()
+})
 const pageHorizontalPaddingRpx = 40
 const timelineCardHorizontalPaddingRpx = 40
 const rpxToPxRatio = screenWidth / 750
@@ -950,6 +957,77 @@ function goToLoginFromExperience() {
 	uni.reLaunch({ url: loginPagePath })
 }
 
+function applyAiNavigateParams() {
+	try {
+		const params = uni.getStorageSync('aiCareerNavigateParams')
+		if (!params || typeof params !== 'object') return
+		uni.removeStorageSync('aiCareerNavigateParams')
+
+		const targetYear = parseInt(params.targetYear, 10)
+		const targetMonth = parseInt(params.targetMonth, 10)
+		const viewMode = String(params.viewMode || '').trim()
+		const eventTag = String(params.eventTag || '').trim()
+
+		const validYear = Number.isInteger(targetYear) && targetYear > 1900 && targetYear < 2200
+		const validMonth = Number.isInteger(targetMonth) && targetMonth >= 1 && targetMonth <= 12
+
+		const validEventTags = ['record', 'birthday', 'happy', 'family', 'friend', 'party', 'festival', 'work', 'study', 'growth', 'achievement', 'challenge', 'idea', 'memorial', 'summary', 'travel', 'scenery', 'food', 'memory', 'sad']
+		const validEventTag = validEventTags.includes(eventTag)
+		if (validEventTag) {
+			setFilterLabel(eventTag)
+		}
+
+		if (viewMode === 'calendar') {
+			if (validYear) {
+				calendarYear.value = targetYear
+			}
+			if (validMonth) {
+				calendarMonth.value = targetMonth
+			}
+			if (!isCalendarMode.value) {
+				toggleCalendarMode()
+			}
+			if (validYear) {
+				currentLeftYear.value = targetYear
+				if (validMonth) {
+					currentLeftMonth.value = targetMonth
+					currentDate.value = `${targetYear}-${String(targetMonth).padStart(2, '0')}-01`
+				}
+			}
+			calculateNearestExperiences()
+			return
+		}
+
+		if (viewMode === 'month' || viewMode === 'year') {
+			const targetIndex = viewMode === 'month' ? 1 : 0
+			if (granularityIndex.value !== targetIndex) {
+				granularityIndex.value = targetIndex
+			}
+		}
+
+		if (isCalendarMode.value) {
+			toggleCalendarMode()
+		}
+
+		if (validYear) {
+			const month = validMonth ? targetMonth : 1
+			currentLeftYear.value = targetYear
+			currentLeftMonth.value = month
+			currentDate.value = `${targetYear}-${String(month).padStart(2, '0')}-01`
+			nextTick(() => {
+				scrollToTargetYear(targetYear, month)
+				calculateNearestExperiences()
+			})
+		} else if (validEventTag) {
+			nextTick(() => {
+				calculateNearestExperiences()
+			})
+		}
+	} catch (e) {
+		console.error('[career] 应用AI跳转参数失败', e)
+	}
+}
+
 function openPrivacyActionSheet(eventId, currentVisibility) {
 	if (!isCurrentUserManager.value) return
 	privacyEventId.value = eventId
@@ -1222,6 +1300,13 @@ onShow(async () => {
 	if (!pageReady.value || isInitializing.value) {
 		return
 	}
+
+	const hasAiParams = !!uni.getStorageSync('aiCareerNavigateParams')
+	if (hasAiParams) {
+		applyAiNavigateParams()
+		return
+	}
+
 	const previousMyUid = String(currentMyUid.value || '').trim()
 	const latestMyUid = String(uni.getStorageSync('myUid') || '').trim()
 	if (latestMyUid !== previousMyUid) {

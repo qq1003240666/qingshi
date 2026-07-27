@@ -153,6 +153,7 @@
 				</view>
 			</view>
 		</uni-popup>
+		<AiFloatingAssistant ref="aiFabRef" />
 	</view>
 </template>
 
@@ -165,6 +166,13 @@
 	import { getUserinfo } from '@/utils/userCache'
 	import { httpRequest } from '@/utils/request'
 	import { chooseLocalImagesForPreview, deleteUploadedOssFile, uploadFilesWithOss } from '@/utils/upload'
+	import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
+
+	const aiFabRef = ref(null)
+
+	onShow(() => {
+		aiFabRef.value?.resetToInitial()
+	})
 
 	const experienceUid = APP_CONFIG.experienceUser?.uid || '100000000000'
 	const currentMyUid = ref('')

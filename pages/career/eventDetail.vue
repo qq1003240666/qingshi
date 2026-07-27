@@ -114,6 +114,7 @@
 				<text>删除</text>
 			</view>
 		</view>
+		<AiFloatingAssistant />
 	</view>
 </template>
 
@@ -123,6 +124,7 @@ import { onLoad } from '@dcloudio/uni-app'
 import { httpRequest } from '@/utils/request'
 import { getCachedUser, getUserinfo } from '@/utils/userCache'
 import { formatCareerDateRange, getCareerTagColor, getCareerTagIcon, getCareerTagLabel, normalizeCareerMediaList } from './useCareerDisplay'
+import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
 const statusBarHeight = ref(uni.getSystemInfoSync().statusBarHeight || 44)
 

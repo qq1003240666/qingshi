@@ -261,6 +261,7 @@
 		</view>
 
 		<user-picker-popup :visible="privacyPickerVisible" title="选择指定可见用户" include-mode="formal" :selected-uids="privacyDesignatedUids" @update:visible="privacyPickerVisible = $event" @confirm="handleConfirmPrivacyUsers" />
+		<AiFloatingAssistant />
 	</view>
 </template>
 
@@ -275,6 +276,7 @@ import { CAREER_EVENT_TYPE_OPTIONS, getCareerLabelIcon, getCareerLabelText, getC
 import { useCareerPageLoader } from './useCareerPageLoader'
 import { useCareerTimelineScroll2 } from './useCareerTimelineScroll2'
 import UserPickerPopup from '@/components/user-picker-popup/user-picker-popup.vue'
+import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
 const CONSTS = {
 	SCROLL_DEBOUNCE_TIME: 5,

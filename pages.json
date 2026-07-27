@@ -1,6 +1,15 @@
 {
 	"pages": [ //pages数组中第一项表示应用启动页，参考：https://uniapp.dcloud.io/collocation/pages
 		{
+			"path": "pages/career/career",
+			"style": {
+				"navigationBarTitleText": "生涯",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8",
+				"enablePullDownRefresh": true
+			}
+		},
+		{
 			"path": "pages/relationshipTree/relationshipTree",
 			"style": {
 				"navigationBarTitleText": "族谱",
@@ -72,15 +81,6 @@
 				"navigationBarTitleText": "组织树",
 				"navigationBarBackgroundColor": "#F5F0E8",
 				"backgroundColor": "#F5F0E8"
-			}
-		},
-		{
-			"path": "pages/career/career",
-			"style": {
-				"navigationBarTitleText": "生涯",
-				"navigationBarBackgroundColor": "#F5F0E8",
-				"backgroundColor": "#F5F0E8",
-				"enablePullDownRefresh": true
 			}
 		},
 		{
@@ -217,6 +217,7 @@
 			}
 		}
 	],
+	"__AI_PAGE_TEMPORARY_HIDDEN_FOR_REVIEW__": "{\"path\":\"pages/ai/ai\",\"style\":{\"navigationBarTitleText\":\"AI助手\",\"navigationBarBackgroundColor\":\"#F5F0E8\",\"backgroundColor\":\"#F5F0E8\"}}",
 	"globalStyle": {
 		"navigationBarTextStyle": "black",
 		"navigationBarTitleText": "青史",
@@ -255,11 +256,17 @@
 			},
 			{
 				"pagePath": "pages/profile/profile",
-				"text": "我的",
+				"text": "个人中心",
 				"iconPath": "static/navigationbar/profile.png",
 				"selectedIconPath": "static/navigationbar/profile-active.png"
 			}
 		]
+	},
+	"easycom": {
+		"autoscan": true,
+		"custom": {
+			"^uni-(.*)": "@/node_modules/@dcloudio/uni-ui/lib/uni-$1/uni-$1.vue"
+		}
 	},
 	"uniIdRouter": {}
 }

@@ -112,6 +112,7 @@
 		/>
 
 		<experience-login-banner :visible="showExperienceLoginBanner" />
+		<AiFloatingAssistant ref="aiFabRef" />
 	</view>
 </template>
 
@@ -133,8 +134,16 @@ import { useFamilyMenu } from './composables/useFamilyMenu'
 import { useFamilyMember } from './composables/useFamilyMember'
 import { useFamilyPrivacy } from './composables/useFamilyPrivacy'
 import { bindFamilyTreeRefresh, normalizeFamilyTreeRefreshAction, unbindFamilyTreeRefresh } from './composables/useFamilyRefreshBridge'
+import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
 const store = useFamilyTreeStore()
+
+const aiFabRef = ref(null)
+
+onShow(() => {
+	aiFabRef.value?.resetToInitial()
+})
+
 const {
 	rootUid,
 	canvasWidth,

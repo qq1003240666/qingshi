@@ -121,6 +121,7 @@
 
 			<view v-else class="loading-block">{{ loadingText }}</view>
 		</scroll-view>
+		<AiFloatingAssistant />
 	</view>
 </template>
 
@@ -137,6 +138,7 @@ import {
 	getUserDisplay,
 	markTimeCapsuleRead
 } from './shared'
+import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
 const statusBarHeight = ref(uni.getSystemInfoSync().statusBarHeight || 44)
 const navBarHeight = computed(() => statusBarHeight.value + 56)

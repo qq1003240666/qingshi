@@ -32,10 +32,13 @@
 				时光胶囊当前支持文字、图片和视频内容。你可以把它们封存；解锁之前，接收人只能看到外层信息，无法查看完整内容。
 			</view>
 		</view>
+		<AiFloatingAssistant />
 	</scroll-view>
 </template>
 
 <script setup>
+	import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
+
 function goTo(url) {
 	uni.navigateTo({ url })
 }

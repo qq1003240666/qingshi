@@ -125,11 +125,12 @@
 			:selected-uids="selectedReceiverUidList"
 			@confirm="handleReceiverConfirm"
 		/>
+		<AiFloatingAssistant />
 	</scroll-view>
 </template>
 
 <script setup>
-	import { computed, reactive, ref } from 'vue'
+	import { computed, provide, reactive, ref, onMounted, onUnmounted } from 'vue'
 	import { onLoad,onShow } from '@dcloudio/uni-app'
 	import UserPickerPopup from '@/components/user-picker-popup/user-picker-popup.vue'
 	import { getCurrentUid } from '@/utils/request'
@@ -144,6 +145,7 @@
 		submitTimeCapsule,
 		uploadTimeCapsuleFiles
 	} from './shared'
+	import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
 	const myUid = ref('')
 	const receiverPickerVisible = ref(false)
@@ -157,6 +159,8 @@
 		tmpMediaList: [],
 		unlockDate: getTomorrowDate()
 	})
+
+	provide('aiFormContext', computed(() => ({ title: form.title || '', content: form.textContent || '' })))
 
 	const minUnlockDate = computed(() => getTodayDate())
 	const selectedReceiverPreview = computed(() => selectedReceiverList.value.slice(0, 3))
@@ -421,12 +425,19 @@
 		if (myUid.value) {
 			await getUserinfo(myUid.value)
 		}
-	}),
-	onShow(async () => {
-		myUid.value = getCurrentUid()
-		if (myUid.value) {
-			await getUserinfo(myUid.value)
-		}
+	})
+
+	function applyPolishContent(data) {
+		if (data.title) form.title = data.title
+		if (data.content) form.textContent = data.content
+	}
+
+	onMounted(() => {
+		uni.$on('ai-polish-content', applyPolishContent)
+	})
+
+	onUnmounted(() => {
+		uni.$off('ai-polish-content', applyPolishContent)
 	})
 </script>
 

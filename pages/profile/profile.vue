@@ -85,6 +85,7 @@
 				<button class="redeem-popup-submit" :loading="redeemSubmitting" @click="submitRedeemCode">立即兑换</button>
 			</view>
 		</view>
+		<AiFloatingAssistant ref="aiFabRef" />
 	</view>
 </template>
 
@@ -95,8 +96,10 @@ import StorageQuotaUpgradePopup from '@/components/storage-quota-upgrade-popup/s
 import { APP_CONFIG } from '@/config/app'
 import { httpRequest } from '@/utils/request'
 import { getUserinfo, userCache } from '@/utils/userCache'
+import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
 const myUid = ref('')
+const aiFabRef = ref(null)
 const defaultAvatar = '/static/base/profile.png'
 const experienceUid = String(APP_CONFIG.experienceUser?.uid || '').trim()
 const supportContactWechat = 'qq1003240666'
@@ -111,6 +114,10 @@ const quotaState = reactive({
 	reservedBytes: 0,
 	remainingBytes: 0,
 	remainingPercent: 0
+})
+
+onShow(() => {
+	aiFabRef.value?.resetToInitial()
 })
 
 function resetQuotaState() {
@@ -210,6 +217,14 @@ const usedPercent = computed(() => {
 })
 const usedQuotaPercentText = computed(() => `${usedPercent.value.toFixed(2)}%`)
 const profileMenuList = computed(() => [
+	// 【临时隐藏消息中心 — 审核发布期间，消息已移至tabBar】
+	// {
+	// 	key: 'message',
+	// 	title: '消息中心',
+	// 	icon: 'chat-filled',
+	// 	color: '#667eea',
+	// 	bg: 'linear-gradient(135deg, rgba(237, 240, 255, 0.95) 0%, rgba(248, 249, 255, 1) 100%)'
+	// },
 	{
 		key: 'setting',
 		title: '资料设置',
@@ -424,6 +439,10 @@ function navigateToAboutUs() {
 }
 
 function handleProfileMenuClick(menuKey) {
+	if (menuKey === 'message') {
+		uni.navigateTo({ url: '/pages/message/message' })
+		return
+	}
 	if (menuKey === 'setting') {
 		navigateToSetting()
 		return

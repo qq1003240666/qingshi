@@ -471,6 +471,7 @@
 				</view>
 			</view>
 		</view>
+		<AiFloatingAssistant />
 	</view>
 </template>
 
@@ -482,6 +483,7 @@ import { chooseLocalImagesForPreview, uploadFilesWithOss } from '@/utils/upload'
 import { getCachedUser, getCachedUserList } from '@/utils/userCache'
 import UserPickerPopup from '@/components/user-picker-popup/user-picker-popup.vue'
 import { CANVAS_STYLE_PRESETS } from '@/pages/relationshipTree/constants'
+import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
 const minScale = 0.7
 const maxScale = 2.0

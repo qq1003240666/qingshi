@@ -75,6 +75,7 @@
 		</view>
 
 		<storage-quota-upgrade-popup v-model:visible="upgradePopupVisible" @success="handleUpgradeSuccess" />
+		<AiFloatingAssistant />
 	</view>
 </template>
 
@@ -86,6 +87,7 @@ import StorageQuotaUpgradePopup from '@/components/storage-quota-upgrade-popup/s
 import { getOptimizedImageUrl } from '@/utils/image'
 import { httpRequest } from '@/utils/request'
 import { getCachedUser, getUserinfo } from '@/utils/userCache'
+import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
 const loading = ref(true)
 const fileList = ref([])

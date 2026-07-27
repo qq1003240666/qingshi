@@ -454,6 +454,8 @@
 			}
 		})
 	}
+
+	defineExpose({ formData })
 </script>
 
 <style scoped>

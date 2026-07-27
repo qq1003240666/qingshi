@@ -2,36 +2,103 @@
 	<scroll-view scroll-y class="qs-page guide-page">
 		<view class="guide-hero qs-panel">
 			<text class="guide-kicker">MINI PROGRAM GUIDE</text>
-			<text class="guide-title">小程序说明</text>
-			<text class="guide-desc">本应用励志做一款能够帮助用户将自己存在过的证明永久保留，可以给未来的人提供一份了解祖先和我们经历这个时代的数据。</text>
+			<text class="guide-title">青史使用指南</text>
+			<text class="guide-desc">一款记录人生经历、传承家族记忆的小程序。在这里，你可以记录自己的一生，绘制家族族谱，给未来留下时光胶囊，让每一段故事都被铭记。</text>
+		</view>
+
+		<view class="guide-section qs-panel" @click="toggleSection('quickstart')">
+			<view class="guide-section-head">
+				<text class="guide-section-title">🚀 快速上手</text>
+				<text :class="['guide-section-arrow', sectionState.quickstart ? 'is-open' : '']">+</text>
+			</view>
+			<view :class="['guide-section-body', sectionState.quickstart ? 'is-expanded' : 'is-collapsed']">
+				<view class="guide-tip-list">
+					<view class="guide-tip-item">
+						<text class="guide-tip-index">01</text>
+						<view class="guide-tip-content">
+							<text class="guide-tip-title">完善个人资料</text>
+							<text class="guide-tip-text">登录后先在「个人中心」完善你的生日、昵称等基本信息，这是记录生涯的基础。</text>
+						</view>
+					</view>
+					<view class="guide-tip-item">
+						<text class="guide-tip-index">02</text>
+						<view class="guide-tip-content">
+							<text class="guide-tip-title">记录第一条生涯</text>
+							<text class="guide-tip-text">进入「生涯」页面，点击底部 + 号，添加你人生中的第一个事件，可以是生日、入学、工作等任何值得纪念的时刻。</text>
+						</view>
+					</view>
+					<view class="guide-tip-item">
+						<text class="guide-tip-index">03</text>
+						<view class="guide-tip-content">
+							<text class="guide-tip-title">探索更多功能</text>
+							<text class="guide-tip-text">试试「族谱」搭建家族关系、「时光胶囊」给未来写信、「无限画布」留下你的痕迹，每一个功能都值得体验。</text>
+						</view>
+					</view>
+					<view class="guide-tip-item">
+						<text class="guide-tip-index">04</text>
+						<view class="guide-tip-content">
+							<text class="guide-tip-title">使用 AI 助手（审核缘故暂不开放）</text>
+							<text class="guide-tip-text">点击右下角的青灵助手，可以帮你导航页面、润色文案、回答问题，说"帮我润色一下"就能优化你正在编辑的内容。</text>
+						</view>
+					</view>
+				</view>
+			</view>
 		</view>
 
 		<view class="guide-section qs-panel" @click="toggleSection('features')">
 			<view class="guide-section-head">
-				<text class="guide-section-title">你可以做什么</text>
+				<text class="guide-section-title">📖 功能详解</text>
 				<text :class="['guide-section-arrow', sectionState.features ? 'is-open' : '']">+</text>
 			</view>
 			<view :class="['guide-section-body', sectionState.features ? 'is-expanded' : 'is-collapsed']">
 				<view class="guide-card-list">
 					<view class="guide-card accent-card">
-						<text class="guide-card-title">族谱</text>
-						<text class="guide-card-text">家族关系管理，查看家族关系树、浏览家族成员，并逐步完善人物资料与生涯等关联信息，可以与其他人账号同步共同查看和管理家族信息。</text>
+						<text class="guide-card-title">🗓️ 生涯</text>
+						<text class="guide-card-text">以时间轴形式记录人生中的重要时刻。支持按年/按月/日历三种视图切换，可添加标题、时间、地点、详细内容和照片。</text>
+						<text class="guide-card-sub">· 20 种事件标签：工作、学习、旅行、家庭、成就等，分类记录一目了然</text>
+						<text class="guide-card-sub">· 阶段事件：记录持续一段时间的经历，如上学、工作任期</text>
+						<text class="guide-card-sub">· 分享功能：生成专属分享页和二维码，让他人快速了解你的人生故事</text>
+						<text class="guide-card-sub">· AI 助手支持（审核缘故暂不开放）：直接说"看看 2020 年的工作经历"就能快速定位并筛选</text>
 					</view>
 					<view class="guide-card">
-						<text class="guide-card-title">生涯</text>
-						<text class="guide-card-text">可以 为自己或其他人 记录事迹以时间线的方式展示，快速查看某个时间段发生的事件，分享功能将自己或其他人希望对外展示的经历，单独形成分享页面，提供一个二维码提供他人扫码查看，让别人快速了解自己或其他用户</text>
+						<text class="guide-card-title">🌳 族谱</text>
+						<text class="guide-card-text">绘制你的家族关系树，记录每一位家族成员的信息。支持添加临时用户，多人协作共同完善家族资料。</text>
+						<text class="guide-card-sub">· 关系树视图：直观展示家族成员关系脉络</text>
+						<text class="guide-card-sub">· 成员管理：添加、编辑家族成员基本信息</text>
+						<text class="guide-card-sub">· 管理员机制：可设置正式用户为管理员，协助管理和审批</text>
+						<text class="guide-card-sub">· 关联生涯：每位家庭成员都可以有独立的生涯记录</text>
 					</view>
 					<view class="guide-card">
-						<text class="guide-card-title">时光胶囊</text>
-						<text class="guide-card-text">封存当下想留给未来 的文字或视频图片，设置接收人和解锁日期，到指定的日期解封让接收人可以查看。</text>
+						<text class="guide-card-title">⏳ 时光胶囊</text>
+						<text class="guide-card-text">给未来的自己或他人写一封信，封存文字、图片和视频，设定解锁日期，到时间才能打开。</text>
+						<text class="guide-card-sub">· 设置接收人：可以写给自己，也可以写给指定的人</text>
+						<text class="guide-card-sub">· 自定义解锁时间：几个月后、几年后，甚至几十年后</text>
+						<text class="guide-card-sub">· 封存后不可修改：保留最真实的当下心情</text>
+						<text class="guide-card-sub">· 到期提醒：解锁时会收到通知，开启来自过去的礼物</text>
 					</view>
 					<view class="guide-card">
-						<text class="guide-card-title">消息管理</text>
-						<text class="guide-card-text">族谱中添加&删除家庭关系成员，生涯同步经历，等需要审核可以在消息管理中 审批，系统会发送部分通知用户的消息。</text>
+						<text class="guide-card-title">🎨 无限画布</text>
+						<text class="guide-card-text">在一张无限大的公共画布上，留下属于你的痕迹。上传一张照片，配上一段故事，所有人都能看到你的分享。</text>
+						<text class="guide-card-sub">· 自由定位：在画布上选择你喜欢的位置</text>
+						<text class="guide-card-sub">· 关联生涯：画布上的每一个点都对应一段人生故事</text>
+						<text class="guide-card-sub">· 探索他人：点击画布上的点，查看别人的人生经历</text>
+						<text class="guide-card-sub">· 赞助墙：赞助用户的名字会永久展示在画布上</text>
 					</view>
 					<view class="guide-card">
-						<text class="guide-card-title">无限画布</text>
-						<text class="guide-card-text">可以在一张无限大的画布留下您的痕迹，记录属于自己的坐标与内容。</text>
+						<text class="guide-card-title">🏢 组织关系</text>
+						<text class="guide-card-text">管理公司、学校、社团等组织的成员关系，搭建组织架构，记录每一位成员的角色和经历。</text>
+					</view>
+					<view class="guide-card">
+						<text class="guide-card-title">🔔 消息中心</text>
+						<text class="guide-card-text">接收系统通知和审核消息。族谱添加成员、生涯同步申请等都需要在这里审批处理。</text>
+					</view>
+					<view class="guide-card">
+						<text class="guide-card-title">🤖 青灵 AI 助手（审核缘故暂不开放）</text>
+						<text class="guide-card-text">你的智能小助手，随时可以对话。支持页面导航、文案润色、功能咨询，帮你更高效地使用青史。</text>
+						<text class="guide-card-sub">· 页面导航：说"去生涯""打开时光胶囊"直接跳转</text>
+						<text class="guide-card-sub">· 文案润色：编辑时说"润色一下""帮我写得更好"优化内容</text>
+						<text class="guide-card-sub">· 智能筛选：说"看看 2020 年的工作经历"自动定位+筛选</text>
+						<text class="guide-card-sub">· 功能咨询：问"怎么用""有什么功能"获取使用帮助</text>
 					</view>
 				</view>
 			</view>
@@ -39,81 +106,98 @@
 
 		<view class="guide-section qs-panel" @click="toggleSection('tips')">
 			<view class="guide-section-head">
-				<text class="guide-section-title">使用建议</text>
+				<text class="guide-section-title">💡 使用建议</text>
 				<text :class="['guide-section-arrow', sectionState.tips ? 'is-open' : '']">+</text>
 			</view>
 			<view :class="['guide-section-body', sectionState.tips ? 'is-expanded' : 'is-collapsed']">
 				<view class="guide-tip-list">
 					<view class="guide-tip-item">
 						<text class="guide-tip-index">01</text>
-						<text class="guide-tip-text">先完善自己的个人资料，在族谱页面可以再继续添加临时用户，添加临时用户后自动成为对方管理员，可以对临时用户的生涯或家族关系进行管理。</text>
+						<view class="guide-tip-content">
+							<text class="guide-tip-title">先完善个人资料</text>
+							<text class="guide-tip-text">在「个人中心」完善生日、昵称等资料。在族谱页面可以添加临时用户，添加后自动成为对方管理员，可以管理其生涯和家族关系。</text>
+						</view>
 					</view>
 					<view class="guide-tip-item">
 						<text class="guide-tip-index">02</text>
-						<text class="guide-tip-text">小程序上传图片、视频和头像都会占用存储空间，可在“存储相册”里查看，清理对应生涯后自动会释放存储空间，建议在上传图片的时候确定是否需要原图来节省空间。</text>
+						<view class="guide-tip-content">
+							<text class="guide-tip-title">合理使用存储空间</text>
+							<text class="guide-tip-text">上传图片、视频和头像都会占用存储空间，可在「存储相册」里查看。清理对应生涯后会自动释放存储空间，建议根据需要选择是否上传原图。</text>
+						</view>
 					</view>
 					<view class="guide-tip-item">
 						<text class="guide-tip-index">03</text>
-						<text class="guide-tip-text">时光胶囊，在设定时光胶囊后内容不可查看，只有到解锁事件才可以查看。</text>
+						<view class="guide-tip-content">
+							<text class="guide-tip-title">时光胶囊的仪式感</text>
+							<text class="guide-tip-text">时光胶囊设定后内容不可查看，只有到解锁日期才能打开。建议写给重要的人或未来的自己，让时间赋予它特别的意义。</text>
+						</view>
 					</view>
 					<view class="guide-tip-item">
 						<text class="guide-tip-index">04</text>
-						<text class="guide-tip-text">请在资料设置中妥善设置管理员，管理员仅支持设置正是用户，设置其他人为管理员后，对方可以代替你操作多数事项，比如修改生涯事件、协助审批消息等。</text>
+						<view class="guide-tip-content">
+							<text class="guide-tip-title">谨慎设置管理员</text>
+							<text class="guide-tip-text">管理员仅支持设置正式用户。设置后对方可以代替你操作多数事项，如修改生涯事件、协助审批消息等，请确保你信任对方。</text>
+						</view>
 					</view>
 					<view class="guide-tip-item">
 						<text class="guide-tip-index">05</text>
-						<text class="guide-tip-text">本应用上传的所有文字、图片、视频都已经接入内容审核，如果内容审核发现有涉政、涉黄、等非法言论或媒体将进行自动清理。</text>
+						<view class="guide-tip-content">
+							<text class="guide-tip-title">内容审核说明</text>
+							<text class="guide-tip-text">本应用上传的所有文字、图片、视频都已接入内容审核。如发现涉政、涉黄等非法内容，系统将自动清理，请文明使用。</text>
+						</view>
+					</view>
+					<view class="guide-tip-item">
+						<text class="guide-tip-index">06</text>
+						<view class="guide-tip-content">
+							<text class="guide-tip-title">善用 AI 助手（审核缘故暂不开放）</text>
+							<text class="guide-tip-text">右下角的青灵助手可以帮你快速导航、润色文案、筛选生涯记录。不知道怎么用时，直接问青灵就好～</text>
+						</view>
 					</view>
 				</view>
 			</view>
 		</view>
 
-		<!-- 		
-		<view class="guide-section qs-panel" @click="toggleSection('faq')">
-			<view class="guide-section-head">
-				<text class="guide-section-title">常见提示</text>
-				<text :class="['guide-section-arrow', sectionState.faq ? 'is-open' : '']">+</text>
-			</view>
-			<view :class="['guide-section-body', sectionState.faq ? 'is-expanded' : 'is-collapsed']">
-				<view class="faq-list">
-				<view class="faq-item">
-					<text class="faq-question">登录后为什么有些内容还是空白？</text>
-					<text class="faq-answer">部分页面会根据当前账号、资料完整度和关联数据动态展示，初次使用时需要先补充人物或生涯信息。</text>
-				</view>
-				<view class="faq-item">
-					<text class="faq-question">上传内容删除后会怎样？</text>
-					<text class="faq-answer">删除资源后，相关存储空间会同步释放；如果是业务数据引用的媒体，删除前建议先确认是否仍在使用。</text>
-				</view>
-				<view class="faq-item">
-					<text class="faq-question">为什么搜不到某些用户？</text>
-					<text class="faq-answer">部分功能只支持正式用户参与，若目标用户不是正式账号，系统不会出现在对应的可选列表中。</text>
-				</view>
-				</view>
-			</view>
-		</view> -->
-
 		<view class="guide-section qs-panel" @click="toggleSection('pricing')">
 			<view class="guide-section-head">
-				<text class="guide-section-title">费用说明</text>
+				<text class="guide-section-title">💰 费用说明</text>
 				<text :class="['guide-section-arrow', sectionState.pricing ? 'is-open' : '']">+</text>
 			</view>
 			<view :class="['guide-section-body', sectionState.pricing ? 'is-expanded' : 'is-collapsed']">
 				<view class="guide-tip-list">
 					<view class="guide-tip-item">
 						<text class="guide-tip-index">01</text>
-						<text class="guide-tip-text">本小程序所有基础功能全部免费。</text>
+						<view class="guide-tip-content">
+							<text class="guide-tip-title">基础功能完全免费</text>
+							<text class="guide-tip-text">本小程序所有基础功能全部免费，包括生涯记录、族谱管理、时光胶囊、无限画布等核心功能。</text>
+						</view>
 					</view>
 					<view class="guide-tip-item">
 						<text class="guide-tip-index">02</text>
-						<text class="guide-tip-text">但是考虑到小程序运行成本和高额的存储费用，我们会限制用户可以上传文件的大小，每个用户基础可上传约 20M 的图片或视频文件。</text>
+						<view class="guide-tip-content">
+							<text class="guide-tip-title">为什么需要收取存储费用</text>
+							<text class="guide-tip-text">青史的使命是让数据永久留存。您上传的每一段经历、每一张照片、每一段视频、每一行文字，我们都需要考虑将其安全存储几十年甚至上百年，确保这些记忆能够跨越时间传递给后代。长期数据存储涉及持续的服务器、带宽和运维成本，因此需要收取一定的存储费用。</text>
+						</view>
 					</view>
 					<view class="guide-tip-item">
 						<text class="guide-tip-index">03</text>
-						<text class="guide-tip-text">如果你想让自己的生涯更丰富，需要上传更多的视频或图片，可以选择升级配额。</text>
+						<view class="guide-tip-content">
+							<text class="guide-tip-title">基础存储空间</text>
+							<text class="guide-tip-text">每位用户基础可上传约 20M 的图片或视频文件，足以记录人生中最珍贵的瞬间。文字记录不占用此配额。</text>
+						</view>
 					</view>
 					<view class="guide-tip-item">
 						<text class="guide-tip-index">04</text>
-						<text class="guide-tip-text">如果您喜欢本应用的功能，并且觉得本应用有意义，也可以选择赞助小程序。我们会将赞助人名单永久放在无限画布页面，感谢您的支持。</text>
+						<view class="guide-tip-content">
+							<text class="guide-tip-title">升级存储配额</text>
+							<text class="guide-tip-text">如果您想记录更丰富的人生故事，需要上传更多视频或图片，可以选择升级存储配额，让更多记忆得以永久保存。</text>
+						</view>
+					</view>
+					<view class="guide-tip-item">
+						<text class="guide-tip-index">05</text>
+						<view class="guide-tip-content">
+							<text class="guide-tip-title">支持与赞助</text>
+							<text class="guide-tip-text">如果您认同青史的理念，觉得它有意义，可以选择赞助小程序。赞助人名单将永久展示在无限画布页面，感谢您的支持，让这份事业得以延续。</text>
+						</view>
 					</view>
 				</view>
 			</view>
@@ -121,14 +205,16 @@
 
 		<view class="guide-section qs-panel" @click="toggleSection('contact')">
 			<view class="guide-section-head">
-				<text class="guide-section-title">联系我们</text>
+				<text class="guide-section-title">📮 联系我们</text>
 				<text :class="['guide-section-arrow', sectionState.contact ? 'is-open' : '']">+</text>
 			</view>
 			<view :class="['guide-section-body', sectionState.contact ? 'is-expanded' : 'is-collapsed']">
 				<view class="faq-list">
 					<view class="faq-item contact-card">
 						<text class="faq-question">功能建议与合作沟通</text>
-						<text class="faq-answer">如果您在使用过程中有建议、发现问题，或希望和我们沟通合作，欢迎联系作者微信号：qq1003240666，抖音号 三十bu。</text>
+						<text class="faq-answer">如果您在使用过程中有建议、发现问题，或希望和我们沟通合作，欢迎联系作者。</text>
+						<text class="faq-answer">· 微信号：qq1003240666</text>
+						<text class="faq-answer">· 抖音号：三十不立</text>
 					</view>
 				</view>
 			</view>
@@ -143,17 +229,19 @@
 			</view>
 		</view>
 		 -->
+		<AiFloatingAssistant />
 	</scroll-view>
 </template>
 
 <script setup>
 	import { reactive, ref } from 'vue'
 	import { onShow } from '@dcloudio/uni-app'
+	import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
 	const sectionState = reactive({
+		quickstart: false,
 		features: false,
 		tips: false,
-		faq: false,
 		pricing: false,
 		contact: false
 	})
@@ -272,7 +360,7 @@
 	}
 
 	.guide-section-body.is-expanded {
-		max-height: 2400rpx;
+		max-height: 5000rpx;
 		opacity: 1;
 		transform: translateY(0);
 	}
@@ -323,6 +411,16 @@
 		color: #6e5a4a;
 	}
 
+	.guide-card-sub {
+		display: block;
+		margin-top: 8rpx;
+		font-size: 23rpx;
+		line-height: 1.7;
+		color: #8a7360;
+		padding-left: 12rpx;
+		border-left: 4rpx solid rgba(138, 75, 42, 0.2);
+	}
+
 	.guide-tip-item {
 		display: flex;
 		align-items: flex-start;
@@ -334,6 +432,20 @@
 	.guide-tip-item:last-child {
 		border-bottom: 0;
 		padding-bottom: 0;
+	}
+
+	.guide-tip-content {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		gap: 8rpx;
+	}
+
+	.guide-tip-title {
+		font-size: 27rpx;
+		font-weight: 600;
+		color: #4e2c19;
+		line-height: 1.4;
 	}
 
 	.guide-tip-index {

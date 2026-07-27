@@ -17,6 +17,7 @@ MODULE_ROUTER_NAMES = (
     'organization',
     'time_capsule',
     'engraving',
+    'ai',
 )
 
 

@@ -56,6 +56,19 @@ GREEN_IMAGE_SERVICE = str(os.getenv('GREEN_IMAGE_SERVICE', 'baselineCheck') or '
 GREEN_VIDEO_SERVICE = str(os.getenv('GREEN_VIDEO_SERVICE', 'videoDetection') or 'videoDetection').strip() or 'videoDetection'
 WX_MESSAGE_PUSH_TOKEN = str(os.getenv('WX_MESSAGE_PUSH_TOKEN', '') or '').strip()
 WX_MESSAGE_PUSH_CALLBACK_URL = str(os.getenv('WX_MESSAGE_PUSH_CALLBACK_URL', '') or '').strip()
+
+# 腾讯云语音识别 (ASR) 配置
+# 需要在腾讯云控制台开通语音识别服务后获取
+# https://cloud.tencent.com/document/product/1093/76151
+TENCENT_SECRET_ID = str(os.getenv('TENCENT_SECRET_ID', '') or '').strip()
+TENCENT_SECRET_KEY = str(os.getenv('TENCENT_SECRET_KEY', '') or '').strip()
+TENCENT_ASR_APPID = str(os.getenv('TENCENT_ASR_APPID', '') or '').strip()
+TENCENT_ASR_REGION = str(os.getenv('TENCENT_ASR_REGION', 'ap-guangzhou') or 'ap-guangzhou').strip() or 'ap-guangzhou'
+TENCENT_ASR_ENGINE_MODEL_TYPE = str(os.getenv('TENCENT_ASR_ENGINE_MODEL_TYPE', '16k_zh') or '16k_zh').strip() or '16k_zh'
+
+DEEPSEEK_API_KEY = str(os.getenv('DEEPSEEK_API_KEY', '') or '').strip()
+DEEPSEEK_API_BASE_URL = str(os.getenv('DEEPSEEK_API_BASE_URL', 'https://api.siliconflow.cn/v1') or 'https://api.siliconflow.cn/v1').strip()
+
 CAREER_EVENT_CONTENT_PREVIEW_LIMIT = 50
 
 IMAGE_EXTENSIONS = {'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'}

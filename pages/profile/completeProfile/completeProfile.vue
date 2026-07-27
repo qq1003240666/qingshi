@@ -87,6 +87,7 @@
 				<text>{{ isLastStep ? '完成' : '下一步' }}</text>
 			</button>
 		</view>
+		<AiFloatingAssistant />
 
 	</view>
 </template>
@@ -98,6 +99,7 @@ import { APP_CONFIG } from '@/config/app'
 import { httpRequest } from '@/utils/request'
 import { chooseLocalImagesForPreview, uploadFilesWithOss } from '@/utils/upload'
 import { getUserinfo } from '@/utils/userCache'
+import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
 const uid = ref('')
 const currentStepIndex = ref(0)

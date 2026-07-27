@@ -294,6 +294,7 @@
 				<button class="qs-button action-btn" :disabled="actionLoading" @click="handleAction('approved')">确认同意</button>
 			</view>
 		</template>
+		<AiFloatingAssistant />
 	</view>
 </template>
 
@@ -303,6 +304,7 @@ import { onLoad } from '@dcloudio/uni-app'
 import { httpRequest } from '@/utils/request'
 import { getCachedUser, getUserinfo } from '@/utils/userCache'
 import { getCachedOrgInfo, getOrgInfo } from '@/utils/orgCache'
+import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
 const defaultAvatar = '/static/base/profile.png'
 const systemAvatar = '/static/base/史.png'
