@@ -41,9 +41,6 @@ def verify_jwt_token(token: Optional[str]) -> Dict[str, Any]:
 		return {'code': 400, 'message': '缺少 Token'}
 
 	try:
-		print(token)
-		print(JWT_SECRET_KEY)
-		print(ALGORITHM)
 		payload = jwt.decode(token.strip(), JWT_SECRET_KEY, algorithms=[ALGORITHM])
 		uid = str(payload.get('uid', '')).strip()
 		if not uid:

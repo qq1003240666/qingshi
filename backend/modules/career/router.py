@@ -39,7 +39,15 @@ async def get_career_list(request_data: dict = Body(...), token: Optional[str] =
         career_list = timeline_document.get('event_list', []) if isinstance(timeline_document.get('event_list'), list) else []
         career_list = filter_career_event_link_list_by_permission(career_list, current_uid, target_id, target_type, target_id)
         event_id_list = [str(item.get('event_id', '')).strip() for item in career_list if str(item.get('event_id', '')).strip()]
-        event_list = build_career_event_list_from_link_items(career_list, current_uid, target_id, target_type, target_id)
+        content_preview_limit = parse_request_int_field(request_data.get('content_preview_limit'), default=CAREER_EVENT_CONTENT_PREVIEW_LIMIT)
+        event_list = build_career_event_list_from_link_items(
+            career_list,
+            current_uid,
+            target_id,
+            target_type,
+            target_id,
+            content_preview_limit=content_preview_limit,
+        )
         return {
             'code': 200,
             'message': '获取生涯列表成功',

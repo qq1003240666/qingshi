@@ -12,6 +12,7 @@ from utils.logging_utils import get_logger
 from config import (
     DEEPSEEK_API_KEY,
     DEEPSEEK_API_BASE_URL,
+    DEEPSEEK_MODEL,
     TENCENT_ASR_APPID,
     TENCENT_ASR_ENGINE_MODEL_TYPE,
     TENCENT_SECRET_ID,
@@ -88,6 +89,12 @@ SYSTEM_PROMPT = """你是「青灵」，青史小程序的 AI 助手。青史是
    - 润色时 content 不受 100 字限制，需完整展示润色结果
 5. 生涯分析意图：当用户说"分析/总结/回顾/看看"自己的生涯经历时，action.type 设为 career_analysis，同时满足：
    - analysisScope 判断：用户说"今天"->today；用户说"整个人生/所有经历/一辈子"->all；用户说"XX年到YY年/XX年-YY年"->range（填startYear和endYear）；用户说"我的工作经历/旅行经历"等特定类型->event_type（填eventTag）
+   - 如果用户同时提到时间条件和事件类型，必须同时输出两类条件，不要只保留其中一个
+   - 时间条件优先识别：
+     - "2024年的工作经历" -> analysisScope=range, startYear=2024, endYear=2024, eventTag=work
+     - "2020年到2023年的旅行经历" -> analysisScope=range, startYear=2020, endYear=2023, eventTag=travel
+     - "今天的开心经历" -> analysisScope=today, targetDate 填今天日期, eventTag=happy
+   - 如果只提到时间，不提类型，只填时间条件；如果只提到类型，不提时间，只填 eventTag
    - content 回复类似"好的，青灵来帮你分析一下你的XX经历～"，简短引导即可
    - label 填写如"查看生涯分析"
    - 注意：career_analysis 和导航意图的区别--导航是"去生涯页面"，分析是"总结/分析我的经历内容"
@@ -132,8 +139,12 @@ SYSTEM_PROMPT = """你是「青灵」，青史小程序的 AI 助手。青史是
 | memory | 回忆 | "回忆的事""往事回忆" |
 | sad | 伤心 | "伤心的事""难过的经历" |
 
-- eventTag 和 targetYear/targetMonth 可以同时使用，例如"看看2020年的工作经历"-> targetYear=2020, eventTag=work
-- 如果用户只说"看看我的工作经历"没有提到时间，则只填 eventTag，不填 targetYear/targetMonth
+- 对于 career_analysis，eventTag 和时间范围可以同时使用，而且只要用户同时提到两者，就必须同时输出
+- 组合示例：
+  - "总结我2020年的工作经历" -> type=career_analysis, analysisScope=range, startYear=2020, endYear=2020, eventTag=work
+  - "分析2021到2023年的学习经历" -> type=career_analysis, analysisScope=range, startYear=2021, endYear=2023, eventTag=study
+  - "看看今天的家庭经历" -> type=career_analysis, analysisScope=today, targetDate=今天日期, eventTag=family
+- 如果用户只说"看看我的工作经历"没有提到时间，则只填 eventTag，不填时间范围
 """
 
 
@@ -222,7 +233,7 @@ def call_deepseek(messages: List[Dict[str, str]], max_tokens: int = 220, tempera
                 'Authorization': f'Bearer {DEEPSEEK_API_KEY}'
             },
             json={
-                'model': 'deepseek-ai/DeepSeek-V4-Flash',
+                'model': DEEPSEEK_MODEL,
                 'messages': messages,
                 'response_format': {'type': 'json_object'},
                 'max_tokens': max_tokens,
@@ -230,13 +241,18 @@ def call_deepseek(messages: List[Dict[str, str]], max_tokens: int = 220, tempera
             },
             timeout=60
         )
-        if response.status_code != 200:
-            logger.error(f'[AI] API 返回 {response.status_code}: {response.text[:500]}')
-            return None
+        raw_text = response.text
         result = response.json()
-        content = result['choices'][0]['message']['content']
-        logger.info(f'[AI] API 返回 | tokens={result.get("usage", {}).get("total_tokens", "?")}')
-        return content
+        choices = result.get('choices', [])
+        if not choices:
+            logger.error(f'[AI] 返回无choices | body={raw_text[:200]}')
+            return None
+        message_obj = choices[0].get('message', {})
+        content = message_obj.get('content', '')
+        reasoning_content = message_obj.get('reasoning_content', '')
+        final_content = content if content else reasoning_content
+        logger.info(f'[AI] 返回 | http={response.status_code} | tokens={result.get("usage", {}).get("total_tokens", "?")} | content_len={len(content)} | reasoning_len={len(reasoning_content)} | used={"content" if content else "reasoning_content"} | preview={final_content[:80]}')
+        return final_content
     except requests.exceptions.Timeout:
         logger.error('[AI] API 调用超时（60s）')
         return None
@@ -281,13 +297,14 @@ def process_ai_chat(uid: str, message: str, page_path: str = '', form_context: O
 
         raw_response = call_deepseek(
             messages,
-            max_tokens=520 if is_polish_request else 220,
+            max_tokens=8192,
             temperature=0.2 if is_polish_request else 0.1,
         )
 
         if raw_response:
+            logger.info(f'[AI] 原始返回 | {raw_response[:1000]}')
             response_data = parse_ai_response(raw_response)
-            logger.info(f'[AI] 收到回复 | action_type={response_data.get("action", {}).get("type", "none")}')
+            logger.info(f'[AI] 收到回复 | action_type={response_data.get("action", {}).get("type", "none")} | content={response_data.get("content", "")[:100]}')
             return {'success': True, 'message': 'success', 'data': response_data}
 
         return {
@@ -417,7 +434,7 @@ def process_career_analysis(uid: str, message: str, event_list: List[Dict],
         return {'success': False, 'message': '生涯分析服务暂时不可用'}
 
 
-def call_deepseek_analysis(messages: List[Dict[str, str]], max_tokens: int = 800, temperature: float = 0.2) -> Optional[str]:
+def call_deepseek_analysis(messages: List[Dict[str, str]], max_tokens: int = 8192, temperature: float = 0.2) -> Optional[str]:
     if not DEEPSEEK_API_KEY:
         logger.warning('[AI] API Key 未配置，请在 .env 中设置 DEEPSEEK_API_KEY')
         return None
@@ -430,7 +447,7 @@ def call_deepseek_analysis(messages: List[Dict[str, str]], max_tokens: int = 800
                 'Authorization': f'Bearer {DEEPSEEK_API_KEY}'
             },
             json={
-                'model': 'deepseek-ai/DeepSeek-V4-Flash',
+                'model': DEEPSEEK_MODEL,
                 'messages': messages,
                 'max_tokens': max_tokens,
                 'temperature': temperature

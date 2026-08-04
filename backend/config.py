@@ -74,6 +74,7 @@ ALIYUN_SMS_RESEND_INTERVAL_SECONDS = int(os.getenv('ALIYUN_SMS_RESEND_INTERVAL_S
 
 DEEPSEEK_API_KEY = str(os.getenv('DEEPSEEK_API_KEY', '') or '').strip()
 DEEPSEEK_API_BASE_URL = str(os.getenv('DEEPSEEK_API_BASE_URL', 'https://api.siliconflow.cn/v1') or 'https://api.siliconflow.cn/v1').strip()
+DEEPSEEK_MODEL = str(os.getenv('DEEPSEEK_MODEL', 'deepseek-v4-flash') or 'deepseek-v4-flash').strip()
 
 CAREER_EVENT_CONTENT_PREVIEW_LIMIT = 50
 

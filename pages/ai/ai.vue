@@ -53,7 +53,7 @@
 						<view class="loading-dot"></view>
 						<view class="loading-dot"></view>
 					</view>
-					<text class="listening-text">青灵正在思考...</text>
+					<text class="listening-text">{{ loadingText }}</text>
 				</view>
 			</view>
 			</view>
@@ -187,7 +187,10 @@ const isListening = ref(false)
 const inputText = ref('')
 const scrollTop = ref(0)
 const isSending = ref(false)
+const isCareerAnalyzing = ref(false)
 const lastUserMessage = ref('')
+const defaultLoadingText = '青灵正在思考...'
+const loadingText = ref(defaultLoadingText)
 
 // ASR 语音识别
 const {
@@ -205,7 +208,7 @@ const {
 	destroyAsr,
 } = useAsrVoice({
 	debugTag: 'AI-PAGE',
-	isSending: () => isSending.value,
+	isSending: () => isSending.value || isCareerAnalyzing.value,
 	onSend: (text) => {
 		inputText.value = text
 		sendText()
@@ -283,10 +286,71 @@ function clearRecognizedText() {
 	recognizedText.value = ''
 }
 
+function filterCareerEventsForAnalysis(eventList, action = {}) {
+	if (!Array.isArray(eventList) || !eventList.length) {
+		return []
+	}
+
+	let filtered = [...eventList]
+	const analysisScope = String(action.analysisScope || '').trim()
+	const eventTag = String(action.eventTag || '').trim()
+	const targetDate = String(action.targetDate || '').trim()
+	const startYear = Number(action.startYear)
+	const endYear = Number(action.endYear)
+
+	if (analysisScope === 'today' && targetDate) {
+		filtered = filtered.filter(item => {
+			const startDate = String(item?.start_date || '').trim()
+			const endDate = String(item?.end_date || '').trim()
+			return startDate === targetDate || endDate === targetDate
+		})
+	} else if (analysisScope === 'range' && (Number.isFinite(startYear) || Number.isFinite(endYear))) {
+		filtered = filtered.filter(item => {
+			const startDate = String(item?.start_date || '').trim()
+			if (!startDate || startDate.length < 4) {
+				return false
+			}
+			const eventYear = Number(startDate.slice(0, 4))
+			if (!Number.isFinite(eventYear)) {
+				return false
+			}
+			if (Number.isFinite(startYear) && eventYear < startYear) {
+				return false
+			}
+			if (Number.isFinite(endYear) && eventYear > endYear) {
+				return false
+			}
+			return true
+		})
+	}
+
+	if (eventTag) {
+		filtered = filtered.filter(item => String(item?.event_tag || '').trim() === eventTag)
+	}
+
+	return filtered
+}
+
+function estimateAnalysisWaitMinutes(eventList) {
+	if (!Array.isArray(eventList) || !eventList.length) {
+		return 1
+	}
+	const totalChars = eventList.reduce((sum, item) => {
+		const title = String(item?.title || '')
+		const content = String(item?.content || '')
+		return sum + title.length + content.length
+	}, 0)
+	return Math.max(1, Math.min(5, Math.ceil(totalChars / 5000)))
+}
+
+function isCareerAnalysisActionDisabled(action) {
+	return !!(action && action.type === 'career_analysis' && isCareerAnalyzing.value)
+}
+
 // 发送文字
 async function sendText() {
 	const text = inputText.value.trim()
-	if (!text || isSending.value) return
+	if (!text || isSending.value || isCareerAnalyzing.value) return
 
 	if (text.length > 200) {
 		uni.showToast({ title: '输入内容不能超过200字', icon: 'none' })
@@ -316,9 +380,11 @@ async function sendText() {
 	}
 
 	try {
+		loadingText.value = defaultLoadingText
 		const response = await httpRequest('/ai/chat', params, { showErrorToast: false, timeout: 60000 })
 
 		isListening.value = false
+		loadingText.value = defaultLoadingText
 		isSending.value = false
 
 		if (response.code === 200) {
@@ -333,6 +399,7 @@ async function sendText() {
 		}
 	} catch (error) {
 		isListening.value = false
+		loadingText.value = defaultLoadingText
 		isSending.value = false
 		addMessage('ai', '网络连接失败，请检查网络')
 	}
@@ -340,21 +407,26 @@ async function sendText() {
 
 // 生涯分析
 async function handleCareerAnalysis(action) {
+	if (isCareerAnalyzing.value) {
+		uni.showToast({ title: '正在分析，请稍候', icon: 'none' })
+		return
+	}
 	const myUid = String(uni.getStorageSync(APP_CONFIG.storageKeys.myUid) || '').trim()
 	if (!myUid) {
 		addMessage('ai', '请先登录后再使用生涯分析功能')
 		return
 	}
 
+	isCareerAnalyzing.value = true
 	isListening.value = true
-	addMessage('ai', '青灵正在翻阅你的生涯记录，请稍等...')
 
 	try {
 		const careerResponse = await httpRequest('/get_career_list', {
 			get_uid: myUid,
 			id: myUid,
 			uid: myUid,
-			of_type: 'user'
+			of_type: 'user',
+			content_preview_limit: 800
 		}, { showErrorToast: false, timeout: 60000 })
 
 		if (careerResponse.code !== 200) {
@@ -367,11 +439,23 @@ async function handleCareerAnalysis(action) {
 
 		if (!rawEventList.length) {
 			isListening.value = false
+			loadingText.value = defaultLoadingText
 			addMessage('ai', '你还没有记录任何生涯经历，快去生涯页面记录你的故事吧～')
 			return
 		}
 
-		const eventList = rawEventList.map(item => {
+		const filteredRawEventList = filterCareerEventsForAnalysis(rawEventList, action)
+		if (!filteredRawEventList.length) {
+			isListening.value = false
+			loadingText.value = defaultLoadingText
+			addMessage('ai', '青灵暂时没有找到符合这次分析条件的生涯经历。')
+			return
+		}
+
+		const estimatedMinutes = estimateAnalysisWaitMinutes(filteredRawEventList)
+		loadingText.value = `青灵正在翻阅你的生涯记录生成总结，大约需要${estimatedMinutes}分钟分析完成，请等待`
+
+		const eventList = filteredRawEventList.map(item => {
 			const { media_list, share_uids, invite_uids, designated_uid, ...rest } = item
 			return rest
 		})
@@ -387,6 +471,7 @@ async function handleCareerAnalysis(action) {
 		}, { showErrorToast: false, timeout: 120000 })
 
 		isListening.value = false
+		loadingText.value = defaultLoadingText
 
 		if (analysisResponse.code === 200 && analysisResponse.data) {
 			addMessage('ai', analysisResponse.data.content || '分析完成，但未能生成内容')
@@ -395,7 +480,10 @@ async function handleCareerAnalysis(action) {
 		}
 	} catch (error) {
 		isListening.value = false
+		loadingText.value = defaultLoadingText
 		addMessage('ai', '网络连接失败，请检查网络')
+	} finally {
+		isCareerAnalyzing.value = false
 	}
 }
 
@@ -615,6 +703,10 @@ onUnmounted(() => {
 
 .chat-action-btn:active {
 	transform: scale(0.98);
+}
+
+.chat-action-btn-disabled {
+	opacity: 0.5;
 }
 
 .chat-bubble-loading {

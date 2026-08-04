@@ -6,6 +6,7 @@ import json
 import mimetypes
 import re
 import secrets
+import sys
 import threading
 import time
 import urllib.parse
@@ -26,6 +27,17 @@ except Exception:
     _tea_util_version = 'unknown'
 
 try:
+    import alibabacloud_tea_openapi as _tea_openapi_pkg
+    try:
+        from alibabacloud_tea_openapi import websocket_utils_models as _ws_models
+        from alibabacloud_tea_openapi import websocket_utils as _ws_pkg
+        setattr(_tea_openapi_pkg, 'websocketUtils_models', _ws_models)
+        setattr(_tea_openapi_pkg, 'websocketUtils', _ws_pkg)
+        sys.modules['alibabacloud_tea_openapi.websocketUtils_models'] = _ws_models
+        sys.modules['alibabacloud_tea_openapi.websocketUtils'] = _ws_pkg
+    except Exception:
+        pass
+
     from alibabacloud_green20220302.client import Client as AliyunGreenClient
     from alibabacloud_green20220302 import models as green_models
     from alibabacloud_tea_openapi import models as open_api_models

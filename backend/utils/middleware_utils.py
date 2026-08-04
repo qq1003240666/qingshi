@@ -1,4 +1,5 @@
 import json
+import re
 import time
 import uuid
 
@@ -9,6 +10,23 @@ from utils.logging_utils import get_logger
 
 request_logger = get_logger('REQUEST')
 REQUEST_ID_HEADER = 'X-Request-ID'
+
+_SENSITIVE_PATTERNS = [
+    re.compile(r'"accessToken"\s*:\s*"[^"]*"'),
+    re.compile(r'"access_token"\s*:\s*"[^"]*"'),
+    re.compile(r'"refreshToken"\s*:\s*"[^"]*"'),
+    re.compile(r'"refresh_token"\s*:\s*"[^"]*"'),
+    re.compile(r'"token"\s*:\s*"[^"]*"'),
+    re.compile(r'Bearer\s+[\w\-\.]+'),
+    re.compile(r'"secret"\s*:\s*"[^"]*"'),
+    re.compile(r'"password"\s*:\s*"[^"]*"'),
+]
+
+
+def _mask_sensitive(text):
+    for pattern in _SENSITIVE_PATTERNS:
+        text = pattern.sub('"***"***"', text)
+    return text
 
 
 async def _async_body_iterator(chunks):
@@ -25,10 +43,11 @@ def create_request_log_middleware():
         try:
             body_bytes = await request.body()
             body_text = body_bytes.decode('utf-8', errors='ignore') if body_bytes else '{}'
+            body_text = _mask_sensitive(body_text)
         except Exception:
             body_text = '{}'
 
-        request_logger.info('接收请求 | request_id=%s | %s | %s | %s', request_id, request.method, request.url.path, body_text)
+        request_logger.info('接收请求 | request_id=%s | %s | %s', request_id, request.method, request.url.path)
         response = await call_next(request)
 
         response_body = b''
@@ -42,7 +61,6 @@ def create_request_log_middleware():
                 body_json['request_id'] = request_id
                 response_text = json.dumps(body_json, ensure_ascii=False)
         except Exception:
-            # 响应体非 JSON 格式（如文件流），无法注入 request_id，跳过
             pass
 
         encoded_response = response_text.encode('utf-8')

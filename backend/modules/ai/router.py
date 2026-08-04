@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Request, Depends
+from fastapi.concurrency import run_in_threadpool
 from shared.response import build_api_response
 from shared.auth_deps import require_valid_token
 from modules.ai.service import build_realtime_asr_auth, process_ai_chat, process_career_analysis
@@ -22,7 +23,7 @@ async def api_ai_chat(request: Request, token: dict = Depends(require_valid_toke
     form_context = body.get('formContext')
     history = body.get('history')
     
-    result = process_ai_chat(uid, message, page_path, form_context, history)
+    result = await run_in_threadpool(process_ai_chat, uid, message, page_path, form_context, history)
     if result.get('success'):
         return build_api_response(200, 'success', result.get('data'))
     return build_api_response(400, result.get('message', '请求失败'))
@@ -50,13 +51,16 @@ async def api_career_analysis(request: Request, token: dict = Depends(require_va
     if not event_list:
         return build_api_response(400, '没有可分析的生涯数据')
 
-    result = process_career_analysis(
-        uid, message, event_list,
-        analysis_scope=analysis_scope,
-        start_year=start_year,
-        end_year=end_year,
-        event_tag=event_tag,
-        target_date=target_date
+    result = await run_in_threadpool(
+        process_career_analysis,
+        uid,
+        message,
+        event_list,
+        analysis_scope,
+        start_year,
+        end_year,
+        event_tag,
+        target_date,
     )
     if result.get('success'):
         return build_api_response(200, 'success', result.get('data'))
@@ -66,7 +70,7 @@ async def api_career_analysis(request: Request, token: dict = Depends(require_va
 @router.post('/asr_auth')
 async def api_asr_auth(token: dict = Depends(require_valid_token)):
     uid = str(token.get('uid', '')).strip()
-    result = build_realtime_asr_auth(uid)
+    result = await run_in_threadpool(build_realtime_asr_auth, uid)
     if result.get('success'):
         return build_api_response(200, 'success', result.get('data'))
     return build_api_response(500, result.get('message', '语音识别鉴权失败'))

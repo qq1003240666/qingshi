@@ -309,11 +309,10 @@ const phoneSendingCode = ref(false)
 const phoneSubmitting = ref(false)
 const phoneUnbindStep = ref(0)
 let phoneTimer = null
-const genderLabels = ['未知', '男', '女']
+const genderLabels = ['男', '女']
 const genderTextMap = {
-	0: '未知',
-	1: '男',
-	2: '女'
+	0: '男',
+	1: '女'
 }
 
 const currentUserinfo = computed(() => {
@@ -344,13 +343,17 @@ const displayPhone = computed(() => {
 })
 const genderPickerIndex = computed(() => {
 	const currentGender = Number(currentUserinfo.value.gender)
-	return Number.isInteger(currentGender) && currentGender >= 0 && currentGender <= 2 ? currentGender : 0
+	if (currentGender === 1) return 0
+	if (currentGender === 2) return 1
+	return 0
 })
 const birthdayPickerValue = computed(() => currentUserinfo.value.birthday || '2000-01-01')
 const deathdayPickerValue = computed(() => currentUserinfo.value.deathday || getTodayDateString())
 const displayGender = computed(() => {
 	const genderValue = Number(currentUserinfo.value.gender)
-	return genderTextMap[genderValue] || '未设置'
+	if (genderValue === 1) return '男'
+	if (genderValue === 2) return '女'
+	return '未设置'
 })
 const manageUserSummary = computed(() => {
 	const manageUidList = currentUserinfo.value.manage_uids || []
@@ -572,7 +575,8 @@ async function handleConfirmLabels() {
 }
 
 async function handleChangeGender(event) {
-	const nextGender = Number(event.detail.value)
+	const pickerIndex = Number(event.detail.value)
+	const nextGender = pickerIndex === 0 ? 1 : 2
 	await updateUserinfoField({ gender: nextGender }, '性别修改成功')
 }
 

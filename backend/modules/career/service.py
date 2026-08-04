@@ -434,11 +434,19 @@ def replace_career_event_link_item(event_list: Any, event_id: str, next_item: Di
     return result
 
 
-def build_career_event_summary_for_list(event_document: Dict[str, Any]) -> Dict[str, Any]:
+def resolve_career_content_preview_limit(content_preview_limit: Any = None) -> int:
+    parsed_limit = parse_request_int_field(content_preview_limit, default=CAREER_EVENT_CONTENT_PREVIEW_LIMIT)
+    if parsed_limit is None or parsed_limit <= 0:
+        return CAREER_EVENT_CONTENT_PREVIEW_LIMIT
+    return min(parsed_limit, 5000)
+
+
+def build_career_event_summary_for_list(event_document: Dict[str, Any], content_preview_limit: Any = None) -> Dict[str, Any]:
     result = dict(event_document) if isinstance(event_document, dict) else {}
+    preview_limit = resolve_career_content_preview_limit(content_preview_limit)
     content_text = str(result.get('content', '') or '')
-    if len(content_text) > CAREER_EVENT_CONTENT_PREVIEW_LIMIT:
-        result['content'] = content_text[:CAREER_EVENT_CONTENT_PREVIEW_LIMIT]
+    if len(content_text) > preview_limit:
+        result['content'] = content_text[:preview_limit]
         result['content_truncated'] = True
         result['content_full_length'] = len(content_text)
     else:
@@ -446,7 +454,7 @@ def build_career_event_summary_for_list(event_document: Dict[str, Any]) -> Dict[
     return result
 
 
-def build_career_event_list_from_link_items(career_link_list: Any, current_uid: str, target_uid: str, of_type: str = 'user', of_id: str = '') -> List[Dict[str, Any]]:
+def build_career_event_list_from_link_items(career_link_list: Any, current_uid: str, target_uid: str, of_type: str = 'user', of_id: str = '', content_preview_limit: Any = None) -> List[Dict[str, Any]]:
     if not isinstance(career_link_list, list) or not career_link_list:
         return []
     event_id_list = [str(item.get('event_id', '')).strip() for item in career_link_list if isinstance(item, dict) and str(item.get('event_id', '')).strip()]
@@ -469,7 +477,7 @@ def build_career_event_list_from_link_items(career_link_list: Any, current_uid: 
         if career_link_item:
             item['privacy_setting'] = str(career_link_item.get('privacy_setting', 'all')).strip() or 'all'
             item['designated_uid'] = [str(uid).strip() for uid in (career_link_item.get('designated_uid') or []) if str(uid).strip()]
-        item = build_career_event_summary_for_list(item)
+        item = build_career_event_summary_for_list(item, content_preview_limit=content_preview_limit)
         item['media_list'] = sanitize_career_media_list_for_output(item.get('media_list', []), str(item.get('of_uid', '')).strip())
         event_list.append(item)
     event_list.sort(key=lambda item: event_id_list.index(str(item.get('event_id', '')).strip()) if str(item.get('event_id', '')).strip() in event_id_list else 999999)
