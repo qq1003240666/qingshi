@@ -60,21 +60,9 @@
         "optimization" : {
             "subPackages" : true
         },
-        "permission" : {
-            "scope.userLocation" : {
-                "desc" : "用户使用 在设定生涯事件时需要选择事件发生地点"
-            },
-            "scope.record" : {
-                "desc" : "需要使用录音功能来识别您的语音指令"
-            }
-        },
-        "requiredBackgroundModes" : ["audio"],
-        "plugins" : {
-            "QCloudAIVoice" : {
-                "version" : "2.2.2",
-                "provider" : "wx3e17776051baf153"
-            }
-        }
+        "requiredPrivateInfos" : [ "getLocation", "chooseLocation" ],
+        "requiredBackgroundModes" : [ "audio" ],
+        "permission" : {}
     },
     "mp-alipay" : {
         "usingComponents" : true
@@ -88,5 +76,7 @@
     "uniStatistics" : {
         "enable" : false
     },
-    "vueVersion" : "3"
+    "vueVersion" : "3",
+    "locale" : "zh-Hans",
+    "fallbackLocale" : "zh-Hans"
 }

@@ -101,6 +101,13 @@ COLLECTION_DEFINITIONS: List[Dict[str, Any]] = [
         ],
     },
     {
+        'name': 'sms_verification_codes',
+        'indexes': [
+            IndexModel([('phone', ASCENDING), ('scene', ASCENDING), ('used', ASCENDING)], name='phone_scene_used'),
+            IndexModel([('expire_at', ASCENDING)], name='expire_at_ttl', expireAfterSeconds=0),
+        ],
+    },
+    {
         'name': 'org_profile',
         'indexes': [
             IndexModel([('org_id', ASCENDING)], name='org_id_unique', unique=True),

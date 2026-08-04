@@ -129,6 +129,7 @@
 import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { getOptimizedImageUrl } from '@/utils/image'
+import { previewCachedImageUrls } from '@/utils/previewImageCache'
 import {
 	deleteTimeCapsule,
 	formatDateTime,
@@ -249,10 +250,10 @@ function playCurrentVideo(index) {
 	}
 }
 
-function previewImage(index) {
+async function previewImage(index) {
 	const urls = imageMediaList.value.map(item => item.url).filter(Boolean)
 	if (!urls.length) return
-	uni.previewImage({ current: urls[index] || urls[0], urls })
+	await previewCachedImageUrls({ current: urls[index] || urls[0], urls })
 }
 
 async function handleDeleteCapsule() {

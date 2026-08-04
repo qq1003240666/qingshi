@@ -134,6 +134,7 @@
 	import { onLoad,onShow } from '@dcloudio/uni-app'
 	import UserPickerPopup from '@/components/user-picker-popup/user-picker-popup.vue'
 	import { getCurrentUid } from '@/utils/request'
+	import { previewCachedImageUrls } from '@/utils/previewImageCache'
 	import { getCachedUser, getUserinfo } from '@/utils/userCache'
 	import {
 		buildCapsuleMediaListFromUploadResult,
@@ -239,15 +240,15 @@
 
 		try {
 			const chooseResult = await new Promise((resolve, reject) => {
-				uni.chooseMedia({
-					count: remainCount,
-					mediaType: ['image', 'video'],
-					sourceType: ['album', 'camera'],
-					sizeType: ['compressed'],
-					success: resolve,
-					fail: reject
-				})
+			uni.chooseMedia({
+				count: remainCount,
+				mediaType: ['image', 'video'],
+			sourceType: ['album'],
+			sizeType: ['compressed', 'original'],
+				success: resolve,
+				fail: reject
 			})
+		})
 
 			const tempFiles = Array.isArray(chooseResult?.tempFiles) ? chooseResult.tempFiles : []
 			const fileMap = new Map(form.tmpMediaList.map(item => [item.path, item]))
@@ -269,11 +270,11 @@
 
 			form.tmpMediaList = Array.from(fileMap.values())
 		} catch (error) {
-			if (!String(error?.errMsg || '').includes('cancel')) {
-				uni.showToast({ title: '选择媒体失败', icon: 'none' })
-			}
+		if (!String(error?.errMsg || '').includes('cancel')) {
+			uni.showToast({ title: '选择媒体失败', icon: 'none' })
 		}
 	}
+}
 
 	function removeMediaItem(mediaItem) {
 		if (mediaUploading.value) {
@@ -282,7 +283,7 @@
 		form.tmpMediaList = form.tmpMediaList.filter(item => item.path !== mediaItem.path)
 	}
 
-	function previewSelectedMedia(index = 0) {
+	async function previewSelectedMedia(index = 0) {
 		const currentMedia = combinedMediaList.value[index]
 		if (!currentMedia || currentMedia.media_type !== 'image') {
 			return
@@ -291,10 +292,7 @@
 		if (!imageUrlList.length) {
 			return
 		}
-		uni.previewImage({
-			current: currentMedia.url,
-			urls: imageUrlList
-		})
+		await previewCachedImageUrls({ current: currentMedia.url, urls: imageUrlList })
 	}
 
 	function openReceiverPopup() {

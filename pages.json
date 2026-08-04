@@ -176,6 +176,14 @@
 			}
 		},
 		{
+			"path": "pages/profile/register/register",
+			"style": {
+				"navigationBarTitleText": "注册",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
 			"path": "pages/profile/viewUserinfo/viewUserinfo",
 			"style": {
 				"navigationBarTitleText": "个人资料",
@@ -215,9 +223,16 @@
 				"navigationBarBackgroundColor": "#F5F0E8",
 				"backgroundColor": "#F5F0E8"
 			}
+		},
+		{
+			"path": "pages/ai/ai",
+			"style": {
+				"navigationBarTitleText": "AI助手",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
 		}
 	],
-	"__AI_PAGE_TEMPORARY_HIDDEN_FOR_REVIEW__": "{\"path\":\"pages/ai/ai\",\"style\":{\"navigationBarTitleText\":\"AI助手\",\"navigationBarBackgroundColor\":\"#F5F0E8\",\"backgroundColor\":\"#F5F0E8\"}}",
 	"globalStyle": {
 		"navigationBarTextStyle": "black",
 		"navigationBarTitleText": "青史",
@@ -231,28 +246,28 @@
 		"borderStyle": "white",
 		"list": [
 			{
-				"pagePath": "pages/relationshipTree/relationshipTree",
-				"text": "族谱",
-				"iconPath": "static/navigationbar/book.png",
-				"selectedIconPath": "static/navigationbar/book-active.png"
-			},
-			{
-				"pagePath": "pages/discover/discover",
-				"text": "发现",
-				"iconPath": "static/navigationbar/discover.png",
-				"selectedIconPath": "static/navigationbar/discover-active.png"
-			},
-			{
 				"pagePath": "pages/career/career",
 				"text": "生涯",
 				"iconPath": "static/navigationbar/career.png",
 				"selectedIconPath": "static/navigationbar/career-avtive.png"
 			},
 			{
-				"pagePath": "pages/message/message",
-				"text": "消息",
-				"iconPath": "static/navigationbar/message.png",
-				"selectedIconPath": "static/navigationbar/message-avtive.png"
+				"pagePath": "pages/relationshipTree/relationshipTree",
+				"text": "族谱",
+				"iconPath": "static/navigationbar/book.png",
+				"selectedIconPath": "static/navigationbar/book-active.png"
+			},
+			{
+				"pagePath": "pages/ai/ai",
+				"text": " ",
+				"iconPath": "static/navigationbar/ai.png",
+				"selectedIconPath": "static/navigationbar/ai-active.png"
+			},
+			{
+				"pagePath": "pages/discover/discover",
+				"text": "发现",
+				"iconPath": "static/navigationbar/discover.png",
+				"selectedIconPath": "static/navigationbar/discover-active.png"
 			},
 			{
 				"pagePath": "pages/profile/profile",

@@ -158,6 +158,47 @@ def build_message_detail_data(message_document: Dict[str, Any]) -> Dict[str, Any
     return message_data
 
 
+def get_unread_message_count_for_user(current_uid: str) -> Dict[str, Any]:
+    safe_current_uid = str(current_uid or '').strip()
+    if not safe_current_uid:
+        return {'success': False, 'message': '缺少用户标识', 'data': {}}
+    collection = db_operator.get_collection('messages')
+    if collection is None:
+        return {'success': False, 'message': 'messages 集合不可用', 'data': {}}
+    query = {
+        'recv_uids': safe_current_uid,
+        '$or': [
+            {'read_uids': {'$exists': False}},
+            {'read_uids': {'$size': 0}},
+            {'read_uids': {'$nin': [safe_current_uid]}},
+        ],
+    }
+    unread_document_list = list(
+        collection.find(query, {
+            '_id': 0,
+            'message_id': 1,
+            'message_type': 1,
+            'message_status': 1,
+            'sender_uid': 1,
+            'recv_uids': 1,
+            'read_uids': 1,
+            'carete_at': 1,
+            'created_at': 1,
+            'biz_key': 1,
+            'payload': 1,
+        }).sort([('carete_at', -1), ('message_id', -1)])
+    )
+    unread_count = len(unread_document_list)
+    return {
+        'success': True,
+        'message': '获取未读消息数量成功',
+        'data': {
+            'unread_count': unread_count,
+            'unread_message_list': unread_document_list,
+        }
+    }
+
+
 def build_system_content_audit_reject_message(target_uid: str, upload_file: Dict[str, Any], scene_name: str = '') -> Dict[str, Any]:
     now_text = format_time_text()
     safe_target_uid = str(target_uid or '').strip()

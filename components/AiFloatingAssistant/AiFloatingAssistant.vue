@@ -41,7 +41,7 @@
 			<view class="chat-header">
 				<view class="chat-header-left">
 					<view class="chat-header-avatar">
-						<image src="/static/base/qingling.png" mode="aspectFit" />
+						<image class="chat-header-avatar-img" src="/static/base/qingling.png" mode="aspectFit" />
 					</view>
 					<view class="chat-header-info">
 					<text class="chat-header-name">青灵助手</text>
@@ -72,8 +72,8 @@
 						:class="`chat-item-${item.role}`"
 					>
 						<view class="chat-avatar">
-							<image v-if="item.role === 'user'" :src="currentUserAvatar" mode="aspectFill" />
-							<image v-else src="/static/base/qingling.png" mode="aspectFit" />
+							<image v-if="item.role === 'user'" class="chat-avatar-img" :src="currentUserAvatar" mode="aspectFill" />
+							<image v-else class="chat-avatar-img" src="/static/base/qingling.png" mode="aspectFit" />
 						</view>
 						<view class="chat-bubble">
 							<text class="chat-text">{{ item.content }}</text>
@@ -82,7 +82,7 @@
 								class="chat-action-btn" 
 								@click="handleAction(item.action)"
 							>
-								<text>{{ item.action.label }}</text>
+								<text class="chat-action-btn-text">{{ item.action.label }}</text>
 							</view>
 						</view>
 					</view>
@@ -204,6 +204,8 @@
 import { ref, nextTick, onUnmounted, getCurrentInstance, computed, onMounted, inject } from 'vue'
 import { httpRequest } from '@/utils/request'
 import { APP_CONFIG } from '@/config/app'
+import { refreshUnreadMessageCount, syncUnreadMessageCountToTabBarBadge, unreadMessageCount } from '@/utils/messageUnread'
+import { useAsrVoice } from '@/composables/useAsrVoice'
 
 const instance = getCurrentInstance()
 const aiFormContext = inject('aiFormContext', ref(null))
@@ -217,6 +219,7 @@ const currentUserAvatar = computed(() => {
 	const userInfo = allUserinfo[myUid]?.data || {}
 	return userInfo.avatar_display_url || userInfo.avatar || userInfo.avatar_url || defaultAvatar
 })
+const hasUnreadMessages = computed(() => Number(unreadMessageCount.value || 0) > 0)
 
 // 组件状态
 const isExpanded = ref(false)
@@ -377,16 +380,12 @@ function collapse() {
 
 // 重置到初始状态
 function resetToInitial() {
-	// 停止录音
-	if (isRecording.value && speechRecognizerManager) {
-		try {
-			speechRecognizerManager.stop()
-		} catch (e) {}
-	}
+	destroyAsr()
 	isRecording.value = false
 	isConnecting.value = false
 	isRecognizing.value = false
-	
+	syncUnreadMessageCountToTabBarBadge()
+
 	// 关闭弹窗和展开状态
 	isChatOpen.value = false
 	isExpanded.value = false
@@ -397,42 +396,63 @@ const chatList = ref([
 	{
 		id: 1,
 		role: 'ai',
-		content: '你好！我是青灵助手。按住下方按钮说话，或输入文字，我来帮你导航。',
+		content: '你好！我是青灵助手，可以帮你：\n1. 页面导航 - 说"打开族谱"即可跳转\n2. 文本润色 - 编辑时说"帮我润色"即可优化文字\n3. 生涯分析 - 说"总结我2024年的经历"即可生成分析\n按住按钮说话或输入文字，我来帮你～',
 		action: null
 	}
 ])
-const isRecording = ref(false)
 const isListening = ref(false)
-const recognizedText = ref('')
 const inputText = ref('')
 const scrollTop = ref(0)
-const canRecord = ref(false)
-const recordingState = ref('normal')
-const startY = ref(0)
-const startX = ref(0)
-const recordingStatusText = ref('')
-const isConnecting = ref(false)
-const isRecognizing = ref(false)
 const isSending = ref(false)
+const lastUserMessage = ref('')
 
-let speechRecognizerManager = null
-let resultText = ''
-let lastMoveTs = 0
-let finalAction = 'send'
-let hasInitedAsr = false
+// ASR 语音识别
+const {
+	isRecording,
+	recognizedText,
+	canRecord,
+	recordingState,
+	recordingStatusText,
+	isConnecting,
+	isRecognizing,
+	requestRecordPermission,
+	handleTouchStart,
+	handleTouchMove,
+	handleTouchEnd,
+	destroyAsr,
+} = useAsrVoice({
+	debugTag: 'AI-FAB',
+	isSending: () => isSending.value,
+	onSend: (text) => {
+		inputText.value = text
+		sendText()
+	},
+	onAppend: (text) => {
+		const combined = (inputText.value + ' ' + text).trim()
+		if (combined.length > 200) {
+			uni.showToast({ title: '追加后内容超过200字', icon: 'none' })
+			return
+		}
+		inputText.value = combined
+	},
+})
 
 // 打开聊天弹窗
 function openChat() {
 	isChatOpen.value = true
-	if (!hasInitedAsr) {
-		initSpeechRecognizer()
-		hasInitedAsr = true
-	}
+	refreshUnreadMessageCount().catch(() => {})
 	loadHistory()
 	requestRecordPermission()
 	nextTick(() => {
 		setTimeout(scrollToBottom, 300)
 	})
+}
+
+function goToMessagePage() {
+	closeChat()
+	setTimeout(() => {
+		uni.navigateTo({ url: '/pages/message/message' })
+	}, 200)
 }
 
 function loadHistory() {
@@ -449,7 +469,7 @@ function loadHistory() {
 	chatList.value = [{
 		id: 1,
 		role: 'ai',
-		content: '你好！我是青灵助手。按住下方按钮说话，或输入文字，我来帮你导航。',
+		content: '你好！我是青灵助手，可以帮你：\n1. 页面导航 - 说"打开族谱"即可跳转\n2. 文本润色 - 编辑时说"帮我润色"即可优化文字\n3. 生涯分析 - 说"总结我2024年的经历"即可生成分析\n按住按钮说话或输入文字，我来帮你～',
 		action: null
 	}]
 }
@@ -463,11 +483,7 @@ function saveHistory() {
 
 // 关闭聊天弹窗
 function closeChat() {
-	if (isRecording.value && speechRecognizerManager) {
-		try {
-			speechRecognizerManager.stop()
-		} catch (e) {}
-	}
+	destroyAsr()
 	isRecording.value = false
 	isConnecting.value = false
 	isRecognizing.value = false
@@ -523,6 +539,7 @@ async function sendText() {
 
 	isSending.value = true
 	inputText.value = ''
+	lastUserMessage.value = text
 	addMessage('user', text)
 	isListening.value = true
 
@@ -535,7 +552,7 @@ async function sendText() {
 	}
 	if (chatList.value.length > 2) {
 		const history = chatList.value
-			.filter(item => !item.isLoading)
+			.filter(item => !item.isLoading && !item.isUnreadReminder)
 			.slice(-20)
 			.map(item => ({
 				role: item.role,
@@ -547,20 +564,85 @@ async function sendText() {
 	}
 
 	try {
-		const response = await httpRequest('/ai/chat', params, { showErrorToast: false })
+		const response = await httpRequest('/ai/chat', params, { showErrorToast: false, timeout: 60000 })
 
 		isListening.value = false
 		isSending.value = false
 
 		if (response.code === 200) {
 			const aiResponse = response.data || {}
-			addMessage('ai', aiResponse.content || '抱歉，我没听懂', aiResponse.action || null)
+			const action = aiResponse.action || null
+			if (action && action.type === 'career_analysis') {
+				action.userMessage = text
+			}
+			addMessage('ai', aiResponse.content || '抱歉，我没听懂', action)
 		} else {
 			addMessage('ai', response.message || '服务暂时不可用，请稍后再试')
 		}
 	} catch (error) {
 		isListening.value = false
 		isSending.value = false
+		addMessage('ai', '网络连接失败，请检查网络')
+	}
+}
+
+// 生涯分析
+async function handleCareerAnalysis(action) {
+	const myUid = String(uni.getStorageSync(APP_CONFIG.storageKeys.myUid) || '').trim()
+	if (!myUid) {
+		addMessage('ai', '请先登录后再使用生涯分析功能')
+		return
+	}
+
+	isListening.value = true
+	addMessage('ai', '青灵正在翻阅你的生涯记录，请稍等...')
+
+	try {
+		const careerResponse = await httpRequest('/get_career_list', {
+			get_uid: myUid,
+			id: myUid,
+			uid: myUid,
+			of_type: 'user'
+		}, { showErrorToast: false, timeout: 60000 })
+
+		if (careerResponse.code !== 200) {
+			isListening.value = false
+			addMessage('ai', careerResponse.message || '获取生涯数据失败，请稍后再试')
+			return
+		}
+
+		const rawEventList = careerResponse.event_list || []
+
+		if (!rawEventList.length) {
+			isListening.value = false
+			addMessage('ai', '你还没有记录任何生涯经历，快去生涯页面记录你的故事吧～')
+			return
+		}
+
+		const eventList = rawEventList.map(item => {
+			const { media_list, share_uids, invite_uids, designated_uid, ...rest } = item
+			return rest
+		})
+
+		const analysisResponse = await httpRequest('/ai/career_analysis', {
+			message: action.userMessage || lastUserMessage.value || '',
+			eventList,
+			analysisScope: action.analysisScope || '',
+			startYear: action.startYear || '',
+			endYear: action.endYear || '',
+			eventTag: action.eventTag || '',
+			targetDate: action.targetDate || ''
+		}, { showErrorToast: false, timeout: 120000 })
+
+		isListening.value = false
+
+		if (analysisResponse.code === 200 && analysisResponse.data) {
+			addMessage('ai', analysisResponse.data.content || '分析完成，但未能生成内容')
+		} else {
+			addMessage('ai', analysisResponse.message || '生涯分析失败，请稍后再试')
+		}
+	} catch (error) {
+		isListening.value = false
 		addMessage('ai', '网络连接失败，请检查网络')
 	}
 }
@@ -577,6 +659,11 @@ function handleAction(action) {
 			})
 			uni.showToast({ title: '已应用润色', icon: 'success' })
 		}
+		return
+	}
+
+	if (action.type === 'career_analysis') {
+		handleCareerAnalysis(action)
 		return
 	}
 
@@ -607,294 +694,19 @@ function handleAction(action) {
 	}, 200)
 }
 
-// 录音权限
-function requestRecordPermission() {
-	return new Promise((resolve) => {
-		// #ifdef MP-WEIXIN
-		wx.getSetting({
-			success(res) {
-				if (!res.authSetting['scope.record']) {
-					wx.authorize({
-						scope: 'scope.record',
-						success() {
-							canRecord.value = true
-							resolve(true)
-						},
-						fail() {
-							canRecord.value = false
-							resolve(false)
-						}
-					})
-				} else {
-					canRecord.value = true
-					resolve(true)
-				}
-			},
-			fail() {
-				resolve(false)
-			}
-		})
-		// #endif
-		// #ifndef MP-WEIXIN
-		resolve(true)
-		// #endif
-	})
-}
-
-// 初始化语音识别
-function initSpeechRecognizer() {
-	// #ifdef MP-WEIXIN
-	try {
-		const plugin = requirePlugin('QCloudAIVoice')
-		speechRecognizerManager = plugin.speechRecognizerManager()
-
-		speechRecognizerManager.OnRecognitionStart = () => {
-			isConnecting.value = false
-			isRecognizing.value = true
-			recordingStatusText.value = '正在听你说...'
-		}
-
-		speechRecognizerManager.OnSentenceBegin = () => {}
-
-		speechRecognizerManager.OnRecognitionResultChange = (res) => {
-			const currentText = res.result?.voice_text_str || ''
-			recognizedText.value = `${resultText}${currentText}`
-		}
-
-		speechRecognizerManager.OnSentenceEnd = (res) => {
-			resultText += res.result?.voice_text_str || ''
-			recognizedText.value = resultText
-		}
-
-		speechRecognizerManager.OnRecognitionComplete = () => {
-			if (finalAction === 'cancel') {
-				recognizedText.value = ''
-				resultText = ''
-				return
-			}
-
-			if (!recognizedText.value.trim()) {
-				uni.showToast({ title: '未识别到语音内容', icon: 'none' })
-				return
-			}
-
-			if (recognizedText.value.length > 200) {
-				uni.showToast({ title: '语音内容超过200字，请精简后重试', icon: 'none' })
-				recognizedText.value = ''
-				resultText = ''
-				return
-			}
-
-			if (finalAction === 'append') {
-				const combined = (inputText.value + ' ' + recognizedText.value).trim()
-				if (combined.length > 200) {
-					uni.showToast({ title: '追加后内容超过200字', icon: 'none' })
-					return
-				}
-				inputText.value = combined
-				recognizedText.value = ''
-				resultText = ''
-				uni.showToast({ title: '已追加', icon: 'none' })
-			} else {
-				const text = recognizedText.value
-				recognizedText.value = ''
-				resultText = ''
-				inputText.value = text
-				sendText()
-			}
-		}
-
-		speechRecognizerManager.OnError = () => {
-			isRecording.value = false
-			isConnecting.value = false
-			isRecognizing.value = false
-			uni.showToast({ title: '语音识别失败', icon: 'none' })
-		}
-
-		speechRecognizerManager.OnRecorderStop = () => {}
-
-	} catch (error) {
-		console.error('[AI-FAB] 初始化语音识别插件失败', error)
-	}
-	// #endif
-}
-
-function startAsr() {
-	if (!speechRecognizerManager) {
-		uni.showToast({ title: '语音识别未初始化', icon: 'none' })
-		return
-	}
-
-	resultText = ''
-
-	const params = {
-		secretkey: APP_CONFIG.tencentSecretKey || '',
-		secretid: APP_CONFIG.tencentSecretId || '',
-		appid: APP_CONFIG.tencentAsrAppId || 0,
-		engine_model_type: '16k_zh',
-		needvad: 1,
-		filter_punc: 1,
-		word_info: 2,
-		vad_silence_time: 200
-	}
-
-	speechRecognizerManager.start(params)
-	wx.vibrateShort()
-}
-
-// 触摸事件
-function handleTouchStart(e) {
-	e.preventDefault()
-	if (isRecording.value) return
-
-	const touch = e.touches ? e.touches[0] : e
-	startY.value = touch.clientY
-	startX.value = touch.clientX
-
-	requestRecordPermission().then(granted => {
-		if (!granted) {
-			uni.showToast({ title: '请先授权录音权限', icon: 'none' })
-			return
-		}
-
-		isRecording.value = true
-		recognizedText.value = ''
-		resultText = ''
-		recordingState.value = 'normal'
-		finalAction = 'send'
-		isConnecting.value = true
-		isRecognizing.value = false
-		recordingStatusText.value = '正在连接...'
-
-		startAsr()
-	})
-}
-
-function handleTouchMove(e) {
-	e.preventDefault()
-	if (!isRecording.value) return
-
-	const now = Date.now()
-	if (now - lastMoveTs < 20) return
-	lastMoveTs = now
-
-	const touch = e.touches ? e.touches[0] : e
-	const deltaY = startY.value - touch.clientY
-	const deltaX = Math.abs(startX.value - touch.clientX)
-
-	if (deltaY > 30) {
-		if (touch.clientX < startX.value - 50) {
-			if (recordingState.value !== 'cancel') {
-				recordingState.value = 'cancel'
-				wx.vibrateShort()
-			}
-		} else if (touch.clientX > startX.value + 50) {
-			if (recordingState.value !== 'send') {
-				recordingState.value = 'send'
-				wx.vibrateShort()
-			}
-		} else {
-			if (recordingState.value !== 'normal') {
-				recordingState.value = 'normal'
-			}
-		}
-	} else {
-		if (recordingState.value !== 'normal') {
-			recordingState.value = 'normal'
-		}
-	}
-}
-
-function handleTouchEnd(e) {
-	e.preventDefault()
-	if (!isRecording.value) return
-
-	isRecording.value = false
-	isConnecting.value = false
-	isRecognizing.value = false
-
-	if (speechRecognizerManager) {
-		speechRecognizerManager.stop()
-	}
-
-	if (recordingState.value === 'cancel') {
-		finalAction = 'cancel'
-		recognizedText.value = ''
-		resultText = ''
-		inputText.value = ''
-		recordingState.value = 'normal'
-		uni.showToast({ title: '已取消', icon: 'none' })
-		return
-	}
-
-	if (recordingState.value === 'send') {
-		finalAction = 'append'
-	} else {
-		finalAction = 'send'
-	}
-
-	recordingState.value = 'normal'
-}
-
 onMounted(() => {
 	initPosition()
+	syncUnreadMessageCountToTabBarBadge()
 })
 
 onUnmounted(() => {
-	if (speechRecognizerManager) {
-		try {
-			speechRecognizerManager.stop()
-		} catch (e) {}
-	}
+	destroyAsr()
 })
 
 defineExpose({ resetToInitial })
 </script>
 
 <style scoped>
-/* ======================================================================
-   【临时隐藏 AI 功能 — 微信小程序审核期间使用】
-   隐藏了两处 AI 入口：
-   1. 本组件（AiFloatingAssistant）— 所有页面侧边的 AI 悬浮按钮
-   2. pages.json 中的 tabBar — AI tab 已替换为"消息"tab
-
-   ========== 完整恢复方法 ==========
-   第一步：删除下方 .ai-fab-small / .ai-fab-expanded / .ai-chat-mask
-           的 width/height/opacity/pointer-events/overflow 隐藏样式
-   第二步：修改 pages.json 的 tabBar.list，改回原始 5 个 tab：
-           顺序：生涯、族谱、AI、发现、个人中心
-           AI tab 配置：
-           {
-               "pagePath": "pages/ai/ai",
-               "text": " ",
-               "iconPath": "static/navigationbar/ai.png",
-               "selectedIconPath": "static/navigationbar/ai-active.png"
-           }
-           同时把 "消息" tab 移除（消息改回普通页面）
-   ====================================================================== */
-.ai-fab-small {
-	width: 0 !important;
-	height: 0 !important;
-	opacity: 0 !important;
-	pointer-events: none !important;
-	overflow: hidden !important;
-}
-.ai-fab-expanded {
-	width: 0 !important;
-	height: 0 !important;
-	opacity: 0 !important;
-	pointer-events: none !important;
-	overflow: hidden !important;
-}
-.ai-chat-mask {
-	width: 0 !important;
-	height: 0 !important;
-	opacity: 0 !important;
-	pointer-events: none !important;
-	overflow: hidden !important;
-}
-/* ======================== 临时隐藏 END ========================== */
-
 /* 小图标 */
 .ai-fab-small {
 	position: fixed;
@@ -913,6 +725,7 @@ defineExpose({ resetToInitial })
 	gap: 4rpx;
 	box-shadow: 0 8rpx 24rpx rgba(102, 126, 234, 0.4);
 	transition: all 0.3s ease;
+	position: relative;
 }
 
 .ai-fab-small-inner.fab-left {
@@ -983,7 +796,9 @@ defineExpose({ resetToInitial })
 	justify-content: center;
 	gap: 8rpx;
 	box-shadow: 0 16rpx 40rpx rgba(102, 126, 234, 0.4);
+	position: relative;
 }
+
 
 .ai-fab-large-inner:active {
 	transform: scale(0.95);
@@ -1065,7 +880,7 @@ defineExpose({ resetToInitial })
 	font-size: 36rpx;
 }
 
-.chat-header-avatar image {
+.chat-header-avatar-img {
 	width: 100%;
 	height: 100%;
 }
@@ -1167,7 +982,7 @@ defineExpose({ resetToInitial })
 	overflow: hidden;
 }
 
-.chat-avatar image {
+.chat-avatar-img {
 	width: 100%;
 	height: 100%;
 	border-radius: 50%;
@@ -1179,6 +994,13 @@ defineExpose({ resetToInitial })
 	background: rgba(255, 255, 255, 0.9);
 	border-radius: 20rpx 20rpx 20rpx 4rpx;
 	box-shadow: 0 2rpx 8rpx rgba(103, 65, 35, 0.06);
+}
+
+.chat-item-reminder .chat-bubble-reminder {
+	max-width: 88%;
+	background: linear-gradient(180deg, rgba(255, 248, 240, 0.98) 0%, rgba(255, 242, 230, 0.98) 100%);
+	border: 2rpx solid rgba(220, 38, 38, 0.12);
+	box-shadow: 0 10rpx 24rpx rgba(220, 38, 38, 0.08);
 }
 
 .chat-text {
@@ -1198,7 +1020,7 @@ defineExpose({ resetToInitial })
 	box-shadow: 0 4rpx 12rpx rgba(138, 109, 59, 0.2);
 }
 
-.chat-action-btn text {
+.chat-action-btn-text {
 	font-size: 24rpx;
 	font-weight: 600;
 	color: #fff;

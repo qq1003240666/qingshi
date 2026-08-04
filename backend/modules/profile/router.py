@@ -47,6 +47,91 @@ async def invite_register(request_data: dict = Body(...)):
         logger.exception('邀请注册接口执行失败')
         return build_api_response(500, '内部错误')
 
+@router.post('/login/sms_send')
+async def sms_send(request_data: dict = Body(...)):
+    try:
+        phone = str(request_data.get('phone', '')).strip()
+        scene = str(request_data.get('scene', '')).strip()
+        if scene not in (SMS_SCENE_LOGIN, SMS_SCENE_REGISTER, SMS_SCENE_BIND, SMS_SCENE_UNBIND):
+            return build_api_response(400, '无效的验证码场景')
+        result = send_sms_verification_code(phone, scene)
+        if result.get('success'):
+            return build_api_response(200, result.get('message', '验证码已发送'))
+        return build_api_response(400, result.get('message', '验证码发送失败'))
+    except Exception:
+        logger.exception('短信验证码发送接口执行失败')
+        return build_api_response(500, '内部错误')
+
+@router.post('/login/sms_login')
+async def sms_login(request_data: dict = Body(...)):
+    try:
+        phone = str(request_data.get('phone', '')).strip()
+        code = str(request_data.get('code', '')).strip()
+        verify_result = verify_sms_code(phone, code, SMS_SCENE_LOGIN)
+        if not verify_result.get('success'):
+            return build_api_response(400, verify_result.get('message', '验证码校验失败'))
+        return handle_phone_login(phone)
+    except Exception:
+        logger.exception('短信登录接口执行失败')
+        return build_api_response(500, '内部错误')
+
+@router.post('/login/sms_register')
+async def sms_register(request_data: dict = Body(...)):
+    try:
+        phone = str(request_data.get('phone', '')).strip()
+        code = str(request_data.get('code', '')).strip()
+        verify_result = verify_sms_code(phone, code, SMS_SCENE_REGISTER)
+        if not verify_result.get('success'):
+            return build_api_response(400, verify_result.get('message', '验证码校验失败'))
+        return handle_phone_register(phone)
+    except Exception:
+        logger.exception('短信注册接口执行失败')
+        return build_api_response(500, '内部错误')
+
+@router.post('/login/sms_bind')
+async def sms_bind(request_data: dict = Body(...), token: Optional[str] = Depends(oauth2_scheme)):
+    try:
+        payload = require_valid_token(token or '')
+        if payload.get('code') != 200:
+            return payload
+        operator_uid = str(payload.get('uid', '')).strip()
+        target_uid = str(request_data.get('target_uid', '')).strip()
+        phone = str(request_data.get('phone', '')).strip()
+        code = str(request_data.get('code', '')).strip()
+        if not target_uid or not phone or not code:
+            return build_api_response(400, '参数不完整')
+        if not target_uid.startswith('1'):
+            return build_api_response(400, '仅正式用户可绑定手机号')
+        verify_result = verify_sms_code(phone, code, SMS_SCENE_BIND)
+        if not verify_result.get('success'):
+            return build_api_response(400, verify_result.get('message', '验证码校验失败'))
+        return handle_phone_bind(target_uid, phone)
+    except Exception:
+        logger.exception('手机号绑定接口执行失败')
+        return build_api_response(500, '内部错误')
+
+@router.post('/login/sms_unbind')
+async def sms_unbind(request_data: dict = Body(...), token: Optional[str] = Depends(oauth2_scheme)):
+    try:
+        payload = require_valid_token(token or '')
+        if payload.get('code') != 200:
+            return payload
+        operator_uid = str(payload.get('uid', '')).strip()
+        target_uid = str(request_data.get('target_uid', '')).strip()
+        phone = str(request_data.get('phone', '')).strip()
+        code = str(request_data.get('code', '')).strip()
+        if not target_uid or not phone or not code:
+            return build_api_response(400, '参数不完整')
+        if not target_uid.startswith('1'):
+            return build_api_response(400, '仅正式用户可解绑手机号')
+        verify_result = verify_sms_code(phone, code, SMS_SCENE_UNBIND)
+        if not verify_result.get('success'):
+            return build_api_response(400, verify_result.get('message', '验证码校验失败'))
+        return handle_phone_unbind(target_uid)
+    except Exception:
+        logger.exception('手机号解绑接口执行失败')
+        return build_api_response(500, '内部错误')
+
 @router.post('/get_tmp_user_replace_invite_info')
 async def get_tmp_user_replace_invite_info(request_data: dict = Body(...), token: Optional[str] = Depends(oauth2_scheme)):
     try:
@@ -470,3 +555,25 @@ async def storage_quota_pay_notify(request: Request):
     except Exception:
         logger.exception('微信支付回调接口执行失败')
         return {'code': 'FAIL', 'message': '内部错误'}
+
+
+@router.post('/sync_storage_with_oss')
+async def sync_storage_with_oss(token: Optional[str] = Depends(oauth2_scheme)):
+    """校验并同步用户存储空间：对比 upload_files 与 OSS 实际文件，修复不一致，重新审核待审文件，更新配额。"""
+    try:
+        payload = require_valid_token(token or '')
+        if payload.get('code') != 200:
+            return payload
+        blocked_response = ensure_experience_user_action_allowed(payload)
+        if blocked_response:
+            return blocked_response
+        current_uid = str(payload.get('uid', '')).strip()
+        if not current_uid:
+            return build_api_response(500, '当前登录状态无效')
+        sync_result = sync_user_storage_with_oss(current_uid)
+        if not sync_result.get('success'):
+            return build_api_response(500, sync_result.get('message', '校验存储空间失败'))
+        return build_api_response(200, sync_result.get('message', '校验完成'), sync_result.get('data', {}))
+    except Exception:
+        logger.exception('校验存储空间接口执行失败')
+        return build_api_response(500, '内部错误')

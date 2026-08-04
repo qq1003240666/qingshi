@@ -64,7 +64,7 @@
 						</view>
 					</view>
 				</template>
-				<template v-if="isAddFamilyMessage || isDeleteFamilyMessage">
+				<template v-else-if="isAddFamilyMessage || isDeleteFamilyMessage">
 					<view class="detail-content detail-rich-content">
 						<image class="inline-user-avatar" :src="senderAvatar" mode="aspectFill"></image>
 						<text class="inline-user-name">{{ senderName }}</text>
@@ -236,6 +236,42 @@
 						</view>
 					</view>
 				</template>
+				<template v-else-if="isStorageSyncMessage">
+					<view class="detail-content">{{ storageSyncContent }}</view>
+					<view class="payload-box">
+						<view class="meta-row">
+							<text class="meta-label">数据库记录</text>
+							<text class="meta-value">{{ storageSyncUploadFilesTotal }} 条</text>
+						</view>
+						<view class="meta-row">
+							<text class="meta-label">OSS 文件</text>
+							<text class="meta-value">{{ storageSyncOssFilesTotal }} 个</text>
+						</view>
+						<view class="meta-row">
+							<text class="meta-label">清理无效记录</text>
+							<text class="meta-value">{{ storageSyncDbOrphanDeleted }} 条</text>
+						</view>
+						<view class="meta-row">
+							<text class="meta-label">清理 OSS 孤儿</text>
+							<text class="meta-value">{{ storageSyncOssOrphanDeleted }} 个</text>
+						</view>
+						<view class="meta-row">
+							<text class="meta-label">回收配额</text>
+							<text class="meta-value">{{ storageSyncReleasedBytesText }}</text>
+						</view>
+						<view class="meta-row">
+							<text class="meta-label">重新审核</text>
+							<text class="meta-value">{{ storageSyncReauditSubmitted }} 个</text>
+						</view>
+						<view class="meta-row">
+							<text class="meta-label">实际使用</text>
+							<text class="meta-value">{{ storageSyncActualUsedBytesText }}</text>
+						</view>
+						<view class="action-hint-row">
+							<text class="action-hint-text">{{ storageSyncActionText }}</text>
+						</view>
+					</view>
+				</template>
 				<template v-else>
 					<view class="payload-box">
 						<text class="payload-text">{{ formattedPayload }}</text>
@@ -304,6 +340,7 @@ import { onLoad } from '@dcloudio/uni-app'
 import { httpRequest } from '@/utils/request'
 import { getCachedUser, getUserinfo } from '@/utils/userCache'
 import { getCachedOrgInfo, getOrgInfo } from '@/utils/orgCache'
+import { setUnreadMessageCount, unreadMessageCount } from '@/utils/messageUnread'
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
 const defaultAvatar = '/static/base/profile.png'
@@ -329,6 +366,7 @@ const isDeleteOrgRelationMessage = computed(() => String(messageData.value.messa
 const isOrgRelationMessage = computed(() => isAddOrgRelationMessage.value || isDeleteOrgRelationMessage.value)
 const isAuditRejectMessage = computed(() => String(messageData.value.message_type || '') === 'system_content_audit_reject')
 const isStorageRechargeMessage = computed(() => String(messageData.value.message_type || '') === 'system_storage_quota_recharge_success')
+const isStorageSyncMessage = computed(() => String(messageData.value.message_type || '') === 'system_storage_sync')
 const senderUserinfo = computed(() => getCachedUser(messageData.value.sender_uid) || {})
 const senderAvatar = computed(() => String(messageData.value.sender_uid || '') === 'system' ? systemAvatar : (senderUserinfo.value.avatar || defaultAvatar))
 const senderName = computed(() => String(messageData.value.sender_uid || '') === 'system' ? '管理员' : (senderUserinfo.value.nickname || String(messageData.value.sender_uid || '未知用户')))
@@ -338,15 +376,18 @@ const payloadFromUser = computed(() => getCachedUser(payloadFromUid.value) || {}
 const payloadFromUserName = computed(() => payloadFromUser.value.nickname || payloadFromUser.value.username || payloadFromUid.value || '未知用户')
 const payloadFromUserAvatar = computed(() => payloadFromUser.value.avatar || payloadFromUser.value.avatar_url || defaultAvatar)
 const statusText = computed(() => {
-	if (isAuditRejectMessage.value) {
+	if (isAuditRejectMessage.value || isStorageSyncMessage.value) {
 		return '系统通知'
 	}
-	const statusMap = { success: '已完成', error: '异常', approval: '审批中', approved: '已审批', rejected: '已拒绝', refuse: '已拒绝' }
+	const statusMap = { success: '已完成', done: '已完成', error: '异常', approval: '审批中', approved: '已审批', rejected: '已拒绝', refuse: '已拒绝' }
 	return statusMap[String(messageData.value.message_status || 'approval')] || '审批中'
 })
 const statusType = computed(() => {
+	if (isAuditRejectMessage.value || isStorageSyncMessage.value) {
+		return 'approved'
+	}
 	const status = String(messageData.value.message_status || 'approval')
-	if (status === 'success' || status === 'approved') return 'approved'
+	if (status === 'success' || status === 'approved' || status === 'done') return 'approved'
 	if (status === 'error' || status === 'rejected' || status === 'refuse') return 'rejected'
 	return 'pending'
 })
@@ -360,7 +401,8 @@ const messageTypeLabel = computed(() => {
 		add_org_member: '添加组织关系',
 		del_org_member: '删除组织关系',
 		system_content_audit_reject: '内容审核通知',
-		system_storage_quota_recharge_success: '存储配额充值成功'
+		system_storage_quota_recharge_success: '存储配额充值成功',
+		system_storage_sync: '存储空间校验'
 	}
 	return typeMap[String(messageData.value.message_type || '')] || '消息通知'
 })
@@ -452,6 +494,17 @@ const storageAmountYuan = computed(() => {
 })
 const storageOrderNo = computed(() => String(messageData.value.payload?.order_no || '').trim())
 const storageActionText = computed(() => String(messageData.value.payload?.action_text || '查看存储相册').trim())
+
+// 存储空间校验消息
+const storageSyncContent = computed(() => String(messageData.value.payload?.content || '存储空间校验完成。').trim())
+const storageSyncUploadFilesTotal = computed(() => Number(messageData.value.payload?.upload_files_total || 0))
+const storageSyncOssFilesTotal = computed(() => Number(messageData.value.payload?.oss_files_total || 0))
+const storageSyncDbOrphanDeleted = computed(() => Number(messageData.value.payload?.db_orphan_deleted || 0))
+const storageSyncOssOrphanDeleted = computed(() => Number(messageData.value.payload?.oss_orphan_deleted || 0))
+const storageSyncReleasedBytesText = computed(() => String(messageData.value.payload?.released_bytes_text || '0 B').trim())
+const storageSyncReauditSubmitted = computed(() => Number(messageData.value.payload?.reaudit_submitted || 0))
+const storageSyncActualUsedBytesText = computed(() => String(messageData.value.payload?.actual_used_bytes_text || '0 B').trim())
+const storageSyncActionText = computed(() => String(messageData.value.payload?.action_text || '查看存储相册').trim())
 
 /**
  * 富化 uid 为用户数据对象
@@ -608,9 +661,10 @@ async function loadMessageDetail() {
 		if (readResponse.code === 200) {
 			messageData.value = readResponse.message_data || readResponse.data?.message_data || messageData.value
 			eventData.value = messageData.value.event_data || eventData.value
+			setUnreadMessageCount(Math.max(0, Number(unreadMessageCount.value || 0) - 1))
 		}
 	}
-	if (messageData.value.sender_uid) {
+	if (messageData.value.sender_uid && String(messageData.value.sender_uid || '').trim() !== 'system') {
 		await getUserinfo(messageData.value.sender_uid)
 	}
 	await warmDetailUsers()
@@ -748,7 +802,7 @@ function getUserNickname(uid) {
 
 async function warmDetailUsers() {
 	const uidSet = new Set()
-	if (messageData.value.sender_uid) {
+	if (messageData.value.sender_uid && String(messageData.value.sender_uid || '').trim() !== 'system') {
 		uidSet.add(String(messageData.value.sender_uid).trim())
 	}
 	if (payloadTargetUid.value) {

@@ -9,6 +9,7 @@ import hmac
 import json
 import mimetypes
 import os
+import random
 import re
 import secrets
 import threading
@@ -31,7 +32,7 @@ from shared.auth_deps import require_valid_token, ensure_experience_user_action_
 from shared.file_lifecycle import get_or_init_user_storage_quota, update_upload_file_lifecycle, update_upload_file_audit_fields, batch_set_upload_files_usage_status, cleanup_upload_files_and_release_quota, resolve_upload_file_usage_status, resolve_upload_file_audit_status, build_upload_file_status, build_upload_file_status_query, get_upload_file_by_id
 from shared.media_utils import normalize_media_type
 from shared.audit_trigger import audit_text_fields_before_save
-from modules.common.service import cleanup_upload_file_business_references
+from modules.common.service import cleanup_upload_file_business_references, list_oss_objects, start_media_audit_jobs, delete_oss_object
 from utils.mongodb_utils import db_operator
 from utils.jwt_utils import generate_jwt_token, verify_jwt_token
 from utils.logging_utils import get_logger, get_rotating_file_logger
@@ -1724,5 +1725,415 @@ def get_toutiao_session(code: str, anonymous_code: str = '') -> Dict[str, Any]:
     if not openid:
         return {'success': False, 'data': {}, 'message': '抖音返回 openid 失败'}
     return {'success': True, 'data': {'openid': openid, 'session_key': data.get('session_key', '')}, 'message': '抖音用户标识获取成功'}
+
+
+# ======================== 短信验证码登录/注册 ========================
+
+SMS_SCENE_LOGIN = 'login'
+SMS_SCENE_REGISTER = 'register'
+SMS_SCENE_BIND = 'bind'
+SMS_SCENE_UNBIND = 'unbind'
+SMS_TEMPLATE_MAP = {
+    SMS_SCENE_LOGIN: ALIYUN_SMS_LOGIN_TEMPLATE_CODE,
+    SMS_SCENE_REGISTER: ALIYUN_SMS_REGISTER_TEMPLATE_CODE,
+    SMS_SCENE_BIND: ALIYUN_SMS_LOGIN_TEMPLATE_CODE,
+    SMS_SCENE_UNBIND: ALIYUN_SMS_LOGIN_TEMPLATE_CODE,
+}
+
+
+def _percent_encode(value: str) -> str:
+    import urllib.parse
+    return urllib.parse.quote(str(value), safe='-_.~')
+
+
+def _sign_aliyun_rpc(params: Dict[str, str], secret: str) -> str:
+    sorted_keys = sorted(params.keys())
+    canonicalized = '&'.join(f'{k}={_percent_encode(params[k])}' for k in sorted_keys)
+    string_to_sign = f'GET&%2F&{_percent_encode(canonicalized)}'
+    hmac_obj = hmac.new(f'{secret}&'.encode('utf-8'), string_to_sign.encode('utf-8'), hashlib.sha1)
+    return base64.b64encode(hmac_obj.digest()).decode('utf-8')
+
+
+def send_aliyun_sms(phone: str, template_code: str, template_param: dict) -> Dict[str, Any]:
+    if not ALIBABA_CLOUD_ACCESS_KEY_ID or not ALIBABA_CLOUD_ACCESS_KEY_SECRET:
+        return {'success': False, 'message': '阿里云 AccessKey 未配置'}
+    if not ALIYUN_SMS_SIGN_NAME or not template_code:
+        return {'success': False, 'message': '短信签名或模板未配置'}
+
+    import urllib.parse
+    nonce = str(uuid.uuid4())
+    timestamp = datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
+    params = {
+        'Action': 'SendSms',
+        'Format': 'JSON',
+        'Version': '2017-05-25',
+        'AccessKeyId': ALIBABA_CLOUD_ACCESS_KEY_ID,
+        'SignatureMethod': 'HMAC-SHA1',
+        'SignatureVersion': '1.0',
+        'SignatureNonce': nonce,
+        'Timestamp': timestamp,
+        'RegionId': ALIBABA_CLOUD_REGION_ID,
+        'PhoneNumbers': phone,
+        'SignName': ALIYUN_SMS_SIGN_NAME,
+        'TemplateCode': template_code,
+        'TemplateParam': json.dumps(template_param, ensure_ascii=False),
+    }
+    params['Signature'] = _sign_aliyun_rpc(params, ALIBABA_CLOUD_ACCESS_KEY_SECRET)
+    query_string = '&'.join(f'{k}={urllib.parse.quote(str(params[k]), safe="")}' for k in sorted(params.keys()))
+    url = f'https://dysmsapi.aliyuncs.com/?{query_string}'
+
+    try:
+        resp = requests.get(url, timeout=10)
+        result = resp.json()
+    except Exception:
+        logger.exception('阿里云短信请求失败 | phone=%s', phone)
+        return {'success': False, 'message': '短信服务请求失败'}
+
+    if result.get('Code') != 'OK':
+        logger.error('阿里云短信发送失败 | phone=%s | code=%s | message=%s', phone, result.get('Code'), result.get('Message'))
+        return {'success': False, 'message': result.get('Message', '短信发送失败')}
+    logger.info('阿里云短信发送成功 | phone=%s | biz_id=%s', phone, result.get('BizId', ''))
+    return {'success': True, 'message': '短信发送成功'}
+
+
+def send_sms_verification_code(phone: str, scene: str) -> Dict[str, Any]:
+    safe_phone = str(phone or '').strip()
+    if not safe_phone or not re.match(r'^1[3-9]\d{9}$', safe_phone):
+        return {'success': False, 'message': '手机号格式不正确'}
+
+    template_code = SMS_TEMPLATE_MAP.get(scene)
+    if not template_code:
+        return {'success': False, 'message': '无效的验证码场景'}
+
+    if scene == SMS_SCENE_REGISTER:
+        existing = get_user_auth_by_field('phone', safe_phone)
+        if existing:
+            return {'success': False, 'message': '该手机号已注册，请直接登录'}
+
+    if scene == SMS_SCENE_BIND:
+        existing = get_user_auth_by_field('phone', safe_phone)
+        if existing:
+            return {'success': False, 'message': '该手机号已被绑定'}
+
+    now = now_ts()
+    existing_result = db_operator.find_one('sms_verification_codes', {'phone': safe_phone, 'scene': scene, 'used': False})
+    existing = existing_result.get('data') if existing_result and existing_result.get('success') else None
+    if existing and existing.get('expire_at', 0) > now:
+        sent_at = existing.get('sent_at', 0)
+        if now - sent_at < ALIYUN_SMS_RESEND_INTERVAL_SECONDS:
+            return {'success': False, 'message': f'发送过于频繁，请 {ALIYUN_SMS_RESEND_INTERVAL_SECONDS - int(now - sent_at)} 秒后重试'}
+
+    code = str(random.randint(100000, 999999))
+    expire_at = now + ALIYUN_SMS_CODE_EXPIRE_SECONDS
+    send_result = send_aliyun_sms(safe_phone, template_code, {'code': code})
+    if not send_result.get('success'):
+        return send_result
+
+    code_document = {
+        'phone': safe_phone,
+        'scene': scene,
+        'code': code,
+        'used': False,
+        'sent_at': now,
+        'expire_at': expire_at,
+        'created_at': format_time_text(),
+    }
+    db_operator.delete_many('sms_verification_codes', {'phone': safe_phone, 'scene': scene})
+    if not db_operator.insert_one('sms_verification_codes', code_document)['success']:
+        return {'success': False, 'message': '验证码存储失败'}
+    return {'success': True, 'message': '验证码已发送'}
+
+
+def verify_sms_code(phone: str, code: str, scene: str) -> Dict[str, Any]:
+    safe_phone = str(phone or '').strip()
+    safe_code = str(code or '').strip()
+    if not safe_phone or not safe_code:
+        return {'success': False, 'message': '手机号或验证码不能为空'}
+
+    record_result = db_operator.find_one('sms_verification_codes', {'phone': safe_phone, 'scene': scene, 'used': False})
+    record = record_result.get('data') if record_result and record_result.get('success') else None
+    if not record:
+        return {'success': False, 'message': '验证码不存在或已使用'}
+    if record.get('expire_at', 0) < now_ts():
+        return {'success': False, 'message': '验证码已过期'}
+    if str(record.get('code', '')).strip() != safe_code:
+        return {'success': False, 'message': '验证码不正确'}
+
+    db_operator.update_one('sms_verification_codes', {'phone': safe_phone, 'scene': scene, 'code': safe_code}, {'used': True}, use_set=True)
+    return {'success': True, 'message': '验证码校验通过'}
+
+
+def handle_phone_login(phone: str) -> Dict[str, Any]:
+    safe_phone = str(phone or '').strip()
+    auth_data = get_user_auth_by_field('phone', safe_phone)
+    if not auth_data:
+        return build_api_response(400, '该手机号尚未注册，请先注册')
+    uid = str(auth_data.get('uid', '')).strip()
+    if not uid:
+        return build_api_response(500, '用户认证数据缺少 uid')
+    if not update_user_login_time(uid)['success']:
+        return build_api_response(500, '更新用户登录时间失败')
+    return build_login_response(uid)
+
+
+def handle_phone_register(phone: str) -> Dict[str, Any]:
+    safe_phone = str(phone or '').strip()
+    existing = get_user_auth_by_field('phone', safe_phone)
+    if existing:
+        return build_api_response(400, '该手机号已注册，请直接登录')
+
+    registry_result = registry_user('phone', safe_phone)
+    if not registry_result['success']:
+        return build_api_response(500, registry_result['message'])
+
+    uid = registry_result['data']['uid']
+    db_operator.update_one('user_auth', {'uid': uid}, {'phone': safe_phone}, use_set=True)
+    db_operator.update_one('user_profile', {'uid': uid}, {'phone': safe_phone}, use_set=True)
+    return build_login_response(uid, auto_registered=True)
+
+
+def handle_phone_bind(uid: str, phone: str) -> Dict[str, Any]:
+    safe_uid = str(uid or '').strip()
+    safe_phone = str(phone or '').strip()
+    if not safe_uid or not safe_phone:
+        return build_api_response(400, '参数不完整')
+
+    existing = get_user_auth_by_field('phone', safe_phone)
+    if existing and str(existing.get('uid', '')).strip() != safe_uid:
+        return build_api_response(400, '该手机号已被其他用户绑定')
+
+    db_operator.update_one('user_auth', {'uid': safe_uid}, {'phone': safe_phone}, use_set=True)
+    db_operator.update_one('user_profile', {'uid': safe_uid}, {'phone': safe_phone}, use_set=True)
+    logger.info('用户手机号绑定成功 | uid=%s | phone=%s', safe_uid, safe_phone)
+    return build_api_response(200, '手机号绑定成功')
+
+
+def handle_phone_unbind(uid: str) -> Dict[str, Any]:
+    safe_uid = str(uid or '').strip()
+    if not safe_uid:
+        return build_api_response(400, '参数不完整')
+
+    auth_data = get_user_auth_by_uid(safe_uid)
+    current_phone = str(auth_data.get('phone', '')).strip() if auth_data else ''
+    if not current_phone:
+        return build_api_response(400, '该用户未绑定手机号')
+
+    db_operator.update_one('user_auth', {'uid': safe_uid}, {'phone': ''}, use_set=True)
+    db_operator.update_one('user_profile', {'uid': safe_uid}, {'phone': ''}, use_set=True)
+    logger.info('用户手机号解绑成功 | uid=%s | phone=%s', safe_uid, current_phone)
+    return build_api_response(200, '手机号解绑成功')
+
+
+def sync_user_storage_with_oss(uid: str) -> Dict[str, Any]:
+    """校验并同步用户存储空间：对比 upload_files 与 OSS 实际文件，修复不一致，重新审核待审文件，更新配额。"""
+    safe_uid = str(uid or '').strip()
+    if not safe_uid:
+        return {'success': False, 'message': '缺少用户标识', 'data': {}}
+
+    # 1. 拉取用户所有 upload_files 记录
+    upload_files_result = db_operator.find_many('upload_files', query={'uid': safe_uid}, limit=0)
+    if not upload_files_result.get('success'):
+        return {'success': False, 'message': '查询上传记录失败', 'data': {}}
+
+    upload_file_list = upload_files_result.get('data') or []
+    upload_files_map = {}
+    for item in upload_file_list:
+        object_key = str(item.get('object_key', '')).strip()
+        if object_key:
+            upload_files_map[object_key] = item
+
+    # 2. 列出 OSS 上该用户目录下的所有文件
+    oss_prefix = f'{safe_uid}/'
+    oss_result = list_oss_objects(oss_prefix, max_keys=1000)
+    if not oss_result.get('success'):
+        return {'success': False, 'message': f'列举 OSS 文件失败: {oss_result.get("message", "")}', 'data': {}}
+
+    oss_object_keys = set(oss_result.get('data', {}).get('object_key_list', []))
+
+    # 3. 对比两者
+    updated_count = 0
+    reaudit_ids = []
+    orphan_files = []
+    total_calculated_bytes = 0
+
+    for object_key, upload_file in upload_files_map.items():
+        if object_key in oss_object_keys:
+            # OSS 中存在，检查 file_size 是否需要更新
+            db_file_size = int(upload_file.get('file_size', 0) or 0)
+            # file_size 在 OSS list 接口中不返回，所以无法直接对比 OSS 大小
+            # 但可以用 HEAD 请求获取实际大小，或者保持现有大小不变
+            # 这里以 upload_files 记录为准累加，因为 OSS HEAD 请求开销较大
+            total_calculated_bytes += db_file_size
+
+            # 检查是否需要重新审核
+            audit_status = resolve_upload_file_audit_status(upload_file)
+            usage_status = resolve_upload_file_usage_status(upload_file)
+            file_url = str(upload_file.get('url', '')).strip()
+            if audit_status == 'pending' and usage_status == 'active' and file_url:
+                reaudit_ids.append(str(upload_file.get('upload_file_id', '')).strip())
+        else:
+            # OSS 中不存在，标记为孤儿文件
+            orphan_files.append(upload_file)
+
+    # 4. 删除 OSS 侧孤儿文件（OSS 上有但 upload_files 中没有的记录）
+    oss_orphan_keys = [key for key in oss_object_keys if key not in upload_files_map]
+    oss_orphan_deleted = 0
+    for orphan_key in oss_orphan_keys:
+        delete_result = delete_oss_object(orphan_key)
+        if delete_result.get('success'):
+            oss_orphan_deleted += 1
+            logger.info('存储空间校验删除 OSS 孤儿文件 | uid=%s | object_key=%s', safe_uid, orphan_key)
+        else:
+            logger.warning('存储空间校验删除 OSS 孤儿文件失败 | uid=%s | object_key=%s | message=%s', safe_uid, orphan_key, delete_result.get('message', ''))
+
+    # 5. 删除 upload_files 中 OSS 不存在的记录（回收配额）
+    deleted_count = 0
+    released_bytes = 0
+    if orphan_files:
+        cleanup_result = cleanup_upload_files_and_release_quota(orphan_files, '存储空间校验清理')
+        if cleanup_result.get('success'):
+            deleted_count = cleanup_result.get('data', {}).get('deleted_count', 0)
+            released_bytes = cleanup_result.get('data', {}).get('released_bytes', 0)
+            logger.info(
+                '存储空间校验清理完成 | uid=%s | deleted=%s | released_bytes=%s',
+                safe_uid, deleted_count, released_bytes,
+            )
+        else:
+            logger.warning(
+                '存储空间校验清理部分失败 | uid=%s | message=%s',
+                safe_uid, cleanup_result.get('message', ''),
+            )
+
+    # 5. 重新提交审核任务
+    reaudit_count = len(reaudit_ids)
+    if reaudit_count > 0:
+        start_media_audit_jobs(reaudit_ids, '存储空间校验重审')
+        logger.info('存储空间校验重审已提交 | uid=%s | count=%s', safe_uid, reaudit_count)
+
+    # 6. 重新计算有效文件总大小并更新配额
+    # 由于 orphan 文件已被 cleanup_upload_files_and_release_quota 释放了配额，
+    # 这里只需把 used_bytes 设置为有效文件总大小即可（考虑可能有其他不一致情况）
+    # 但为了安全，直接用 MongoDB 聚合计算更准确
+    collection = db_operator.get_collection('upload_files')
+    if collection is not None:
+        pipeline = [
+            {'$match': {'uid': safe_uid, 'usage_status': {'$ne': 'invalid'}, 'status': {'$ne': 'invalid'}}},
+            {'$group': {'_id': None, 'total_size': {'$sum': {'$ifNull': ['$file_size', 0]}}}},
+        ]
+        agg_result = list(collection.aggregate(pipeline))
+        actual_used_bytes = int(agg_result[0]['total_size']) if agg_result else 0
+    else:
+        actual_used_bytes = total_calculated_bytes
+
+    quota_update_result = db_operator.update_one(
+        'user_storage_quota',
+        {'uid': safe_uid},
+        {'used_bytes': actual_used_bytes},
+        upsert=False,
+        use_set=True,
+    )
+    if not quota_update_result.get('success'):
+        logger.warning('存储空间校验更新配额失败 | uid=%s', safe_uid)
+
+    # 7. 获取更新后的配额信息
+    quota_document = get_or_init_user_storage_quota(safe_uid)
+    quota_response = build_storage_quota_quota_response(quota_document, safe_uid)
+
+    # 8. 发送系统消息给用户
+    try:
+        message_document = _build_storage_sync_message(
+            uid=safe_uid,
+            upload_files_total=len(upload_file_list),
+            oss_files_total=len(oss_object_keys),
+            db_orphan_deleted=deleted_count,
+            oss_orphan_deleted=oss_orphan_deleted,
+            released_bytes=released_bytes,
+            reaudit_submitted=reaudit_count,
+            actual_used_bytes=actual_used_bytes,
+            quota_info=quota_response,
+        )
+        db_operator.insert_one('messages', message_document)
+        logger.info('存储空间校验系统消息已发送 | uid=%s', safe_uid)
+    except Exception:
+        logger.exception('存储空间校验系统消息发送失败 | uid=%s', safe_uid)
+
+    return {
+        'success': True,
+        'message': '存储空间校验完成',
+        'data': {
+            'upload_files_total': len(upload_file_list),
+            'oss_files_total': len(oss_object_keys),
+            'db_orphan_deleted': deleted_count,
+            'oss_orphan_deleted': oss_orphan_deleted,
+            'released_bytes': released_bytes,
+            'reaudit_submitted': reaudit_count,
+            'actual_used_bytes': actual_used_bytes,
+            'quota_info': quota_response,
+        },
+    }
+
+
+def _build_storage_sync_message(
+    uid: str,
+    upload_files_total: int,
+    oss_files_total: int,
+    db_orphan_deleted: int,
+    oss_orphan_deleted: int,
+    released_bytes: int,
+    reaudit_submitted: int,
+    actual_used_bytes: int,
+    quota_info: Dict[str, Any],
+) -> Dict[str, Any]:
+    """构建存储空间校验结果系统消息"""
+    from modules.profile.service import format_storage_quota_size
+    now_text = format_time_text()
+    safe_uid = str(uid or '').strip()
+
+    # 构造消息摘要
+    summary_lines = []
+    summary_lines.append(f'数据库记录 {upload_files_total} 条，OSS 文件 {oss_files_total} 个')
+    if db_orphan_deleted > 0:
+        summary_lines.append(f'清理无效记录 {db_orphan_deleted} 条（回收 {format_storage_quota_size(released_bytes)}）')
+    if oss_orphan_deleted > 0:
+        summary_lines.append(f'清理 OSS 孤儿文件 {oss_orphan_deleted} 个')
+    if reaudit_submitted > 0:
+        summary_lines.append(f'重新提交审核 {reaudit_submitted} 个文件')
+    if db_orphan_deleted == 0 and oss_orphan_deleted == 0 and reaudit_submitted == 0:
+        summary_lines.append('数据一致，无需修复')
+
+    content_text = '\n'.join(summary_lines)
+    title_text = '存储空间校验完成'
+
+    return {
+        'message_id': generate_message_id(),
+        'sender_uid': 'system',
+        'carete_at': now_text,
+        'recv_uids': [safe_uid] if safe_uid else [],
+        'read_uids': [],
+        'approval_groups': [],
+        'biz_key': f'system_storage_sync:{safe_uid}:{int(now_ts())}',
+        'message_type': 'system_storage_sync',
+        'message_status': 'done',
+        'executed_status': True,
+        'executed_at': now_text,
+        'payload': {
+            'title': title_text,
+            'content': content_text,
+            'audit_kind': 'storage_sync',
+            'upload_files_total': upload_files_total,
+            'oss_files_total': oss_files_total,
+            'db_orphan_deleted': db_orphan_deleted,
+            'oss_orphan_deleted': oss_orphan_deleted,
+            'released_bytes': released_bytes,
+            'released_bytes_text': format_storage_quota_size(released_bytes),
+            'reaudit_submitted': reaudit_submitted,
+            'actual_used_bytes': actual_used_bytes,
+            'actual_used_bytes_text': format_storage_quota_size(actual_used_bytes),
+            'quota_info': quota_info,
+            'action_text': '前往查看',
+            'action_type': 'view_storage_gallery'
+        }
+    }
+
 
 

@@ -127,9 +127,19 @@ async def save_engraving_image(request_data: dict = Body(...), token: Optional[s
         if any(item is None for item in geometry_values):
             return build_api_response(400, '雕刻坐标或尺寸格式无效')
         engraving_document = build_engraving_document(current_uid, request_data or {}, upload_file_document)
-        insert_result = db_operator.insert_one('engrave', engraving_document)
-        if not insert_result['success']:
-            return build_api_response(500, '保存雕刻内容失败')
+        engraving_rect = normalize_engraving_rect(
+            engraving_document.get('x', 0),
+            engraving_document.get('y', 0),
+            engraving_document.get('width', 72),
+            engraving_document.get('height', 72),
+        )
+        with ENGRAVING_POSITION_LOCK:
+            position_result = ensure_engraving_position_available(engraving_rect)
+            if position_result.get('code') != 200:
+                return position_result
+            insert_result = db_operator.insert_one('engrave', engraving_document)
+            if not insert_result['success']:
+                return build_api_response(500, '保存雕刻内容失败')
         usage_result = update_upload_file_lifecycle(str(upload_file_document.get('upload_file_id', '')).strip(), usage_status='active')
         if not usage_result['success']:
             return build_api_response(500, usage_result['message'])
@@ -158,6 +168,110 @@ async def update_engraving_image_api(request_data: dict = Body(...), token: Opti
         return update_engraving_image(current_uid, image_id, request_data or {})
     except Exception:
         logger.exception('更新雕刻内容接口执行失败')
+        return build_api_response(500, '内部错误')
+
+
+@router.post('/check_engraving_background_position')
+async def check_engraving_background_position_api(request_data: dict = Body(...), token: Optional[str] = Depends(oauth2_scheme)):
+    try:
+        payload = require_valid_token(token or '')
+        if payload.get('code') != 200:
+            return payload
+        return check_engraving_background_position(request_data or {})
+    except Exception:
+        logger.exception('检测背景图位置接口执行失败')
+        return build_api_response(500, '内部错误')
+
+
+@router.post('/save_engraving_background_batch')
+async def save_engraving_background_batch_api(request_data: dict = Body(...), token: Optional[str] = Depends(oauth2_scheme)):
+    try:
+        payload = require_valid_token(token or '')
+        if payload.get('code') != 200:
+            return payload
+        blocked_response = ensure_experience_user_action_allowed(payload, 'upload')
+        if blocked_response:
+            return blocked_response
+        current_uid = str(payload.get('uid', '')).strip()
+        return save_engraving_background_batch(current_uid, request_data or {})
+    except Exception:
+        logger.exception('保存背景图接口执行失败')
+        return build_api_response(500, '内部错误')
+
+
+@router.post('/update_engraving_background_group')
+async def update_engraving_background_group_api(request_data: dict = Body(...), token: Optional[str] = Depends(oauth2_scheme)):
+    try:
+        payload = require_valid_token(token or '')
+        if payload.get('code') != 200:
+            return payload
+        blocked_response = ensure_experience_user_action_allowed(payload)
+        if blocked_response:
+            return blocked_response
+        current_uid = str(payload.get('uid', '')).strip()
+        return update_engraving_background_group(current_uid, request_data or {})
+    except Exception:
+        logger.exception('调整背景图接口执行失败')
+        return build_api_response(500, '内部错误')
+
+
+@router.post('/delete_engraving_background_group')
+async def delete_engraving_background_group_api(request_data: dict = Body(...), token: Optional[str] = Depends(oauth2_scheme)):
+    try:
+        payload = require_valid_token(token or '')
+        if payload.get('code') != 200:
+            return payload
+        blocked_response = ensure_experience_user_action_allowed(payload)
+        if blocked_response:
+            return blocked_response
+        current_uid = str(payload.get('uid', '')).strip()
+        background_group_id = str(request_data.get('background_group_id', '')).strip()
+        if not background_group_id:
+            return build_api_response(400, '缺少背景图组标识')
+        image_result = db_operator.find_many('engrave', {
+            'uid': current_uid,
+            'is_background': True,
+            'background_group_id': background_group_id,
+        })
+        if not image_result['success']:
+            return build_api_response(500, '查询背景图失败')
+        background_items = [item for item in (image_result.get('data') or []) if isinstance(item, dict)]
+        if not background_items:
+            return build_api_response(404, '未找到可删除的背景图')
+        upload_file_ids = [
+            str(item.get('upload_file_id', '')).strip()
+            for item in background_items
+            if str(item.get('upload_file_id', '')).strip()
+        ]
+        cleanup_result = {'success': True, 'data': {'released_bytes': 0}}
+        if upload_file_ids:
+            upload_file_result = db_operator.find_many('upload_files', {
+                'uid': current_uid,
+                'upload_file_id': {'$in': upload_file_ids},
+            })
+            upload_file_documents = upload_file_result['data'] if upload_file_result['success'] else []
+            if upload_file_documents:
+                cleanup_result = cleanup_upload_files_and_release_quota(upload_file_documents, '背景图')
+                if not cleanup_result['success']:
+                    return build_api_response(500, cleanup_result['message'])
+        delete_result = db_operator.delete_many('engrave', {
+            'uid': current_uid,
+            'is_background': True,
+            'background_group_id': background_group_id,
+        })
+        if not delete_result['success']:
+            return build_api_response(500, '删除背景图失败')
+        for item in background_items:
+            image_id = str(item.get('image_id', '')).strip()
+            if image_id:
+                cleanup_deleted_engraving_line_references(current_uid, image_id)
+        return build_api_response(200, '删除背景图成功', {
+            'background_group_id': background_group_id,
+            'deleted_count': int(delete_result.get('data', {}).get('deleted_count', 0) or 0),
+            'released_bytes': int(cleanup_result.get('data', {}).get('released_bytes', 0) or 0),
+        })
+    except Exception:
+        logger.exception('删除背景图接口执行失败')
         return build_api_response(500, '内部错误')
 
 @router.post('/delete_of_my_image')

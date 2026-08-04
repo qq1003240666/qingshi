@@ -196,6 +196,7 @@
 import { computed, getCurrentInstance, nextTick, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { httpRequest } from '@/utils/request'
+import { previewCachedImageUrls } from '@/utils/previewImageCache'
 import { getCachedUser, getUserinfo } from '@/utils/userCache'
 import { useCareerDateTools } from './useCareerDateTools'
 import { CAREER_EVENT_TYPE_OPTIONS, getCareerLabelIcon, getCareerLabelText, getCareerLabelTheme, getCareerPhaseColor, formatCareerDate } from './useCareerDisplay'
@@ -456,8 +457,9 @@ const { onTimelineScroll, onScrollTouchStart, onScrollTouchEnd, scrollToTargetYe
 	getTotalMonthsBetweenDates, addMonthsToDate
 })
 
-function previewCharacterAvatar() {
-	uni.previewImage({ current: character.value.avatar_url || defaultAvatar, urls: [character.value.avatar_url || defaultAvatar] })
+async function previewCharacterAvatar() {
+	const avatarUrl = character.value.avatar_url || defaultAvatar
+	await previewCachedImageUrls({ current: avatarUrl, urls: [avatarUrl] })
 }
 function openExperienceDetail(experience) {
 	const safeExperience = experience || {}

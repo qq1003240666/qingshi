@@ -1,7 +1,7 @@
-from fastapi import APIRouter, Request, Depends, File, UploadFile
+from fastapi import APIRouter, Request, Depends
 from shared.response import build_api_response
 from shared.auth_deps import require_valid_token
-from modules.ai.service import process_ai_chat, process_speech_recognize
+from modules.ai.service import build_realtime_asr_auth, process_ai_chat, process_career_analysis
 
 router = APIRouter(prefix='/ai', tags=['AI'])
 
@@ -28,19 +28,45 @@ async def api_ai_chat(request: Request, token: dict = Depends(require_valid_toke
     return build_api_response(400, result.get('message', '请求失败'))
 
 
-@router.post('/speech_recognize')
-async def api_speech_recognize(audio: UploadFile = File(...), token: dict = Depends(require_valid_token)):
+@router.post('/career_analysis')
+async def api_career_analysis(request: Request, token: dict = Depends(require_valid_token)):
     uid = str(token.get('uid', '')).strip()
-    
-    if not audio or not audio.filename:
-        return build_api_response(400, '请上传音频文件')
-    
-    audio_content = await audio.read()
-    
-    if len(audio_content) == 0:
-        return build_api_response(400, '音频文件为空')
-    
-    result = process_speech_recognize(uid, audio_content)
+    try:
+        body = await request.json()
+    except Exception:
+        return build_api_response(400, '请求格式错误')
+
+    message = str(body.get('message', '')).strip()
+    event_list = body.get('eventList') or body.get('event_list') or []
+    if not isinstance(event_list, list):
+        event_list = []
+
+    analysis_scope = str(body.get('analysisScope', '')).strip()
+    start_year = str(body.get('startYear', '')).strip()
+    end_year = str(body.get('endYear', '')).strip()
+    event_tag = str(body.get('eventTag', '')).strip()
+    target_date = str(body.get('targetDate', '')).strip()
+
+    if not event_list:
+        return build_api_response(400, '没有可分析的生涯数据')
+
+    result = process_career_analysis(
+        uid, message, event_list,
+        analysis_scope=analysis_scope,
+        start_year=start_year,
+        end_year=end_year,
+        event_tag=event_tag,
+        target_date=target_date
+    )
     if result.get('success'):
         return build_api_response(200, 'success', result.get('data'))
-    return build_api_response(400, result.get('message', '语音识别失败'))
+    return build_api_response(400, result.get('message', '请求失败'))
+
+
+@router.post('/asr_auth')
+async def api_asr_auth(token: dict = Depends(require_valid_token)):
+    uid = str(token.get('uid', '')).strip()
+    result = build_realtime_asr_auth(uid)
+    if result.get('success'):
+        return build_api_response(200, 'success', result.get('data'))
+    return build_api_response(500, result.get('message', '语音识别鉴权失败'))

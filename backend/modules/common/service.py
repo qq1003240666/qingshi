@@ -16,11 +16,34 @@ from typing import Any, Dict, List, Optional
 
 import requests
 try:
+    import importlib.metadata as _metadata
+    _green_pkg_version = _metadata.version('alibabacloud_green20220302')
+    _tea_openapi_version = _metadata.version('alibabacloud_tea_openapi')
+    _tea_util_version = _metadata.version('alibabacloud_tea_util')
+except Exception:
+    _green_pkg_version = 'unknown'
+    _tea_openapi_version = 'unknown'
+    _tea_util_version = 'unknown'
+
+try:
     from alibabacloud_green20220302.client import Client as AliyunGreenClient
     from alibabacloud_green20220302 import models as green_models
     from alibabacloud_tea_openapi import models as open_api_models
     from alibabacloud_tea_util import models as tea_util_models
-except Exception:
+except Exception as _green_sdk_import_error:
+    import logging as _logging
+    import traceback as _traceback
+    _logging.getLogger('COMMON').error(
+        '阿里云 Green SDK 导入失败 | error=%s | error_type=%s\n'
+        '已安装版本: green20220302=%s, tea_openapi=%s, tea_util=%s\n'
+        '完整堆栈:\n%s',
+        _green_sdk_import_error,
+        type(_green_sdk_import_error).__name__,
+        _green_pkg_version,
+        _tea_openapi_version,
+        _tea_util_version,
+        _traceback.format_exc(),
+    )
     AliyunGreenClient = None
     green_models = None
     open_api_models = None
@@ -202,7 +225,7 @@ def build_oss_post_signature(object_key: str, expire_ts: int, max_file_size: int
             {'bucket': OSS_BUCKET},
             {'key': object_key},
             {'success_action_status': '200'},
-            ['content-length-range', 0, max_file_size]
+            ['content-length-range', 0, max_file_size],
         ]
     }
     policy_text = json.dumps(policy_dict, separators=(',', ':'))
@@ -213,7 +236,7 @@ def build_oss_post_signature(object_key: str, expire_ts: int, max_file_size: int
         'signature': signature,
         'OSSAccessKeyId': OSS_ACCESS_KEY_ID,
         'success_action_status': '200',
-        'key': object_key
+        'key': object_key,
     }
 
 
@@ -438,35 +461,34 @@ def build_avatar_object_prefix(uid: str, of_uid: str, biz_type: str) -> str:
 
 
 def cleanup_avatar_directory_history(upload_file: Dict[str, Any]) -> Dict[str, Any]:
-    """头像上传后清理 OSS 中的历史头像文件"""
+    """头像上传后清理历史头像：删除 OSS 文件 + upload_files 记录 + 扣减配额
+
+    查询条件：uid=操作者, of_uid=被修改用户, biz_type=avatar/tmp_avatar
+    排除当前 upload_file_id，其余全部走统一删除逻辑。
+    """
     if not isinstance(upload_file, dict) or not upload_file:
         return {'success': False, 'message': '上传文件信息无效'}
     uid = str(upload_file.get('uid', '')).strip()
     of_uid = str(upload_file.get('of_uid', '')).strip()
     biz_type = str(upload_file.get('biz_type', '')).strip().lower()
-    current_object_key = str(upload_file.get('object_key', '')).strip()
-    if not uid or not of_uid or not current_object_key:
+    current_upload_file_id = str(upload_file.get('upload_file_id', '')).strip()
+    if not uid or not of_uid or not current_upload_file_id:
         return {'success': False, 'message': '上传文件信息不完整'}
-    prefix = build_avatar_object_prefix(uid, of_uid, biz_type)
-    list_result = list_oss_objects(prefix)
-    if not list_result.get('success'):
-        return {'success': False, 'message': list_result.get('message', '列举历史头像失败')}
-    old_keys = [
-        key for key in list_result.get('data', {}).get('object_key_list', [])
-        if key != current_object_key
-    ]
-    deleted_count = 0
-    for old_key in old_keys:
-        delete_result = delete_oss_object(old_key)
-        if delete_result.get('success'):
-            deleted_count += 1
-        else:
-            logger.warning('历史头像删除失败 | object_key: %s', old_key)
-    if old_keys:
-        collection = db_operator.get_collection('upload_files')
-        if collection is not None:
-            collection.update_many({'object_key': {'$in': old_keys}}, {'$set': {'usage_status': 'invalid', 'audit_status': 'invalid', 'status': 'invalid'}})
-    return {'success': True, 'message': f'清理完成，删除 {deleted_count} 个历史头像', 'data': {'deleted_count': deleted_count}}
+    # 直接从 upload_files 查询同 uid + of_uid + biz_type 的历史头像记录
+    query = {
+        'uid': uid,
+        'of_uid': of_uid,
+        'biz_type': biz_type,
+        'upload_file_id': {'$ne': current_upload_file_id},
+    }
+    old_upload_files_result = db_operator.find_many('upload_files', query)
+    old_upload_file_list = old_upload_files_result.get('data', []) if old_upload_files_result.get('success') else []
+    if not old_upload_file_list:
+        return {'success': True, 'message': '无历史头像需要清理', 'data': {'deleted_count': 0, 'released_bytes': 0}}
+    cleanup_result = cleanup_upload_files_and_release_quota(old_upload_file_list, scene_name='历史头像')
+    if not cleanup_result.get('success'):
+        logger.warning('历史头像统一清理失败 | message: %s', cleanup_result.get('message', ''))
+    return cleanup_result
 
 
 # ============================================================
@@ -670,87 +692,54 @@ def _submit_wx_media_check_async(upload_file: Dict[str, Any], file_url: str, med
 
 
 def _submit_aliyun_image_sync_audit(upload_file: Dict[str, Any], file_url: str) -> Dict[str, Any]:
-    """调用阿里云 Green 图片同步审核接口，直接返回审核结果"""
+    """调用阿里云内容安全 2.0 图片同步审核接口（ImageModeration），直接返回审核结果"""
+    if green_models is None or tea_util_models is None:
+        return {'success': False, 'message': '阿里云 Green Python SDK 未安装'}
     upload_file_id = str(upload_file.get('upload_file_id', '')).strip()
+    if not upload_file_id:
+        return {'success': False, 'message': '上传记录缺少 upload_file_id'}
+    if not file_url:
+        return {'success': False, 'message': '图片地址为空'}
     data_id = f'{upload_file_id}_{int(time.time())}'
-    request_body = json.dumps({
-        'scenes': ['porn', 'terrorism', 'ad', 'qrcode'],
-        'tasks': [{
-            'dataId': data_id,
-            'url': file_url,
-        }],
-        'bizType': GREEN_BIZ_TYPE,
-    }, ensure_ascii=False)
-    content_md5 = base64.b64encode(hashlib.md5(request_body.encode('utf-8')).digest()).decode('utf-8')
-    nonce = str(uuid.uuid4())
-    date_utc = datetime.datetime.utcnow().strftime('%a, %d %b %Y %H:%M:%S GMT')
-    headers_to_sign = [
-        'x-acs-signature-method:HMAC-SHA1',
-        f'x-acs-signature-nonce:{nonce}',
-        'x-acs-signature-version:1.0',
-        'x-acs-version:2018-05-09',
-    ]
-    string_to_sign = (
-        'POST\n'
-        'application/json\n'
-        f'{content_md5}\n'
-        'application/json\n'
-        f'{date_utc}\n'
-        f'{chr(10).join(headers_to_sign)}\n'
-        '/green/image/scan'
-    )
-    signing_key = str(ALIBABA_CLOUD_ACCESS_KEY_SECRET or '').encode('utf-8')
-    signature = base64.b64encode(hmac.new(signing_key, string_to_sign.encode('utf-8'), hashlib.sha1).digest()).decode('utf-8')
-    headers = {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-        'Content-MD5': content_md5,
-        'Date': date_utc,
-        'Authorization': f'acs {ALIBABA_CLOUD_ACCESS_KEY_ID}:{signature}',
-        'x-acs-signature-method': 'HMAC-SHA1',
-        'x-acs-signature-nonce': nonce,
-        'x-acs-signature-version': '1.0',
-        'x-acs-version': '2018-05-09',
-    }
     try:
-        endpoint = str(ALIBABA_CLOUD_ENDPOINT or '').strip()
-        if not endpoint:
-            return {'success': False, 'message': '阿里云 Green Endpoint 未配置'}
-        # 兼容两种配置：完整 endpoint（含路径）或仅域名
-        if '/green/' in endpoint:
-            request_url = endpoint.rstrip('/') + '/image/scan'
-        else:
-            request_url = endpoint.rstrip('/') + '/green/image/scan'
-        logger.info('阿里云 Green 审核请求 | url=%s | data_id=%s', request_url, data_id)
-        response = requests.post(request_url, data=request_body, headers=headers, timeout=15)
-        if response.status_code != 200:
-            logger.error(
-                '阿里云 Green HTTP 错误 | status=%s | body=%s | url=%s',
-                response.status_code, response.text[:500] if response.text else '(empty)', request_url,
-            )
-            return {'success': False, 'message': f'阿里云 Green HTTP {response.status_code}'}
-        response_data = response.json()
-    except Exception:
-        logger.exception('阿里云 Green 图片审核请求异常')
-        return {'success': False, 'message': '阿里云 Green 图片审核请求异常'}
-    code = int(response_data.get('code', -1) or -1)
-    if code != 200:
-        return {'success': False, 'message': f'阿里云 Green 返回错误: code={code}, msg={response_data.get("msg", "")}'}
-    data_list = response_data.get('data', [])
-    if not isinstance(data_list, list) or not data_list:
-        return {'success': False, 'message': '阿里云 Green 返回 data 为空'}
-    first_task = data_list[0]
-    task_code = int(first_task.get('code', -1) or -1)
-    if task_code != 200:
-        return {'success': False, 'message': f'阿里云 Green 审核任务失败: taskCode={task_code}, msg={first_task.get("msg", "")}'}
-    results = first_task.get('results', [])
-    if not isinstance(results, list):
-        results = []
-    all_pass = all(str(r.get('suggestion', '')).strip().lower() == 'pass' for r in results if isinstance(r, dict))
-    if all_pass:
-        return {'success': True, 'message': '阿里云审核通过', 'suggest': 'pass', 'results': results, 'data_id': data_id}
-    worst = next((str(r.get('suggestion', '')).strip().lower() for r in results if isinstance(r, dict) and str(r.get('suggestion', '')).strip().lower() != 'pass'), 'block')
-    return {'success': True, 'message': f'阿里云审核不通过: {worst}', 'suggest': worst, 'results': results, 'data_id': data_id}
+        client = create_aliyun_green_client()
+        request = green_models.ImageModerationRequest(
+            service='baselineCheck',
+            service_parameters=json.dumps({
+                'imageUrl': file_url,
+                'dataId': data_id,
+            }, ensure_ascii=False),
+        )
+        runtime = tea_util_models.RuntimeOptions(read_timeout=15000, connect_timeout=5000)
+        response = client.image_moderation_with_options(request, runtime)
+        if int(response.status_code or 0) != 200:
+            return {'success': False, 'message': f'阿里云图片审核 HTTP {response.status_code}'}
+        body = response.body
+        body_code = int(getattr(body, 'code', 0) or 0)
+        if body_code != 200:
+            body_msg = getattr(body, 'message', '') or getattr(body, 'msg', '')
+            return {'success': False, 'message': f'阿里云图片审核返回错误: code={body_code}, msg={body_msg}'}
+        body_data = getattr(body, 'data', None)
+        if not body_data:
+            return {'success': False, 'message': '阿里云图片审核返回 data 为空'}
+        results = getattr(body_data, 'result', []) or []
+        if not results:
+            return {'success': True, 'message': '阿里云审核通过（无风险结果）', 'suggest': 'pass', 'results': [], 'data_id': data_id}
+        result_list = []
+        all_pass = True
+        for item in results:
+            label = str(getattr(item, 'label', '') or '').strip()
+            confidence = float(getattr(item, 'confidence', 0) or 0)
+            risk_level = str(getattr(item, 'risk_level', '') or '').strip()
+            result_list.append({'label': label, 'confidence': confidence, 'riskLevel': risk_level})
+            if label and label.lower() not in {'nonlabel', 'normal', ''}:
+                all_pass = False
+        if all_pass:
+            return {'success': True, 'message': '阿里云审核通过', 'suggest': 'pass', 'results': result_list, 'data_id': data_id}
+        return {'success': True, 'message': '阿里云审核不通过', 'suggest': 'block', 'results': result_list, 'data_id': data_id}
+    except Exception as error:
+        logger.exception('阿里云图片审核请求异常 | upload_file_id=%s', upload_file_id)
+        return {'success': False, 'message': f'阿里云图片审核请求异常: {error}'}
 
 
 def get_aliyun_green_video_endpoint() -> str:
@@ -766,7 +755,7 @@ def get_aliyun_video_callback_seed() -> str:
     return str(GREEN_CALLBACK_SEED or WX_MESSAGE_PUSH_TOKEN or '').strip()
 
 
-def create_aliyun_green_video_client() -> Any:
+def create_aliyun_green_client() -> Any:
     if AliyunGreenClient is None or open_api_models is None:
         raise RuntimeError('阿里云 Green Python SDK 未安装')
     config = open_api_models.Config(
@@ -797,7 +786,7 @@ def _submit_aliyun_video_detection_task(upload_file: Dict[str, Any], file_url: s
     if not callback_seed:
         return {'success': False, 'message': '阿里云视频审核 callback seed 未配置'}
     try:
-        client = create_aliyun_green_video_client()
+        client = create_aliyun_green_client()
         request = green_models.VideoModerationRequest(
             service=GREEN_VIDEO_SERVICE,
             service_parameters=json.dumps({
@@ -841,7 +830,7 @@ def _query_aliyun_video_detection_result(task_id: str) -> Dict[str, Any]:
     if not safe_task_id:
         return {'success': False, 'message': '缺少 taskId', 'completed': False}
     try:
-        client = create_aliyun_green_video_client()
+        client = create_aliyun_green_client()
         request = green_models.VideoModerationResultRequest(
             service=GREEN_VIDEO_SERVICE,
             service_parameters=json.dumps({'taskId': safe_task_id}, ensure_ascii=False),
@@ -1103,8 +1092,10 @@ def start_media_audit_jobs(upload_file_ids: List[str], scene_name: str) -> None:
         )
         audit_started = False
 
-        # 阶段一：≤10MB 优先走微信审核
-        if file_size <= WX_MEDIA_AUDIT_MAX_FILE_SIZE:
+        # 阶段一：≤10MB 且用户已绑定 wx_openid 时走微信审核，否则直接走阿里云
+        operator_uid = str(upload_file.get('uid', '')).strip()
+        has_wx_openid = bool(get_wechat_audit_openid(operator_uid))
+        if has_wx_openid and file_size <= WX_MEDIA_AUDIT_MAX_FILE_SIZE:
             wx_result = _submit_wx_media_check_async(upload_file, file_url, media_type)
             if wx_result.get('success'):
                 trace_id = str(wx_result.get('trace_id', '')).strip()
@@ -1124,8 +1115,13 @@ def start_media_audit_jobs(upload_file_ids: List[str], scene_name: str) -> None:
                     safe_id, wx_result.get('message', ''),
                 )
                 logger.warning('微信审核提交失败，回退阿里云 | upload_file_id=%s | reason=%s', safe_id, wx_result.get('message', ''))
+        elif not has_wx_openid:
+            content_audit_logger.info(
+                '⏭️ 用户未绑定 wx_openid，直接走阿里云审核 | upload_file_id=%s | uid=%s',
+                safe_id, operator_uid,
+            )
 
-        # 阶段二：>10MB 或微信失败回退，图片走阿里云同步审核，视频走 VideoModeration callback 回调结果
+        # 阶段二：>10MB 或无 openid 或微信失败，图片走阿里云同步审核，视频走 VideoModeration callback 回调结果
         if not audit_started:
             if media_type == 'image':
                 content_audit_logger.info(

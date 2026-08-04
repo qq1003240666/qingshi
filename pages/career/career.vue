@@ -275,6 +275,7 @@ import { computed, getCurrentInstance, nextTick, ref } from 'vue'
 import { onLoad, onPullDownRefresh, onShow, onUnload } from '@dcloudio/uni-app'
 import { APP_CONFIG } from '@/config/app'
 import { httpRequest } from '@/utils/request'
+import { previewCachedImageUrls } from '@/utils/previewImageCache'
 import { getCachedUser } from '@/utils/userCache'
 import { useCareerDateTools } from './useCareerDateTools'
 import { CAREER_EVENT_TYPE_OPTIONS, getCareerLabelIcon, getCareerLabelText, getCareerLabelTheme, getCareerPhaseColor, getCareerVisibilityText, formatCareerDate } from './useCareerDisplay'
@@ -300,7 +301,7 @@ const experienceAccessToken = APP_CONFIG.experienceUser?.accessToken || ''
 const loginPagePath = APP_CONFIG.loginPagePath || '/pages/profile/login/login'
 const instance = getCurrentInstance()
 const aiFabRef = ref(null)
-const screenWidth = uni.getSystemInfoSync().windowWidth
+const screenWidth = uni.getWindowInfo().windowWidth
 
 onShow(() => {
 	aiFabRef.value?.resetToInitial()
@@ -858,9 +859,9 @@ function getExperienceDateDesc(experience) {
 	return formatCareerDate(experience.date)
 }
 
-function previewCharacterAvatar() {
+async function previewCharacterAvatar() {
 	const avatarUrl = character.value.avatar_url || defaultAvatar
-	uni.previewImage({ current: avatarUrl, urls: [avatarUrl] })
+	await previewCachedImageUrls({ current: avatarUrl, urls: [avatarUrl] })
 }
 
 function closeSharePopup() {
@@ -1591,7 +1592,7 @@ onUnload(() => {
 }
 
 .age-arrow-group .age-label,
-.age-arrow-group uni-icons {
+.age-arrow-group .uni-icons {
 	color: #ffffff !important;
 }
 

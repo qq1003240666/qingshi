@@ -1,6 +1,7 @@
 <script>
 	import { APP_CONFIG } from './config/app'
 	import { getUserinfo } from './utils/userCache'
+	import { clearUnreadMessageCount, refreshUnreadMessageCount } from './utils/messageUnread'
 
 	function safeGetStorage(key) {
 		try {
@@ -69,11 +70,26 @@
 		}
 	}
 
+	async function refreshAppUnreadMessageCount() {
+		const myUid = String(safeGetStorage(APP_CONFIG.storageKeys.myUid) || '').trim()
+		const accessToken = String(safeGetStorage(APP_CONFIG.storageKeys.accessToken) || '').trim()
+		if (!myUid || !accessToken) {
+			clearUnreadMessageCount()
+			return
+		}
+		try {
+			await refreshUnreadMessageCount()
+		} catch (e) {
+			// ignore
+		}
+	}
+
 	export default {
 		onLaunch: function() {
 			// console.log('App Launch')
 			preloadExperienceAuth()
 			checkNeedCompleteProfile()
+			refreshAppUnreadMessageCount()
 		},
 		onShow: function() {
 			// console.log('App Show')

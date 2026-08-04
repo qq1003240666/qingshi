@@ -37,7 +37,7 @@
 					<view class="guide-tip-item">
 						<text class="guide-tip-index">04</text>
 						<view class="guide-tip-content">
-							<text class="guide-tip-title">使用 AI 助手（审核缘故暂不开放）</text>
+							<text class="guide-tip-title">使用 AI 助手</text>
 							<text class="guide-tip-text">点击右下角的青灵助手，可以帮你导航页面、润色文案、回答问题，说"帮我润色一下"就能优化你正在编辑的内容。</text>
 						</view>
 					</view>
@@ -58,7 +58,7 @@
 						<text class="guide-card-sub">· 20 种事件标签：工作、学习、旅行、家庭、成就等，分类记录一目了然</text>
 						<text class="guide-card-sub">· 阶段事件：记录持续一段时间的经历，如上学、工作任期</text>
 						<text class="guide-card-sub">· 分享功能：生成专属分享页和二维码，让他人快速了解你的人生故事</text>
-						<text class="guide-card-sub">· AI 助手支持（审核缘故暂不开放）：直接说"看看 2020 年的工作经历"就能快速定位并筛选</text>
+						<text class="guide-card-sub">· AI 助手支持：直接说"看看 2020 年的工作经历"就能快速定位并筛选</text>
 					</view>
 					<view class="guide-card">
 						<text class="guide-card-title">🌳 族谱</text>
@@ -93,7 +93,7 @@
 						<text class="guide-card-text">接收系统通知和审核消息。族谱添加成员、生涯同步申请等都需要在这里审批处理。</text>
 					</view>
 					<view class="guide-card">
-						<text class="guide-card-title">🤖 青灵 AI 助手（审核缘故暂不开放）</text>
+						<text class="guide-card-title">🤖 青灵 AI 助手</text>
 						<text class="guide-card-text">你的智能小助手，随时可以对话。支持页面导航、文案润色、功能咨询，帮你更高效地使用青史。</text>
 						<text class="guide-card-sub">· 页面导航：说"去生涯""打开时光胶囊"直接跳转</text>
 						<text class="guide-card-sub">· 文案润色：编辑时说"润色一下""帮我写得更好"优化内容</text>
@@ -149,7 +149,7 @@
 					<view class="guide-tip-item">
 						<text class="guide-tip-index">06</text>
 						<view class="guide-tip-content">
-							<text class="guide-tip-title">善用 AI 助手（审核缘故暂不开放）</text>
+							<text class="guide-tip-title">善用 AI 助手</text>
 							<text class="guide-tip-text">右下角的青灵助手可以帮你快速导航、润色文案、筛选生涯记录。不知道怎么用时，直接问青灵就好～</text>
 						</view>
 					</view>

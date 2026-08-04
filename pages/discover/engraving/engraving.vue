@@ -14,7 +14,17 @@
 			>
 
 				<view
-					v-for="item in visibleEngravingList"
+					v-for="item in backgroundEngravingList"
+					:key="item.image_id"
+					class="engraving-item engraving-background-item"
+					:class="[`engraving-style-${item.style}`]"
+					:style="item.styleObject"
+				>
+					<image class="engraving-item-image" :src="item.image_url" mode="aspectFill"></image>
+				</view>
+
+				<view
+					v-for="item in normalEngravingList"
 					:key="item.image_id"
 					class="engraving-item"
 					:class="[`engraving-style-${item.style}`]"
@@ -53,7 +63,7 @@
 				<view
 					v-if="pendingUpload.visible"
 					class="pending-upload-card"
-					:class="[`engraving-style-${pendingUpload.style}`]"
+					:class="[`engraving-style-${pendingUpload.style}`, { 'pending-background-card': isPendingBackground }]"
 					:style="pendingUploadStyle"
 					@touchstart.stop="handlePendingStart"
 					@touchmove.stop="handlePendingMove"
@@ -64,13 +74,19 @@
 					@mouseleave.stop="handlePendingEnd"
 				>
 					<image class="pending-upload-image" :src="pendingUpload.localPath" mode="aspectFill"></image>
-					<view class="pending-upload-badge">{{ pendingUpload.mode === 'edit' ? '调整中' : '待摆放' }}</view>
+					<view v-if="isPendingBackground" class="background-split-overlay">
+						<view v-for="line in backgroundPreviewLines" :key="line.key" class="background-split-line" :class="line.type" :style="line.style"></view>
+					</view>
+					<view class="pending-upload-badge">{{ pendingUploadBadgeText }}</view>
 				</view>
 			</view>
 
 			<view class="top-zoom-group">
 				<button class="control-btn light" @click="zoomIn">+</button>
 				<button class="control-btn light" @click="zoomOut">-</button>
+				<view class="style-switch-btn" @click="openSharePopup">
+					<uni-icons type="redo" size="22" color="#7b5636"></uni-icons>
+				</view>
 				<view class="style-switch-btn" @click="openCanvasStylePopup">
 					<uni-icons type="color-filled" size="22" color="#7b5636"></uni-icons>
 				</view>
@@ -83,12 +99,20 @@
 				<view class="pending-config-section">
 					<view class="slider-title-row">
 						<text class="pending-config-title">显示大小</text>
-						<text class="slider-value">{{ pendingUpload.width }}px</text>
+						<text class="slider-value">{{ pendingUpload.width }}px<template v-if="isPendingBackground"> × {{ pendingUpload.height }}px</template> · {{ minUploadImageWidth }}px - {{ maxUploadImageWidth }}px</text>
 					</view>
 					<slider class="width-slider" :value="pendingUpload.width" :min="minUploadImageWidth" :max="maxUploadImageWidth" :step="10" @change="handlePendingWidthChange" @touchstart.stop @mousedown.stop />
 				</view>
 
-				<view class="pending-config-section">
+				<view v-if="isPendingBackground" class="pending-config-section">
+					<text class="pending-config-title">自动分割</text>
+					<view class="background-auto-split-card">
+						<text class="background-auto-split-main">{{ pendingUpload.backgroundSplitCols }}列 × {{ pendingUpload.backgroundSplitRows }}行</text>
+						<text class="background-auto-split-sub">{{ pendingUpload.mode === 'background-edit' ? '调整时分割不可修改' : `单块不超过 ${backgroundTileMaxSize}px` }}</text>
+					</view>
+				</view>
+
+				<view v-if="!isPendingBackground" class="pending-config-section">
 					<text class="pending-config-title">关联设置</text>
 					<view class="relation-option-list">
 						<view class="relation-option-item" :class="{ active: pendingUpload.linkCareer }" @click="openCareerPicker">
@@ -112,7 +136,7 @@
 					</view>
 				</view>
 
-				<view class="pending-config-section">
+				<view v-if="!isPendingBackground" class="pending-config-section">
 					<text class="pending-config-title">图片样式</text>
 					<view class="frame-style-list bottom-frame-style-list">
 						<view v-for="item in frameStyleOptions" :key="item.value" class="frame-style-item" :class="{ active: pendingUpload.style === item.value }" @click="selectPendingStyle(item.value)">
@@ -125,8 +149,8 @@
 				</view>
 
 				<view class="pending-config-actions">
-					<button class="pending-config-btn confirm" :disabled="saving" @click="confirmPendingUpload">{{ saving ? '保存中' : (pendingUpload.mode === 'edit' ? '确认调整' : '确认摆放') }}</button>
-					<button class="pending-config-btn ghost" @click="cancelPendingUpload">{{ pendingUpload.mode === 'edit' ? '取消调整' : '取消摆放' }}</button>
+					<button class="pending-config-btn confirm" :disabled="saving" @click="confirmPendingUpload">{{ saving ? '保存中' : pendingConfirmText }}</button>
+					<button class="pending-config-btn ghost" @click="cancelPendingUpload">{{ pendingCancelText }}</button>
 				</view>
 			</view>
 		</view>
@@ -385,13 +409,6 @@
 								<text class="quick-action-desc">历史、墨宝、诗词等常用专区坐标</text>
 							</view>
 						</button>
-						<button class="quick-action-card" @click="jumpToRandomPosition">
-							<uni-icons type="loop" size="18" color="#9333ea"></uni-icons>
-							<view class="quick-action-copy">
-								<text class="quick-action-title">随机跳转</text>
-								<text class="quick-action-desc">随机跳到画布中的一个位置</text>
-							</view>
-						</button>
 						<view v-if="classicPositionPanelVisible" class="my-image-panel">
 							<view v-for="item in classicPositionList" :key="item.key" class="my-image-card classic-position-card">
 								<view class="classic-position-main">
@@ -406,6 +423,13 @@
 								</view>
 							</view>
 						</view>
+						<button class="quick-action-card" @click="jumpToRandomPosition">
+							<uni-icons type="loop" size="18" color="#9333ea"></uni-icons>
+							<view class="quick-action-copy">
+								<text class="quick-action-title">随机跳转</text>
+								<text class="quick-action-desc">随机跳到画布中的一个位置</text>
+							</view>
+						</button>
 						<button class="quick-action-card" @click="loadMyImages">
 							<uni-icons type="image" size="18" color="#b45309"></uni-icons>
 							<view class="quick-action-copy">
@@ -422,12 +446,22 @@
 							<view v-for="item in myImageList" :key="item.image_id" class="my-image-card">
 								<image class="my-image-thumb" :src="item.image_url" mode="aspectFill"></image>
 								<view class="my-image-meta">
-									<view class="my-image-copy">
+								<view class="my-image-copy">
+									<view class="my-image-title-row">
+										<text class="my-image-type-tag" :class="{ background: item.is_background }">{{ item.is_background ? '背景图' : '普通图片' }}</text>
 										<text class="my-image-coord">X {{ item.worldX ?? item.x }} · Y {{ item.worldY ?? item.y }}</text>
-										<text class="my-image-time">{{ item.created_at || '无时间信息' }}</text>
 									</view>
-									<view class="my-image-actions">
-										<button class="my-image-action jump" @click="jumpToMyImage(item)">跳转</button>
+									<text class="my-image-time">{{ item.created_at || '无时间信息' }}</text>
+								</view>
+									<view class="my-image-actions compact-actions">
+										<button class="my-image-action jump compact" @click="jumpToMyImage(item)">跳转</button>
+										<view class="my-image-more-wrap">
+											<button class="my-image-more-btn" @click.stop="toggleMyImageMoreMenu(item)">...</button>
+											<view v-if="myImageMoreMenuId === getMyImageMenuKey(item)" class="my-image-more-menu" @click.stop>
+												<view class="my-image-more-item" @click="handleMyImageMoreAdjust(item)">{{ item.is_background ? '调整背景' : '调整图片' }}</view>
+												<view class="my-image-more-item danger" @click="handleMyImageMoreDelete(item)">{{ item.is_background ? '删除背景' : '删除图片' }}</view>
+											</view>
+										</view>
 									</view>
 								</view>
 							</view>
@@ -471,24 +505,44 @@
 				</view>
 			</view>
 		</view>
+
+		<view v-if="sharePopupVisible" class="share-popup-overlay" @click="closeSharePopup">
+			<view class="share-popup-dialog" @click.stop>
+				<view class="share-popup-header">
+					<text class="share-popup-title">分享当前位置</text>
+					<view class="share-popup-close" @click="closeSharePopup">x</view>
+				</view>
+				<text class="share-popup-subtitle">扫码后会自动定位到当前画布中心附近。</text>
+				<view class="share-popup-meta-card">
+					<text class="share-popup-meta-text">中心坐标 X {{ shareCenterX }} · Y {{ shareCenterY }}</text>
+					<text class="share-popup-meta-text">当前缩放 {{ scalePercent }}%</text>
+				</view>
+				<view v-if="sharePopupLoading" class="share-popup-loading">二维码生成中...</view>
+				<image v-else-if="shareQrcodeBase64" class="share-popup-qrcode" :src="shareQrcodeBase64" mode="widthFix"></image>
+				<view v-else class="share-popup-loading">二维码暂不可用</view>
+			</view>
+		</view>
+		<canvas canvas-id="backgroundCropCanvas" id="backgroundCropCanvas" class="background-crop-canvas" :width="cropCanvasWidth" :height="cropCanvasHeight" :style="backgroundCropCanvasStyle"></canvas>
 		<AiFloatingAssistant />
 	</view>
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { getCurrentUid, httpRequest } from '@/utils/request'
-import { chooseLocalImagesForPreview, uploadFilesWithOss } from '@/utils/upload'
+import { chooseLocalImagesForPreview, deleteUploadedOssFile, uploadFilesWithOss } from '@/utils/upload'
+import { previewCachedImageUrls } from '@/utils/previewImageCache'
 import { getCachedUser, getCachedUserList } from '@/utils/userCache'
 import UserPickerPopup from '@/components/user-picker-popup/user-picker-popup.vue'
 import { CANVAS_STYLE_PRESETS } from '@/pages/relationshipTree/constants'
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
-const minScale = 0.7
+const minScale = 0.3
 const maxScale = 2.0
 const zoomStep = 0.1
 const boardPadding = 0
+const boardSizeMultiplier = 11
 const DRAG_THRESHOLD = 180
 const defaultAvatar = '/static/base/profile.png'
 const ENGRAVING_VIEWPORT_CACHE_KEY = 'discover_engraving_viewport'
@@ -499,13 +553,16 @@ const frameStyleOptions = [
 	{ label: '小圆角', value: 'rounded' },
 	{ label: '无边框', value: 'none' },
 ]
+const backgroundMinUploadWidth = 500
+const backgroundMaxUploadWidth = 1500
+const backgroundTileMaxSize = 500
 const lineVisualHeight = 12
 const curveSegmentCount = 18
 
 const windowWidth = ref(375)
 const windowHeight = ref(667)
-const canvasWidth = ref(1125)
-const canvasHeight = ref(2001)
+const canvasWidth = ref(375 * boardSizeMultiplier)
+const canvasHeight = ref(667 * boardSizeMultiplier)
 const offsetX = ref(0)
 const offsetY = ref(0)
 const scale = ref(1)
@@ -516,6 +573,8 @@ const loading = ref(false)
 const engravingList = ref([])
 const uploading = ref(false)
 const saving = ref(false)
+const cropCanvasWidth = ref(300)
+const cropCanvasHeight = ref(300)
 const pendingDrag = ref(null)
 const isAtBoundary = ref(false)
 const lastRequestedShowX = ref(0)
@@ -563,10 +622,14 @@ const myImageList = ref([])
 const myImageLoading = ref(false)
 const myImageLoaded = ref(false)
 const myImagePanelVisible = ref(false)
+const myImageMoreMenuId = ref('')
 const classicPositionPanelVisible = ref(false)
 const canvasStyleId = ref((CANVAS_STYLE_PRESETS[0] || {}).id || 'classic')
 const hideImageAuthorInfo = ref(false)
 const canvasStyleSwitcherVisible = ref(false)
+const sharePopupVisible = ref(false)
+const sharePopupLoading = ref(false)
+const shareQrcodeBase64 = ref('')
 const classicPositionList = [
 	{ key: 'classic-0-0', label: '原点坐标', x: 0, y: 0 },
 	{ key: 'classic-shici', label: '诗词', x: 100759, y: 411133 },
@@ -595,7 +658,23 @@ const pendingUpload = ref({
 	relatedUserName: '',
 	relatedUserAvatar: '',
 	relatedEventTitle: '',
+	backgroundGroupId: '',
+	backgroundSourceRatio: 1,
+	backgroundSplitRows: 1,
+	backgroundSplitCols: 1,
+	backgroundOriginalWidth: 0,
+	backgroundOriginalHeight: 0,
 })
+
+const backgroundCropCanvasStyle = computed(() => ({
+	position: 'fixed',
+	left: '-9999px',
+	top: '-9999px',
+	width: `${cropCanvasWidth.value}px`,
+	height: `${cropCanvasHeight.value}px`,
+	pointerEvents: 'none',
+	opacity: 0,
+}))
 
 const currentCanvasPreset = computed(() => {
 	return CANVAS_STYLE_PRESETS.find(item => item.id === canvasStyleId.value) || CANVAS_STYLE_PRESETS[0] || {}
@@ -615,6 +694,38 @@ const originStyle = computed(() => ({
 }))
 
 const visibleEngravingList = computed(() => engravingList.value)
+const backgroundEngravingList = computed(() => engravingList.value.filter(item => item?.is_background))
+const normalEngravingList = computed(() => engravingList.value.filter(item => !item?.is_background))
+const isPendingBackground = computed(() => pendingUpload.value.mode === 'background-create' || pendingUpload.value.mode === 'background-edit')
+const isPendingBackgroundCreate = computed(() => pendingUpload.value.mode === 'background-create')
+const pendingUploadBadgeText = computed(() => {
+	if (pendingUpload.value.mode === 'background-edit') return '背景调整中'
+	if (pendingUpload.value.mode === 'background-create') return '背景待摆放'
+	return pendingUpload.value.mode === 'edit' ? '调整中' : '待摆放'
+})
+const pendingConfirmText = computed(() => {
+	if (pendingUpload.value.mode === 'background-edit') return '确认调整'
+	if (pendingUpload.value.mode === 'background-create') return '确认摆放'
+	return pendingUpload.value.mode === 'edit' ? '确认调整' : '确认摆放'
+})
+const pendingCancelText = computed(() => {
+	if (pendingUpload.value.mode === 'background-edit') return '取消调整'
+	if (pendingUpload.value.mode === 'background-create') return '取消摆放'
+	return pendingUpload.value.mode === 'edit' ? '取消调整' : '取消摆放'
+})
+const backgroundPreviewLines = computed(() => {
+	if (!isPendingBackground.value) return []
+	const rows = Math.max(Number(pendingUpload.value.backgroundSplitRows || 1), 1)
+	const cols = Math.max(Number(pendingUpload.value.backgroundSplitCols || 1), 1)
+	const lines = []
+	for (let col = 1; col < cols; col += 1) {
+		lines.push({ key: `v-${col}`, type: 'vertical', style: { left: `${(col / cols) * 100}%` } })
+	}
+	for (let row = 1; row < rows; row += 1) {
+		lines.push({ key: `h-${row}`, type: 'horizontal', style: { top: `${(row / rows) * 100}%` } })
+	}
+	return lines
+})
 
 const connectionLines = computed(() => {
 	const imageMap = new Map()
@@ -686,9 +797,11 @@ const pendingUploadStyle = computed(() => {
 const currentShowX = computed(() => Math.round(showX.value))
 const currentShowY = computed(() => Math.round(showY.value))
 const scalePercent = computed(() => Math.round(scale.value * 100))
+const shareCenterX = computed(() => Math.round(Number(showX.value || 0) + windowWidth.value / (2 * getSafeScale())))
+const shareCenterY = computed(() => Math.round(Number(showY.value || 0) + windowHeight.value / (2 * getSafeScale())))
 const currentUid = computed(() => String(getCurrentUid() || '').trim())
-const minUploadImageWidth = computed(() => 120)
-const maxUploadImageWidth = computed(() => Math.min(Math.max(Math.round(windowWidth.value * 0.72), 220), 420))
+const minUploadImageWidth = computed(() => isPendingBackground.value ? backgroundMinUploadWidth : 120)
+const maxUploadImageWidth = computed(() => isPendingBackground.value ? backgroundMaxUploadWidth : Math.min(Math.max(Math.round(windowWidth.value * 0.72), 220), 420))
 const userPickerTitle = computed(() => pickerMode.value === 'experience' ? '选择要关联事迹的人物' : '选择要关联生涯的人物')
 const pickerSelectedUids = computed(() => pendingUpload.value.relatedPerson ? [pendingUpload.value.relatedPerson] : [])
 const manageableUidSet = computed(() => {
@@ -723,11 +836,25 @@ const inputShowX = ref('0')
 const inputShowY = ref('0')
 
 function getBaselineOffsetX() {
-	return -(canvasWidth.value - windowWidth.value) / 2
+	return (windowWidth.value - canvasWidth.value * getSafeScale()) / 2
 }
 
 function getBaselineOffsetY() {
-	return -(canvasHeight.value - windowHeight.value) / 2
+	return (windowHeight.value - canvasHeight.value * getSafeScale()) / 2
+}
+
+function getSafeScale(scaleValue = scale.value) {
+	return Math.max(minScale, Math.min(maxScale, Number(scaleValue || 1)))
+}
+
+function getViewportLocalOriginX(scaleValue = scale.value) {
+	const safeScale = getSafeScale(scaleValue)
+	return canvasWidth.value / 2 - windowWidth.value / (2 * safeScale)
+}
+
+function getViewportLocalOriginY(scaleValue = scale.value) {
+	const safeScale = getSafeScale(scaleValue)
+	return canvasHeight.value / 2 - windowHeight.value / (2 * safeScale)
 }
 
 function resetCanvasViewport() {
@@ -736,19 +863,19 @@ function resetCanvasViewport() {
 }
 
 function toRenderX(worldX) {
-	return Number(worldX || 0) - showX.value + (canvasWidth.value - windowWidth.value) / (2 * Math.max(scale.value, 0.1))
+	return Number(worldX || 0) - showX.value + getViewportLocalOriginX()
 }
 
 function toRenderY(worldY) {
-	return Number(worldY || 0) - showY.value + (canvasHeight.value - windowHeight.value) / (2 * Math.max(scale.value, 0.1))
+	return Number(worldY || 0) - showY.value + getViewportLocalOriginY()
 }
 
 function toLoadedRenderX(worldX) {
-	return Number(worldX || 0) - lastRequestedShowX.value + (canvasWidth.value - windowWidth.value) / (2 * Math.max(scale.value, 0.1))
+	return Number(worldX || 0) - lastRequestedShowX.value + getViewportLocalOriginX()
 }
 
 function toLoadedRenderY(worldY) {
-	return Number(worldY || 0) - lastRequestedShowY.value + (canvasHeight.value - windowHeight.value) / (2 * Math.max(scale.value, 0.1))
+	return Number(worldY || 0) - lastRequestedShowY.value + getViewportLocalOriginY()
 }
 
 function createLineSegments({ keyPrefix, sx, sy, tx, ty, lineType }) {
@@ -855,8 +982,9 @@ function formatEngravingTime(value) {
 function checkBoundaries(nextOffsetX, nextOffsetY) {
 	const width = windowWidth.value
 	const height = windowHeight.value
-	const scaledWidth = canvasWidth.value * scale.value
-	const scaledHeight = canvasHeight.value * scale.value
+	const safeScale = getSafeScale()
+	const scaledWidth = canvasWidth.value * safeScale
+	const scaledHeight = canvasHeight.value * safeScale
 
 	let constrainedX = nextOffsetX
 	let constrainedY = nextOffsetY
@@ -883,8 +1011,8 @@ function checkBoundaries(nextOffsetX, nextOffsetY) {
 }
 
 function setCanvasSize() {
-	canvasWidth.value = windowWidth.value * 6
-	canvasHeight.value = windowHeight.value * 6
+	canvasWidth.value = windowWidth.value * boardSizeMultiplier
+	canvasHeight.value = windowHeight.value * boardSizeMultiplier
 }
 
 function persistViewportPosition() {
@@ -935,6 +1063,12 @@ function resetPendingUpload() {
 		relatedUserName: '',
 		relatedUserAvatar: '',
 		relatedEventTitle: '',
+		backgroundGroupId: '',
+		backgroundSourceRatio: 1,
+		backgroundSplitRows: 1,
+		backgroundSplitCols: 1,
+		backgroundOriginalWidth: 0,
+		backgroundOriginalHeight: 0,
 	}
 	pendingDrag.value = null
 	selectedRelationUser.value = null
@@ -972,6 +1106,49 @@ function preparePendingUploadPreview({ localPath = '', ratio = 1 }) {
 		relatedUserName: '',
 		relatedUserAvatar: '',
 		relatedEventTitle: '',
+		backgroundGroupId: '',
+		backgroundSourceRatio: 1,
+		backgroundSplitRows: 1,
+		backgroundSplitCols: 1,
+		backgroundOriginalWidth: 0,
+		backgroundOriginalHeight: 0,
+	}
+	clampPendingUploadToScreen()
+}
+
+function preparePendingBackgroundPreview({ localPath = '', ratio = 1, originalWidth = 0, originalHeight = 0 }) {
+	const targetWidth = Math.min(Math.max(Math.round(windowWidth.value * 0.6), backgroundMinUploadWidth), backgroundMaxUploadWidth)
+	const safeRatio = Math.max(Number(ratio || 1), 0.2)
+	const targetHeight = Math.max(Math.round(targetWidth * safeRatio), 72)
+	const split = calculateBackgroundAutoSplit(targetWidth, targetHeight)
+	pendingUpload.value = {
+		mode: 'background-create',
+		imageId: '',
+		visible: true,
+		localPath,
+		imageUrl: '',
+		uploadFileId: '',
+		width: targetWidth,
+		height: targetHeight,
+		left: (canvasWidth.value - targetWidth) / 2,
+		top: (canvasHeight.value - targetHeight) / 2,
+		style: 'none',
+		linkCareer: false,
+		linkExperience: false,
+		relatedCareerMode: 'all',
+		relatedCareerShareId: '',
+		relatedCareerShareTitle: '',
+		relatedPerson: '',
+		relatedEvent: '',
+		relatedUserName: '',
+		relatedUserAvatar: '',
+		relatedEventTitle: '',
+		backgroundGroupId: '',
+		backgroundSourceRatio: safeRatio,
+		backgroundSplitRows: split.rows,
+		backgroundSplitCols: split.cols,
+		backgroundOriginalWidth: Number(originalWidth || 0),
+		backgroundOriginalHeight: Number(originalHeight || 0),
 	}
 	clampPendingUploadToScreen()
 }
@@ -1006,13 +1183,63 @@ function prepareExistingImageAdjust(item = {}) {
 		relatedUserName: relatedUid ? getDisplayName(relatedUser) : '',
 		relatedUserAvatar: relatedUid ? getDisplayAvatar(relatedUser) : '',
 		relatedEventTitle: String(item.related_event_title || '').trim(),
+		backgroundGroupId: '',
+		backgroundSourceRatio: 1,
+		backgroundSplitRows: 1,
+		backgroundSplitCols: 1,
+		backgroundOriginalWidth: 0,
+		backgroundOriginalHeight: 0,
+	}
+	clampPendingUploadToScreen()
+}
+
+function prepareBackgroundGroupAdjust(item = {}) {
+	const groupId = String(item.background_group_id || '').trim()
+	if (!groupId) return
+	const groupItems = backgroundEngravingList.value.filter(bg => String(bg.background_group_id || '').trim() === groupId)
+	const sourceItem = groupItems.length ? groupItems[0] : item
+	const minX = groupItems.length ? Math.min(...groupItems.map(bg => Number(bg.worldX ?? bg.x ?? 0))) : Number(sourceItem.worldX ?? sourceItem.x ?? 0)
+	const minY = groupItems.length ? Math.min(...groupItems.map(bg => Number(bg.worldY ?? bg.y ?? 0))) : Number(sourceItem.worldY ?? sourceItem.y ?? 0)
+	const renderX = toLoadedRenderX(minX)
+	const renderY = toLoadedRenderY(minY)
+	const groupWidth = Math.max(Number(sourceItem.background_width || 0), Number(sourceItem.width || 0), 150)
+	const groupHeight = Math.max(Number(sourceItem.background_height || 0), Number(sourceItem.height || 0), 72)
+	const sourceRatio = Math.max(groupHeight / Math.max(groupWidth, 1), 0.2)
+	pendingUpload.value = {
+		mode: 'background-edit',
+		imageId: '',
+		visible: true,
+		localPath: String(sourceItem.image_url || '').trim(),
+		imageUrl: String(sourceItem.image_url || '').trim(),
+		uploadFileId: String(sourceItem.upload_file_id || '').trim(),
+		width: groupWidth,
+		height: groupHeight,
+		left: renderX,
+		top: renderY,
+		style: 'none',
+		linkCareer: false,
+		linkExperience: false,
+		relatedCareerMode: 'all',
+		relatedCareerShareId: '',
+		relatedCareerShareTitle: '',
+		relatedPerson: '',
+		relatedEvent: '',
+		relatedUserName: '',
+		relatedUserAvatar: '',
+		relatedEventTitle: '',
+		backgroundGroupId: groupId,
+		backgroundSourceRatio: sourceRatio,
+		backgroundSplitRows: Math.max(Number(sourceItem.background_rows || 1), 1),
+		backgroundSplitCols: Math.max(Number(sourceItem.background_cols || 1), 1),
+		backgroundOriginalWidth: Number(sourceItem.background_source_width || groupWidth),
+		backgroundOriginalHeight: Number(sourceItem.background_source_height || groupHeight),
 	}
 	clampPendingUploadToScreen()
 }
 
 function clampPendingUploadToScreen() {
 	if (!pendingUpload.value.visible) return
-	const currentScale = Math.max(Number(scale.value || 1), 0.1)
+	const currentScale = getSafeScale()
 	const imgScreenW = Number(pendingUpload.value.width || 0) * currentScale
 	const imgScreenH = Number(pendingUpload.value.height || 0) * currentScale
 	const screenX = Number(offsetX.value || 0) + Number(pendingUpload.value.left || 0) * currentScale
@@ -1053,14 +1280,60 @@ function selectPendingStyle(styleValue) {
 	}
 }
 
+function calculateBackgroundAutoSplit(width, height) {
+	return {
+		rows: Math.max(Math.ceil(Math.max(Number(height || 0), 1) / backgroundTileMaxSize), 1),
+		cols: Math.max(Math.ceil(Math.max(Number(width || 0), 1) / backgroundTileMaxSize), 1),
+	}
+}
+
 function handlePendingWidthChange(event) {
 	const nextWidth = Math.min(Math.max(Number(event?.detail?.value || event || pendingUpload.value.width), minUploadImageWidth.value), maxUploadImageWidth.value)
-	const ratio = Math.max(Number(pendingUpload.value.height || 1) / Math.max(Number(pendingUpload.value.width || 1), 1), 0.2)
+	const ratio = isPendingBackground.value
+		? Math.max(Number(pendingUpload.value.backgroundSourceRatio || 1), 0.2)
+		: Math.max(Number(pendingUpload.value.height || 1) / Math.max(Number(pendingUpload.value.width || 1), 1), 0.2)
+	const nextHeight = Math.max(Math.round(nextWidth * ratio), 72)
+	const split = isPendingBackgroundCreate.value ? calculateBackgroundAutoSplit(nextWidth, nextHeight) : null
 	pendingUpload.value = {
 		...pendingUpload.value,
 		width: nextWidth,
-		height: Math.max(Math.round(nextWidth * ratio), 72)
+		height: nextHeight,
+		backgroundSplitRows: split ? split.rows : pendingUpload.value.backgroundSplitRows,
+		backgroundSplitCols: split ? split.cols : pendingUpload.value.backgroundSplitCols,
 	}
+}
+
+function buildRect(left, top, width, height) {
+	const safeLeft = Number(left || 0)
+	const safeTop = Number(top || 0)
+	const safeWidth = Math.max(Number(width || 0), 72)
+	const safeHeight = Math.max(Number(height || 0), 72)
+	return {
+		left: safeLeft,
+		top: safeTop,
+		right: safeLeft + safeWidth,
+		bottom: safeTop + safeHeight,
+	}
+}
+
+function isRectOverlapped(first, second) {
+	return first.left < second.right && first.right > second.left && first.top < second.bottom && first.bottom > second.top
+}
+
+function hasLocalPositionConflict(x, y, width, height, excludeImageId = '', options = {}) {
+	const nextRect = buildRect(x, y, width, height)
+	const safeExcludeImageId = String(excludeImageId || '').trim()
+	const backgroundOnly = Boolean(options.backgroundOnly)
+	const safeExcludeBackgroundGroupId = String(options.excludeBackgroundGroupId || '').trim()
+	const targetList = backgroundOnly ? backgroundEngravingList.value : normalEngravingList.value
+	return targetList.some(item => {
+		const imageId = String(item?.image_id || '').trim()
+		if (safeExcludeImageId && imageId === safeExcludeImageId) return false
+		const groupId = String(item?.background_group_id || '').trim()
+		if (backgroundOnly && safeExcludeBackgroundGroupId && groupId === safeExcludeBackgroundGroupId) return false
+		const itemRect = buildRect(item?.worldX ?? item?.x, item?.worldY ?? item?.y, item?.width, item?.height)
+		return isRectOverlapped(nextRect, itemRect)
+	})
 }
 
 function clearRelationSelection() {
@@ -1076,6 +1349,12 @@ function clearRelationSelection() {
 		relatedUserName: '',
 		relatedUserAvatar: '',
 		relatedEventTitle: '',
+		backgroundGroupId: '',
+		backgroundSourceRatio: 1,
+		backgroundSplitRows: 1,
+		backgroundSplitCols: 1,
+		backgroundOriginalWidth: 0,
+		backgroundOriginalHeight: 0,
 	}
 	selectedRelationUser.value = null
 	pendingCareerRelationUser.value = null
@@ -1246,6 +1525,7 @@ function closeEventPickerPopup() {
 }
 
 function openImageActionPanel(item) {
+	if (item?.is_background) return
 	activeImageItem.value = item || null
 	imageActionPopupRef.value?.open()
 }
@@ -1258,6 +1538,89 @@ function startAdjustCurrentImage() {
 	if (!canDeleteCurrentImage.value || !activeImageItem.value) return
 	closeImageActionPanel()
 	prepareExistingImageAdjust(activeImageItem.value)
+}
+
+function startAdjustMyImage(item = {}) {
+	myImageMoreMenuId.value = ''
+	closeQuickLocatePopup()
+	prepareExistingImageAdjust(item)
+}
+
+function getMyImageMenuKey(item = {}) {
+	return String(item.image_id || item.background_group_id || '').trim()
+}
+
+function toggleMyImageMoreMenu(item = {}) {
+	const menuKey = getMyImageMenuKey(item)
+	if (!menuKey) return
+	myImageMoreMenuId.value = myImageMoreMenuId.value === menuKey ? '' : menuKey
+}
+
+function handleMyImageMoreAdjust(item = {}) {
+	myImageMoreMenuId.value = ''
+	if (item.is_background) {
+		startAdjustBackgroundGroup(item)
+		return
+	}
+	startAdjustMyImage(item)
+}
+
+function handleMyImageMoreDelete(item = {}) {
+	myImageMoreMenuId.value = ''
+	if (item.is_background) {
+		deleteBackgroundGroup(item)
+		return
+	}
+	deleteMyImage(item)
+}
+
+async function startAdjustBackgroundGroup(item = {}) {
+	myImageMoreMenuId.value = ''
+	const confirmResult = await new Promise(resolve => {
+		uni.showModal({
+			title: '调整背景图',
+			content: '背景图分割在上传时已固定，调整时只能修改整组位置和显示大小，分割不可修改。',
+			confirmText: '继续调整',
+			success: resolve,
+			fail: () => resolve({ confirm: false })
+		})
+	})
+	if (!confirmResult.confirm) return
+	closeQuickLocatePopup()
+	prepareBackgroundGroupAdjust(item)
+}
+
+async function deleteBackgroundGroup(item = {}) {
+	myImageMoreMenuId.value = ''
+	const groupId = String(item.background_group_id || '').trim()
+	if (!groupId) {
+		uni.showToast({ title: '背景图组标识缺失', icon: 'none' })
+		return
+	}
+	const confirmResult = await new Promise(resolve => {
+		uni.showModal({
+			title: '删除背景图',
+			content: '删除后会移除该背景图的所有分片和 OSS 文件，是否继续？',
+			confirmText: '删除',
+			confirmColor: '#dc2626',
+			success: resolve,
+			fail: () => resolve({ confirm: false })
+		})
+	})
+	if (!confirmResult.confirm) return
+	const response = await httpRequest('/delete_engraving_background_group', {
+		background_group_id: groupId,
+	}, { showErrorToast: false })
+	if (response.code !== 200) {
+		uni.showToast({ title: response.message || '删除背景图失败', icon: 'none' })
+		return
+	}
+	if (String(pendingUpload.value.backgroundGroupId || '').trim() === groupId) {
+		resetPendingUpload()
+	}
+	myImageList.value = myImageList.value.filter(imageItem => String(imageItem.background_group_id || '').trim() !== groupId)
+	uni.showToast({ title: '背景图已删除', icon: 'success' })
+	await refreshVisibleEngravings()
 }
 
 function handleConnectLine() {
@@ -1338,17 +1701,14 @@ async function handleDeleteConnectLine(targetItem) {
 	closeConnectLinePopup()
 }
 
-function viewImage() {
+async function viewImage() {
 	const imageUrl = String(activeImageItem.value?.image_url || '').trim()
-	if (!imageUrl) return
+	if (!imageUrl) {
+		uni.showToast({ title: '图片地址为空', icon: 'none' })
+		return
+	}
 	closeImageActionPanel()
-	uni.previewImage({
-		urls: [imageUrl],
-		current: imageUrl,
-		fail: () => {
-			uni.showToast({ title: '预览图片失败', icon: 'none' })
-		}
-	})
+	await previewCachedImageUrls({ urls: [imageUrl], current: imageUrl })
 }
 
 function viewRelatedCareer() {
@@ -1408,9 +1768,27 @@ async function confirmReport() {
 
 async function deleteCurrentImage() {
 	const imageId = String(activeImageItem.value?.image_id || '').trim()
+	const deleted = await deleteNormalImageById(imageId)
+	if (!deleted) return
+	closeImageActionPanel()
+	uni.showToast({ title: '删除成功', icon: 'success' })
+	await refreshVisibleEngravings()
+}
+
+async function deleteMyImage(item = {}) {
+	myImageMoreMenuId.value = ''
+	const imageId = String(item?.image_id || '').trim()
+	const deleted = await deleteNormalImageById(imageId)
+	if (!deleted) return
+	myImageList.value = myImageList.value.filter(imageItem => String(imageItem.image_id || '').trim() !== imageId)
+	uni.showToast({ title: '删除成功', icon: 'success' })
+	await refreshVisibleEngravings()
+}
+
+async function deleteNormalImageById(imageId) {
 	if (!imageId) {
 		uni.showToast({ title: '图片标识缺失', icon: 'none' })
-		return
+		return false
 	}
 	const confirmRes = await new Promise(resolve => {
 		uni.showModal({
@@ -1422,15 +1800,13 @@ async function deleteCurrentImage() {
 			fail: () => resolve({ confirm: false })
 		})
 	})
-	if (!confirmRes.confirm) return
+	if (!confirmRes.confirm) return false
 	const response = await httpRequest('/delete_of_my_image', { image_id: imageId })
 	if (response.code !== 200) {
 		uni.showToast({ title: response.message || '删除失败', icon: 'none' })
-		return
+		return false
 	}
-	closeImageActionPanel()
-	uni.showToast({ title: '删除成功', icon: 'success' })
-	await refreshVisibleEngravings()
+	return true
 }
 
 function selectExperienceEvent(item) {
@@ -1451,11 +1827,13 @@ async function refreshVisibleEngravings() {
 	loading.value = true
 	lastRequestedShowX.value = Number(showX.value || 0)
 	lastRequestedShowY.value = Number(showY.value || 0)
+	const viewportWorldWidth = windowWidth.value / getSafeScale()
+	const viewportWorldHeight = windowHeight.value / getSafeScale()
 	const response = await httpRequest('/get_engraving_list', {
-		showMinX: showX.value - windowWidth.value,
-		showMaxX: showX.value + windowWidth.value * 2,
-		showMinY: showY.value - windowHeight.value,
-		showMaxY: showY.value + windowHeight.value * 2,
+		showMinX: showX.value - viewportWorldWidth,
+		showMaxX: showX.value + viewportWorldWidth * 2,
+		showMinY: showY.value - viewportWorldHeight,
+		showMaxY: showY.value + viewportWorldHeight * 2,
 	}, {
 		showErrorToast: false
 	}).finally(() => {
@@ -1509,20 +1887,20 @@ async function settleViewport(nextState = {}) {
 	let pendingScreenX = 0
 	let pendingScreenY = 0
 	if (hadPending) {
-		const oldScale = Math.max(Number(scale.value || 1), 0.1)
+		const oldScale = getSafeScale()
 		pendingScreenX = Number(offsetX.value || 0) + Number(pendingUpload.value.left || 0) * oldScale
 		pendingScreenY = Number(offsetY.value || 0) + Number(pendingUpload.value.top || 0) * oldScale
 	}
+	scale.value = getSafeScale(nextState.scale ?? scale.value)
 	showX.value = Number(nextState.showX ?? showX.value)
 	showY.value = Number(nextState.showY ?? showY.value)
-	scale.value = Number(nextState.scale ?? scale.value)
 	inputShowX.value = String(Math.round(showX.value))
 	inputShowY.value = String(Math.round(showY.value))
 	persistViewportPosition()
 	await refreshVisibleEngravings()
 	resetCanvasViewport()
 	if (hadPending) {
-		const newScale = Math.max(Number(scale.value || 1), 0.1)
+		const newScale = getSafeScale()
 		pendingUpload.value = {
 			...pendingUpload.value,
 			left: (pendingScreenX - Number(offsetX.value || 0)) / newScale,
@@ -1551,6 +1929,7 @@ function openQuickLocatePopup() {
 }
 
 function closeQuickLocatePopup() {
+	myImageMoreMenuId.value = ''
 	classicPositionPanelVisible.value = false
 	quickLocatePopupRef.value?.close()
 }
@@ -1561,6 +1940,61 @@ function openCanvasStylePopup() {
 
 function closeCanvasStylePopup() {
 	canvasStyleSwitcherVisible.value = false
+}
+
+function closeSharePopup() {
+	sharePopupVisible.value = false
+}
+
+async function openSharePopup() {
+	sharePopupVisible.value = true
+	sharePopupLoading.value = true
+	shareQrcodeBase64.value = ''
+	try {
+		const response = await httpRequest('/get_engraving_qrcode', {
+			center_x: shareCenterX.value,
+			center_y: shareCenterY.value,
+		}, { showErrorToast: false })
+		if (response.code !== 200) {
+			uni.showToast({ title: response.message || '二维码生成失败', icon: 'none' })
+			return
+		}
+		shareQrcodeBase64.value = String(response.data?.qrcode_base64 || '').trim()
+	} finally {
+		sharePopupLoading.value = false
+	}
+}
+
+function parseSharedCenterPosition(options = {}) {
+	const safeOptions = options && typeof options === 'object' ? options : {}
+	const rawScene = decodeURIComponent(String(safeOptions.scene || '').trim())
+	const rawCenterX = String(safeOptions.center_x || safeOptions.x || '').trim()
+	const rawCenterY = String(safeOptions.center_y || safeOptions.y || '').trim()
+	let centerX = Number(rawCenterX)
+	let centerY = Number(rawCenterY)
+	if (Number.isFinite(centerX) && Number.isFinite(centerY)) {
+		return { centerX, centerY }
+	}
+	const sceneText = rawScene.startsWith('g=') ? rawScene.slice(2) : rawScene
+	const sceneMatch = sceneText.match(/^(-?\d+)_(-?\d+)$/)
+	if (!sceneMatch) {
+		return null
+	}
+	centerX = Number(sceneMatch[1])
+	centerY = Number(sceneMatch[2])
+	if (!Number.isFinite(centerX) || !Number.isFinite(centerY)) {
+		return null
+	}
+	return { centerX, centerY }
+}
+
+function buildViewportStateFromCenter(centerX = 0, centerY = 0, nextScale = 1) {
+	const safeScale = getSafeScale(nextScale)
+	return {
+		showX: Number(centerX || 0) - windowWidth.value / (2 * safeScale),
+		showY: Number(centerY || 0) - windowHeight.value / (2 * safeScale),
+		scale: safeScale,
+	}
 }
 
 function selectCanvasStyle(styleId) {
@@ -1614,6 +2048,7 @@ async function jumpToRandomPosition() {
 }
 
 async function loadMyImages() {
+	myImageMoreMenuId.value = ''
 	if (myImagePanelVisible.value && myImageLoaded.value && !myImageLoading.value) {
 		myImagePanelVisible.value = false
 		return
@@ -1629,14 +2064,58 @@ async function loadMyImages() {
 			return
 		}
 		const list = response.data?.list || response.list || []
-		myImageList.value = Array.isArray(list) ? list : []
+		myImageList.value = normalizeMyImageList(Array.isArray(list) ? list : [])
 		myImageLoaded.value = true
 	} finally {
 		myImageLoading.value = false
 	}
 }
 
+function normalizeMyImageList(list = []) {
+	const result = []
+	const backgroundGroupMap = new Map()
+	list.forEach(item => {
+		if (!item?.is_background) {
+			result.push(item)
+			return
+		}
+		const groupId = String(item.background_group_id || '').trim()
+		if (!groupId) {
+			result.push(item)
+			return
+		}
+		const existing = backgroundGroupMap.get(groupId)
+		const itemX = Number(item.x ?? item.worldX ?? 0)
+		const itemY = Number(item.y ?? item.worldY ?? 0)
+		if (!existing) {
+			backgroundGroupMap.set(groupId, {
+				...item,
+				image_id: `background-${groupId}`,
+				x: itemX,
+				y: itemY,
+				worldX: itemX,
+				worldY: itemY,
+				width: Math.max(Number(item.background_width || item.width || 0), 150),
+				height: Math.max(Number(item.background_height || item.height || 0), 72),
+				created_at: item.created_at,
+			})
+			return
+		}
+		const minX = Math.min(Number(existing.x || 0), itemX)
+		const minY = Math.min(Number(existing.y || 0), itemY)
+		backgroundGroupMap.set(groupId, {
+			...existing,
+			x: minX,
+			y: minY,
+			worldX: minX,
+			worldY: minY,
+		})
+	})
+	return [...backgroundGroupMap.values(), ...result]
+}
+
 async function jumpToMyImage(item) {
+	myImageMoreMenuId.value = ''
 	if (!item) return
 	const imageX = Number(item.x ?? item.worldX ?? 0)
 	const imageY = Number(item.y ?? item.worldY ?? 0)
@@ -1651,6 +2130,25 @@ async function jumpToMyImage(item) {
 }
 
 async function handleUploadImage() {
+	if (uploading.value) return
+	const uid = getCurrentUid()
+	if (!uid) {
+		uni.showToast({ title: '请先登录', icon: 'none' })
+		return
+	}
+	uni.showActionSheet({
+		itemList: ['上传普通图片', '上传背景图'],
+		success: result => {
+			if (Number(result.tapIndex) === 1) {
+				handleUploadBackgroundImage()
+				return
+			}
+			handleUploadNormalImage()
+		}
+	})
+}
+
+async function handleUploadNormalImage() {
 	if (uploading.value) return
 	const uid = getCurrentUid()
 	if (!uid) {
@@ -1699,11 +2197,260 @@ function handlePendingStart(event) {
 	}
 }
 
+async function handleUploadBackgroundImage() {
+	if (uploading.value) return
+	const uid = getCurrentUid()
+	if (!uid) {
+		uni.showToast({ title: '请先登录', icon: 'none' })
+		return
+	}
+	const confirmResult = await new Promise(resolve => {
+		uni.showModal({
+			title: '上传背景图',
+			content: '背景图只作为区域底图展示，画布上不能直接点击。保存后可在“我上传的图片”中调整背景位置和大小。',
+			confirmText: '选择图片',
+			success: resolve,
+			fail: () => resolve({ confirm: false })
+		})
+	})
+	if (!confirmResult.confirm) return
+	uploading.value = true
+	try {
+		const chooseResult = await chooseLocalImagesForPreview({ count: 1 })
+		if (!chooseResult.success || !Array.isArray(chooseResult.data) || !chooseResult.data.length) {
+			return
+		}
+		const localFile = chooseResult.data[0] || {}
+		const localPath = String(localFile.filePath || '').trim()
+		if (!localPath) {
+			uni.showToast({ title: '选择图片失败', icon: 'none' })
+			return
+		}
+		const imageInfo = await resolveImageInfo(localPath)
+		await settleViewport({ showX: showX.value, showY: showY.value, scale: minScale })
+		preparePendingBackgroundPreview({
+			localPath,
+			ratio: Number((Number(imageInfo.height || 1) / Number(imageInfo.width || 1)) || 1),
+			originalWidth: Number(imageInfo.width || 0),
+			originalHeight: Number(imageInfo.height || 0),
+		})
+	} catch (error) {
+		const errorMessage = String(error?.errMsg || error?.message || '')
+		if (!errorMessage.includes('cancel') && !errorMessage.includes('denied')) {
+			uni.showToast({ title: '选择图片失败', icon: 'none' })
+		}
+	} finally {
+		uploading.value = false
+	}
+}
+
+function getPendingWorldRect() {
+	const currentScale = getSafeScale()
+	return {
+		x: Number(showX.value || 0) + Number(pendingUpload.value.left || 0) + Number(offsetX.value || 0) / currentScale,
+		y: Number(showY.value || 0) + Number(pendingUpload.value.top || 0) + Number(offsetY.value || 0) / currentScale,
+		width: Math.max(Number(pendingUpload.value.width || 0), 72),
+		height: Math.max(Number(pendingUpload.value.height || 0), 72),
+	}
+}
+
+function getBackgroundTileRect(totalWidth, totalHeight, rows, cols, row, col) {
+	const baseTileWidth = Math.floor(totalWidth / cols)
+	const baseTileHeight = Math.floor(totalHeight / rows)
+	return {
+		width: Math.max(col === cols - 1 ? totalWidth - baseTileWidth * col : baseTileWidth, 1),
+		height: Math.max(row === rows - 1 ? totalHeight - baseTileHeight * row : baseTileHeight, 1),
+	}
+}
+
+function drawCanvasAsync(ctx) {
+	return new Promise(resolve => ctx.draw(false, () => resolve()))
+}
+
+function canvasToTempFilePathAsync(options = {}) {
+	return new Promise((resolve, reject) => {
+		uni.canvasToTempFilePath({ ...options, success: resolve, fail: reject })
+	})
+}
+
+async function cropBackgroundTileToTempFile({ localPath, sourceWidth, sourceHeight, rows, cols, row, col, outputWidth, outputHeight }) {
+	cropCanvasWidth.value = outputWidth
+	cropCanvasHeight.value = outputHeight
+	await nextTick()
+	const ctx = uni.createCanvasContext('backgroundCropCanvas')
+	const sx = Math.floor(sourceWidth / cols * col)
+	const sy = Math.floor(sourceHeight / rows * row)
+	const sw = col === cols - 1 ? sourceWidth - sx : Math.floor(sourceWidth / cols)
+	const sh = row === rows - 1 ? sourceHeight - sy : Math.floor(sourceHeight / rows)
+	ctx.clearRect(0, 0, outputWidth, outputHeight)
+	ctx.drawImage(localPath, sx, sy, sw, sh, 0, 0, outputWidth, outputHeight)
+	await drawCanvasAsync(ctx)
+	const result = await canvasToTempFilePathAsync({
+		canvasId: 'backgroundCropCanvas',
+		x: 0,
+		y: 0,
+		width: outputWidth,
+		height: outputHeight,
+		destWidth: outputWidth,
+		destHeight: outputHeight,
+		fileType: 'png',
+		quality: 1,
+	})
+	return String(result.tempFilePath || '').trim()
+}
+
+async function cropBackgroundImageToTiles(localPath, rows, cols, totalWidth, totalHeight) {
+	const imageInfo = await resolveImageInfo(localPath)
+	const sourceWidth = Number(imageInfo.width || pendingUpload.value.backgroundOriginalWidth || totalWidth)
+	const sourceHeight = Number(imageInfo.height || pendingUpload.value.backgroundOriginalHeight || totalHeight)
+	const tiles = []
+	for (let row = 0; row < rows; row += 1) {
+		for (let col = 0; col < cols; col += 1) {
+			const rect = getBackgroundTileRect(totalWidth, totalHeight, rows, cols, row, col)
+			const path = await cropBackgroundTileToTempFile({
+				localPath,
+				sourceWidth,
+				sourceHeight,
+				rows,
+				cols,
+				row,
+				col,
+				outputWidth: rect.width,
+				outputHeight: rect.height,
+			})
+			if (!path) throw new Error('背景图裁剪失败')
+			tiles.push({
+				path,
+				name: `background_${rows}x${cols}_${row}_${col}.png`,
+				contentType: 'image/png',
+				row,
+				col,
+				width: rect.width,
+				height: rect.height,
+			})
+		}
+	}
+	return { tiles, sourceWidth, sourceHeight }
+}
+
+async function cleanupUploadedBackgroundTiles(uploadedItems = []) {
+	for (const item of uploadedItems) {
+		const uploadFileId = String(item?.upload_file_id || '').trim()
+		const url = String(item?.url || '').trim()
+		if (!uploadFileId && !url) continue
+		try {
+			await deleteUploadedOssFile({ upload_file_id: uploadFileId, url })
+		} catch (error) {
+			console.warn('清理背景图分片失败', error)
+		}
+	}
+}
+
+async function confirmPendingBackgroundUpload() {
+	if (!pendingUpload.value.visible || saving.value) return
+	saving.value = true
+	let uploadedItems = []
+	try {
+		const uid = getCurrentUid()
+		if (!uid) {
+			uni.showToast({ title: '请先登录', icon: 'none' })
+			return
+		}
+		const rect = getPendingWorldRect()
+		const split = calculateBackgroundAutoSplit(rect.width, rect.height)
+		const rows = split.rows
+		const cols = split.cols
+		if (hasLocalPositionConflict(rect.x, rect.y, rect.width, rect.height, '', { backgroundOnly: true })) {
+			uni.showToast({ title: '当前位置已有背景图，不能摆放', icon: 'none' })
+			return
+		}
+		const checkResponse = await httpRequest('/check_engraving_background_position', rect, { showErrorToast: false })
+		if (checkResponse.code !== 200) {
+			uni.showToast({ title: checkResponse.message || '当前位置已有背景图，不能摆放', icon: 'none' })
+			return
+		}
+		const localPath = String(pendingUpload.value.localPath || '').trim()
+		const cropResult = await cropBackgroundImageToTiles(localPath, rows, cols, Math.round(rect.width), Math.round(rect.height))
+		const uploadResult = await uploadFilesWithOss({
+			files: cropResult.tiles.map(tile => ({ path: tile.path, name: tile.name, contentType: tile.contentType })),
+			biz_type: 'engraving',
+			of_uid: uid,
+		})
+		if (!uploadResult.success || !Array.isArray(uploadResult.data) || uploadResult.data.length !== cropResult.tiles.length) {
+			uni.showToast({ title: uploadResult.message || '上传背景图失败', icon: 'none' })
+			return
+		}
+		uploadedItems = uploadResult.data
+		const saveResponse = await httpRequest('/save_engraving_background_batch', {
+			x: rect.x,
+			y: rect.y,
+			width: rect.width,
+			height: rect.height,
+			source_width: cropResult.sourceWidth,
+			source_height: cropResult.sourceHeight,
+			split_rows: rows,
+			split_cols: cols,
+			items: cropResult.tiles.map((tile, index) => ({
+				row: tile.row,
+				col: tile.col,
+				upload_file_id: String(uploadedItems[index]?.upload_file_id || '').trim(),
+				image_url: String(uploadedItems[index]?.url || '').trim(),
+			})),
+		}, { showErrorToast: false })
+		if (saveResponse.code !== 200) {
+			await cleanupUploadedBackgroundTiles(uploadedItems)
+			uni.showToast({ title: saveResponse.message || '保存背景图失败', icon: 'none' })
+			return
+		}
+		resetPendingUpload()
+		uni.showToast({ title: '背景图已保存', icon: 'success' })
+		await refreshVisibleEngravings()
+	} catch (error) {
+		if (uploadedItems.length) await cleanupUploadedBackgroundTiles(uploadedItems)
+		uni.showToast({ title: String(error?.message || '保存背景图失败'), icon: 'none' })
+	} finally {
+		saving.value = false
+	}
+}
+
+async function confirmPendingBackgroundAdjust() {
+	if (!pendingUpload.value.visible || saving.value) return
+	saving.value = true
+	try {
+		const groupId = String(pendingUpload.value.backgroundGroupId || '').trim()
+		if (!groupId) {
+			uni.showToast({ title: '背景图组标识缺失', icon: 'none' })
+			return
+		}
+		const rect = getPendingWorldRect()
+		if (hasLocalPositionConflict(rect.x, rect.y, rect.width, rect.height, '', { backgroundOnly: true, excludeBackgroundGroupId: groupId })) {
+			uni.showToast({ title: '当前位置已有背景图，不能摆放', icon: 'none' })
+			return
+		}
+		const response = await httpRequest('/update_engraving_background_group', {
+			background_group_id: groupId,
+			x: rect.x,
+			y: rect.y,
+			width: rect.width,
+			height: rect.height,
+		}, { showErrorToast: false })
+		if (response.code !== 200) {
+			uni.showToast({ title: response.message || '调整背景图失败', icon: 'none' })
+			return
+		}
+		resetPendingUpload()
+		uni.showToast({ title: '背景图已调整', icon: 'success' })
+		await refreshVisibleEngravings()
+	} finally {
+		saving.value = false
+	}
+}
+
 function handlePendingMove(event) {
 	const point = getPointerPoint(event)
 	if (!point || !pendingDrag.value || !pendingUpload.value.visible) return
-	const deltaX = (point.x - pendingDrag.value.startX) / Math.max(scale.value, 0.1)
-	const deltaY = (point.y - pendingDrag.value.startY) / Math.max(scale.value, 0.1)
+	const deltaX = (point.x - pendingDrag.value.startX) / getSafeScale()
+	const deltaY = (point.y - pendingDrag.value.startY) / getSafeScale()
 	pendingUpload.value = {
 		...pendingUpload.value,
 		left: pendingDrag.value.baseLeft + deltaX,
@@ -1721,6 +2468,14 @@ function cancelPendingUpload() {
 
 async function confirmPendingUpload() {
 	if (!pendingUpload.value.visible || saving.value) return
+	if (pendingUpload.value.mode === 'background-create') {
+		await confirmPendingBackgroundUpload()
+		return
+	}
+	if (pendingUpload.value.mode === 'background-edit') {
+		await confirmPendingBackgroundAdjust()
+		return
+	}
 	saving.value = true
 	try {
 		const uid = getCurrentUid()
@@ -1728,9 +2483,13 @@ async function confirmPendingUpload() {
 			uni.showToast({ title: '请先登录', icon: 'none' })
 			return
 		}
-		const currentScale = Math.max(Number(scale.value || 1), 0.1)
-		const x = Number(showX.value || 0) + Number(pendingUpload.value.left || 0) + Number(offsetX.value || 0) / currentScale
-		const y = Number(showY.value || 0) + Number(pendingUpload.value.top || 0) + Number(offsetY.value || 0) / currentScale
+		const rect = getPendingWorldRect()
+		const x = rect.x
+		const y = rect.y
+		if (hasLocalPositionConflict(x, y, pendingUpload.value.width, pendingUpload.value.height, pendingUpload.value.imageId)) {
+			uni.showToast({ title: '当前位置已有图片，不能摆放', icon: 'none' })
+			return
+		}
 		let response = null
 		if (pendingUpload.value.mode === 'edit') {
 			const imageId = String(pendingUpload.value.imageId || '').trim()
@@ -1780,12 +2539,12 @@ async function confirmPendingUpload() {
 				x,
 				y,
 				width: pendingUpload.value.width,
-			height: pendingUpload.value.height,
-			style: pendingUpload.value.style,
-			related_person: pendingUpload.value.relatedPerson,
-			related_event: pendingUpload.value.relatedEvent,
-			related_person_career: pendingUpload.value.linkCareer ? pendingUpload.value.relatedPerson : '',
-			related_person_event: pendingUpload.value.linkExperience ? pendingUpload.value.relatedPerson : '',
+				height: pendingUpload.value.height,
+				style: pendingUpload.value.style,
+				related_person: pendingUpload.value.relatedPerson,
+				related_event: pendingUpload.value.relatedEvent,
+				related_person_career: pendingUpload.value.linkCareer ? pendingUpload.value.relatedPerson : '',
+				related_person_event: pendingUpload.value.linkExperience ? pendingUpload.value.relatedPerson : '',
 				related_share_id: pendingUpload.value.relatedCareerMode === 'selected' ? pendingUpload.value.relatedCareerShareId : '',
 				related_share_title: pendingUpload.value.relatedCareerMode === 'selected' ? pendingUpload.value.relatedCareerShareTitle : '',
 			})
@@ -1833,10 +2592,8 @@ function moveDrag(point) {
 	if (!point || !dragState.value) return
 	const deltaX = point.x - dragState.value.startX
 	const deltaY = point.y - dragState.value.startY
-	const scaleRatio = Math.max(scale.value, 0.1)
-	const adaptedDeltaX = deltaX / scaleRatio
-	const adaptedDeltaY = deltaY / scaleRatio
-	const constrained = checkBoundaries(dragState.value.startOffsetX + adaptedDeltaX, dragState.value.startOffsetY + adaptedDeltaY)
+	const scaleRatio = getSafeScale()
+	const constrained = checkBoundaries(dragState.value.startOffsetX + deltaX, dragState.value.startOffsetY + deltaY)
 	dragState.value.lastX = point.x
 	dragState.value.lastY = point.y
 
@@ -1845,8 +2602,8 @@ function moveDrag(point) {
 
 	const offsetDeltaX = constrained.offsetX - dragState.value.startOffsetX
 	const offsetDeltaY = constrained.offsetY - dragState.value.startOffsetY
-	showX.value = dragState.value.startShowX - offsetDeltaX
-	showY.value = dragState.value.startShowY - offsetDeltaY
+	showX.value = dragState.value.startShowX - offsetDeltaX / scaleRatio
+	showY.value = dragState.value.startShowY - offsetDeltaY / scaleRatio
 	inputShowX.value = String(Math.round(showX.value))
 	inputShowY.value = String(Math.round(showY.value))
 	clampPendingUploadToScreen()
@@ -1893,8 +2650,8 @@ async function handleMouseEnd() {
 }
 
 async function applyScale(nextScale) {
-	const previousScale = Math.max(Number(scale.value || 1), 0.1)
-	const safeScale = Math.max(minScale, Math.min(maxScale, Number(nextScale || 1)))
+	const previousScale = getSafeScale()
+	const safeScale = getSafeScale(nextScale)
 	if (Math.abs(safeScale - previousScale) < 0.001) return
 	const centerWorldX = Number(showX.value || 0) + windowWidth.value / (2 * previousScale)
 	const centerWorldY = Number(showY.value || 0) + windowHeight.value / (2 * previousScale)
@@ -1911,13 +2668,18 @@ async function zoomOut() {
 	await applyScale(Number((scale.value - zoomStep).toFixed(2)))
 }
 
-onLoad(async () => {
+onLoad(async (options = {}) => {
 	const systemInfo = uni.getSystemInfoSync()
 	windowWidth.value = Number(systemInfo.windowWidth || 375)
 	windowHeight.value = Number(systemInfo.windowHeight || 667)
 	restoreDisplayPreferences()
 	setCanvasSize()
 	const cachedViewport = restoreViewportPosition()
+	const sharedCenterPosition = parseSharedCenterPosition(options)
+	if (sharedCenterPosition) {
+		await settleViewport(buildViewportStateFromCenter(sharedCenterPosition.centerX, sharedCenterPosition.centerY, cachedViewport.scale || 1))
+		return
+	}
 	await settleViewport({ showX: cachedViewport.showX, showY: cachedViewport.showY, scale: cachedViewport.scale || 1 })
 })
 </script>
@@ -2026,6 +2788,15 @@ onLoad(async () => {
 	flex-direction: column;
 }
 
+.engraving-background-item {
+	z-index: 2;
+	pointer-events: none;
+	border-radius: 0;
+	border: 0;
+	box-shadow: none;
+	background: transparent;
+}
+
 .pending-upload-card {
 	position: absolute;
 	overflow: hidden;
@@ -2035,6 +2806,17 @@ onLoad(async () => {
 	box-sizing: border-box;
 	background: rgba(255, 250, 242, 0.96);
 	z-index: 12;
+}
+
+.pending-background-card {
+	border-radius: 0;
+	border-color: rgba(45, 111, 86, 0.85);
+	box-shadow: 0 0 0 6rpx rgba(45, 111, 86, 0.16), 0 18rpx 42rpx rgba(33, 69, 54, 0.16);
+}
+
+.pending-adjusting-card {
+	border: 6rpx solid rgba(37, 99, 235, 0.92);
+	box-shadow: 0 0 0 8rpx rgba(37, 99, 235, 0.18), 0 18rpx 42rpx rgba(30, 64, 175, 0.2);
 }
 
 .pending-upload-card.engraving-style-circle,
@@ -2048,6 +2830,10 @@ onLoad(async () => {
 	display: block;
 }
 
+.pending-adjusting-card .pending-upload-image {
+	opacity: 0.7;
+}
+
 .pending-upload-badge {
 	position: absolute;
 	left: 10rpx;
@@ -2058,6 +2844,30 @@ onLoad(async () => {
 	font-size: 20rpx;
 	font-weight: 700;
 	color: #fff6ec;
+}
+
+.background-split-overlay {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+
+.background-split-line {
+	position: absolute;
+	background: rgba(255, 255, 255, 0.86);
+	box-shadow: 0 0 0 1rpx rgba(45, 111, 86, 0.42);
+}
+
+.background-split-line.vertical {
+	top: 0;
+	bottom: 0;
+	width: 2rpx;
+}
+
+.background-split-line.horizontal {
+	left: 0;
+	right: 0;
+	height: 2rpx;
 }
 
 .pending-config-panel {
@@ -2106,6 +2916,28 @@ onLoad(async () => {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 12rpx;
+}
+
+.background-auto-split-card {
+	padding: 16rpx 18rpx;
+	border-radius: 16rpx;
+	background: rgba(45, 111, 86, 0.08);
+	border: 2rpx solid rgba(45, 111, 86, 0.12);
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16rpx;
+}
+
+.background-auto-split-main {
+	font-size: 24rpx;
+	font-weight: 700;
+	color: #214536;
+}
+
+.background-auto-split-sub {
+	font-size: 20rpx;
+	color: #64748b;
 }
 
 .relation-option-item {
@@ -2919,6 +3751,28 @@ onLoad(async () => {
 	gap: 6rpx;
 }
 
+.my-image-title-row {
+	display: flex;
+	align-items: center;
+	gap: 8rpx;
+	min-width: 0;
+}
+
+.my-image-type-tag {
+	flex-shrink: 0;
+	padding: 4rpx 10rpx;
+	border-radius: 999rpx;
+	background: rgba(143, 100, 65, 0.12);
+	font-size: 18rpx;
+	font-weight: 700;
+	color: #8f6441;
+}
+
+.my-image-type-tag.background {
+	background: rgba(45, 111, 86, 0.12);
+	color: #2d6f56;
+}
+
 .my-image-coord,
 .classic-position-coord {
 	font-size: 22rpx;
@@ -2936,6 +3790,19 @@ onLoad(async () => {
 	flex-shrink: 0;
 	display: flex;
 	align-items: center;
+	gap: 10rpx;
+}
+
+.my-image-actions.stacked-actions {
+	flex-direction: column;
+	align-items: stretch;
+	gap: 8rpx;
+}
+
+.my-image-actions.compact-actions {
+	position: relative;
+	align-items: center;
+	gap: 8rpx;
 }
 
 .my-image-action {
@@ -2995,6 +3862,72 @@ onLoad(async () => {
 	border-radius: 12rpx;
 }
 
+.my-image-action.compact {
+	width: 92rpx;
+	height: 52rpx;
+	line-height: 52rpx;
+	padding: 0 12rpx;
+	border-radius: 16rpx;
+	font-size: 20rpx;
+}
+
+.my-image-more-wrap {
+	position: relative;
+	width: 52rpx;
+	height: 52rpx;
+	flex-shrink: 0;
+}
+
+.my-image-more-btn {
+	width: 52rpx;
+	height: 52rpx;
+	line-height: 44rpx;
+	padding: 0;
+	border: none;
+	border-radius: 16rpx;
+	background: rgba(93, 61, 41, 0.1);
+	font-size: 26rpx;
+	font-weight: 800;
+	color: #5d3d29;
+}
+
+.my-image-more-btn::after {
+	border: none;
+}
+
+.my-image-more-menu {
+	position: absolute;
+	right: 0;
+	top: 60rpx;
+	width: 150rpx;
+	padding: 8rpx;
+	border-radius: 16rpx;
+	background: #fffaf2;
+	box-shadow: 0 12rpx 34rpx rgba(85, 61, 41, 0.18);
+	z-index: 60;
+}
+
+.my-image-more-item {
+	height: 54rpx;
+	line-height: 54rpx;
+	padding: 0 14rpx;
+	border-radius: 12rpx;
+	font-size: 22rpx;
+	font-weight: 700;
+	color: #5d3d29;
+	white-space: nowrap;
+}
+
+.my-image-more-item.danger {
+	color: #dc2626;
+}
+
+.engraving-background-item.engraving-style-circle,
+.engraving-background-item.engraving-style-rounded,
+.engraving-background-item.engraving-style-none {
+	border-radius: 0;
+}
+
 .engraving-item-image {
 	width: 100%;
 	height: 100%;
@@ -3015,6 +3948,43 @@ onLoad(async () => {
 	gap: 10rpx;
 	box-sizing: border-box;
 	overflow: hidden;
+}
+
+.my-image-action.background-adjust {
+	width: 136rpx;
+	background: linear-gradient(135deg, #2d6f56 0%, #214536 100%);
+}
+
+.my-image-action.normal-adjust {
+	width: 136rpx;
+	background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+}
+
+.my-image-action.background-delete {
+	width: 136rpx;
+	background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
+}
+
+.my-image-action.normal-delete {
+	width: 136rpx;
+	background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
+}
+
+.stacked-actions .my-image-action {
+	width: 136rpx;
+	height: 48rpx;
+	line-height: 48rpx;
+	padding: 0 12rpx;
+	border-radius: 14rpx;
+	font-size: 20rpx;
+}
+
+.background-crop-canvas {
+	position: fixed;
+	left: -9999px;
+	top: -9999px;
+	pointer-events: none;
+	opacity: 0;
 }
 
 .engraving-item-name {
@@ -3118,6 +4088,83 @@ onLoad(async () => {
 	align-items: flex-end;
 	z-index: 60;
 	animation: fadeIn 0.24s ease;
+}
+
+.share-popup-overlay {
+	position: fixed;
+	inset: 0;
+	background: rgba(31, 26, 23, 0.48);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 32rpx;
+	z-index: 80;
+	animation: fadeIn 0.24s ease;
+}
+
+.share-popup-dialog {
+	width: 620rpx;
+	max-width: calc(100vw - 64rpx);
+	padding: 28rpx;
+	border-radius: 28rpx;
+	background: #fffaf2;
+	box-shadow: 0 24rpx 56rpx rgba(74, 49, 33, 0.2);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 18rpx;
+	box-sizing: border-box;
+}
+
+.share-popup-header {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.share-popup-title {
+	font-size: 32rpx;
+	font-weight: 700;
+	color: #5d4037;
+}
+
+.share-popup-close {
+	width: 52rpx;
+	height: 52rpx;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 36rpx;
+	color: #9a7d63;
+}
+
+.share-popup-subtitle,
+.share-popup-loading,
+.share-popup-meta-text {
+	font-size: 24rpx;
+	line-height: 1.6;
+	color: #7d6a58;
+	text-align: center;
+}
+
+.share-popup-meta-card {
+	width: 100%;
+	padding: 18rpx 20rpx;
+	border-radius: 18rpx;
+	background: rgba(138, 75, 42, 0.06);
+	border: 2rpx solid rgba(138, 75, 42, 0.08);
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	gap: 6rpx;
+}
+
+.share-popup-qrcode {
+	width: 420rpx;
+	height: 420rpx;
+	border-radius: 20rpx;
+	background: #fff;
 }
 
 @keyframes fadeIn {

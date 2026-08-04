@@ -56,7 +56,7 @@
 					</picker>
 				</view>
 
-				<view class="menu-item" :class="{ disabledItem: !canManageCurrentUser }" @click="openLabelEditor">
+			<view class="menu-item" :class="{ disabledItem: !canManageCurrentUser }" @click="openLabelEditor">
 					<view class="left-section">
 						<text class="label">个人标签</text>
 					</view>
@@ -65,6 +65,16 @@
 							<text v-for="tag in displayLabelList" :key="tag" class="profile-tag-item">{{ tag }}</text>
 						</view>
 						<text v-else class="value multilineValue">未设置</text>
+						<uni-icons class="menu-arrow" type="arrowright" size="16" color="#999"></uni-icons>
+					</view>
+				</view>
+
+				<view v-if="isFormalUser" class="menu-item" :class="{ disabledItem: !canManageCurrentUser }" @click="openPhoneModal">
+					<view class="left-section">
+						<text class="label">手机号</text>
+					</view>
+					<view class="right-section">
+						<text class="value">{{ displayPhone || '未绑定' }}</text>
 						<uni-icons class="menu-arrow" type="arrowright" size="16" color="#999"></uni-icons>
 					</view>
 				</view>
@@ -182,15 +192,98 @@
 				<button class="tag-confirm-button" :loading="savingLabels" @click="handleConfirmLabels">确认</button>
 			</view>
 		</view>
+
+		<view v-if="phoneModalVisible" class="tag-editor-mask" @click="closePhoneModal">
+			<view class="tag-editor-panel phone-modal-panel" @click.stop>
+				<view class="tag-editor-header">
+					<text class="tag-editor-title">{{ phoneModalMode === 'bind' ? '绑定手机号' : '解绑手机号' }}</text>
+					<text class="tag-editor-close" @click="closePhoneModal">×</text>
+				</view>
+				<view class="phone-notice">
+					<text class="phone-notice-text">我们只用于绑定您的登录信息，不会映射您的手机和家庭成员身份，绑定手机号后可以在网页登录，其他人在添加家庭成员或组织成员时可以通过手机号搜索到您</text>
+				</view>
+
+				<template v-if="phoneModalMode === 'bind'">
+					<view class="phone-input-row">
+						<input
+							v-model="phoneModalPhone"
+							class="phone-input"
+							type="number"
+							placeholder="请输入手机号"
+							maxlength="11"
+						/>
+					</view>
+					<view class="phone-input-row">
+						<input
+							v-model="phoneModalCode"
+							class="phone-input phone-input-code"
+							type="number"
+							placeholder="请输入验证码"
+							maxlength="6"
+						/>
+						<view
+							class="phone-code-btn"
+							:class="{ 'phone-code-btn-disabled': phoneCountdown > 0 || phoneSendingCode }"
+							@click="onSendPhoneCode"
+						>
+							<text class="phone-code-btn-text">
+								{{ phoneCountdown > 0 ? `${phoneCountdown}s` : (phoneSendingCode ? '发送中' : '获取验证码') }}
+							</text>
+						</view>
+					</view>
+					<button class="tag-confirm-button" :loading="phoneSubmitting" @click="onConfirmPhoneAction">
+						确认绑定
+					</button>
+				</template>
+
+				<template v-else>
+					<view v-if="phoneUnbindStep === 0" class="phone-unbind-info">
+						<view class="phone-display-row">
+							<text class="phone-display-label">当前手机号</text>
+							<text class="phone-display-value">{{ displayPhone }}</text>
+							<text class="phone-unbind-action" @click="onStartUnbind">解绑</text>
+						</view>
+					</view>
+					<view v-else class="phone-unbind-verify">
+						<view class="phone-display-row">
+							<text class="phone-display-label">当前手机号</text>
+							<text class="phone-display-value">{{ displayPhone }}</text>
+						</view>
+						<view class="phone-input-row">
+							<input
+								v-model="phoneModalCode"
+								class="phone-input phone-input-code"
+								type="number"
+								placeholder="请输入验证码"
+								maxlength="6"
+							/>
+							<view
+								class="phone-code-btn"
+								:class="{ 'phone-code-btn-disabled': phoneCountdown > 0 || phoneSendingCode }"
+								@click="onSendPhoneCode"
+							>
+								<text class="phone-code-btn-text">
+									{{ phoneCountdown > 0 ? `${phoneCountdown}s` : (phoneSendingCode ? '发送中' : '获取验证码') }}
+								</text>
+							</view>
+						</view>
+						<button class="tag-confirm-button" :loading="phoneSubmitting" @click="onConfirmPhoneAction">
+							确认解绑
+						</button>
+					</view>
+				</template>
+			</view>
+		</view>
 		<AiFloatingAssistant />
 	</view>
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, onUnmounted } from 'vue'
 import { onLoad,onShow } from '@dcloudio/uni-app'
 import UserPickerPopup from '@/components/user-picker-popup/user-picker-popup.vue'
 import { httpRequest } from '@/utils/request'
+import { previewCachedImageUrls } from '@/utils/previewImageCache'
 import { clearUserCache, getUserinfo, userCache } from '@/utils/userCache'
 import { chooseAndUploadImagesWithOss } from '@/utils/upload'
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
@@ -206,6 +299,16 @@ const labelInputValue = ref('')
 const editingLabelList = ref([])
 const savingLabels = ref(false)
 const defaultAvatar = '/static/base/profile.png'
+
+const phoneModalVisible = ref(false)
+const phoneModalMode = ref('bind')
+const phoneModalPhone = ref('')
+const phoneModalCode = ref('')
+const phoneCountdown = ref(0)
+const phoneSendingCode = ref(false)
+const phoneSubmitting = ref(false)
+const phoneUnbindStep = ref(0)
+let phoneTimer = null
 const genderLabels = ['未知', '男', '女']
 const genderTextMap = {
 	0: '未知',
@@ -232,6 +335,13 @@ const displayLabelList = computed(() => {
 })
 const displayDeathday = computed(() => currentUserinfo.value.deathday || '未设置')
 const hasDeathday = computed(() => !!currentUserinfo.value.deathday)
+const isFormalUser = computed(() => uid.value && uid.value.startsWith('1'))
+const displayPhone = computed(() => {
+	const phone = String(currentUserinfo.value.phone || '').trim()
+	if (!phone) return ''
+	if (phone.length === 11) return phone.slice(0, 3) + '****' + phone.slice(7)
+	return phone
+})
 const genderPickerIndex = computed(() => {
 	const currentGender = Number(currentUserinfo.value.gender)
 	return Number.isInteger(currentGender) && currentGender >= 0 && currentGender <= 2 ? currentGender : 0
@@ -293,8 +403,8 @@ async function loadCurrentUserinfo(forceRefresh = false) {
 	}
 }
 
-function previewCurrentAvatar() {
-	uni.previewImage({
+async function previewCurrentAvatar() {
+	await previewCachedImageUrls({
 		current: displayAvatar.value,
 		urls: [displayAvatar.value]
 	})
@@ -541,6 +651,129 @@ function navigateToLogin() {
 	uni.clearStorageSync()
 	uni.reLaunch({ url: '/pages/profile/login/login' })
 }
+
+function startPhoneCountdown() {
+	phoneCountdown.value = 60
+	phoneTimer = setInterval(() => {
+		phoneCountdown.value--
+		if (phoneCountdown.value <= 0) {
+			clearInterval(phoneTimer)
+			phoneTimer = null
+		}
+	}, 1000)
+}
+
+function openPhoneModal() {
+	if (!canEditCurrentUser()) {
+		return
+	}
+	const currentPhone = String(currentUserinfo.value.phone || '').trim()
+	phoneModalMode.value = currentPhone ? 'unbind' : 'bind'
+	phoneModalPhone.value = currentPhone
+	phoneModalCode.value = ''
+	phoneCountdown.value = 0
+	phoneSendingCode.value = false
+	phoneSubmitting.value = false
+	phoneUnbindStep.value = 0
+	phoneModalVisible.value = true
+}
+
+function closePhoneModal() {
+	if (phoneSubmitting.value) {
+		return
+	}
+	phoneModalVisible.value = false
+	phoneModalCode.value = ''
+	phoneUnbindStep.value = 0
+	if (phoneTimer) {
+		clearInterval(phoneTimer)
+		phoneTimer = null
+	}
+}
+
+function onStartUnbind() {
+	uni.showModal({
+		title: '确认解绑',
+		content: '解绑后该手机号将无法用于网页登录和被搜索，确定要解绑吗？',
+		confirmText: '确认',
+		cancelText: '取消',
+		success(res) {
+			if (res.confirm) {
+				phoneUnbindStep.value = 1
+			}
+		}
+	})
+}
+
+async function onSendPhoneCode() {
+	const phone = phoneModalPhone.value.trim()
+	if (!phone || !/^1[3-9]\d{9}$/.test(phone)) {
+		uni.showToast({ title: '请输入正确的手机号', icon: 'none' })
+		return
+	}
+	if (phoneCountdown.value > 0 || phoneSendingCode.value) {
+		return
+	}
+	const scene = phoneModalMode.value === 'bind' ? 'bind' : 'unbind'
+	phoneSendingCode.value = true
+	try {
+		const response = await httpRequest('/login/sms_send', { phone, scene }, { showErrorToast: false })
+		if (response && response.code === 200) {
+			uni.showToast({ title: '验证码已发送', icon: 'none' })
+			startPhoneCountdown()
+		} else {
+			uni.showToast({ title: response?.message || '验证码发送失败', icon: 'none' })
+		}
+	} catch (error) {
+		uni.showToast({ title: '验证码发送失败', icon: 'none' })
+	} finally {
+		phoneSendingCode.value = false
+	}
+}
+
+async function onConfirmPhoneAction() {
+	const phone = phoneModalPhone.value.trim()
+	const code = phoneModalCode.value.trim()
+	if (!phone || !/^1[3-9]\d{9}$/.test(phone)) {
+		uni.showToast({ title: '请输入正确的手机号', icon: 'none' })
+		return
+	}
+	if (!code) {
+		uni.showToast({ title: '请输入验证码', icon: 'none' })
+		return
+	}
+	phoneSubmitting.value = true
+	try {
+		const api = phoneModalMode.value === 'bind' ? '/login/sms_bind' : '/login/sms_unbind'
+		const response = await httpRequest(api, {
+			target_uid: uid.value,
+			phone,
+			code
+		}, { showErrorToast: false })
+		if (response && response.code === 200) {
+			uni.showToast({ title: response.message || '操作成功', icon: 'success' })
+			phoneModalVisible.value = false
+			phoneModalCode.value = ''
+			if (phoneTimer) {
+				clearInterval(phoneTimer)
+				phoneTimer = null
+			}
+			await loadCurrentUserinfo(true)
+		} else {
+			uni.showToast({ title: response?.message || '操作失败', icon: 'none' })
+		}
+	} catch (error) {
+		uni.showToast({ title: '操作失败', icon: 'none' })
+	} finally {
+		phoneSubmitting.value = false
+	}
+}
+
+onUnmounted(() => {
+	if (phoneTimer) {
+		clearInterval(phoneTimer)
+	}
+})
 
 onLoad(async options => {
 	uid.value = String(options?.uid || '').trim()
@@ -846,5 +1079,103 @@ onLoad(async options => {
 	border: 2rpx solid rgba(166, 62, 50, 0.18);
 	font-size: 30rpx;
 	box-shadow: 0 14rpx 30rpx rgba(95, 46, 24, 0.06);
+}
+
+.phone-modal-panel {
+	max-width: 680rpx;
+}
+
+.phone-notice {
+	padding: 20rpx 24rpx;
+	margin-bottom: 24rpx;
+	border-radius: 16rpx;
+	background: rgba(138, 75, 42, 0.06);
+}
+
+.phone-notice-text {
+	font-size: 24rpx;
+	line-height: 1.8;
+	color: #6f6255;
+}
+
+.phone-input-row {
+	display: flex;
+	align-items: center;
+	gap: 16rpx;
+	margin-bottom: 20rpx;
+}
+
+.phone-input {
+	flex: 1;
+	height: 88rpx;
+	padding: 0 24rpx;
+	border-radius: 16rpx;
+	background: rgba(255, 255, 255, 0.9);
+	border: 2rpx solid rgba(138, 75, 42, 0.12);
+	font-size: 28rpx;
+	color: #442517;
+}
+
+.phone-input-code {
+	flex: 1;
+}
+
+.phone-code-btn {
+	flex-shrink: 0;
+	padding: 12rpx 24rpx;
+	border-radius: 12rpx;
+	background: rgba(138, 75, 42, 0.08);
+}
+
+.phone-code-btn-disabled {
+	opacity: 0.5;
+}
+
+.phone-code-btn-text {
+	font-size: 24rpx;
+	color: #8a4b2a;
+	white-space: nowrap;
+}
+
+.phone-unbind-info {
+	padding: 8rpx 0;
+}
+
+.phone-display-row {
+	display: flex;
+	align-items: center;
+	gap: 20rpx;
+	padding: 24rpx;
+	border-radius: 16rpx;
+	background: rgba(255, 255, 255, 0.9);
+	border: 2rpx solid rgba(138, 75, 42, 0.12);
+}
+
+.phone-display-label {
+	font-size: 28rpx;
+	color: #6f6255;
+	flex-shrink: 0;
+}
+
+.phone-display-value {
+	flex: 1;
+	font-size: 32rpx;
+	font-weight: 600;
+	color: #4a2818;
+}
+
+.phone-unbind-action {
+	font-size: 28rpx;
+	color: #a63e32;
+	padding: 8rpx 24rpx;
+	border-radius: 999rpx;
+	background: rgba(166, 62, 50, 0.08);
+	flex-shrink: 0;
+}
+
+.phone-unbind-verify {
+	display: flex;
+	flex-direction: column;
+	gap: 20rpx;
 }
 </style>

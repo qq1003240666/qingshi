@@ -23,7 +23,7 @@
 					<text class="user-name">{{ getDisplayName(searchedUser) }}</text>
 					<text class="user-meta">{{ formatUid(searchedUser.uid) }}</text>
 				</view>
-				<button class="add-btn" @click="toggleUser(searchedUser)" :disabled="isLocked(searchedUser.uid) || isBlocked(searchedUser.uid) || isSelected(searchedUser.uid)">
+				<button class="add-btn" :class="{ 'is-disabled': isLocked(searchedUser.uid) || isBlocked(searchedUser.uid) || isSelected(searchedUser.uid) }" @click="toggleUser(searchedUser)" :disabled="isLocked(searchedUser.uid) || isBlocked(searchedUser.uid) || isSelected(searchedUser.uid)">
 					{{ isBlocked(searchedUser.uid) || isSelected(searchedUser.uid) ? '已在列表中' : '添加' }}
 				</button>
 			</view>
@@ -52,7 +52,7 @@
 								<text class="user-name">{{ getDisplayName(userItem) }}</text>
 								<text class="user-meta">{{ formatUid(userItem.uid) }}</text>
 							</view>
-							<button class="add-btn" @click="toggleUser(userItem)" :disabled="isLocked(userItem.uid) || isBlocked(userItem.uid) || isSelected(userItem.uid)">
+							<button class="add-btn" :class="{ 'is-disabled': isLocked(userItem.uid) || isBlocked(userItem.uid) || isSelected(userItem.uid) }" @click="toggleUser(userItem)" :disabled="isLocked(userItem.uid) || isBlocked(userItem.uid) || isSelected(userItem.uid)">
 								{{ isBlocked(userItem.uid) || isSelected(userItem.uid) ? '已在列表中' : '添加' }}
 							</button>
 						</view>
@@ -411,7 +411,7 @@ function handleConfirm() {
 	font-size: 24rpx;
 }
 
-.add-btn[disabled] {
+.add-btn.is-disabled {
 	background: rgba(138, 75, 42, 0.08);
 	color: #9c8c7b;
 	border-color: rgba(138, 75, 42, 0.08);

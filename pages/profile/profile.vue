@@ -217,14 +217,13 @@ const usedPercent = computed(() => {
 })
 const usedQuotaPercentText = computed(() => `${usedPercent.value.toFixed(2)}%`)
 const profileMenuList = computed(() => [
-	// 【临时隐藏消息中心 — 审核发布期间，消息已移至tabBar】
-	// {
-	// 	key: 'message',
-	// 	title: '消息中心',
-	// 	icon: 'chat-filled',
-	// 	color: '#667eea',
-	// 	bg: 'linear-gradient(135deg, rgba(237, 240, 255, 0.95) 0%, rgba(248, 249, 255, 1) 100%)'
-	// },
+	{
+		key: 'message',
+		title: '消息中心',
+		icon: 'chat-filled',
+		color: '#667eea',
+		bg: 'linear-gradient(135deg, rgba(237, 240, 255, 0.95) 0%, rgba(248, 249, 255, 1) 100%)'
+	},
 	{
 		key: 'setting',
 		title: '资料设置',

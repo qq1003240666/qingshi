@@ -2,6 +2,7 @@ from importlib import import_module
 from typing import Iterable
 
 from fastapi import APIRouter, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from utils.logging_utils import get_logger, setup_logging
 from utils.middleware_utils import create_request_log_middleware
@@ -37,6 +38,13 @@ logger = get_logger('APP')
 init_mongodb_collections()
 
 app = FastAPI(title='青史永存后端', version='2.0.0')
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=['*'],
+    allow_methods=['*'],
+    allow_headers=['*'],
+    allow_credentials=True,
+)
 app.middleware('http')(create_request_log_middleware())
 load_module_routers(app)
 

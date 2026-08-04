@@ -16,12 +16,13 @@ export function getOptimizedImageUrl(url, options = {}) {
 		processOptions.push(`format,${String(format).trim()}`)
 	}
 
-	if (!processOptions.length || safeUrl.includes('x-oss-process=')) {
-		return safeUrl
+	let processed = safeUrl
+	if (processOptions.length && !safeUrl.includes('x-oss-process=')) {
+		const joiner = safeUrl.includes('?') ? '&' : '?'
+		processed = `${safeUrl}${joiner}x-oss-process=image/${processOptions.join('/')}`
 	}
 
-	const joiner = safeUrl.includes('?') ? '&' : '?'
-	return `${safeUrl}${joiner}x-oss-process=image/${processOptions.join('/')}`
+	return processed
 }
 
 export function getOptimizedAvatarUrl(url) {

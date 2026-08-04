@@ -4,9 +4,6 @@ export const APP_CONFIG = {
 	loginPagePath: '/pages/profile/login/login',
 	agreementEndpoint: '/agreement_content',
 	requestTimeout: 15000,
-	tencentSecretId: '',
-	tencentSecretKey: '',
-	tencentAsrAppId: 0,
 	experienceUser: {
 		uid: '100000000000000000',
 		accessToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1aWQiOiIxMDAwMDAwMDAwMDAwMDAwMDAiLCJpYXQiOjE3Nzg3MjQyMDMsImV4cCI6OTk5OTk5OTk5OX0.jml0OwrG9V7WsfZHRX09V-NfRwW9xBxXafMU7_vDecM',
@@ -16,9 +13,11 @@ export const APP_CONFIG = {
 		accessToken: 'accessToken',
 		refreshToken: 'refreshToken',
 		myUid: 'myUid',
+		unreadMessageCount: 'unreadMessageCount',
 		allUserinfo: 'allUserinfo',
 		allOrginfo: 'allOrginfo',
 		profileQuotaInfo: 'profileQuotaInfo',
-		avatarImageCache: 'avatarImageCache'
+		avatarImageCache: 'avatarImageCache',
+		previewImageCache: 'previewImageCache'
 	}
 }

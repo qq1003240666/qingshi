@@ -149,7 +149,30 @@ async def get_message_list(request_data: dict = Body(...), token: Optional[str] 
         if collection is None:
             return build_api_response(500, 'messages 集合不可用')
         skip_count = (page - 1) * page_size
-        document_list = list(collection.find(query).sort([('carete_at', -1), ('message_id', -1)]).skip(skip_count).limit(page_size + 1))
+        aggregate_pipeline = [
+            {'$match': query},
+            {
+                '$addFields': {
+                    '_safe_recv_uids': {'$ifNull': ['$recv_uids', []]},
+                    '_safe_read_uids': {'$ifNull': ['$read_uids', []]},
+                }
+            },
+            {
+                '$addFields': {
+                    '_is_unread': {
+                        '$and': [
+                            {'$in': [current_uid, '$_safe_recv_uids']},
+                            {'$not': {'$in': [current_uid, '$_safe_read_uids']}},
+                        ]
+                    }
+                }
+            },
+            {'$sort': {'_is_unread': -1, 'carete_at': -1, 'message_id': -1}},
+            {'$skip': skip_count},
+            {'$limit': page_size + 1},
+            {'$project': {'_safe_recv_uids': 0, '_safe_read_uids': 0, '_is_unread': 0}},
+        ]
+        document_list = list(collection.aggregate(aggregate_pipeline))
         has_more = len(document_list) > page_size
         if has_more:
             document_list = document_list[:page_size]
@@ -186,6 +209,21 @@ async def get_message_detail(request_data: dict = Body(...), token: Optional[str
         return {'code': 200, 'message': '获取消息详情成功', 'message_data': message_data, 'data': {'message_data': message_data}}
     except Exception:
         logger.exception('获取消息详情接口执行失败')
+        return build_api_response(500, '内部错误')
+
+@router.post('/get_unread_message_count')
+async def get_unread_message_count(token: Optional[str] = Depends(oauth2_scheme)):
+    try:
+        payload = require_valid_token(token or '')
+        if payload.get('code') != 200:
+            return payload
+        current_uid = str(payload.get('uid', '')).strip()
+        result = get_unread_message_count_for_user(current_uid)
+        if not result.get('success'):
+            return build_api_response(500, result.get('message', '获取未读消息数量失败'))
+        return build_api_response(200, '获取未读消息数量成功', result.get('data', {}))
+    except Exception:
+        logger.exception('获取未读消息数量接口执行失败')
         return build_api_response(500, '内部错误')
 
 @router.post('/read_message')

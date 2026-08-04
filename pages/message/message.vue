@@ -147,7 +147,7 @@ function isMessageRead(messageItem) {
 function shouldShowUnreadDot(messageItem) {
 	const senderUid = String(messageItem?.sender_uid || '')
 	const receiverUids = Array.isArray(messageItem?.recv_uids) ? messageItem.recv_uids.map(item => String(item || '')) : []
-	if (!currentUid.value || senderUid === currentUid.value) return false
+	if (!currentUid.value) return false
 	if (!receiverUids.includes(currentUid.value)) return false
 	return !isMessageRead(messageItem)
 }
@@ -209,7 +209,8 @@ function getMessageTitle(messageItem) {
 		add_org_member_apply: '加入组织申请',
 		add_org_member: '添加组织关系',
 		del_org_member: '删除组织关系',
-		system_storage_quota_recharge_success: '存储配额充值成功'
+		system_storage_quota_recharge_success: '存储配额充值成功',
+		system_storage_sync: '存储空间校验'
 	}
 	return messageTypeMap[messageItem?.message_type] || '消息通知'
 }
@@ -240,11 +241,28 @@ function getMessageSummary(messageItem) {
 		const quotaDisplay = String(messageItem?.payload?.quota_display || '').trim()
 		return `您充值的${packageName}${quotaDisplay ? `已到账，新增配额 ${quotaDisplay}。` : '已到账。'}`
 	}
+	if (messageItem?.message_type === 'system_storage_sync') {
+		const payload = messageItem?.payload || {}
+		const dbDeleted = Number(payload.db_orphan_deleted || 0)
+		const ossDeleted = Number(payload.oss_orphan_deleted || 0)
+		const reauditCount = Number(payload.reaudit_submitted || 0)
+		if (dbDeleted > 0 || ossDeleted > 0 || reauditCount > 0) {
+			const parts = []
+			if (dbDeleted > 0) parts.push(`清理无效记录 ${dbDeleted} 条`)
+			if (ossDeleted > 0) parts.push(`清理 OSS 孤儿文件 ${ossDeleted} 个`)
+			if (reauditCount > 0) parts.push(`重新审核 ${reauditCount} 个`)
+			return parts.join('，')
+		}
+		return '数据一致，无需修复'
+	}
 	return '点击查看消息详情'
 }
 
 function getMessageStatusText(messageItem) {
 	if (String(messageItem?.message_type || '') === 'system_content_audit_reject') {
+		return '系统通知'
+	}
+	if (String(messageItem?.message_type || '') === 'system_storage_sync') {
 		return '系统通知'
 	}
 	const status = String(messageItem?.message_status || 'approval')

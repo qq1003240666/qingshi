@@ -89,7 +89,8 @@ function normalizeRequestOptions(options = {}) {
 		autoRefreshAccessToken: options.autoRefreshAccessToken ?? options.autoRefresh ?? true,
 		showErrorToast: options.showErrorToast ?? true,
 		showServerErrorMessage: options.showServerErrorMessage ?? true,
-		header: options.header || {}
+		header: options.header || {},
+		timeout: Number(options.timeout) > 0 ? Number(options.timeout) : APP_CONFIG.requestTimeout
 	}
 }
 
@@ -108,7 +109,7 @@ function requestPromise(options) {
 	return new Promise((resolve, reject) => {
 		uni.request({
 			...options,
-			timeout: APP_CONFIG.requestTimeout,
+			timeout: Number(options.timeout) > 0 ? Number(options.timeout) : APP_CONFIG.requestTimeout,
 			success: resolve,
 			fail: reject
 		})
@@ -171,6 +172,7 @@ export async function refreshToken() {
 //    - needAccessToken: 是否自动携带 accessToken
 //    - autoRefreshAccessToken: 接口返回 401 时是否自动刷新 accessToken 后重试
 //    - showServerErrorMessage: 接口返回 500 时是否提示后端 message
+//    - timeout: 单次请求超时时间（毫秒），不传则使用 APP_CONFIG.requestTimeout
 export async function httpRequest(api, data = {}, options = {}) {
 	const {
 		method,
@@ -178,8 +180,11 @@ export async function httpRequest(api, data = {}, options = {}) {
 		autoRefreshAccessToken,
 		showErrorToast,
 		showServerErrorMessage,
+		timeout,
 		header: customHeader
 	} = normalizeRequestOptions(options)
+
+	const requestTimeout = Number(timeout) > 0 ? Number(timeout) : APP_CONFIG.requestTimeout
 
 	const header = {
 		...DEFAULT_HEADERS,
@@ -205,7 +210,8 @@ export async function httpRequest(api, data = {}, options = {}) {
 			url: buildRequestUrl(api),
 			method,
 			header,
-			data
+			data,
+			timeout: requestTimeout
 		})
 
 		logRequestEnd({
@@ -225,7 +231,7 @@ export async function httpRequest(api, data = {}, options = {}) {
 		if (responseData.code === 401 && autoRefreshAccessToken) {
 			const refreshResult = await refreshToken()
 			if (refreshResult.code === 200) {
-				return httpRequest(api, data, { ...options, autoRefreshAccessToken: false, autoRefresh: false })
+				return httpRequest(api, data, { ...options, autoRefreshAccessToken: false, autoRefresh: false, timeout: requestTimeout })
 			}
 
 			if (refreshResult.code === 403) {

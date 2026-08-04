@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+/* 青史色彩体系 */
+:root {
+  --color-primary: #A67C52;
+  --color-primary-dark: #8a4b2a;
+  --color-accent: #C8956C;
+  --color-bg-paper: #F5F0E8;
+  --color-bg-dark: #2C1810;
+  --color-text-dark: #3D2B1F;
+  --color-text-light: #FAF6F0;
+}
+
+@theme {
+  --color-qingshi-primary: #A67C52;
+  --color-qingshi-dark: #8a4b2a;
+  --color-qingshi-accent: #C8956C;
+  --color-qingshi-paper: #F5F0E8;
+  --color-qingshi-bg-dark: #2C1810;
+  --color-qingshi-text: #3D2B1F;
+  --color-qingshi-text-light: #FAF6F0;
+}
+
+/* 宣纸纹理背景（CSS 渐变模拟） */
+.bg-paper-texture {
+  background-color: var(--color-bg-paper);
+  background-image:
+    radial-gradient(circle at 20% 50%, rgba(166, 124, 82, 0.03) 0%, transparent 50%),
+    radial-gradient(circle at 80% 20%, rgba(166, 124, 82, 0.05) 0%, transparent 40%),
+    radial-gradient(circle at 40% 80%, rgba(139, 90, 43, 0.04) 0%, transparent 45%);
+}
+
+/* 全局字体 */
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  color: var(--color-text-dark);
+  background: var(--color-bg-paper);
+}
+
+/* 标题用衬线体 */
+.font-serif-cn {
+  font-family: 'Noto Serif SC', 'Source Han Serif CN', 'STSong', 'SimSun', serif;
+}
+
+/* 平滑滚动 */
+html.lenis, html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: auto;
+}
+
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+.lenis.lenis-smooth iframe {
+  pointer-events: none;
+}
+
+/* 选中文字样式 */
+::selection {
+  background: rgba(166, 124, 82, 0.3);
+  color: var(--color-text-dark);
+}
+
+/* 滚动条样式 */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-bg-paper);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-primary);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-primary-dark);
+}

@@ -66,6 +66,12 @@ TENCENT_ASR_APPID = str(os.getenv('TENCENT_ASR_APPID', '') or '').strip()
 TENCENT_ASR_REGION = str(os.getenv('TENCENT_ASR_REGION', 'ap-guangzhou') or 'ap-guangzhou').strip() or 'ap-guangzhou'
 TENCENT_ASR_ENGINE_MODEL_TYPE = str(os.getenv('TENCENT_ASR_ENGINE_MODEL_TYPE', '16k_zh') or '16k_zh').strip() or '16k_zh'
 
+ALIYUN_SMS_SIGN_NAME = str(os.getenv('ALIYUN_SMS_SIGN_NAME', '') or '').strip()
+ALIYUN_SMS_LOGIN_TEMPLATE_CODE = str(os.getenv('ALIYUN_SMS_LOGIN_TEMPLATE_CODE', '') or '').strip()
+ALIYUN_SMS_REGISTER_TEMPLATE_CODE = str(os.getenv('ALIYUN_SMS_REGISTER_TEMPLATE_CODE', '') or '').strip()
+ALIYUN_SMS_CODE_EXPIRE_SECONDS = int(os.getenv('ALIYUN_SMS_CODE_EXPIRE_SECONDS', '300'))
+ALIYUN_SMS_RESEND_INTERVAL_SECONDS = int(os.getenv('ALIYUN_SMS_RESEND_INTERVAL_SECONDS', '60'))
+
 DEEPSEEK_API_KEY = str(os.getenv('DEEPSEEK_API_KEY', '') or '').strip()
 DEEPSEEK_API_BASE_URL = str(os.getenv('DEEPSEEK_API_BASE_URL', 'https://api.siliconflow.cn/v1') or 'https://api.siliconflow.cn/v1').strip()
 

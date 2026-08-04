@@ -122,6 +122,7 @@
 import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { httpRequest } from '@/utils/request'
+import { previewCachedImageUrls } from '@/utils/previewImageCache'
 import { getCachedUser, getUserinfo } from '@/utils/userCache'
 import { formatCareerDateRange, getCareerTagColor, getCareerTagIcon, getCareerTagLabel, normalizeCareerMediaList } from './useCareerDisplay'
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
@@ -239,9 +240,9 @@ function resumeVideo(index) {
 	pausedVideoIndex.value = -1
 }
 
-function openImagePreview(index) {
+async function openImagePreview(index) {
 	const urls = mediaList.value.filter(item => item.media_type === 'image').map(item => item.url)
-	uni.previewImage({ current: urls[index] || urls[0], urls })
+	await previewCachedImageUrls({ current: urls[index] || urls[0], urls })
 }
 
 function openVideoPlayer(index) {

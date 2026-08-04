@@ -139,6 +139,7 @@
 	import { computed, ref, watch } from 'vue'
 	import UserPickerPopup from '@/components/user-picker-popup/user-picker-popup.vue'
 	import { httpRequest } from '@/utils/request'
+	import { previewCachedImageUrls } from '@/utils/previewImageCache'
 	import { getCachedUser } from '@/utils/userCache'
 	import { CAREER_EVENT_TAG_OPTIONS } from '../useCareerDisplay'
 
@@ -350,15 +351,15 @@
 	async function chooseMediaFiles() {
 		try {
 			const chooseResult = await new Promise((resolve, reject) => {
-				uni.chooseMedia({
-					count: Math.max(9 - mergedMediaList.value.length, 1),
-					mediaType: ['image', 'video'],
-					sourceType: ['album', 'camera'],
-					sizeType: ['compressed'],
-					success: resolve,
-					fail: reject
-				})
+			uni.chooseMedia({
+				count: Math.max(9 - mergedMediaList.value.length, 1),
+				mediaType: ['image', 'video'],
+			sourceType: ['album'],
+			sizeType: ['compressed', 'original'],
+				success: resolve,
+				fail: reject
 			})
+		})
 			const tempFiles = Array.isArray(chooseResult.tempFiles) ? chooseResult.tempFiles : []
 			formData.value.local_media_list = [
 				...(formData.value.local_media_list || []),
@@ -371,20 +372,20 @@
 				})).filter(item => item.path)
 			]
 		} catch (error) {
-			const errorMessage = String(error?.errMsg || '')
-			if (errorMessage.includes('cancel')) {
-				return
-			}
-			uni.showToast({ title: '选择媒体失败', icon: 'none' })
+		const errorMessage = String(error?.errMsg || '')
+		if (errorMessage.includes('cancel')) {
+			return
 		}
+		uni.showToast({ title: '选择媒体失败', icon: 'none' })
 	}
+}
 
-	function previewMedia(mediaItem) {
+	async function previewMedia(mediaItem) {
 		if (!mediaItem?.url || mediaItem.media_type !== 'image') {
 			return
 		}
 		const imageUrlList = mergedMediaList.value.filter(item => item.media_type === 'image').map(item => item.url)
-		uni.previewImage({ current: mediaItem.url, urls: imageUrlList })
+		await previewCachedImageUrls({ current: mediaItem.url, urls: imageUrlList })
 	}
 
 	function removeMedia(mediaItem) {

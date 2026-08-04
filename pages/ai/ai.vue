@@ -160,6 +160,7 @@ import { ref, nextTick, onUnmounted, getCurrentInstance, computed } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { httpRequest } from '@/utils/request'
 import { APP_CONFIG } from '@/config/app'
+import { useAsrVoice } from '@/composables/useAsrVoice'
 
 const instance = getCurrentInstance()
 
@@ -178,29 +179,46 @@ const chatList = ref([
 	{
 		id: 1,
 		role: 'ai',
-		content: '你好！我是青灵助手。按住下方按钮说话，或输入文字，我来帮你导航。',
+		content: '你好！我是青灵助手，可以帮你：\n1. 页面导航 - 说"打开族谱"即可跳转\n2. 文本润色 - 编辑时说"帮我润色"即可优化文字\n3. 生涯分析 - 说"总结我2024年的经历"即可生成分析\n按住按钮说话或输入文字，我来帮你～',
 		action: null
 	}
 ])
-const isRecording = ref(false)
 const isListening = ref(false)
-const recognizedText = ref('')
 const inputText = ref('')
 const scrollTop = ref(0)
-const canRecord = ref(false)
-const recordingState = ref('normal')
-const startY = ref(0)
-const startX = ref(0)
-const recordingStatusText = ref('')
-const isConnecting = ref(false)
-const isRecognizing = ref(false)
 const isSending = ref(false)
+const lastUserMessage = ref('')
 
-let speechRecognizerManager = null
-let resultText = ''
-let lastMoveTs = 0
-let finalAction = 'send'
-let hasInitedAsr = false
+// ASR 语音识别
+const {
+	isRecording,
+	recognizedText,
+	canRecord,
+	recordingState,
+	recordingStatusText,
+	isConnecting,
+	isRecognizing,
+	requestRecordPermission,
+	handleTouchStart,
+	handleTouchMove,
+	handleTouchEnd,
+	destroyAsr,
+} = useAsrVoice({
+	debugTag: 'AI-PAGE',
+	isSending: () => isSending.value,
+	onSend: (text) => {
+		inputText.value = text
+		sendText()
+	},
+	onAppend: (text) => {
+		const combined = (inputText.value + ' ' + text).trim()
+		if (combined.length > 200) {
+			uni.showToast({ title: '追加后内容超过200字', icon: 'none' })
+			return
+		}
+		inputText.value = combined
+	},
+})
 
 // 滚动到底部
 function scrollToBottom() {
@@ -249,7 +267,7 @@ function loadHistory() {
 	chatList.value = [{
 		id: 1,
 		role: 'ai',
-		content: '你好！我是青灵助手。按住下方按钮说话，或输入文字，我来帮你导航。',
+		content: '你好！我是青灵助手，可以帮你：\n1. 页面导航 - 说"打开族谱"即可跳转\n2. 文本润色 - 编辑时说"帮我润色"即可优化文字\n3. 生涯分析 - 说"总结我2024年的经历"即可生成分析\n按住按钮说话或输入文字，我来帮你～',
 		action: null
 	}]
 }
@@ -277,6 +295,7 @@ async function sendText() {
 
 	isSending.value = true
 	inputText.value = ''
+	lastUserMessage.value = text
 	addMessage('user', text)
 	isListening.value = true
 
@@ -297,20 +316,85 @@ async function sendText() {
 	}
 
 	try {
-		const response = await httpRequest('/ai/chat', params, { showErrorToast: false })
+		const response = await httpRequest('/ai/chat', params, { showErrorToast: false, timeout: 60000 })
 
 		isListening.value = false
 		isSending.value = false
 
 		if (response.code === 200) {
 			const aiResponse = response.data || {}
-			addMessage('ai', aiResponse.content || '抱歉，我没听懂', aiResponse.action || null)
+			const action = aiResponse.action || null
+			if (action && action.type === 'career_analysis') {
+				action.userMessage = text
+			}
+			addMessage('ai', aiResponse.content || '抱歉，我没听懂', action)
 		} else {
 			addMessage('ai', response.message || '服务暂时不可用，请稍后再试')
 		}
 	} catch (error) {
 		isListening.value = false
 		isSending.value = false
+		addMessage('ai', '网络连接失败，请检查网络')
+	}
+}
+
+// 生涯分析
+async function handleCareerAnalysis(action) {
+	const myUid = String(uni.getStorageSync(APP_CONFIG.storageKeys.myUid) || '').trim()
+	if (!myUid) {
+		addMessage('ai', '请先登录后再使用生涯分析功能')
+		return
+	}
+
+	isListening.value = true
+	addMessage('ai', '青灵正在翻阅你的生涯记录，请稍等...')
+
+	try {
+		const careerResponse = await httpRequest('/get_career_list', {
+			get_uid: myUid,
+			id: myUid,
+			uid: myUid,
+			of_type: 'user'
+		}, { showErrorToast: false, timeout: 60000 })
+
+		if (careerResponse.code !== 200) {
+			isListening.value = false
+			addMessage('ai', careerResponse.message || '获取生涯数据失败，请稍后再试')
+			return
+		}
+
+		const rawEventList = careerResponse.event_list || []
+
+		if (!rawEventList.length) {
+			isListening.value = false
+			addMessage('ai', '你还没有记录任何生涯经历，快去生涯页面记录你的故事吧～')
+			return
+		}
+
+		const eventList = rawEventList.map(item => {
+			const { media_list, share_uids, invite_uids, designated_uid, ...rest } = item
+			return rest
+		})
+
+		const analysisResponse = await httpRequest('/ai/career_analysis', {
+			message: action.userMessage || lastUserMessage.value || '',
+			eventList,
+			analysisScope: action.analysisScope || '',
+			startYear: action.startYear || '',
+			endYear: action.endYear || '',
+			eventTag: action.eventTag || '',
+			targetDate: action.targetDate || ''
+		}, { showErrorToast: false, timeout: 120000 })
+
+		isListening.value = false
+
+		if (analysisResponse.code === 200 && analysisResponse.data) {
+			addMessage('ai', analysisResponse.data.content || '分析完成，但未能生成内容')
+		} else {
+			addMessage('ai', analysisResponse.message || '生涯分析失败，请稍后再试')
+		}
+	} catch (error) {
+		isListening.value = false
 		addMessage('ai', '网络连接失败，请检查网络')
 	}
 }
@@ -327,6 +411,11 @@ function handleAction(action) {
 			})
 			uni.showToast({ title: '已应用润色', icon: 'success' })
 		}
+		return
+	}
+
+	if (action.type === 'career_analysis') {
+		handleCareerAnalysis(action)
 		return
 	}
 
@@ -355,240 +444,7 @@ function handleAction(action) {
 	}, 200)
 }
 
-// 录音权限
-function requestRecordPermission() {
-	return new Promise((resolve) => {
-		// #ifdef MP-WEIXIN
-		wx.getSetting({
-			success(res) {
-				if (!res.authSetting['scope.record']) {
-					wx.authorize({
-						scope: 'scope.record',
-						success() {
-							canRecord.value = true
-							resolve(true)
-						},
-						fail() {
-							canRecord.value = false
-							resolve(false)
-						}
-					})
-				} else {
-					canRecord.value = true
-					resolve(true)
-				}
-			},
-			fail() {
-				resolve(false)
-			}
-		})
-		// #endif
-		// #ifndef MP-WEIXIN
-		resolve(true)
-		// #endif
-	})
-}
-
-// 初始化语音识别
-function initSpeechRecognizer() {
-	// #ifdef MP-WEIXIN
-	try {
-		const plugin = requirePlugin('QCloudAIVoice')
-		speechRecognizerManager = plugin.speechRecognizerManager()
-
-		speechRecognizerManager.OnRecognitionStart = () => {
-			isConnecting.value = false
-			isRecognizing.value = true
-			recordingStatusText.value = '正在听你说...'
-		}
-
-		speechRecognizerManager.OnSentenceBegin = () => {}
-
-		speechRecognizerManager.OnRecognitionResultChange = (res) => {
-			const currentText = res.result?.voice_text_str || ''
-			recognizedText.value = `${resultText}${currentText}`
-		}
-
-		speechRecognizerManager.OnSentenceEnd = (res) => {
-			resultText += res.result?.voice_text_str || ''
-			recognizedText.value = resultText
-		}
-
-		speechRecognizerManager.OnRecognitionComplete = () => {
-			if (finalAction === 'cancel') {
-				recognizedText.value = ''
-				resultText = ''
-				return
-			}
-
-			if (!recognizedText.value.trim()) {
-				uni.showToast({ title: '未识别到语音内容', icon: 'none' })
-				return
-			}
-
-			if (recognizedText.value.length > 200) {
-				uni.showToast({ title: '语音内容超过200字，请精简后重试', icon: 'none' })
-				recognizedText.value = ''
-				resultText = ''
-				return
-			}
-
-			if (finalAction === 'append') {
-				const combined = (inputText.value + ' ' + recognizedText.value).trim()
-				if (combined.length > 200) {
-					uni.showToast({ title: '追加后内容超过200字', icon: 'none' })
-					return
-				}
-				inputText.value = combined
-				recognizedText.value = ''
-				resultText = ''
-				uni.showToast({ title: '已追加', icon: 'none' })
-			} else {
-				const text = recognizedText.value
-				recognizedText.value = ''
-				resultText = ''
-				inputText.value = text
-				sendText()
-			}
-		}
-
-		speechRecognizerManager.OnError = () => {
-			isRecording.value = false
-			isConnecting.value = false
-			isRecognizing.value = false
-			uni.showToast({ title: '语音识别失败', icon: 'none' })
-		}
-
-		speechRecognizerManager.OnRecorderStop = () => {}
-
-	} catch (error) {
-		console.error('[AI-PAGE] 初始化语音识别插件失败', error)
-	}
-	// #endif
-}
-
-function startAsr() {
-	if (!speechRecognizerManager) {
-		uni.showToast({ title: '语音识别未初始化', icon: 'none' })
-		return
-	}
-
-	resultText = ''
-
-	const params = {
-		secretkey: APP_CONFIG.tencentSecretKey || '',
-		secretid: APP_CONFIG.tencentSecretId || '',
-		appid: APP_CONFIG.tencentAsrAppId || 0,
-		engine_model_type: '16k_zh',
-		needvad: 1,
-		filter_punc: 1,
-		word_info: 2,
-		vad_silence_time: 200
-	}
-
-	speechRecognizerManager.start(params)
-	wx.vibrateShort()
-}
-
-// 触摸事件
-function handleTouchStart(e) {
-	e.preventDefault()
-	if (isRecording.value) return
-
-	const touch = e.touches ? e.touches[0] : e
-	startY.value = touch.clientY
-	startX.value = touch.clientX
-
-	requestRecordPermission().then(granted => {
-		if (!granted) {
-			uni.showToast({ title: '请先授权录音权限', icon: 'none' })
-			return
-		}
-
-		isRecording.value = true
-		recognizedText.value = ''
-		resultText = ''
-		recordingState.value = 'normal'
-		finalAction = 'send'
-		isConnecting.value = true
-		isRecognizing.value = false
-		recordingStatusText.value = '正在连接...'
-
-		startAsr()
-	})
-}
-
-function handleTouchMove(e) {
-	e.preventDefault()
-	if (!isRecording.value) return
-
-	const now = Date.now()
-	if (now - lastMoveTs < 20) return
-	lastMoveTs = now
-
-	const touch = e.touches ? e.touches[0] : e
-	const deltaY = startY.value - touch.clientY
-	const deltaX = Math.abs(startX.value - touch.clientX)
-
-	if (deltaY > 30) {
-		if (touch.clientX < startX.value - 50) {
-			if (recordingState.value !== 'cancel') {
-				recordingState.value = 'cancel'
-				wx.vibrateShort()
-			}
-		} else if (touch.clientX > startX.value + 50) {
-			if (recordingState.value !== 'send') {
-				recordingState.value = 'send'
-				wx.vibrateShort()
-			}
-		} else {
-			if (recordingState.value !== 'normal') {
-				recordingState.value = 'normal'
-			}
-		}
-	} else {
-		if (recordingState.value !== 'normal') {
-			recordingState.value = 'normal'
-		}
-	}
-}
-
-function handleTouchEnd(e) {
-	e.preventDefault()
-	if (!isRecording.value) return
-
-	isRecording.value = false
-	isConnecting.value = false
-	isRecognizing.value = false
-
-	if (speechRecognizerManager) {
-		speechRecognizerManager.stop()
-	}
-
-	if (recordingState.value === 'cancel') {
-		finalAction = 'cancel'
-		recognizedText.value = ''
-		resultText = ''
-		inputText.value = ''
-		recordingState.value = 'normal'
-		uni.showToast({ title: '已取消', icon: 'none' })
-		return
-	}
-
-	if (recordingState.value === 'send') {
-		finalAction = 'append'
-	} else {
-		finalAction = 'send'
-	}
-
-	recordingState.value = 'normal'
-}
-
 onLoad(() => {
-	if (!hasInitedAsr) {
-		initSpeechRecognizer()
-		hasInitedAsr = true
-	}
 	requestRecordPermission()
 })
 
@@ -600,11 +456,7 @@ onShow(() => {
 })
 
 onUnmounted(() => {
-	if (speechRecognizerManager) {
-		try {
-			speechRecognizerManager.stop()
-		} catch (e) {}
-	}
+	destroyAsr()
 })
 </script>
 

@@ -13,27 +13,71 @@
 					<text class="brand-title">青史永存</text>
 				</view>
 
-				<button
-					v-if="canShowWechatLogin"
-					class="qs-button login-button"
-					:disabled="isLoading"
-					@click="onWxLogin"
-				>
-					{{ isLoading && loadingMode === 'wx' ? '微信登录中...' : '微信小程序一键登录' }}
-				</button>
+				<template v-if="isWebPlatform">
+					<view class="web-form">
+						<view class="input-wrapper">
+							<input
+								v-model="loginPhone"
+								class="qs-input"
+								type="number"
+								placeholder="请输入手机号"
+								maxlength="11"
+							/>
+						</view>
+						<view class="input-wrapper input-wrapper-code">
+							<input
+								v-model="loginCode"
+								class="qs-input qs-input-code"
+								type="number"
+								placeholder="请输入验证码"
+								maxlength="6"
+							/>
+							<view
+								class="code-btn"
+								:class="{ 'code-btn-disabled': loginCountdown > 0 || isSendingCode }"
+								@click="onSendLoginCode"
+							>
+								<text class="code-btn-text">
+									{{ loginCountdown > 0 ? `${loginCountdown}s` : (isSendingCode ? '发送中' : '获取验证码') }}
+								</text>
+							</view>
+						</view>
+						<button
+							class="qs-button login-button"
+							:disabled="isLoading"
+							@click="onSmsLogin"
+						>
+							{{ isLoading ? '登录中...' : '登录' }}
+						</button>
+						<view class="web-actions">
+							<text class="web-action-link" @click="goRegister">没有账号？去注册</text>
+						</view>
+					</view>
+				</template>
 
-				<button
-					v-if="canShowToutiaoLogin"
-					class="qs-button login-button"
-					:disabled="isLoading"
-					@click="onToutiaoLogin"
-				>
-					{{ isLoading && loadingMode === 'dy' ? '抖音登录中...' : '抖音小程序一键登录' }}
-				</button>
+				<template v-else>
+					<button
+						v-if="canShowWechatLogin"
+						class="qs-button login-button"
+						:disabled="isLoading"
+						@click="onWxLogin"
+					>
+						{{ isLoading && loadingMode === 'wx' ? '微信登录中...' : '微信小程序一键登录' }}
+					</button>
 
-				<view v-if="!canShowWechatLogin && !canShowToutiaoLogin" class="platform-panel">
-					<text class="platform-panel-text">请在微信小程序或抖音小程序中打开，以使用正式登录。</text>
-				</view>
+					<button
+						v-if="canShowToutiaoLogin"
+						class="qs-button login-button"
+						:disabled="isLoading"
+						@click="onToutiaoLogin"
+					>
+						{{ isLoading && loadingMode === 'dy' ? '抖音登录中...' : '抖音小程序一键登录' }}
+					</button>
+
+					<view v-if="!canShowWechatLogin && !canShowToutiaoLogin" class="platform-panel">
+						<text class="platform-panel-text">请在微信小程序或抖音小程序中打开，以使用正式登录。</text>
+					</view>
+				</template>
 
 				<view class="agreement-row" @click="toggleAgreement">
 					<view class="agreement-check" :class="{ 'agreement-check-active': isAgreed }">
@@ -54,7 +98,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, onUnmounted } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { APP_CONFIG } from '@/config/app'
 import { clearAuthStorage, httpRequest, setAuthStorage } from '@/utils/request'
@@ -68,6 +112,30 @@ const isRealLogin = ref(false)
 
 const canShowWechatLogin = computed(() => platform.value === 'mp-weixin')
 const canShowToutiaoLogin = computed(() => platform.value === 'mp-toutiao')
+const isWebPlatform = computed(() => platform.value === 'web')
+
+const loginPhone = ref('')
+const loginCode = ref('')
+const loginCountdown = ref(0)
+const isSendingCode = ref(false)
+let loginTimer = null
+
+function startCountdown() {
+	loginCountdown.value = 60
+	loginTimer = setInterval(() => {
+		loginCountdown.value--
+		if (loginCountdown.value <= 0) {
+			clearInterval(loginTimer)
+			loginTimer = null
+		}
+	}, 1000)
+}
+
+onUnmounted(() => {
+	if (loginTimer) {
+		clearInterval(loginTimer)
+	}
+})
 
 function syncLoginState() {
 	isRealLogin.value = !!String(uni.getStorageSync('myUid') || '').trim()
@@ -87,6 +155,10 @@ function ensureAgreed() {
 
 function openAgreement(type) {
 	uni.navigateTo({ url: `/pages/profile/login/agreement/agreement?type=${type}` })
+}
+
+function goRegister() {
+	uni.navigateTo({ url: '/pages/profile/register/register' })
 }
 
 async function cacheProfileQuotaInfo() {
@@ -218,6 +290,63 @@ async function onToutiaoLogin() {
 	await callMiniProgramLogin('toutiao', '/login/dylogin')
 }
 
+async function onSendLoginCode() {
+	if (!ensureAgreed()) {
+		return
+	}
+	const phone = loginPhone.value.trim()
+	if (!phone || !/^1[3-9]\d{9}$/.test(phone)) {
+		uni.showToast({ title: '请输入正确的手机号', icon: 'none' })
+		return
+	}
+	if (loginCountdown.value > 0 || isSendingCode.value) {
+		return
+	}
+	isSendingCode.value = true
+	try {
+		const response = await httpRequest('/login/sms_send', { phone, scene: 'login' }, { needToken: false, showErrorToast: false })
+		if (response && response.code === 200) {
+			uni.showToast({ title: '验证码已发送', icon: 'none' })
+			startCountdown()
+		} else {
+			uni.showToast({ title: response?.message || '验证码发送失败', icon: 'none' })
+		}
+	} catch (error) {
+		uni.showToast({ title: '验证码发送失败', icon: 'none' })
+	} finally {
+		isSendingCode.value = false
+	}
+}
+
+async function onSmsLogin() {
+	if (!ensureAgreed()) {
+		return
+	}
+	const phone = loginPhone.value.trim()
+	const code = loginCode.value.trim()
+	if (!phone || !/^1[3-9]\d{9}$/.test(phone)) {
+		uni.showToast({ title: '请输入正确的手机号', icon: 'none' })
+		return
+	}
+	if (!code) {
+		uni.showToast({ title: '请输入验证码', icon: 'none' })
+		return
+	}
+	isLoading.value = true
+	try {
+		const response = await httpRequest('/login/sms_login', { phone, code }, { needToken: false, showErrorToast: false })
+		if (response && response.code === 200) {
+			await handleLoginSuccess(response.data || {})
+		} else {
+			uni.showToast({ title: response?.message || '登录失败', icon: 'none' })
+		}
+	} catch (error) {
+		uni.showToast({ title: '登录失败', icon: 'none' })
+	} finally {
+		isLoading.value = false
+	}
+}
+
 function goCareerPage() {
 	uni.switchTab({ url: '/pages/career/career' })
 }
@@ -315,7 +444,6 @@ onLoad(options => {
 	height: 70vw;
 	max-width: 520rpx;
 	max-height: 520rpx;
-	/* padding: 22rpx; */
 	border-radius: 50%;
 	background: rgba(255, 250, 242, 0.88);
 	border: 4rpx solid rgba(138, 75, 42, 0.16);
@@ -340,9 +468,69 @@ onLoad(options => {
 	color: #442517;
 }
 
+.web-form {
+	width: 100%;
+	display: flex;
+	flex-direction: column;
+	gap: 20rpx;
+}
+
+.input-wrapper {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	background: rgba(255, 255, 255, 0.9);
+	border-radius: 16rpx;
+	border: 2rpx solid rgba(138, 75, 42, 0.12);
+	padding: 0 24rpx;
+}
+
+.qs-input {
+	flex: 1;
+	height: 88rpx;
+	font-size: 28rpx;
+	color: #442517;
+}
+
+.qs-input-code {
+	flex: 1;
+}
+
+.input-wrapper-code {
+	gap: 16rpx;
+}
+
+.code-btn {
+	flex-shrink: 0;
+	padding: 12rpx 24rpx;
+	border-radius: 12rpx;
+	background: rgba(138, 75, 42, 0.08);
+}
+
+.code-btn-disabled {
+	opacity: 0.5;
+}
+
+.code-btn-text {
+	font-size: 24rpx;
+	color: #8a4b2a;
+	white-space: nowrap;
+}
+
 .login-button {
 	margin-top: 4rpx;
 	width: 100%;
+}
+
+.web-actions {
+	display: flex;
+	justify-content: center;
+	padding-top: 4rpx;
+}
+
+.web-action-link {
+	font-size: 26rpx;
+	color: #8a4b2a;
 }
 
 .platform-panel {

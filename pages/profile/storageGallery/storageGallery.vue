@@ -32,9 +32,9 @@
 			</view>
 			<text class="progress-text">已使用空间配额 {{ usedPercentText }}</text>
 			<view class="quota-action-row">
-				<button class="qs-button quota-action-button secondary-action-button" :loading="repairingQuota" @click="refreshQuotaGrantStatus">刷新配额</button>
-				<button class="qs-button quota-action-button" @click="openUpgradePopup">提升配额</button>
-			</view>
+			<button class="qs-button quota-action-button secondary-action-button" :loading="syncingStorage" @click="syncStorageWithOss">校验存储</button>
+			<button class="qs-button quota-action-button" @click="openUpgradePopup">提升配额</button>
+		</view>
 		</view>
 
 		<view v-if="loading" class="qs-panel state-panel">
@@ -64,12 +64,14 @@
 					<text class="item-meta">{{ item.bizTypeText }} · {{ item.mediaTypeText }}</text>
 					<text class="item-meta">{{ item.sizeText }} · {{ item.createdAtText }}</text>
 					<view class="owner-row">
-						<image class="owner-avatar" :src="item.ownerAvatar" mode="aspectFill"></image>
-						<view class="owner-copy">
+					<image class="owner-avatar" :src="item.ownerAvatar" mode="aspectFill"></image>
+					<view class="owner-copy">
+						<view class="owner-name-row">
 							<text class="owner-name">{{ item.ownerName }}</text>
-							<text class="owner-uid">{{ item.of_uid || '未知 UID' }}</text>
+							<text class="owner-tag" :class="`owner-tag-${item.ownerTagType}`">{{ item.ownerTagText }}</text>
 						</view>
 					</view>
+				</view>
 				</view>
 			</view>
 		</view>
@@ -86,14 +88,42 @@ import { APP_CONFIG } from '@/config/app'
 import StorageQuotaUpgradePopup from '@/components/storage-quota-upgrade-popup/storage-quota-upgrade-popup.vue'
 import { getOptimizedImageUrl } from '@/utils/image'
 import { httpRequest } from '@/utils/request'
+import { previewCachedImageUrls } from '@/utils/previewImageCache'
 import { getCachedUser, getUserinfo } from '@/utils/userCache'
+import { getCachedOrgInfo, getOrgInfo } from '@/utils/orgCache'
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
+
+function isOrgId(uid) {
+	return String(uid || '').trim().startsWith('org_')
+}
+
+function getOwnerInfo(uid) {
+	const safeUid = String(uid || '').trim()
+	if (!safeUid) {
+		return {}
+	}
+	if (isOrgId(safeUid)) {
+		return getCachedOrgInfo(safeUid)
+	}
+	return getCachedUser(safeUid) || {}
+}
+
+function getOwnerDisplayName(ownerInfo, uid) {
+	if (isOrgId(uid)) {
+		return ownerInfo.org_name || `组织${String(uid || '').slice(-6) || '未知'}`
+	}
+	return ownerInfo.nickname || `用户${String(uid || '').slice(-6) || '未知'}`
+}
+
+function getOwnerAvatar(ownerInfo) {
+	return ownerInfo.avatar_display_url || ownerInfo.avatar || ownerInfo.avatar_url || defaultAvatar
+}
 
 const loading = ref(true)
 const fileList = ref([])
 const defaultAvatar = '/static/base/profile.png'
 const upgradePopupVisible = ref(false)
-const repairingQuota = ref(false)
+const syncingStorage = ref(false)
 const quotaInfo = ref({
 	storage_limit_bytes: 0,
 	used_bytes: 0,
@@ -198,29 +228,18 @@ async function syncUserStorageQuota() {
 	return true
 }
 
-async function refreshQuotaGrantStatus() {
-	if (repairingQuota.value) {
-		return
+function getOwnerTag(uid) {
+	const safeUid = String(uid || '').trim()
+	if (safeUid.startsWith('org_')) {
+		return { text: '组织', type: 'org' }
 	}
-	repairingQuota.value = true
-	try {
-		const response = await httpRequest('/refresh_user_storage_quota_orders', {}, { showErrorToast: false })
-		if (!response || response.code !== 200) {
-			uni.showToast({ title: response?.message || '刷新配额失败', icon: 'none' })
-			return
-		}
-		if (response.data?.quota_info && typeof response.data.quota_info === 'object') {
-			applyQuotaInfo(response.data.quota_info)
-		} else {
-			await syncUserStorageQuota()
-		}
-		await loadUploadFiles()
-		uni.showToast({ title: response.message || '刷新成功', icon: 'success' })
-	} catch (error) {
-		uni.showToast({ title: '刷新配额失败', icon: 'none' })
-	} finally {
-		repairingQuota.value = false
+	if (safeUid.startsWith('1')) {
+		return { text: '用户', type: 'user' }
 	}
+	if (safeUid.startsWith('2')) {
+		return { text: '临时用户', type: 'tmp' }
+	}
+	return { text: '未知', type: 'unknown' }
 }
 
 function normalizeFileItem(item) {
@@ -229,7 +248,8 @@ function normalizeFileItem(item) {
 	const bizType = String(item?.biz_type || '').trim()
 	const isMasked = !!item?.is_masked
 	const ownerUid = String(item?.of_uid || '').trim()
-	const ownerUserinfo = ownerUid ? (getCachedUser(ownerUid) || {}) : {}
+	const ownerInfo = getOwnerInfo(ownerUid)
+	const ownerTag = getOwnerTag(ownerUid)
 	return {
 		...item,
 		media_type: mediaType,
@@ -245,8 +265,10 @@ function normalizeFileItem(item) {
 		bizTypeText: getBizTypeText(bizType),
 		sizeText: formatBytes(item?.file_size || 0),
 		createdAtText: formatDate(item?.created_at),
-		ownerAvatar: ownerUserinfo.avatar_display_url || ownerUserinfo.avatar || ownerUserinfo.avatar_url || defaultAvatar,
-		ownerName: ownerUserinfo.nickname || `用户${ownerUid.slice(-6) || '未知'}`
+		ownerAvatar: getOwnerAvatar(ownerInfo),
+		ownerName: getOwnerDisplayName(ownerInfo, ownerUid),
+		ownerTagText: ownerTag.text,
+		ownerTagType: ownerTag.type
 	}
 }
 
@@ -277,7 +299,11 @@ function getGalleryImageUrl(url) {
 async function warmOwnerUserinfo(rawList) {
 	const uniqueOwnerUids = [...new Set((rawList || []).map(item => String(item?.of_uid || '').trim()).filter(Boolean))]
 	for (const ownerUid of uniqueOwnerUids) {
-		await getUserinfo(ownerUid)
+		if (isOrgId(ownerUid)) {
+			await getOrgInfo(ownerUid)
+		} else {
+			await getUserinfo(ownerUid)
+		}
 	}
 }
 
@@ -315,6 +341,44 @@ function openUpgradePopup() {
 	upgradePopupVisible.value = true
 }
 
+async function syncStorageWithOss() {
+	if (syncingStorage.value) {
+		return
+	}
+	syncingStorage.value = true
+	try {
+		const response = await httpRequest('/sync_storage_with_oss', {}, { showErrorToast: false })
+		if (!response || response.code !== 200) {
+			uni.showToast({ title: response?.message || '校验存储空间失败', icon: 'none' })
+			return
+		}
+		const data = response.data || {}
+		const dbOrphanDeleted = Number(data.db_orphan_deleted || 0)
+		const ossOrphanDeleted = Number(data.oss_orphan_deleted || 0)
+		const reauditCount = Number(data.reaudit_submitted || 0)
+		const releasedBytes = Number(data.released_bytes || 0)
+		let toastMessage = '校验完成'
+		if (dbOrphanDeleted > 0 && ossOrphanDeleted > 0) {
+			toastMessage = `已清理 ${dbOrphanDeleted} 个无效记录，${ossOrphanDeleted} 个 OSS 孤儿文件`
+		} else if (dbOrphanDeleted > 0) {
+			toastMessage = `已清理 ${dbOrphanDeleted} 个无效记录`
+		} else if (ossOrphanDeleted > 0) {
+			toastMessage = `已清理 ${ossOrphanDeleted} 个 OSS 孤儿文件`
+		} else if (reauditCount > 0) {
+			toastMessage = `已提交 ${reauditCount} 个文件重审`
+		}
+		if (data.quota_info && typeof data.quota_info === 'object') {
+			applyQuotaInfo(data.quota_info)
+		}
+		await loadUploadFiles()
+		uni.showToast({ title: toastMessage, icon: 'success' })
+	} catch (error) {
+		uni.showToast({ title: '校验存储空间失败', icon: 'none' })
+	} finally {
+		syncingStorage.value = false
+	}
+}
+
 async function handleUpgradeSuccess(event = {}) {
 	if (event.quotaInfo && typeof event.quotaInfo === 'object') {
 		applyQuotaInfo(event.quotaInfo)
@@ -322,14 +386,11 @@ async function handleUpgradeSuccess(event = {}) {
 	await reloadFiles({ showSuccessToast: false })
 }
 
-function previewImage(item) {
+async function previewImage(item) {
 	if (!item?.url) {
 		return
 	}
-	uni.previewImage({
-		current: item.url,
-		urls: imageUrlList.value
-	})
+	await previewCachedImageUrls({ current: item.url, urls: imageUrlList.value })
 }
 
 onLoad(async () => {
@@ -669,6 +730,13 @@ onPullDownRefresh(async () => {
 	min-width: 0;
 }
 
+.owner-name-row {
+	display: flex;
+	align-items: center;
+	gap: 8rpx;
+	min-width: 0;
+}
+
 .owner-name {
 	font-size: 24rpx;
 	font-weight: 600;
@@ -677,15 +745,37 @@ onPullDownRefresh(async () => {
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
+	flex: 1;
+	min-width: 0;
 }
 
-.owner-uid {
-	font-size: 20rpx;
+.owner-tag {
+	flex-shrink: 0;
+	font-size: 18rpx;
+	line-height: 1;
+	padding: 4rpx 10rpx;
+	border-radius: 999rpx;
+	border: 2rpx solid rgba(138, 75, 42, 0.12);
+}
+
+.owner-tag-user {
+	color: #8a4b2a;
+	background: rgba(138, 75, 42, 0.06);
+}
+
+.owner-tag-tmp {
+	color: #a07f57;
+	background: rgba(160, 127, 87, 0.08);
+}
+
+.owner-tag-org {
+	color: #4f7a52;
+	background: rgba(79, 122, 82, 0.08);
+}
+
+.owner-tag-unknown {
 	color: #8a765f;
-	line-height: 1.5;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	background: rgba(138, 118, 95, 0.06);
 }
 
 

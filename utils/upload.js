@@ -146,24 +146,30 @@ async function chooseLocalImages(count = 1, options = {}) {
 	const { sizeType = [] } = options
 	const finalSizeType = Array.isArray(sizeType) && sizeType.length ? sizeType : ['compressed', 'original']
 	return new Promise((resolve, reject) => {
-		// #ifdef MP-TOUTIAO
+		// #ifdef MP-WEIXIN || MP-TOUTIAO
 		uni.chooseMedia({
 			count,
 			mediaType: ['image'],
-			sourceType: ['album', 'camera'],
+			sourceType: ['album'],
 			sizeType: finalSizeType,
 			success: resolve,
-			fail: reject
+			fail: (error) => {
+				console.error('[upload] chooseMedia 调用失败', error)
+				reject(error)
+			}
 		})
 		// #endif
 
-		// #ifndef MP-TOUTIAO
+		// #ifndef MP-WEIXIN && MP-TOUTIAO
 		uni.chooseImage({
 			count,
-			sourceType: ['album', 'camera'],
+			sourceType: ['album'],
 			sizeType: finalSizeType,
 			success: resolve,
-			fail: reject
+			fail: (error) => {
+				console.error('[upload] chooseImage 调用失败', error)
+				reject(error)
+			}
 		})
 		// #endif
 	})
@@ -204,8 +210,9 @@ export async function chooseLocalImagesForPreview(options = {}) {
 			}
 		}
 
-		return buildUploadResult(true, '选择成功', normalizedFiles, { successList: [], failCount: 0 })
+	return buildUploadResult(true, '选择成功', normalizedFiles, { successList: [], failCount: 0 })
 	} catch (error) {
+		console.error('[upload] chooseLocalImagesForPreview 异常', error)
 		const errorMessage = error?.errMsg || ''
 		if (errorMessage.includes('cancel') || errorMessage.includes('denied')) {
 			return buildUploadResult(false, '用户取消', [], { successList: [], failCount: 0 })
@@ -213,6 +220,33 @@ export async function chooseLocalImagesForPreview(options = {}) {
 		uni.showToast({ title: '选择图片失败', icon: 'none' })
 		return buildUploadResult(false, error?.message || '选择图片失败', [], { successList: [], failCount: 0 })
 	}
+}
+
+
+function ensureFileExtension(fileName, contentType) {
+	const safeFileName = String(fileName || '').trim()
+	if (!safeFileName) {
+		return ''
+	}
+	if (safeFileName.includes('.')) {
+		return safeFileName
+	}
+	const extMap = {
+		'image/jpeg': 'jpg',
+		'image/png': 'png',
+		'image/gif': 'gif',
+		'image/webp': 'webp',
+		'image/bmp': 'bmp',
+		'image/svg+xml': 'svg',
+		'video/mp4': 'mp4',
+		'video/quicktime': 'mov',
+		'video/x-m4v': 'm4v',
+		'video/webm': 'webm',
+		'application/pdf': 'pdf'
+	}
+	const safeContentType = String(contentType || '').trim().toLowerCase()
+	const ext = extMap[safeContentType] || 'jpg'
+	return `${safeFileName}.${ext}`
 }
 
 
@@ -224,8 +258,11 @@ async function normalizeLocalFiles({ files = [], tempFilePaths = [] } = {}) {
 			if (!filePath) {
 				continue
 			}
-			const fileName = String(fileItem.name || getFileNameFromPath(filePath)).trim()
-			let fileSize = Number(fileItem.size || 0)
+		const fileName = ensureFileExtension(
+			String(fileItem.name || getFileNameFromPath(filePath)).trim(),
+			fileItem.type || fileItem.contentType
+		)
+		let fileSize = Number(fileItem.size || 0)
 
 			if (fileSize <= 0) {
 				try {
@@ -257,7 +294,7 @@ async function normalizeLocalFiles({ files = [], tempFilePaths = [] } = {}) {
 		if (!filePath) {
 			continue
 		}
-		const fileName = getFileNameFromPath(filePath)
+		const fileName = ensureFileExtension(getFileNameFromPath(filePath))
 		let fileSize = 0
 		try {
 			const fileInfo = await getLocalFileInfo(filePath)
