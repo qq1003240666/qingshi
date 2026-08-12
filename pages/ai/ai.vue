@@ -262,7 +262,7 @@ function loadHistory() {
 		if (saved) {
 			const parsed = JSON.parse(saved)
 			if (Array.isArray(parsed) && parsed.length > 0) {
-				chatList.value = parsed.slice(-10)
+				chatList.value = parsed.slice(-APP_CONFIG.aiHistoryMaxRounds * 2)
 				return
 			}
 		}
@@ -277,7 +277,8 @@ function loadHistory() {
 
 function saveHistory() {
 	try {
-		const toSave = chatList.value.slice(-10)
+		const maxItems = APP_CONFIG.aiHistoryMaxRounds * 2
+		const toSave = chatList.value.slice(-maxItems)
 		uni.setStorageSync('aiChatHistory', JSON.stringify(toSave))
 	} catch (e) {}
 }
@@ -367,13 +368,21 @@ async function sendText() {
 	const currentPath = pages.length ? pages[pages.length - 1].route : ''
 	const params = { message: text, pagePath: currentPath }
 	if (chatList.value.length > 2) {
-		const history = chatList.value
-			.filter(item => !item.isLoading)
-			.slice(-20)
-			.map(item => ({
+		const maxChars = APP_CONFIG.aiContextMaxChars
+		const validItems = chatList.value
+			.filter(item => !item.isLoading && item.role && item.content)
+		const history = []
+		let totalChars = 0
+		for (let i = validItems.length - 1; i >= 0; i--) {
+			const item = validItems[i]
+			const contentLen = String(item.content || '').length
+			if (totalChars + contentLen > maxChars) break
+			history.unshift({
 				role: item.role,
 				content: item.content
-			}))
+			})
+			totalChars += contentLen
+		}
 		if (history.length > 0) {
 			params.history = history
 		}

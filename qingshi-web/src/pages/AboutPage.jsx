@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, BookOpen, Info, Layers, Eye, CreditCard, Phone } from 'lucide-react';
+import { ArrowLeft, BookOpen, Info, Layers, Eye, CreditCard, Phone, ShieldCheck } from 'lucide-react';
 
 const sections = [
   {
@@ -17,6 +17,11 @@ const sections = [
     id: 'vision',
     title: '项目愿景',
     icon: Eye,
+  },
+  {
+    id: 'promise',
+    title: '数据承诺',
+    icon: ShieldCheck,
   },
   {
     id: 'pricing',
@@ -129,7 +134,7 @@ const AboutPage = () => {
                   <Info className="w-5 h-5 text-qingshi-primary" />
                   项目简介
                 </h2>
-                <div className="space-y-3 text-qingshi-text/80 leading-relaxed">
+                <div className="space-y-3 text-qingshi-text/80 leading-relaxed bg-qingshi-paper/40 rounded-xl p-5 border border-qingshi-primary/10">
                   <p>
                     「青史」是一款专注于<strong className="text-qingshi-text">家庭家史、族谱档案、人物生涯、时光记忆</strong>数字化留存的工具型小程序，由成都市郫都区家史信息技术咨询服务部开发运营。
                   </p>
@@ -149,31 +154,31 @@ const AboutPage = () => {
                   项目功能
                 </h2>
                 <div className="space-y-5">
-                  <div>
+                  <div className="bg-qingshi-paper/40 rounded-xl p-5 border border-qingshi-primary/10">
                     <h3 className="font-serif-cn text-lg font-semibold text-qingshi-text mb-2">生涯记录</h3>
                     <p className="text-qingshi-text/80 leading-relaxed">
                       以时间轴形式记录人生中的重要时刻，支持按年/月/日历三种视图切换。提供 20 种事件标签（工作、学习、旅行、家庭、成就等）分类管理，支持添加标题、时间、地点、详细内容和照片，还可生成专属分享页让他人了解你的人生故事。
                     </p>
                   </div>
-                  <div>
+                  <div className="bg-qingshi-paper/40 rounded-xl p-5 border border-qingshi-primary/10">
                     <h3 className="font-serif-cn text-lg font-semibold text-qingshi-text mb-2">族谱管理</h3>
                     <p className="text-qingshi-text/80 leading-relaxed">
                       绘制家族关系树，记录每一位家族成员的信息。支持添加临时成员（针对无法注册、非现实存在、已故的用户），多人协作共同完善家族资料，管理员机制协助管理。
                     </p>
                   </div>
-                  <div>
+                  <div className="bg-qingshi-paper/40 rounded-xl p-5 border border-qingshi-primary/10">
                     <h3 className="font-serif-cn text-lg font-semibold text-qingshi-text mb-2">时光胶囊</h3>
                     <p className="text-qingshi-text/80 leading-relaxed">
                       给未来的自己或他人写一封信，封存文字、图片和视频，设定解锁日期。封存期间内容不可查看，只有到解锁时间才能打开，让时间赋予它特别的意义。
                     </p>
                   </div>
-                  <div>
+                  <div className="bg-qingshi-paper/40 rounded-xl p-5 border border-qingshi-primary/10">
                     <h3 className="font-serif-cn text-lg font-semibold text-qingshi-text mb-2">无限画布</h3>
                     <p className="text-qingshi-text/80 leading-relaxed">
                       在一张无限大的公共画布上自由布局，上传照片、关联生涯事件，打造可视化的人生地图。所有人都能看到你的分享，点击即可查看背后的故事。
                     </p>
                   </div>
-                  <div>
+                  <div className="bg-qingshi-paper/40 rounded-xl p-5 border border-qingshi-primary/10">
                     <h3 className="font-serif-cn text-lg font-semibold text-qingshi-text mb-2">青灵 AI 助手</h3>
                     <p className="text-qingshi-text/80 leading-relaxed">
                       智能小助手支持语音和文字交互，帮助快速导航页面、润色文案、智能筛选生涯记录，让使用更高效便捷。
@@ -188,7 +193,7 @@ const AboutPage = () => {
                   <Eye className="w-5 h-5 text-qingshi-primary" />
                   项目愿景
                 </h2>
-                <div className="space-y-3 text-qingshi-text/80 leading-relaxed">
+                <div className="space-y-3 text-qingshi-text/80 leading-relaxed bg-qingshi-paper/40 rounded-xl p-5 border border-qingshi-primary/10">
                   <p>
                     <strong className="text-qingshi-text">青史的使命是让数据永久留存。</strong>
                   </p>
@@ -204,7 +209,39 @@ const AboutPage = () => {
                 </div>
               </section>
 
-              {/* 4. 计费方式 */}
+              {/* 4. 数据长久保留承诺 */}
+              <section id="promise" className="scroll-mt-20">
+                <h2 className="font-serif-cn text-2xl font-semibold text-qingshi-text mb-2 pb-2 border-b border-qingshi-primary/15 flex items-center gap-2">
+                  <ShieldCheck className="w-5 h-5 text-qingshi-primary" />
+                  数据承诺
+                </h2>
+                <p className="font-serif-cn text-sm text-qingshi-text/50 mb-4">为什么我们愿意保证您的数据长久保留</p>
+                <div className="space-y-5">
+                  <div className="bg-qingshi-paper/40 rounded-xl p-5 border border-qingshi-primary/10">
+                    <h3 className="font-serif-cn text-lg font-semibold text-qingshi-text mb-2">一、公益初心，非营利驱动</h3>
+                    <p className="text-qingshi-text/80 leading-relaxed">
+                      青史从立项之初就带有公益属性。用户充值的所有费用，我们将全额用于小程序的服务器、存储、带宽等运营成本，以及后续功能开发。我们不追求利润最大化，只求让这份事业能够自我维持、长久运转。当收入覆盖成本后，我们会将盈余投入到数据安全保障和功能迭代中，而非作为分红流出。
+                    </p>
+                  </div>
+                  <div className="bg-qingshi-paper/40 rounded-xl p-5 border border-qingshi-primary/10">
+                    <h3 className="font-serif-cn text-lg font-semibold text-qingshi-text mb-2">二、成熟技术，多地冗余存储</h3>
+                    <p className="text-qingshi-text/80 leading-relaxed">
+                      我们的后台依托国内主流云平台，采用已经成熟稳定的对象存储技术。您的每一份照片、视频、文字，都会在多个地域的机房中冗余保存，即便单个数据中心发生故障，数据也不会丢失。这套存储架构已被大量企业和平台验证，具备工业级的可靠性。我们定期进行数据完整性校验，确保您的记忆始终安然无恙。
+                    </p>
+                  </div>
+                  <div className="bg-qingshi-paper/40 rounded-xl p-5 border border-qingshi-primary/10">
+                    <h3 className="font-serif-cn text-lg font-semibold text-qingshi-text mb-2">三、透明治理，持续运营</h3>
+                    <p className="text-qingshi-text/80 leading-relaxed">
+                      青史不是一个人或一时的项目。我们制定了明确的长期发展规划，未来将逐步公布每位管理者的真实身份与职责，建立透明的治理机制。我们希望让每一位用户都清楚知道——是谁在守护你的数据，是谁在维护这个平台。通过公开透明的运作方式，让信任有据可依，让承诺经得起检验。
+                    </p>
+                  </div>
+                  <p className="text-sm text-qingshi-text/50 leading-relaxed pt-2">
+                    我们深知，数据的长久保留不是一句口号，而是需要技术、资金、制度三重保障的长期承诺。青史愿意为此倾注全力，因为您的记忆值得被认真对待。
+                  </p>
+                </div>
+              </section>
+
+              {/* 5. 计费方式 */}
               <section id="pricing" className="scroll-mt-20">
                 <h2 className="font-serif-cn text-2xl font-semibold text-qingshi-text mb-4 pb-2 border-b border-qingshi-primary/15 flex items-center gap-2">
                   <CreditCard className="w-5 h-5 text-qingshi-primary" />
@@ -241,13 +278,13 @@ const AboutPage = () => {
                 </div>
               </section>
 
-              {/* 5. 联系我们 */}
+              {/* 6. 联系我们 */}
               <section id="contact" className="scroll-mt-20">
                 <h2 className="font-serif-cn text-2xl font-semibold text-qingshi-text mb-4 pb-2 border-b border-qingshi-primary/15 flex items-center gap-2">
                   <Phone className="w-5 h-5 text-qingshi-primary" />
                   联系我们
                 </h2>
-                <div className="text-qingshi-text/70 space-y-1.5">
+                <div className="text-qingshi-text/70 space-y-1.5 bg-qingshi-paper/40 rounded-xl p-5 border border-qingshi-primary/10">
                   <p>微信号：qq1003240666</p>
                   <p>抖音号：三十不立</p>
                   <p>客服电话：18410072204</p>

@@ -966,12 +966,30 @@ def mark_storage_quota_order_paid(order_document: Dict[str, Any], third_party_tr
     return {'success': True, 'message': '订单支付成功并已增加配额'}
 
 
+def generate_random_nickname() -> str:
+    """生成随机用户昵称，格式为「形容词 + 名词」"""
+    adjectives = [
+        '清风', '明月', '星河', '山川', '云海', '晨曦', '暮雪', '秋水',
+        '春风', '夜雨', '朝露', '晚霞', '松风', '竹影', '梅香', '兰馨',
+        '墨韵', '书声', '琴心', '剑胆', '茶香', '诗魂', '画意', '曲悠',
+        '静谧', '温润', '淡雅', '清幽', '素心', '雅致', '从容', '安然',
+    ]
+    nouns = [
+        '旅人', '过客', '行者', '归人', '观者', '听者', '读者', '学者',
+        '匠人', '隐士', '墨客', '舟子', '樵夫', '渔者', '农夫', '牧人',
+        '记录者', '收藏家', '守望者', '讲述者', '传承人', '执笔人',
+        '寻光者', '拾忆人', '筑梦者', '刻字人', '留言人', '时光客',
+        '漫步者', '追风人', '望星人', '听雨人',
+    ]
+    return f'{random.choice(adjectives)}{random.choice(nouns)}'
+
+
 def registry_user(auth_type: str, openid: str) -> Dict[str, Any]:
     from modules.family.service import init_family_uid_collation_layer
     from modules.career.service import init_career_timeline
     uid = generate_uid('1')
     now_text = format_time_text()
-    default_nickname = f'新用户{uid[-4:]}'
+    default_nickname = generate_random_nickname()
     auth_document = {
         'created_at': now_text,
         'dy_openid': openid if auth_type == 'dy_mini' else '',
@@ -1024,7 +1042,7 @@ def build_login_profile_completion_data(uid: str) -> Dict[str, Any]:
     birthday = str(user_profile.get('birthday', '')).strip()
     nickname = str(user_profile.get('nickname', '')).strip()
     is_default_new_user_name = bool(nickname) and nickname.startswith('新用户')
-    need_profile_completion = (not birthday) and is_default_new_user_name
+    need_profile_completion = (not birthday) and (is_default_new_user_name or not nickname)
     if not need_profile_completion:
         return {
             'need_profile_completion': False,

@@ -18,6 +18,7 @@ function App() {
             <Route path="/guide/:module" element={<GuidePage />} />
             <Route path="/legal/:type" element={<LegalPage />} />
             <Route path="/about" element={<AboutPage />} />
+            <Route path="*" element={<HomePage />} />
           </Routes>
         </div>
         <Footer />

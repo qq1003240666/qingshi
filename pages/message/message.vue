@@ -210,7 +210,11 @@ function getMessageTitle(messageItem) {
 		add_org_member: '添加组织关系',
 		del_org_member: '删除组织关系',
 		system_storage_quota_recharge_success: '存储配额充值成功',
-		system_storage_sync: '存储空间校验'
+		system_storage_sync: '存储空间校验',
+		homepage_recharge_success: '主页空间充值成功',
+		homepage_audit_pass: '主页审核通过',
+		homepage_audit_reject: '主页审核不通过',
+		homepage_audit_failed: '主页审核异常'
 	}
 	return messageTypeMap[messageItem?.message_type] || '消息通知'
 }
@@ -255,6 +259,19 @@ function getMessageSummary(messageItem) {
 		}
 		return '数据一致，无需修复'
 	}
+	if (messageItem?.message_type === 'homepage_recharge_success') {
+		const quotaLabel = String(messageItem?.payload?.quota_type || 'space').trim() === 'audit' ? '审核次数' : '空间配额'
+		return `您充值的${Number(messageItem?.payload?.quota_count || 0)}个${quotaLabel}已到账。`
+	}
+	if (messageItem?.message_type === 'homepage_audit_pass') {
+		return '您的个人主页代码审核已通过，可以分享给他人查看。'
+	}
+	if (messageItem?.message_type === 'homepage_audit_reject') {
+		return '您的个人主页代码审核未通过，可修改后重新提交。'
+	}
+	if (messageItem?.message_type === 'homepage_audit_failed') {
+		return '个人主页审核过程发生异常，可重新上传提交。'
+	}
 	return '点击查看消息详情'
 }
 
@@ -263,6 +280,9 @@ function getMessageStatusText(messageItem) {
 		return '系统通知'
 	}
 	if (String(messageItem?.message_type || '') === 'system_storage_sync') {
+		return '系统通知'
+	}
+	if (String(messageItem?.message_type || '').startsWith('homepage_')) {
 		return '系统通知'
 	}
 	const status = String(messageItem?.message_status || 'approval')

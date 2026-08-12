@@ -31,7 +31,10 @@
 			</view>
 
 			<button class="quota-submit-button" :loading="submitting" :disabled="loading || !packageList.length" @click="submitOrder">立即充值</button>
-			<!-- <text class="quota-popup-tip">支付能力未启用时，系统会生成订单并提示联系作者手动开通。</text> -->
+			<view class="quota-promise-tip">
+				<text class="quota-promise-icon">·</text>
+				<text class="quota-promise-text">青史承诺：购买配额后不会进行二次收费，只要小程序持续运行，我们就会一直为您保存数据，让记忆跨越时光。</text>
+			</view>
 		</view>
 	</view>
 </template>
@@ -293,5 +296,28 @@ watch(() => props.visible, nextVisible => {
 .quota-popup-tip {
 	display: block;
 	margin-top: 18rpx;
+}
+
+.quota-promise-tip {
+	display: flex;
+	align-items: flex-start;
+	gap: 10rpx;
+	margin-top: 18rpx;
+	padding: 16rpx 20rpx;
+	border-radius: 16rpx;
+	background: rgba(138, 75, 42, 0.04);
+}
+
+.quota-promise-icon {
+	flex-shrink: 0;
+	font-size: 28rpx;
+	color: #a07f57;
+	line-height: 1.6;
+}
+
+.quota-promise-text {
+	font-size: 22rpx;
+	line-height: 1.7;
+	color: #8a6d3b;
 }
 </style>

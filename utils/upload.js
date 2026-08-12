@@ -93,7 +93,12 @@ function getContentTypeByFileName(fileName) {
 		docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 		xls: 'application/vnd.ms-excel',
 		xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-		txt: 'text/plain'
+		txt: 'text/plain',
+		zip: 'application/zip',
+		rar: 'application/x-rar-compressed',
+		'7z': 'application/x-7z-compressed',
+		gz: 'application/gzip',
+		tar: 'application/x-tar'
 	}
 	return contentTypeMap[extension] || 'application/octet-stream'
 }
@@ -242,7 +247,15 @@ function ensureFileExtension(fileName, contentType) {
 		'video/quicktime': 'mov',
 		'video/x-m4v': 'm4v',
 		'video/webm': 'webm',
-		'application/pdf': 'pdf'
+		'application/pdf': 'pdf',
+		'application/zip': 'zip',
+		'application/x-zip-compressed': 'zip',
+		'application/x-rar-compressed': 'rar',
+		'application/vnd.rar': 'rar',
+		'application/x-7z-compressed': '7z',
+		'application/gzip': 'gz',
+		'application/x-gzip': 'gz',
+		'application/x-tar': 'tar'
 	}
 	const safeContentType = String(contentType || '').trim().toLowerCase()
 	const ext = extMap[safeContentType] || 'jpg'

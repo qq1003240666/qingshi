@@ -652,6 +652,26 @@
 		white-space: nowrap;
 	}
 
+	/* #ifdef H5 */
+	.tag-scroll ::v-deep(::-webkit-scrollbar) {
+		display: none;
+	}
+
+	.tag-scroll {
+		scrollbar-width: none;
+		-ms-overflow-style: none;
+	}
+
+	.tag-scroll ::v-deep(uni-scroll-view) {
+		scrollbar-width: none;
+		-ms-overflow-style: none;
+	}
+
+	.tag-scroll ::v-deep(uni-scroll-view::-webkit-scrollbar) {
+		display: none;
+	}
+	/* #endif */
+
 	.tag-chip {
 		display: inline-flex;
 		align-items: center;

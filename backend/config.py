@@ -37,8 +37,10 @@ OSS_UPLOAD_EXPIRE_SECONDS = int(os.getenv('OSS_UPLOAD_EXPIRE_SECONDS', '300'))
 OSS_MAX_SINGLE_FILE_SIZE = int(os.getenv('OSS_MAX_SINGLE_FILE_SIZE', str(1024 * 1024 * 1024)))
 OSS_ALLOWED_IMAGE_EXTENSIONS = {item.strip().lower() for item in str(os.getenv('OSS_ALLOWED_IMAGE_EXTENSIONS', 'jpg,jpeg,png,webp,gif')).split(',') if item.strip()}
 OSS_ALLOWED_VIDEO_EXTENSIONS = {item.strip().lower() for item in str(os.getenv('OSS_ALLOWED_VIDEO_EXTENSIONS', 'mp4,mov,m4v,webm')).split(',') if item.strip()}
-OSS_ALLOWED_FILE_EXTENSIONS = {item.strip().lower() for item in str(os.getenv('OSS_ALLOWED_FILE_EXTENSIONS', 'pdf,doc,docx,xls,xlsx,txt')).split(',') if item.strip()}
-OSS_ALLOWED_BIZ_TYPES = {item.strip().lower() for item in str(os.getenv('OSS_ALLOWED_BIZ_TYPES', 'avatar,tmp_avatar,career_media,family_image,attachment,time_capsule,engraving')).split(',') if item.strip()}
+OSS_ALLOWED_FILE_EXTENSIONS = {item.strip().lower() for item in str(os.getenv('OSS_ALLOWED_FILE_EXTENSIONS', 'pdf,doc,docx,xls,xlsx,txt,zip,rar,7z,gz,tar')).split(',') if item.strip()}
+# 注意：homepage 是个人主页 ZIP 包上传所需的业务类型，即便环境变量未声明也必须保留
+_BUILT_IN_REQUIRED_BIZ_TYPES = {'homepage'}
+OSS_ALLOWED_BIZ_TYPES = _BUILT_IN_REQUIRED_BIZ_TYPES | {item.strip().lower() for item in str(os.getenv('OSS_ALLOWED_BIZ_TYPES', 'avatar,tmp_avatar,career_media,family_image,attachment,time_capsule,engraving,homepage')).split(',') if item.strip()}
 WX_CONTENT_AUDIT_ENABLE = str(os.getenv('WX_CONTENT_AUDIT_ENABLE', '1') or '1').strip() == '1'
 WX_MEDIA_AUDIT_MAX_FILE_SIZE = int(os.getenv('WX_MEDIA_AUDIT_MAX_FILE_SIZE', str(10 * 1024 * 1024)))
 ALIYUN_CONTENT_AUDIT_ENABLE = str(os.getenv('ALIYUN_CONTENT_AUDIT_ENABLE', '0') or '0').strip() == '1'

@@ -191,6 +191,64 @@ COLLECTION_DEFINITIONS: List[Dict[str, Any]] = [
             IndexModel([('related_person', ASCENDING)], name='related_person'),
         ],
     },
+    # ===== homepage 模块集合（独立追加，不影响上方现有集合） =====
+    {
+        'name': 'user_homepages',
+        'indexes': [
+            IndexModel([('homepage_id', ASCENDING)], name='homepage_id_unique', unique=True),
+            IndexModel([('uid', ASCENDING), ('created_at', DESCENDING)], name='uid_created_at'),
+            IndexModel([('of_uid', ASCENDING), ('status', ASCENDING)], name='of_uid_status'),
+            IndexModel([('status', ASCENDING), ('created_at', DESCENDING)], name='status_created_at'),
+            IndexModel([('pay_order_no', ASCENDING)], name='pay_order_no_sparse', sparse=True),
+        ],
+    },
+    {
+        'name': 'homepage_audit_logs',
+        'indexes': [
+            IndexModel([('audit_log_id', ASCENDING)], name='audit_log_id_unique', unique=True),
+            IndexModel([('homepage_id', ASCENDING), ('created_at', DESCENDING)], name='homepage_id_created_at'),
+        ],
+    },
+    {
+        'name': 'homepage_reports',
+        'indexes': [
+            IndexModel([('report_id', ASCENDING)], name='report_id_unique', unique=True),
+            IndexModel([('homepage_id', ASCENDING), ('created_at', DESCENDING)], name='homepage_id_created_at'),
+        ],
+    },
+    {
+        'name': 'homepage_agreements',
+        'indexes': [
+            IndexModel([('agreement_id', ASCENDING)], name='agreement_id_unique', unique=True, sparse=True),
+            IndexModel([('uid', ASCENDING), ('agreement_version', ASCENDING)], name='uid_agreement_version_unique', unique=True),
+        ],
+    },
+    {
+        'name': 'homepage_pay_orders',
+        'indexes': [
+            IndexModel([('order_no', ASCENDING)], name='order_no_unique', unique=True),
+            IndexModel([('uid', ASCENDING), ('created_at', DESCENDING)], name='uid_created_at'),
+            IndexModel([('uid', ASCENDING), ('status', ASCENDING)], name='uid_status'),
+            IndexModel([('transaction_id', ASCENDING)], name='transaction_id_sparse', sparse=True),
+        ],
+    },
+    {
+        'name': 'homepage_quota',
+        'indexes': [
+            IndexModel([('uid', ASCENDING)], name='uid_unique', unique=True),
+        ],
+    },
+    # AI 审核待处理任务队列集合（审核完成后删除文档，是临时表）
+    {
+        'name': 'homepage_ai_pending',
+        'indexes': [
+            IndexModel([('pending_id', ASCENDING)], name='pending_id_unique', unique=True),
+            IndexModel([('status', ASCENDING), ('created_at', ASCENDING)], name='status_created_at'),
+            IndexModel([('homepage_id', ASCENDING)], name='homepage_id'),
+            IndexModel([('uid', ASCENDING), ('created_at', DESCENDING)], name='uid_created_at'),
+            IndexModel([('processing_started_at', ASCENDING)], name='processing_started_at'),
+        ],
+    },
 ]
 
 

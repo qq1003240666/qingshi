@@ -25,10 +25,16 @@
 			</view>
 
 			<view class="qs-panel discover-card accent-card" @click="openTmpUserManagerPopup">
-				<text class="card-tag">TMP USER</text>
-				<text class="card-title">虚拟用户管理</text>
-				<text class="card-desc">查看当前账号可管理的虚拟用户，快速区分我创建的对象，并直接进入对应生涯页面。</text>
-			</view>
+			<text class="card-tag">TMP USER</text>
+			<text class="card-title">虚拟用户管理</text>
+			<text class="card-desc">查看当前账号可管理的虚拟用户，快速区分我创建的对象，并直接进入对应生涯页面。</text>
+		</view>
+
+		<view class="qs-panel discover-card primary-card" @click="navigateToMySpace">
+			<text class="card-tag">MY SPACE</text>
+			<text class="card-title">我的空间</text>
+			<text class="card-desc">上传前端代码打造专属个人主页，审核通过后即可分享给他人查看你的故事。</text>
+		</view>
 		</view>
 
 		<experience-login-banner :visible="showExperienceLoginBanner" />
@@ -239,6 +245,12 @@
 	function navigateToOrganization() {
 		uni.navigateTo({
 			url: '/pages/discover/organization/index'
+		})
+	}
+
+	function navigateToMySpace() {
+		uni.navigateTo({
+			url: '/pages/discover/mySpace/mySpace'
 		})
 	}
 

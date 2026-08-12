@@ -630,7 +630,7 @@ def should_start_media_audit_for_upload_file(upload_file: Dict[str, Any]) -> boo
 
 def get_upload_file_audit_scene_name(upload_file: Dict[str, Any]) -> str:
     biz_type = str(upload_file.get('biz_type', '')).strip().lower()
-    scene_map = {'career_media': 'career', 'family_image': 'family', 'attachment': 'general', 'time_capsule': 'time_capsule', 'engraving': 'engraving'}
+    scene_map = {'career_media': 'career', 'family_image': 'family', 'attachment': 'general', 'time_capsule': 'time_capsule', 'engraving': 'engraving', 'homepage': 'homepage'}
     return scene_map.get(biz_type, 'general')
 
 

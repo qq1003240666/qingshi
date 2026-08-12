@@ -1,48 +1,54 @@
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import ScrollReveal from './ScrollReveal';
+import careerIcon from '../../assets/images/career-avtive.png';
+import bookIcon from '../../assets/images/book-active.png';
+import capsuleIcon from '../../assets/images/capsule.png';
+import discoverIcon from '../../assets/images/discover-active.png';
+import messageIcon from '../../assets/images/message-avtive.png';
+import profileIcon from '../../assets/images/profile-active.png';
 
 const modules = [
   {
     id: 'career',
     title: '生涯',
     description: '记录人生轨迹，20种标签分类，快速查找过往日记',
-    icon: '/images/career-avtive.png',
+    icon: careerIcon,
     path: '/guide/career',
   },
   {
     id: 'tree',
     title: '族谱',
     description: '几代人共同协作，永久保留先辈经历，增强家族认同感',
-    icon: '/images/book-active.png',
+    icon: bookIcon,
     path: '/guide/tree',
   },
   {
     id: 'capsule',
     title: '时光胶囊',
     description: '给未来写信，设定解锁时间，到时间才能打开',
-    icon: '/images/capsule.png',
+    icon: capsuleIcon,
     path: '/guide/capsule',
   },
   {
     id: 'canvas',
     title: '无限画布',
     description: '公共画布分享故事，埋藏彩蛋，跨时代交流',
-    icon: '/images/discover-active.png',
+    icon: discoverIcon,
     path: '/guide/canvas',
   },
   {
     id: 'message',
     title: '消息中心',
     description: '系统通知、族谱审批、生涯同步请求管理',
-    icon: '/images/message-avtive.png',
+    icon: messageIcon,
     path: '/guide/message',
   },
   {
     id: 'organization',
     title: '组织关系',
     description: '创建组织，管理成员关系，清晰呈现团队结构',
-    icon: '/images/profile-active.png',
+    icon: profileIcon,
     path: '/guide/organization',
   },
 ];

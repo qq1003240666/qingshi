@@ -6,6 +6,7 @@ const sections = [
   { id: 'philosophy', label: '理念' },
   { id: 'features', label: '功能' },
   { id: 'highlights', label: '亮点' },
+  { id: 'stats', label: '数据' },
   { id: 'cta', label: '体验' },
 ];
 

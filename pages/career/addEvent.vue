@@ -26,7 +26,7 @@
 
 <script setup>
 import { computed, provide, ref, onMounted, onUnmounted } from 'vue'
-import { onLoad, onShow } from '@dcloudio/uni-app'
+import { onLoad, onShow, onUnload } from '@dcloudio/uni-app'
 import EventForm from './components/EventForm.vue'
 import { httpRequest } from '@/utils/request'
 import { uploadFilesWithOss } from '@/utils/upload'
@@ -35,6 +35,21 @@ import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssi
 const submitting = ref(false)
 const uploadingMedia = ref(false)
 const eventFormRef = ref(null)
+
+// #ifdef H5
+onLoad(() => {
+	const navBar = document.querySelector('uni-page-head')
+	if (navBar) {
+		navBar.style.display = 'none'
+	}
+})
+onUnload(() => {
+	const navBar = document.querySelector('uni-page-head')
+	if (navBar) {
+		navBar.style.display = ''
+	}
+})
+// #endif
 
 provide('aiFormContext', computed(() => {
 	const fd = eventFormRef.value?.formData

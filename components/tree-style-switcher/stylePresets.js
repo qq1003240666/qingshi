@@ -1,5 +1,22 @@
 export const CANVAS_STYLE_PRESETS = [
 	{
+		id: 'starry',
+		name: '星空',
+		canvas: {
+			backgroundColor: '#0a0a1a',
+			backgroundImage: [
+				'radial-gradient(ellipse at 25% 30%, rgba(60, 30, 110, 0.25) 0%, transparent 55%)',
+				'radial-gradient(ellipse at 65% 60%, rgba(20, 50, 130, 0.2) 0%, transparent 55%)',
+				'radial-gradient(ellipse at 40% 12%, rgba(70, 20, 90, 0.18) 0%, transparent 40%)',
+				'radial-gradient(ellipse at 80% 25%, rgba(40, 50, 140, 0.15) 0%, transparent 45%)',
+			].join(', '),
+			backgroundSize: '100% 100%',
+			backgroundRepeat: 'no-repeat',
+			boxShadow: 'inset 0 0 0 2px rgba(100, 130, 180, 0.1)',
+		},
+		lineColor: '#8a9bb5',
+	},
+	{
 		id: 'classic',
 		name: '经典暖棕',
 		canvas: {
@@ -181,5 +198,5 @@ export const CARD_STYLE_PRESETS = [
 	},
 ]
 
-export const DEFAULT_CANVAS_STYLE_ID = 'classic'
+export const DEFAULT_CANVAS_STYLE_ID = 'starry'
 export const DEFAULT_CARD_STYLE_ID = 'classic'

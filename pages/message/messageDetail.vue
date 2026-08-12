@@ -272,6 +272,47 @@
 						</view>
 					</view>
 				</template>
+				<template v-else-if="isHomepageRechargeMessage">
+					<view class="detail-content">{{ homepageMsgContent }}</view>
+					<view class="payload-box">
+						<view class="meta-row">
+							<text class="meta-label">充值类型</text>
+							<text class="meta-value">{{ homepageRechargeQuotaLabel }}</text>
+						</view>
+						<view class="meta-row">
+							<text class="meta-label">充值数量</text>
+							<text class="meta-value">{{ homepageRechargeQuotaCount }} 个</text>
+						</view>
+						<view class="meta-row">
+							<text class="meta-label">订单号</text>
+							<text class="meta-value">{{ homepageRechargeOrderNo || '未提供' }}</text>
+						</view>
+					</view>
+				</template>
+				<template v-else-if="isHomepageAuditPassMessage">
+					<view class="detail-content">{{ homepageMsgContent }}</view>
+					<view class="payload-box">
+						<view class="meta-row">
+							<text class="meta-label">主页编号</text>
+							<text class="meta-value">{{ homepageAuditHomepageId }}</text>
+						</view>
+						<view class="action-hint-row">
+							<text class="action-hint-text">可以分享给他人查看，或在小程序中预览</text>
+						</view>
+					</view>
+				</template>
+				<template v-else-if="isHomepageAuditRejectMessage">
+					<view class="detail-content">{{ homepageMsgContent }}</view>
+					<view class="payload-box">
+						<view class="meta-row">
+							<text class="meta-label">主页编号</text>
+							<text class="meta-value">{{ homepageAuditHomepageId }}</text>
+						</view>
+						<view class="action-hint-row">
+							<text class="action-hint-text">可修改代码后重新上传提交审核</text>
+						</view>
+					</view>
+				</template>
 				<template v-else>
 					<view class="payload-box">
 						<text class="payload-text">{{ formattedPayload }}</text>
@@ -367,6 +408,10 @@ const isOrgRelationMessage = computed(() => isAddOrgRelationMessage.value || isD
 const isAuditRejectMessage = computed(() => String(messageData.value.message_type || '') === 'system_content_audit_reject')
 const isStorageRechargeMessage = computed(() => String(messageData.value.message_type || '') === 'system_storage_quota_recharge_success')
 const isStorageSyncMessage = computed(() => String(messageData.value.message_type || '') === 'system_storage_sync')
+const isHomepageRechargeMessage = computed(() => String(messageData.value.message_type || '') === 'homepage_recharge_success')
+const isHomepageAuditPassMessage = computed(() => String(messageData.value.message_type || '') === 'homepage_audit_pass')
+const isHomepageAuditRejectMessage = computed(() => String(messageData.value.message_type || '') === 'homepage_audit_reject' || String(messageData.value.message_type || '') === 'homepage_audit_failed')
+const isHomepageSystemMessage = computed(() => isHomepageRechargeMessage.value || isHomepageAuditPassMessage.value || isHomepageAuditRejectMessage.value)
 const senderUserinfo = computed(() => getCachedUser(messageData.value.sender_uid) || {})
 const senderAvatar = computed(() => String(messageData.value.sender_uid || '') === 'system' ? systemAvatar : (senderUserinfo.value.avatar || defaultAvatar))
 const senderName = computed(() => String(messageData.value.sender_uid || '') === 'system' ? '管理员' : (senderUserinfo.value.nickname || String(messageData.value.sender_uid || '未知用户')))
@@ -376,14 +421,14 @@ const payloadFromUser = computed(() => getCachedUser(payloadFromUid.value) || {}
 const payloadFromUserName = computed(() => payloadFromUser.value.nickname || payloadFromUser.value.username || payloadFromUid.value || '未知用户')
 const payloadFromUserAvatar = computed(() => payloadFromUser.value.avatar || payloadFromUser.value.avatar_url || defaultAvatar)
 const statusText = computed(() => {
-	if (isAuditRejectMessage.value || isStorageSyncMessage.value) {
+	if (isAuditRejectMessage.value || isStorageSyncMessage.value || isHomepageSystemMessage.value) {
 		return '系统通知'
 	}
 	const statusMap = { success: '已完成', done: '已完成', error: '异常', approval: '审批中', approved: '已审批', rejected: '已拒绝', refuse: '已拒绝' }
 	return statusMap[String(messageData.value.message_status || 'approval')] || '审批中'
 })
 const statusType = computed(() => {
-	if (isAuditRejectMessage.value || isStorageSyncMessage.value) {
+	if (isAuditRejectMessage.value || isStorageSyncMessage.value || isHomepageSystemMessage.value) {
 		return 'approved'
 	}
 	const status = String(messageData.value.message_status || 'approval')
@@ -402,7 +447,11 @@ const messageTypeLabel = computed(() => {
 		del_org_member: '删除组织关系',
 		system_content_audit_reject: '内容审核通知',
 		system_storage_quota_recharge_success: '存储配额充值成功',
-		system_storage_sync: '存储空间校验'
+		system_storage_sync: '存储空间校验',
+		homepage_recharge_success: '主页空间充值成功',
+		homepage_audit_pass: '主页审核通过',
+		homepage_audit_reject: '主页审核不通过',
+		homepage_audit_failed: '主页审核异常'
 	}
 	return typeMap[String(messageData.value.message_type || '')] || '消息通知'
 })
@@ -505,6 +554,17 @@ const storageSyncReleasedBytesText = computed(() => String(messageData.value.pay
 const storageSyncReauditSubmitted = computed(() => Number(messageData.value.payload?.reaudit_submitted || 0))
 const storageSyncActualUsedBytesText = computed(() => String(messageData.value.payload?.actual_used_bytes_text || '0 B').trim())
 const storageSyncActionText = computed(() => String(messageData.value.payload?.action_text || '查看存储相册').trim())
+
+// 个人主页空间消息
+const homepageMsgTitle = computed(() => String(messageData.value.payload?.title || '个人主页空间通知').trim())
+const homepageMsgContent = computed(() => String(messageData.value.payload?.content || '').trim())
+const homepageRechargeQuotaLabel = computed(() => {
+	const qt = String(messageData.value.payload?.quota_type || 'space').trim()
+	return qt === 'audit' ? '审核次数' : '空间配额'
+})
+const homepageRechargeQuotaCount = computed(() => Number(messageData.value.payload?.quota_count || 0))
+const homepageRechargeOrderNo = computed(() => String(messageData.value.payload?.order_no || '').trim())
+const homepageAuditHomepageId = computed(() => String(messageData.value.payload?.homepage_id || '').trim())
 
 /**
  * 富化 uid 为用户数据对象

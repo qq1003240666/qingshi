@@ -102,6 +102,11 @@
 | `add_org_member_apply` | 加入组织申请 | 用户申请加入组织 |
 | `add_org_member` | 添加组织关系 | 添加组织与成员的关系 |
 | `del_org_member` | 删除组织关系 | 删除组织与成员的关系 |
+| `system_storage_quota_recharge_success` | 存储配额充值成功 | 存储空间充值到账通知 |
+| `homepage_recharge_success` | 主页空间充值成功 | 个人主页配额充值到账 |
+| `homepage_audit_pass` | 主页审核通过 | 个人主页代码审核通过已发布 |
+| `homepage_audit_reject` | 主页审核不通过 | 个人主页代码审核被拒绝 |
+| `homepage_audit_failed` | 主页审核异常 | 下载/解压等技术异常 |
 
 #### `message_status`
 - **作用**：消息处理状态
@@ -384,6 +389,72 @@
 - 充值成功正文
 - 套餐名称、到账配额、支付金额、订单号
 - 后续操作提示文案
+
+### 10. homepage_recharge_success（主页空间充值成功）
+
+```json
+{
+    "title": "充值成功",
+    "content": "您已成功充值 1 个空间配额。",
+    "order_no": "HP20260810124853_1234",
+    "quota_type": "space | audit",
+    "quota_count": 1
+}
+```
+
+| 字段 | 说明 |
+| --- | --- |
+| `title` | 通知标题 |
+| `content` | 通知正文，充值额度描述 |
+| `order_no` | 微信支付订单号 |
+| `quota_type` | 配额类型：`space`（空间配额）或 `audit`（审核配额） |
+| `quota_count` | 充值数量 |
+
+**触发场景**：用户完成主页空间/审核配额充值支付后到账。
+
+**详情页渲染逻辑**：展示充值类型（空间配额/审核次数）、充值数量、订单号。
+
+---
+
+### 11. homepage_audit_pass（主页审核通过）
+
+```json
+{
+    "homepage_id": "home_20260810124853_abc123"
+}
+```
+
+| 字段 | 说明 |
+| --- | --- |
+| `homepage_id` | 审核通过的主页 id |
+
+**触发场景**：用户上传的 ZIP 代码通过静态扫描 + AI 审核，主页已发布上线。
+
+**详情页渲染逻辑**：展示主页编号、提示可分享查看。
+
+---
+
+### 12. homepage_audit_reject / homepage_audit_failed（主页审核不通过/异常）
+
+```json
+{
+    "title": "个人主页审核未通过",
+    "content": "您的个人主页审核未通过，原因：xxx。可修改后重新上传。",
+    "homepage_id": "home_20260810124853_abc123"
+}
+```
+
+| 字段 | 说明 |
+| --- | --- |
+| `title` | 通知标题 |
+| `content` | 审核不通过原因正文 |
+| `homepage_id` | 被拒绝的主页 id |
+
+**触发场景**：
+- `homepage_audit_reject`：代码未通过静态扫描或 AI 审核
+- `homepage_audit_failed`：下载/解压/上传过程技术异常
+
+**详情页渲染逻辑**：展示审核不通过原因、主页编号、提示可修改后重新上传。
 
 ---
 

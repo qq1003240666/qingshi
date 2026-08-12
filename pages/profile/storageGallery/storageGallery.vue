@@ -187,6 +187,9 @@ function getBizTypeText(bizType) {
 	if (bizType === 'time_capsule') {
 		return '时光胶囊'
 	}
+	if (bizType === 'homepage') {
+		return '个人主页'
+	}
 	return bizType || '其他资料'
 }
 

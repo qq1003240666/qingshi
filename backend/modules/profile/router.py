@@ -235,7 +235,8 @@ async def get_my_upload_files(token: Optional[str] = Depends(oauth2_scheme)):
         current_uid = str(payload.get('uid', '')).strip()
         if not current_uid:
             return build_api_response(500, '当前登录状态无效')
-        upload_file_query = {'uid': current_uid}
+        # 过滤掉 biz_type=homepage（个人主页 ZIP 包和重打包静态文件只在个人主页模块管理，不在存储相册展示/图片列表中显示）
+        upload_file_query = {'uid': current_uid, 'biz_type': {'$ne': 'homepage'}}
         result = db_operator.find_many('upload_files', query=upload_file_query, sort=[('created_at', -1)], limit=500)
         if not result['success']:
             return build_api_response(500, '查询用户文件失败')

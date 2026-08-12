@@ -53,11 +53,16 @@ class DBOperator:
         document = collection.find_one(query or {}, projection) or {}
         return {'success': True, 'data': self._sanitize_document(document), 'message': '查询成功'}
 
-    def find_many(self, collection_name: str, query: Optional[Dict[str, Any]] = None, limit: int = 0, sort: Optional[Sequence[Tuple[str, int]]] = None, projection: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    def find_many(self, collection_name: str, query: Optional[Dict[str, Any]] = None, limit: int = 0,
+                  sort: Optional[Sequence[Tuple[str, int]]] = None,
+                  projection: Optional[Dict[str, Any]] = None,
+                  skip: int = 0) -> Dict[str, Any]:
         collection = self.get_collection(collection_name)
         if collection is None:
             return {'success': False, 'data': [], 'message': '集合不可用'}
         cursor = collection.find(query or {}, projection)
+        if isinstance(skip, int) and skip > 0:
+            cursor = cursor.skip(skip)
         if sort:
             cursor = cursor.sort(list(sort))
         if isinstance(limit, int) and limit > 0:

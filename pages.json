@@ -76,6 +76,54 @@
 			}
 		},
 		{
+			"path": "pages/discover/mySpace/mySpace",
+			"style": {
+				"navigationBarTitleText": "我的空间",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/discover/mySpace/mySpaceCreate",
+			"style": {
+				"navigationBarTitleText": "创建空间",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/discover/mySpace/mySpaceList",
+			"style": {
+				"navigationBarTitleText": "我的空间",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/discover/mySpace/mySpaceRecharge",
+			"style": {
+				"navigationBarTitleText": "充值配额",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/discover/mySpace/mySpaceDetail",
+			"style": {
+				"navigationBarTitleText": "空间详情",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/discover/mySpace/mySpaceWebview",
+			"style": {
+				"navigationBarTitleText": "预览主页",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
 			"path": "pages/discover/organization/tree/index",
 			"style": {
 				"navigationBarTitleText": "组织树",

@@ -123,6 +123,10 @@
 							<text class="relation-option-text">关联事迹</text>
 							<uni-icons v-if="pendingUpload.linkExperience" type="checkmarkempty" size="18" color="#2563eb"></uni-icons>
 						</view>
+						<view class="relation-option-item" :class="{ active: Boolean(pendingUpload.linkedHomepageId) }" @click="openHomepagePicker">
+							<text class="relation-option-text">关联主页</text>
+							<uni-icons v-if="pendingUpload.linkedHomepageId" type="checkmarkempty" size="18" color="#A67C52"></uni-icons>
+						</view>
 					</view>
 					<view v-if="pendingUpload.relatedUserName" class="linked-user-card">
 						<image class="linked-user-avatar" :src="pendingUpload.relatedUserAvatar || defaultAvatar" mode="aspectFill"></image>
@@ -133,6 +137,17 @@
 							<text v-else-if="pendingUpload.linkCareer" class="linked-user-extra">{{ pendingUpload.relatedCareerMode === 'selected' ? (pendingUpload.relatedCareerShareTitle || '指定分享') : '全部生涯' }}</text>
 						</view>
 						<view class="linked-user-clear" @click="clearRelationSelection">清除</view>
+					</view>
+					<view v-if="pendingUpload.linkedHomepageId" class="linked-user-card linked-home-card">
+						<view class="linked-home-icon">
+							<uni-icons type="home-filled" size="20" color="#A67C52"></uni-icons>
+						</view>
+						<view class="linked-user-copy">
+							<text class="linked-user-label">已关联个人主页</text>
+							<text class="linked-user-name">{{ pendingUpload.linkedHomepageTitle || '未命名主页' }}</text>
+							<text class="linked-user-extra">点击图片时跳转到该主页</text>
+						</view>
+						<view class="linked-user-clear" @click="clearLinkedHomepage">清除</view>
 					</view>
 				</view>
 
@@ -260,6 +275,51 @@
 			</view>
 		</view>
 
+		<!-- 主页选择器：选择要关联的已发布个人主页 -->
+		<uni-popup ref="homepagePickerPopupRef" type="bottom" :mask-click="true">
+			<view class="event-picker-panel homepage-picker-panel">
+				<view class="event-picker-header">
+					<view>
+						<text class="event-picker-title">关联个人主页</text>
+						<text class="event-picker-subtitle">选择一张已发布的主页，图片点击时跳转过去</text>
+					</view>
+					<view class="event-picker-close" @click="closeHomepagePicker">
+						<uni-icons type="close" size="18" color="#64748b"></uni-icons>
+					</view>
+				</view>
+				<scroll-view scroll-y class="event-picker-scroll">
+					<view v-if="homepagePickerLoading" class="event-picker-empty">正在加载我的主页...</view>
+					<view v-else-if="!homepagePickerList.length" class="event-picker-empty">
+						<text>暂无已发布的个人主页</text>
+						<text style="margin-top:6px;font-size:12px;color:#9C8B78">
+							只有审核通过（状态 active）的主页才能被关联；草稿、审核中、被驳回的不会显示
+						</text>
+					</view>
+					<view v-else class="event-picker-list">
+						<view
+							v-for="item in homepagePickerList"
+							:key="item.homepage_id"
+							class="event-picker-item"
+							@click="selectHomepageItem(item)"
+						>
+							<view class="event-picker-main">
+								<text class="event-picker-name">{{ item.title || '未命名个人主页' }}</text>
+								<text class="event-picker-time">
+									{{ item.description || '暂无描述' }}
+								</text>
+							</view>
+							<uni-icons
+								v-if="pendingUpload.linkedHomepageId === String(item.homepage_id || '').trim()"
+								type="checkmarkempty"
+								size="18"
+								color="#A67C52"
+							></uni-icons>
+						</view>
+					</view>
+				</scroll-view>
+			</view>
+		</uni-popup>
+
 		<uni-popup ref="imageActionPopupRef" type="bottom" :mask-click="true" :safeArea="false">
 			<view class="image-action-panel">
 				<view class="image-action-head">
@@ -295,6 +355,14 @@
 					<view v-else-if="hasRelatedCareer" class="action-row" @click="viewRelatedCareer">
 						<uni-icons type="person" size="18" color="#0f766e"></uni-icons>
 						<text>查看关联生涯</text>
+					</view>
+					<view v-if="hasRelatedHomepage" class="action-row" @click="viewRelatedHomepage">
+						<uni-icons type="home-filled" size="18" color="#A67C52"></uni-icons>
+						<text>查看关联主页{{ activeImageItem?.link_homepage_title ? ` · ${activeImageItem.link_homepage_title}` : '' }}</text>
+					</view>
+					<view v-if="hasRelatedHomepage" class="action-row" @click="copyRelatedHomepageLink">
+						<uni-icons type="paperclip" size="18" color="#8b7765"></uni-icons>
+						<text>复制关联主页链接</text>
 					</view>
 					<view v-if="canDeleteCurrentImage" class="action-row" @click="startAdjustCurrentImage">
 						<uni-icons type="compose" size="18" color="#0f766e"></uni-icons>
@@ -529,7 +597,8 @@
 
 <script setup>
 import { computed, nextTick, ref } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onUnload, onHide } from '@dcloudio/uni-app'
+import { APP_CONFIG } from '@/config/app'
 import { getCurrentUid, httpRequest } from '@/utils/request'
 import { chooseLocalImagesForPreview, deleteUploadedOssFile, uploadFilesWithOss } from '@/utils/upload'
 import { previewCachedImageUrls } from '@/utils/previewImageCache'
@@ -546,8 +615,10 @@ const boardSizeMultiplier = 11
 const DRAG_THRESHOLD = 180
 const defaultAvatar = '/static/base/profile.png'
 const ENGRAVING_VIEWPORT_CACHE_KEY = 'discover_engraving_viewport'
-const ENGRAVING_CANVAS_STYLE_KEY = 'discover_engraving_canvas_style'
-const ENGRAVING_HIDE_AUTHOR_KEY = 'discover_engraving_hide_author'
+// 旧独立存储 key（用于做一次性迁移，迁移后不再使用）
+const LEGACY_ENGRAVING_CANVAS_STYLE_KEY = 'discover_engraving_canvas_style'
+const LEGACY_ENGRAVING_HIDE_AUTHOR_KEY = 'discover_engraving_hide_author'
+const ENGRAVING_CACHE_VERSION = 2
 const frameStyleOptions = [
 	{ label: '头像圆框', value: 'circle' },
 	{ label: '小圆角', value: 'rounded' },
@@ -608,6 +679,11 @@ const careerLinkShareList = ref([])
 const selectedCareerLinkMode = ref('all')
 const selectedCareerLinkShareId = ref('')
 const selectedCareerLinkShareTitle = ref('')
+// 主页选择器（关联主页到雕刻图片）
+const homepagePickerPopupRef = ref(null)
+const homepagePickerVisible = ref(false)
+const homepagePickerLoading = ref(false)
+const homepagePickerList = ref([])
 const activeImageItem = ref(null)
 const selectedReportTypeIndex = ref(0)
 const reportContent = ref('')
@@ -625,6 +701,20 @@ const myImagePanelVisible = ref(false)
 const myImageMoreMenuId = ref('')
 const classicPositionPanelVisible = ref(false)
 const canvasStyleId = ref((CANVAS_STYLE_PRESETS[0] || {}).id || 'classic')
+
+// 星空背景：一次性生成 200 颗随机星星，避免每次渲染重新 random
+const starryStarsBg = (() => {
+	const stars = []
+	for (let i = 0; i < 600; i++) {
+		const x = Math.floor(Math.random() * 100 * 10) / 10
+		const y = Math.floor(Math.random() * 100 * 10) / 10
+		const size = (2 + Math.random() * 11).toFixed(1)
+		const alpha = (0.6 + Math.random() * 0.4).toFixed(2)
+		const warm = Math.random() > 0.8 ? '255,240,210' : '255,255,255'
+		stars.push(`radial-gradient(${size}px ${size}px at ${x}% ${y}%, rgba(${warm},${alpha}), transparent)`)
+	}
+	return stars.join(', ')
+})()
 const hideImageAuthorInfo = ref(false)
 const canvasStyleSwitcherVisible = ref(false)
 const sharePopupVisible = ref(false)
@@ -632,6 +722,7 @@ const sharePopupLoading = ref(false)
 const shareQrcodeBase64 = ref('')
 const classicPositionList = [
 	{ key: 'classic-0-0', label: '原点坐标', x: 0, y: 0 },
+	{ key: 'classic-personal-homepage', label: '个人主页专区', x: 30000, y: 100000 },
 	{ key: 'classic-shici', label: '诗词', x: 100759, y: 411133 },
 	{ key: 'classic-mobao', label: '墨宝', x: 742978, y: 638665 },
 	{ key: 'classic-lishi', label: '历史', x: 386979, y: 718686 },
@@ -658,6 +749,8 @@ const pendingUpload = ref({
 	relatedUserName: '',
 	relatedUserAvatar: '',
 	relatedEventTitle: '',
+	linkedHomepageId: '',
+	linkedHomepageTitle: '',
 	backgroundGroupId: '',
 	backgroundSourceRatio: 1,
 	backgroundSplitRows: 1,
@@ -680,13 +773,19 @@ const currentCanvasPreset = computed(() => {
 	return CANVAS_STYLE_PRESETS.find(item => item.id === canvasStyleId.value) || CANVAS_STYLE_PRESETS[0] || {}
 })
 
-const boardStyle = computed(() => ({
-	...(currentCanvasPreset.value.canvas || {}),
-	'--engraving-line-color': currentCanvasPreset.value.lineColor || '#8B5E3C',
-	width: `${canvasWidth.value}px`,
-	height: `${canvasHeight.value}px`,
-	transform: `translate(${offsetX.value}px, ${offsetY.value}px) scale(${scale.value})`
-}))
+const boardStyle = computed(() => {
+	const base = { ...(currentCanvasPreset.value.canvas || {}) }
+	if (canvasStyleId.value === 'starry') {
+		base.backgroundImage = [base.backgroundImage, starryStarsBg].filter(Boolean).join(', ')
+	}
+	return {
+		...base,
+		'--engraving-line-color': currentCanvasPreset.value.lineColor || '#8B5E3C',
+		width: `${canvasWidth.value}px`,
+		height: `${canvasHeight.value}px`,
+		transform: `translate(${offsetX.value}px, ${offsetY.value}px) scale(${scale.value})`
+	}
+})
 
 const originStyle = computed(() => ({
 	left: `${toRenderX(0)}px`,
@@ -800,8 +899,8 @@ const scalePercent = computed(() => Math.round(scale.value * 100))
 const shareCenterX = computed(() => Math.round(Number(showX.value || 0) + windowWidth.value / (2 * getSafeScale())))
 const shareCenterY = computed(() => Math.round(Number(showY.value || 0) + windowHeight.value / (2 * getSafeScale())))
 const currentUid = computed(() => String(getCurrentUid() || '').trim())
-const minUploadImageWidth = computed(() => isPendingBackground.value ? backgroundMinUploadWidth : 120)
-const maxUploadImageWidth = computed(() => isPendingBackground.value ? backgroundMaxUploadWidth : Math.min(Math.max(Math.round(windowWidth.value * 0.72), 220), 420))
+const minUploadImageWidth = computed(() => isPendingBackground.value ? backgroundMinUploadWidth : 50)
+const maxUploadImageWidth = computed(() => isPendingBackground.value ? backgroundMaxUploadWidth : 300)
 const userPickerTitle = computed(() => pickerMode.value === 'experience' ? '选择要关联事迹的人物' : '选择要关联生涯的人物')
 const pickerSelectedUids = computed(() => pendingUpload.value.relatedPerson ? [pendingUpload.value.relatedPerson] : [])
 const manageableUidSet = computed(() => {
@@ -830,6 +929,7 @@ const hasRelatedEvent = computed(() => Boolean(String(activeImageItem.value?.rel
 const hasRelatedCareer = computed(() => {
 	return Boolean(String(activeImageItem.value?.related_person_career || activeImageItem.value?.related_person || '').trim()) && !hasRelatedEvent.value
 })
+const hasRelatedHomepage = computed(() => Boolean(String(activeImageItem.value?.link_homepage_id || '').trim()))
 const canDeleteCurrentImage = computed(() => String(activeImageItem.value?.uid || '').trim() === currentUid.value)
 const activeImageUserAvatar = computed(() => String(activeImageItem.value?.uploader_avatar || activeImageItem.value?.avatar || defaultAvatar || '').trim() || defaultAvatar)
 const inputShowX = ref('0')
@@ -1015,29 +1115,73 @@ function setCanvasSize() {
 	canvasHeight.value = windowHeight.value * boardSizeMultiplier
 }
 
+// 统一把视口坐标 + 显示偏好（画布风格 / 是否隐藏作者）写入同一个 storage 对象
 function persistViewportPosition() {
-	uni.setStorageSync(ENGRAVING_VIEWPORT_CACHE_KEY, {
+	const safeScale = Number(scale.value || 1)
+	const centerX = Number(showX.value || 0) + windowWidth.value / (2 * safeScale)
+	const centerY = Number(showY.value || 0) + windowHeight.value / (2 * safeScale)
+	const payload = {
+		v: ENGRAVING_CACHE_VERSION,
+		centerX: Number(centerX || 0),
+		centerY: Number(centerY || 0),
+		scale: safeScale,
+		// 保留旧字段兼容
 		showX: Number(showX.value || 0),
 		showY: Number(showY.value || 0),
-		scale: Number(scale.value || 1),
-	})
+		// 偏好字段，之前是分开两个 key 存的，现在合并进来
+		canvasStyleId: String(canvasStyleId.value || '').trim(),
+		hideImageAuthorInfo: hideImageAuthorInfo.value === true,
+	}
+	uni.setStorageSync(ENGRAVING_VIEWPORT_CACHE_KEY, payload)
+}
+
+function loadEngravingCache() {
+	const raw = uni.getStorageSync(ENGRAVING_VIEWPORT_CACHE_KEY) || {}
+	const cachedState = raw && typeof raw === 'object' ? raw : {}
+	// 一次性迁移：如果旧独立 storage 有值但新对象里没有，就把旧值读进来
+	if (!cachedState.canvasStyleId) {
+		const legacyStyle = String(uni.getStorageSync(LEGACY_ENGRAVING_CANVAS_STYLE_KEY) || '').trim()
+		if (legacyStyle) cachedState.canvasStyleId = legacyStyle
+	}
+	if (cachedState.hideImageAuthorInfo === undefined || cachedState.hideImageAuthorInfo === null) {
+		const legacyHide = uni.getStorageSync(LEGACY_ENGRAVING_HIDE_AUTHOR_KEY)
+		if (legacyHide === true || legacyHide === false) cachedState.hideImageAuthorInfo = legacyHide
+	}
+	return cachedState
 }
 
 function restoreViewportPosition() {
-	const cachedState = uni.getStorageSync(ENGRAVING_VIEWPORT_CACHE_KEY) || {}
-	return {
-		showX: Number(cachedState.showX || 0),
-		showY: Number(cachedState.showY || 0),
-		scale: Number(cachedState.scale || 1),
+	const cachedState = loadEngravingCache()
+	const scale = Number(cachedState.scale || 1)
+	const centerX = Number(cachedState.centerX)
+	const centerY = Number(cachedState.centerY)
+	const result = {
+		centerX: 0,
+		centerY: 0,
+		scale,
+		hasCenterCache: false,
 	}
+	if (Number.isFinite(centerX) && Number.isFinite(centerY)) {
+		result.centerX = centerX
+		result.centerY = centerY
+		result.hasCenterCache = true
+		return result
+	}
+	// 兼容旧缓存（用 showX/showY 推算中心坐标，保证跨机型一致性）
+	const legacyShowX = Number(cachedState.showX || 0)
+	const legacyShowY = Number(cachedState.showY || 0)
+	result.centerX = legacyShowX + windowWidth.value / (2 * scale)
+	result.centerY = legacyShowY + windowHeight.value / (2 * scale)
+	return result
 }
 
 function restoreDisplayPreferences() {
-	const cachedCanvasStyleId = String(uni.getStorageSync(ENGRAVING_CANVAS_STYLE_KEY) || '').trim()
+	const cachedState = loadEngravingCache()
+	const cachedCanvasStyleId = String(cachedState.canvasStyleId || '').trim()
 	if (cachedCanvasStyleId && CANVAS_STYLE_PRESETS.some(item => item.id === cachedCanvasStyleId)) {
 		canvasStyleId.value = cachedCanvasStyleId
 	}
-	hideImageAuthorInfo.value = uni.getStorageSync(ENGRAVING_HIDE_AUTHOR_KEY) === true
+	hideImageAuthorInfo.value = cachedState.hideImageAuthorInfo === true
 }
 
 function resetPendingUpload() {
@@ -1063,6 +1207,8 @@ function resetPendingUpload() {
 		relatedUserName: '',
 		relatedUserAvatar: '',
 		relatedEventTitle: '',
+		linkedHomepageId: '',
+		linkedHomepageTitle: '',
 		backgroundGroupId: '',
 		backgroundSourceRatio: 1,
 		backgroundSplitRows: 1,
@@ -1093,6 +1239,7 @@ function preparePendingUploadPreview({ localPath = '', ratio = 1 }) {
 		uploadFileId: '',
 		width: targetWidth,
 		height: targetHeight,
+		originalRatio: Math.max(Number(ratio || 1), 0.2),
 		left: (canvasWidth.value - targetWidth) / 2,
 		top: (canvasHeight.value - targetHeight) / 2,
 		style: 'rounded',
@@ -1106,6 +1253,8 @@ function preparePendingUploadPreview({ localPath = '', ratio = 1 }) {
 		relatedUserName: '',
 		relatedUserAvatar: '',
 		relatedEventTitle: '',
+		linkedHomepageId: '',
+		linkedHomepageTitle: '',
 		backgroundGroupId: '',
 		backgroundSourceRatio: 1,
 		backgroundSplitRows: 1,
@@ -1143,6 +1292,8 @@ function preparePendingBackgroundPreview({ localPath = '', ratio = 1, originalWi
 		relatedUserName: '',
 		relatedUserAvatar: '',
 		relatedEventTitle: '',
+		linkedHomepageId: '',
+		linkedHomepageTitle: '',
 		backgroundGroupId: '',
 		backgroundSourceRatio: safeRatio,
 		backgroundSplitRows: split.rows,
@@ -1170,6 +1321,7 @@ function prepareExistingImageAdjust(item = {}) {
 		uploadFileId: String(item.upload_file_id || '').trim(),
 		width: safeWidth,
 		height: safeHeight,
+		originalRatio: Math.max(safeHeight / safeWidth, 0.2),
 		left: Number(item.renderX || 0),
 		top: Number(item.renderY || 0),
 		style: String(item.style || 'rounded').trim() || 'rounded',
@@ -1183,6 +1335,8 @@ function prepareExistingImageAdjust(item = {}) {
 		relatedUserName: relatedUid ? getDisplayName(relatedUser) : '',
 		relatedUserAvatar: relatedUid ? getDisplayAvatar(relatedUser) : '',
 		relatedEventTitle: String(item.related_event_title || '').trim(),
+		linkedHomepageId: String(item.link_homepage_id || '').trim(),
+		linkedHomepageTitle: String(item.link_homepage_title || '').trim(),
 		backgroundGroupId: '',
 		backgroundSourceRatio: 1,
 		backgroundSplitRows: 1,
@@ -1291,7 +1445,7 @@ function handlePendingWidthChange(event) {
 	const nextWidth = Math.min(Math.max(Number(event?.detail?.value || event || pendingUpload.value.width), minUploadImageWidth.value), maxUploadImageWidth.value)
 	const ratio = isPendingBackground.value
 		? Math.max(Number(pendingUpload.value.backgroundSourceRatio || 1), 0.2)
-		: Math.max(Number(pendingUpload.value.height || 1) / Math.max(Number(pendingUpload.value.width || 1), 1), 0.2)
+		: Math.max(Number(pendingUpload.value.originalRatio || 1), 0.2)
 	const nextHeight = Math.max(Math.round(nextWidth * ratio), 72)
 	const split = isPendingBackgroundCreate.value ? calculateBackgroundAutoSplit(nextWidth, nextHeight) : null
 	pendingUpload.value = {
@@ -1451,6 +1605,283 @@ function confirmCareerLinkMode() {
 	selectedRelationUser.value = userinfo
 	closeCareerLinkModePopup()
 }
+
+// ============================================================
+// 关联主页：选择器 & 跳转
+// ============================================================
+async function loadMyPublishedHomepages() {
+	homepagePickerLoading.value = true
+	homepagePickerList.value = []
+	try {
+		const resp = await httpRequest('/homepage/get_my_list', {}, { showErrorToast: false })
+		if (resp.code !== 200) {
+			uni.showToast({ title: resp.message || '加载我的主页失败', icon: 'none' })
+			return
+		}
+		// 后端 get_my_list 实际返回结构：{ data: { homepage_list: [...], page, page_size } }
+		// 这里用多级兜底优先取真实字段名 homepage_list
+		const rawList = (resp.data && (resp.data.homepage_list || resp.data.list))
+			|| resp.homepage_list
+			|| resp.list
+			|| (Array.isArray(resp.data) ? resp.data : [])
+		const isArray = Array.isArray(rawList)
+
+		// ========== 调试：打印真实返回值给用户检查 ==========
+		const statusCounter = {}
+		if (isArray) {
+			rawList.forEach((it, idx) => {
+				const s = String((it && it.status) || '').trim() || '(空字符串)'
+				statusCounter[s] = (statusCounter[s] || 0) + 1
+				if (idx < 5) {
+					console.log('[关联主页调试] 第' + (idx + 1) + '项', {
+						homepage_id: it && it.homepage_id,
+						title: it && it.title,
+						status: it && it.status,
+						typeof_status: typeof (it && it.status),
+					})
+				}
+			})
+		}
+		const statusText = Object.keys(statusCounter).length
+			? Object.keys(statusCounter).map(k => `${k}:${statusCounter[k]}`).join(', ')
+			: '无记录'
+		console.log('[关联主页调试] 总条数=' + (isArray ? rawList.length : '非数组'),
+			'状态分布=' + statusText,
+			'isArray=' + isArray,
+			'响应顶层字段=', Object.keys(resp || {}),
+			'resp.data 字段=', Object.keys((resp && resp.data) || {}))
+
+		// 只允许 status === 'active' 的主页关联（审核通过、已发布、Viewer /get_published 能正常返回）
+		// 其它状态：draft 草稿 / pending_audit 审核中 / rejected 审核未通过 / deleted 已删除，都不可关联
+		const ALLOWED_PUBLISHED_STATUS = new Set(['active'])
+		const filtered = isArray ? rawList.filter(item => {
+			const s = String((item && item.status) || '').trim()
+			return ALLOWED_PUBLISHED_STATUS.has(s)
+		}) : []
+		homepagePickerList.value = filtered
+
+		// 空列表但有数据 → 提示用户实际 status 分布，帮他区分"没主页"还是"主页都未审核通过"
+		if (!filtered.length && (isArray && rawList.length)) {
+			setTimeout(() => {
+				uni.showModal({
+					title: '关联主页提示',
+					content:
+						'后端返回了 ' + rawList.length + ' 条主页，但都不是已发布状态(active)。\n' +
+						'实际状态分布：' + statusText + '\n' +
+						'只有审核通过（status=active）的主页才能被关联。',
+					showCancel: false,
+					confirmText: '知道了',
+				})
+			}, 300)
+		} else if (!isArray) {
+			setTimeout(() => {
+				uni.showModal({
+					title: '关联主页提示',
+					content:
+						'接口返回未成功解析成数组，请检查字段名。\n' +
+						'resp.data 类型：' + typeof (resp && resp.data) + '\n' +
+						'resp.data keys：' + Object.keys((resp && resp.data) || {}).join(','),
+					showCancel: false,
+					confirmText: '知道了',
+				})
+			}, 300)
+		}
+	} catch (err) {
+		console.error('[关联主页调试] 请求异常', err)
+		uni.showToast({ title: '加载我的主页失败', icon: 'none' })
+	} finally {
+		homepagePickerLoading.value = false
+	}
+}
+function openHomepagePicker() {
+	homepagePickerVisible.value = true
+	try {
+		if (homepagePickerPopupRef.value && typeof homepagePickerPopupRef.value.open === 'function') {
+			homepagePickerPopupRef.value.open()
+		}
+	} catch (_) {}
+	loadMyPublishedHomepages()
+}
+function closeHomepagePicker() {
+	homepagePickerVisible.value = false
+	try {
+		if (homepagePickerPopupRef.value && typeof homepagePickerPopupRef.value.close === 'function') {
+			homepagePickerPopupRef.value.close()
+		}
+	} catch (_) {}
+}
+function selectHomepageItem(item) {
+	const homepageId = String(item?.homepage_id || '').trim()
+	if (!homepageId) return
+	pendingUpload.value.linkedHomepageId = homepageId
+	pendingUpload.value.linkedHomepageTitle = String(item?.title || '未命名主页').trim()
+	uni.showToast({ title: '已关联主页', icon: 'success' })
+	closeHomepagePicker()
+}
+function clearLinkedHomepage() {
+	pendingUpload.value.linkedHomepageId = ''
+	pendingUpload.value.linkedHomepageTitle = ''
+	uni.showToast({ title: '已清除关联主页', icon: 'none' })
+}
+function jumpToHomepageViewer(homepageId, homepageTitle) {
+	const safeId = String(homepageId || '').trim()
+	const safeTitle = String(homepageTitle || '').trim()
+	console.log('[查看关联主页] jumpToHomepageViewer 触发', {
+		homepageId: safeId,
+		homepageTitle: safeTitle,
+		platform: uni.getSystemInfoSync?.()?.platform,
+	})
+	if (!safeId) {
+		uni.showToast({ title: '关联主页标识无效', icon: 'none' })
+		return
+	}
+	const viewerH5Url = (APP_CONFIG.pagesBaseUrl || '') + '/' + encodeURIComponent(safeId)
+	const title = safeTitle ? `打开「${safeTitle}」` : '打开关联主页'
+	// ---------- H5 ----------
+	// #ifdef H5
+	// 重要：必须在用户点击手势的同步调用栈内执行跳转/打开新窗口，否则 setTimeout 后 window.open(_blank) 会被浏览器当成弹窗拦截（无报错、无效果）
+	// 这里优先用当前页跳转（不被拦截），同时尝试备用新窗口打开方案
+	let didOpen = false
+	try {
+		if (window && typeof window.open === 'function') {
+			const win = window.open(viewerH5Url, '_blank', 'noopener,noreferrer')
+			if (win) {
+				didOpen = true
+			} else {
+				// 返回 null = 被浏览器拦截
+				console.warn('[查看关联主页] window.open 被拦截，降级为当前页跳转', viewerH5Url)
+			}
+		}
+	} catch (err) {
+		console.warn('[查看关联主页] window.open 抛异常，降级当前页跳转', err)
+	}
+	if (!didOpen) {
+		try {
+			if (window && window.location && window.location.href !== undefined) {
+				window.location.href = viewerH5Url
+				didOpen = true
+			}
+		} catch (err) {
+			console.error('[查看关联主页] location.href 跳转失败', err)
+		}
+	}
+	if (didOpen) return
+	// H5 兜底（比如非浏览器环境 window.open/location 都不支持）
+	gotoCopyFallback(viewerH5Url, title)
+	return
+	// #endif
+	// ---------- 微信小程序 ----------
+	// #ifdef MP-WEIXIN
+	try {
+		uni.navigateTo({
+			url: '/pages/discover/mySpace/mySpaceWebview?home_id=' + encodeURIComponent(safeId),
+			success: () => console.log('[查看关联主页] 小程序 navigateTo 成功'),
+			fail: (err) => {
+				console.error('[查看关联主页] 小程序 navigateTo 失败', err)
+				// 兼容失败降级：用复制 + 提示
+				gotoCopyFallback(viewerH5Url, title)
+			},
+		})
+		return
+	} catch (err) {
+		console.error('[查看关联主页] 小程序 navigateTo 抛异常', err)
+	}
+	// #endif
+	// ---------- 其它端（APP / 非微信小程序 / H5 兜底） ----------
+	gotoCopyFallback(viewerH5Url, title)
+}
+function gotoCopyFallback(url, title) {
+	uni.showToast({ title: '正在复制主页链接...', icon: 'none', duration: 800 })
+	try {
+		uni.setClipboardData({
+			data: url,
+			success: () => {
+				setTimeout(() => {
+					uni.showModal({
+						title: title || '关联主页链接已复制',
+						content: `链接已复制，可粘贴到浏览器打开：\n${url}`,
+						showCancel: false,
+						confirmText: '知道了',
+					})
+				}, 400)
+			},
+			fail: (err) => {
+				console.error('[查看关联主页] 复制剪贴板失败', err)
+				setTimeout(() => {
+					uni.showModal({
+						title: title || '关联主页链接',
+						content: `无法自动跳转，请手动复制链接后在浏览器打开：\n${url}`,
+						showCancel: false,
+						confirmText: '好的',
+					})
+				}, 400)
+			},
+		})
+	} catch (err) {
+		console.error('[查看关联主页] setClipboardData 抛异常', err)
+		setTimeout(() => {
+			uni.showModal({
+				title: '关联主页链接',
+				content: `无法自动跳转，请在浏览器手动访问：\n${url}`,
+				showCancel: false,
+			})
+		}, 400)
+	}
+}
+function viewRelatedHomepage() {
+	const id = String(activeImageItem.value?.link_homepage_id || '').trim()
+	const title = String(activeImageItem.value?.link_homepage_title || '').trim()
+	console.log('[查看关联主页] viewRelatedHomepage 触发', {
+		id,
+		title,
+		hasId: Boolean(id),
+		activeImageItem: activeImageItem.value ? {
+			homepage_id: activeImageItem.value.link_homepage_id,
+			homepage_title: activeImageItem.value.link_homepage_title,
+		} : null,
+	})
+	if (!id) {
+		uni.showToast({ title: '当前图片没有关联主页', icon: 'none' })
+		return
+	}
+	// 先执行跳转（保持在用户点击的同步栈内，避免 setTimeout 后 window.open 被浏览器拦截）
+	jumpToHomepageViewer(id, title)
+	// 再关面板，不影响跳转逻辑
+	setTimeout(() => closeImageActionPanel(), 100)
+}
+function copyRelatedHomepageLink() {
+	const id = String(activeImageItem.value?.link_homepage_id || '').trim()
+	const title = String(activeImageItem.value?.link_homepage_title || '').trim()
+	console.log('[复制关联主页] 触发', { id, title, hasId: Boolean(id) })
+	if (!id) {
+		uni.showToast({ title: '当前图片没有关联主页', icon: 'none' })
+		return
+	}
+	const viewerH5Url = (APP_CONFIG.pagesBaseUrl || 'https://pages.iyouwc.cn') + '/' + encodeURIComponent(id)
+	const modalTitle = title ? `「${title}」链接` : '关联主页链接'
+	uni.setClipboardData({
+		data: viewerH5Url,
+		success: () => {
+			setTimeout(() => {
+				uni.showModal({
+					title: '链接已复制',
+					content: `个人主页链接已复制，可在微信或浏览器中粘贴打开：\n${viewerH5Url}`,
+					showCancel: false,
+					confirmText: '好的',
+				})
+			}, 300)
+		},
+		fail: (err) => {
+			console.error('[复制关联主页] 复制失败', err)
+			uni.showModal({
+				title: modalTitle,
+				content: `复制失败，请手动复制以下链接：\n${viewerH5Url}`,
+				showCancel: false,
+			})
+		},
+	})
+}
+// 结束主页关联相关函数
 
 async function loadRelationEvents(uid) {
 	eventPickerLoading.value = true
@@ -1972,7 +2403,8 @@ function parseSharedCenterPosition(options = {}) {
 	const rawCenterY = String(safeOptions.center_y || safeOptions.y || '').trim()
 	let centerX = Number(rawCenterX)
 	let centerY = Number(rawCenterY)
-	if (Number.isFinite(centerX) && Number.isFinite(centerY)) {
+	// 注意：Number('') === 0，必须额外判断非空，否则没传参数时会被当成 (0,0) 返回，缓存坐标就永远用不上
+	if (rawCenterX !== '' && rawCenterY !== '' && Number.isFinite(centerX) && Number.isFinite(centerY)) {
 		return { centerX, centerY }
 	}
 	const sceneText = rawScene.startsWith('g=') ? rawScene.slice(2) : rawScene
@@ -2001,13 +2433,13 @@ function selectCanvasStyle(styleId) {
 	const safeStyleId = String(styleId || '').trim()
 	if (!CANVAS_STYLE_PRESETS.some(item => item.id === safeStyleId)) return
 	canvasStyleId.value = safeStyleId
-	uni.setStorageSync(ENGRAVING_CANVAS_STYLE_KEY, safeStyleId)
+	persistViewportPosition()
 	closeCanvasStylePopup()
 }
 
 function toggleImageAuthorInfo() {
 	hideImageAuthorInfo.value = !hideImageAuthorInfo.value
-	uni.setStorageSync(ENGRAVING_HIDE_AUTHOR_KEY, hideImageAuthorInfo.value)
+	persistViewportPosition()
 }
 
 async function jumpToOrigin() {
@@ -2510,6 +2942,8 @@ async function confirmPendingUpload() {
 				related_person_event: pendingUpload.value.linkExperience ? pendingUpload.value.relatedPerson : '',
 				related_share_id: pendingUpload.value.relatedCareerMode === 'selected' ? pendingUpload.value.relatedCareerShareId : '',
 				related_share_title: pendingUpload.value.relatedCareerMode === 'selected' ? pendingUpload.value.relatedCareerShareTitle : '',
+				link_homepage_id: pendingUpload.value.linkedHomepageId || '',
+				link_homepage_title: pendingUpload.value.linkedHomepageTitle || '',
 			})
 		} else {
 			const localPath = String(pendingUpload.value.localPath || '').trim()
@@ -2547,6 +2981,8 @@ async function confirmPendingUpload() {
 				related_person_event: pendingUpload.value.linkExperience ? pendingUpload.value.relatedPerson : '',
 				related_share_id: pendingUpload.value.relatedCareerMode === 'selected' ? pendingUpload.value.relatedCareerShareId : '',
 				related_share_title: pendingUpload.value.relatedCareerMode === 'selected' ? pendingUpload.value.relatedCareerShareTitle : '',
+				link_homepage_id: pendingUpload.value.linkedHomepageId || '',
+				link_homepage_title: pendingUpload.value.linkedHomepageTitle || '',
 			})
 		}
 		if (response.code !== 200) {
@@ -2676,11 +3112,26 @@ onLoad(async (options = {}) => {
 	setCanvasSize()
 	const cachedViewport = restoreViewportPosition()
 	const sharedCenterPosition = parseSharedCenterPosition(options)
+	// 优先级：URL 带的坐标（分享/跳转链接）> 本地缓存的中心坐标（用户上次离开位置）> 默认原点
 	if (sharedCenterPosition) {
 		await settleViewport(buildViewportStateFromCenter(sharedCenterPosition.centerX, sharedCenterPosition.centerY, cachedViewport.scale || 1))
 		return
 	}
-	await settleViewport({ showX: cachedViewport.showX, showY: cachedViewport.showY, scale: cachedViewport.scale || 1 })
+	if (cachedViewport.hasCenterCache || Number.isFinite(cachedViewport.centerX)) {
+		await settleViewport(buildViewportStateFromCenter(cachedViewport.centerX, cachedViewport.centerY, cachedViewport.scale || 1))
+		return
+	}
+	await settleViewport({ showX: 0, showY: 0, scale: cachedViewport.scale || 1 })
+})
+
+// 页面隐藏（切后台 / 被新页面覆盖）时再存一次，避免 onUnload 不触发时丢失最后位置
+onHide(() => {
+	try { persistViewportPosition() } catch (e) { /* ignore */ }
+})
+
+// 页面销毁时强制保存最后视口坐标
+onUnload(() => {
+	try { persistViewportPosition() } catch (e) { /* ignore */ }
 })
 </script>
 
@@ -2706,13 +3157,47 @@ onLoad(async (options = {}) => {
 	left: 0;
 	top: 0;
 	transform-origin: 0 0;
-	background-color: #f6efe5;
+	background-color: #0a0a1a;
 	background-image:
-		linear-gradient(rgba(145, 114, 83, 0.12) 1px, transparent 1px),
-		linear-gradient(90deg, rgba(145, 114, 83, 0.12) 1px, transparent 1px),
-		radial-gradient(circle at center, rgba(165, 132, 97, 0.08) 0, rgba(165, 132, 97, 0.08) 140px, transparent 140px);
-	background-size: 80px 80px, 80px 80px, 600px 600px;
-	box-shadow: inset 0 0 0 2px rgba(124, 92, 66, 0.12);
+		radial-gradient(ellipse at 25% 30%, rgba(60, 30, 110, 0.25) 0%, transparent 55%),
+		radial-gradient(ellipse at 65% 60%, rgba(20, 50, 130, 0.2) 0%, transparent 55%),
+		radial-gradient(ellipse at 40% 12%, rgba(70, 20, 90, 0.18) 0%, transparent 40%),
+		radial-gradient(ellipse at 80% 25%, rgba(40, 50, 140, 0.15) 0%, transparent 45%),
+		radial-gradient(1px 1px at 5% 15%, rgba(255,255,255,0.9), transparent),
+		radial-gradient(1.5px 1.5px at 12% 8%, rgba(255,255,255,0.85), transparent),
+		radial-gradient(1px 1px at 20% 22%, rgba(255,255,255,0.75), transparent),
+		radial-gradient(2px 2px at 28% 35%, rgba(255,255,255,0.9), transparent),
+		radial-gradient(1px 1px at 35% 10%, rgba(255,255,255,0.7), transparent),
+		radial-gradient(1px 1px at 42% 28%, rgba(255,255,255,0.8), transparent),
+		radial-gradient(1.5px 1.5px at 50% 18%, rgba(255,255,255,0.85), transparent),
+		radial-gradient(1px 1px at 55% 45%, rgba(255,255,255,0.7), transparent),
+		radial-gradient(2px 2px at 62% 12%, rgba(255,255,255,0.9), transparent),
+		radial-gradient(1px 1px at 68% 38%, rgba(255,255,255,0.75), transparent),
+		radial-gradient(1.5px 1.5px at 75% 20%, rgba(255,255,255,0.8), transparent),
+		radial-gradient(1px 1px at 82% 32%, rgba(255,255,255,0.7), transparent),
+		radial-gradient(1px 1px at 88% 8%, rgba(255,255,255,0.85), transparent),
+		radial-gradient(1.5px 1.5px at 93% 42%, rgba(255,255,255,0.75), transparent),
+		radial-gradient(1px 1px at 8% 50%, rgba(255,255,255,0.65), transparent),
+		radial-gradient(1px 1px at 18% 58%, rgba(255,255,255,0.7), transparent),
+		radial-gradient(2px 2px at 25% 70%, rgba(255,255,255,0.85), transparent),
+		radial-gradient(1px 1px at 33% 78%, rgba(255,255,255,0.65), transparent),
+		radial-gradient(1.5px 1.5px at 45% 52%, rgba(255,255,255,0.75), transparent),
+		radial-gradient(1px 1px at 52% 65%, rgba(255,255,255,0.7), transparent),
+		radial-gradient(1px 1px at 60% 75%, rgba(255,255,255,0.65), transparent),
+		radial-gradient(2px 2px at 70% 58%, rgba(255,255,255,0.8), transparent),
+		radial-gradient(1px 1px at 78% 70%, rgba(255,255,255,0.7), transparent),
+		radial-gradient(1.5px 1.5px at 85% 80%, rgba(255,255,255,0.75), transparent),
+		radial-gradient(1px 1px at 15% 88%, rgba(255,255,255,0.65), transparent),
+		radial-gradient(1px 1px at 38% 90%, rgba(255,255,255,0.7), transparent),
+		radial-gradient(1.5px 1.5px at 55% 85%, rgba(255,255,255,0.75), transparent),
+		radial-gradient(1px 1px at 72% 88%, rgba(255,255,255,0.65), transparent),
+		radial-gradient(2px 2px at 90% 55%, rgba(255,255,255,0.8), transparent),
+		radial-gradient(1px 1px at 95% 72%, rgba(255,255,255,0.7), transparent),
+		radial-gradient(1px 1px at 2% 38%, rgba(255,255,255,0.65), transparent),
+		radial-gradient(2px 2px at 48% 85%, rgba(255,255,255,0.85), transparent),
+		radial-gradient(1px 1px at 15% 38%, rgba(255,255,255,0.7), transparent),
+		radial-gradient(1.5px 1.5px at 82% 52%, rgba(255,255,255,0.75), transparent);
+	box-shadow: inset 0 0 0 2px rgba(100, 130, 180, 0.1);
 }
 
 .engraving-line {
@@ -3006,6 +3491,17 @@ onLoad(async (options = {}) => {
 	font-size: 20rpx;
 	color: #a75f25;
 	flex-shrink: 0;
+}
+
+.linked-home-card .linked-home-icon {
+	width: 64rpx;
+	height: 64rpx;
+	border-radius: 50%;
+	background: rgba(166, 124, 82, 0.1);
+	flex-shrink: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
 }
 
 .frame-style-list {

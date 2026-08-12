@@ -1,9 +1,15 @@
 import { motion } from 'framer-motion';
 import ScrollReveal from '../shared/ScrollReveal';
+import careerIcon from '../../assets/images/career-avtive.png';
+import bookIcon from '../../assets/images/book-active.png';
+import capsuleIcon from '../../assets/images/capsule.png';
+import profileIcon from '../../assets/images/profile-active.png';
+import virtualIcon from '../../assets/images/virtual.png';
+import discoverIcon from '../../assets/images/discover-active.png';
 
 const features = [
   {
-    icon: '/images/career-avtive.png',
+    icon: careerIcon,
     title: '生涯',
     subtitle: '记录人生轨迹',
     desc: '以时间轴形式记录人生中的重要时刻，支持按年/月/日历三种视图切换，20种事件标签分类管理，快速查找过往日记。',
@@ -11,7 +17,7 @@ const features = [
     color: '#A67C52',
   },
   {
-    icon: '/images/book-active.png',
+    icon: bookIcon,
     title: '族谱',
     subtitle: '传承家族血脉',
     desc: '绘制家族关系树，几代人共同协作记录家族历史，永久保留先辈经历，了解父辈与先祖的故事，传承家族文化，增强家族认同感与自豪感。',
@@ -19,7 +25,7 @@ const features = [
     color: '#8a4b2a',
   },
   {
-    icon: '/images/capsule.png',
+    icon: capsuleIcon,
     title: '时光胶囊',
     subtitle: '封存记忆给未来',
     desc: '给未来的自己或他人写一封信，设定解锁时间，到时间才能打开查看。',
@@ -27,7 +33,7 @@ const features = [
     color: '#C8956C',
   },
   {
-    icon: '/images/profile-active.png',
+    icon: profileIcon,
     title: '组织管理',
     subtitle: '传承非血缘纽带',
     desc: '为非血缘关系绘制关系树，针对有历史传承的公司或技艺传承者提供专属历史保存功能。支持组织生涯记录，记录团队的成长故事与里程碑。可为每位成员打上身份标签，清晰标注角色与职责，让组织文化代代相传。',
@@ -35,7 +41,7 @@ const features = [
     color: '#5B8C5A',
   },
   {
-    icon: '/images/virtual.png',
+    icon: virtualIcon,
     title: '虚拟用户管理',
     subtitle: '为无法注册的角色保留记忆',
     desc: '针对无法注册的特殊角色单独创建用户档案，记录并管理他们的人生故事。可用于纪念已故亲人、为宠物留下成长记录、构建小说人物的完整生平、刻画第二人格的发展轨迹，让每一个有意义的生命都拥有自己的故事。',
@@ -43,7 +49,7 @@ const features = [
     color: '#9B6B9E',
   },
   {
-    icon: '/images/discover-active.png',
+    icon: discoverIcon,
     title: '无限画布',
     subtitle: '连接时空的故事网络',
     desc: '所有人共同在一张公共画布上分享故事，打破信息茧房。你可以埋藏彩蛋、分享人生经历，让不同时代的人都能看到你的故事。',

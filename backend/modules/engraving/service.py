@@ -266,6 +266,8 @@ def build_engraving_item_response(document: Dict[str, Any]) -> Dict[str, Any]:
     related_share_id = str(document.get('related_share_id', '')).strip()
     related_share_password = str(document.get('related_share_password', '')).strip()
     related_share_title = str(document.get('related_share_title', '')).strip()
+    link_homepage_id = str(document.get('link_homepage_id', '')).strip()
+    link_homepage_title = str(document.get('link_homepage_title', '')).strip()
     line_list = normalize_engraving_line_list(document)
     first_line_item = line_list[0] if line_list else {}
     uploader_userinfo = get_userinfo_by_uid(uploader_uid) if uploader_uid else {}
@@ -301,6 +303,8 @@ def build_engraving_item_response(document: Dict[str, Any]) -> Dict[str, Any]:
         'related_share_id': related_share_id,
         'related_share_password': related_share_password,
         'related_share_title': related_share_title,
+        'link_homepage_id': link_homepage_id,
+        'link_homepage_title': link_homepage_title,
         'line_list': line_list,
         'line_target_image_id': str(first_line_item.get('target_image_id', '')).strip(),
         'line_target_type': str(first_line_item.get('line_type', '')).strip(),
@@ -339,6 +343,8 @@ def build_engraving_relation_fields(request_data: Dict[str, Any]) -> Dict[str, A
     related_share_id = str(request_data.get('related_share_id', '')).strip()
     related_share_password = str(request_data.get('related_share_password', '')).strip()
     related_share_title = str(request_data.get('related_share_title', '')).strip()
+    link_homepage_id = str(request_data.get('link_homepage_id', '')).strip()
+    link_homepage_title = str(request_data.get('link_homepage_title', '')).strip()
 
     if related_event and not related_person_event:
         related_person_event = related_person
@@ -371,6 +377,8 @@ def build_engraving_relation_fields(request_data: Dict[str, Any]) -> Dict[str, A
         'related_share_id': related_share_id,
         'related_share_password': related_share_password,
         'related_share_title': related_share_title,
+        'link_homepage_id': link_homepage_id,
+        'link_homepage_title': link_homepage_title,
     }
 
 

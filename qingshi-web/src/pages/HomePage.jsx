@@ -3,10 +3,11 @@ import Hero from '../components/home/Hero';
 import Philosophy from '../components/home/Philosophy';
 import FeatureShowcase from '../components/home/FeatureShowcase';
 import Highlights from '../components/home/Highlights';
+import StatsSection from '../components/home/StatsSection';
 import CTASection from '../components/home/CTASection';
 import ScrollNav from '../components/home/ScrollNav';
 
-const sections = ['hero', 'philosophy', 'features', 'highlights', 'cta'];
+const sections = ['hero', 'philosophy', 'features', 'highlights', 'stats', 'cta'];
 
 function smoothScrollTo(container, targetY, duration = 800) {
   const startY = container.scrollTop;
@@ -124,6 +125,7 @@ export default function HomePage() {
         <section id="philosophy" className="h-screen"><Philosophy /></section>
         <section id="features" className="min-h-screen"><FeatureShowcase /></section>
         <section id="highlights" className="min-h-screen"><Highlights /></section>
+        <section id="stats" className="min-h-screen"><StatsSection /></section>
         <section id="cta" className="min-h-screen"><CTASection /></section>
       </div>
       <style>{`footer { display: none; }`}</style>

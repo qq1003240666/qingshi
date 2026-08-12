@@ -67,6 +67,7 @@ export function useCareerPageLoader(options = {}) {
 			}
 		}
 		if (currentMyUid.value) {
+			isExperienceMode.value = currentMyUid.value === experienceUid
 			targetType.value = 'user'
 			targetOrgId.value = ''
 			targetUid.value = currentMyUid.value
