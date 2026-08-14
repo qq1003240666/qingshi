@@ -2,16 +2,17 @@
 from shared.response import build_api_response
 from shared.time_utils import now_ts
 from shared.uid_utils import generate_uid
-from shared.wechat_openapi import generate_wechat_unlimited_qrcode
+from shared.wechat_openapi import generate_platform_qrcode
 from utils.mongodb_utils import db_operator
 from utils.logging_utils import get_logger
 
 logger = get_logger('SHARE')
 
 
-def generate_share_qrcode(share_id: str) -> dict:
-    """生成分享小程序码"""
-    result = generate_wechat_unlimited_qrcode(
+def generate_share_qrcode(share_id: str, client_platform: str = 'mp-weixin') -> dict:
+    """生成分享小程序码（根据平台生成微信/抖音二维码）"""
+    result = generate_platform_qrcode(
+        client_platform=client_platform,
         scene=share_id,
         page='pages/career/shareView',
         width=430,

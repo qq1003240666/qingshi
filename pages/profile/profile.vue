@@ -59,6 +59,14 @@
 							<text class="icon-menu-title">{{ item.title }}</text>
 						</view>
 					</button>
+					<button v-else-if="item.key === 'contact' && isToutiaoMiniProgram" class="contact-menu-button" @click="openToutiaoCustomerService">
+						<view class="icon-menu-item">
+							<view class="icon-menu-badge" :style="{ background: item.bg }">
+								<uni-icons :type="item.icon" :size="28" :color="item.color"></uni-icons>
+							</view>
+							<text class="icon-menu-title">{{ item.title }}</text>
+						</view>
+					</button>
 					<view v-else class="icon-menu-item" @click="handleProfileMenuClick(item.key)">
 						<view class="icon-menu-badge" :style="{ background: item.bg }">
 							<uni-icons :type="item.icon" :size="28" :color="item.color"></uni-icons>
@@ -186,6 +194,7 @@ const isRealLogin = computed(() => !!myUid.value)
 const isExperienceUser = computed(() => !!experienceUid && myUid.value === experienceUid)
 const shouldShowRegisteredProfile = computed(() => isRealLogin.value && !isExperienceUser.value)
 const isWechatMiniProgram = computed(() => clientPlatform.value === 'mp-weixin')
+const isToutiaoMiniProgram = computed(() => clientPlatform.value === 'mp-toutiao')
 
 const currentUserinfo = computed(() => {
 	if (!shouldShowRegisteredProfile.value) {
@@ -426,7 +435,21 @@ function showQuotaHelp() {
 }
 
 function contactCustomerService() {
-	uni.showToast({ title: '请在微信小程序上使用此功能', icon: 'none' })
+	if (isToutiaoMiniProgram.value) {
+		openToutiaoCustomerService()
+		return
+	}
+	uni.showToast({ title: '请在微信或抖音小程序上使用此功能', icon: 'none' })
+}
+
+function openToutiaoCustomerService() {
+	tt.openCustomerServiceConversation({
+		sessionFrom: 'profile',
+		success: () => {},
+		fail: (err) => {
+			uni.showToast({ title: err?.errMsg || '打开客服失败', icon: 'none' })
+		}
+	})
 }
 
 function handleWechatContact() {

@@ -128,7 +128,8 @@ async def api_get_share_qrcode(
     if not share_id:
         return {'code': 400, 'message': 'share_id 不能为空', 'data': {}}
 
-    return generate_share_qrcode(share_id)
+    client_platform = str(request_data.get('client_platform', '') or 'mp-weixin').strip()
+    return generate_share_qrcode(share_id, client_platform)
 
 
 @router.post('/get_shared_career')

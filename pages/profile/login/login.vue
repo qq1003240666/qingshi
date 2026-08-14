@@ -254,7 +254,7 @@ async function handleLoginSuccess(authData) {
 	}, 500)
 }
 
-async function callMiniProgramLogin(provider, api) {
+async function callMiniProgramLogin(provider, api, loginOptions = {}) {
 	if (!ensureAgreed()) {
 		return
 	}
@@ -264,6 +264,7 @@ async function callMiniProgramLogin(provider, api) {
 		const loginResult = await new Promise((resolve, reject) => {
 			uni.login({
 				provider,
+				...loginOptions,
 				success: resolve,
 				fail: err => reject(new Error(err?.errMsg || '登录授权失败'))
 			})
@@ -287,7 +288,7 @@ async function onWxLogin() {
 }
 
 async function onToutiaoLogin() {
-	await callMiniProgramLogin('toutiao', '/login/dylogin')
+	await callMiniProgramLogin('toutiao', '/login/dylogin', { force: true })
 }
 
 async function onSendLoginCode() {

@@ -23,10 +23,15 @@ WX_PAY_NOTIFY_URL = str(os.getenv('WX_PAY_NOTIFY_URL', '') or '').strip()
 WX_PAY_PUBLIC_KEY_ID = str(os.getenv('WX_PAY_PUBLIC_KEY_ID', '') or '').strip()
 WX_PAY_PUBLIC_KEY_PATH = str(os.getenv('WX_PAY_PUBLIC_KEY_PATH', '') or '').strip()
 WX_PAY_PLATFORM_CERT_PATH = str(os.getenv('WX_PAY_PLATFORM_CERT_PATH', '') or '').strip()
+DY_PAY_MCHID = str(os.getenv('DY_PAY_MCHID', '') or '').strip()
+DY_PAY_TOKEN = str(os.getenv('DY_PAY_TOKEN', '') or '').strip()
+DY_PAY_SALT = str(os.getenv('DY_PAY_SALT', '') or '').strip()
+DY_PAY_NOTIFY_URL = str(os.getenv('DY_PAY_NOTIFY_URL', '') or '').strip()
 ADD_FAMILY_SPOUSE_MAX_AGE_GAP = int(os.getenv('ADD_FAMILY_SPOUSE_MAX_AGE_GAP', '50'))
 ADD_FAMILY_PARENT_CHILD_MIN_AGE_GAP = int(os.getenv('ADD_FAMILY_PARENT_CHILD_MIN_AGE_GAP', '10'))
 DEFAULT_AVATAR = str(os.getenv('DEFAULT_USER_AVATAR', '/static/base/profile.png') or '/static/base/profile.png').strip()
 WECHAT_TOKEN_CACHE = {'access_token': '', 'expire_at': 0}
+DOUYIN_TOKEN_CACHE = {'access_token': '', 'expire_at': 0}
 EXPERIENCE_USER_UID = '100000000000000000'
 OSS_ACCESS_KEY_ID = str(os.getenv('OSS_ACCESS_KEY_ID', '') or '').strip()
 OSS_ACCESS_KEY_SECRET = str(os.getenv('OSS_ACCESS_KEY_SECRET', '') or '').strip()
@@ -43,6 +48,8 @@ _BUILT_IN_REQUIRED_BIZ_TYPES = {'homepage'}
 OSS_ALLOWED_BIZ_TYPES = _BUILT_IN_REQUIRED_BIZ_TYPES | {item.strip().lower() for item in str(os.getenv('OSS_ALLOWED_BIZ_TYPES', 'avatar,tmp_avatar,career_media,family_image,attachment,time_capsule,engraving,homepage')).split(',') if item.strip()}
 WX_CONTENT_AUDIT_ENABLE = str(os.getenv('WX_CONTENT_AUDIT_ENABLE', '1') or '1').strip() == '1'
 WX_MEDIA_AUDIT_MAX_FILE_SIZE = int(os.getenv('WX_MEDIA_AUDIT_MAX_FILE_SIZE', str(10 * 1024 * 1024)))
+DY_CONTENT_AUDIT_ENABLE = str(os.getenv('DY_CONTENT_AUDIT_ENABLE', '0') or '0').strip() == '1'
+DY_MEDIA_AUDIT_MAX_FILE_SIZE = int(os.getenv('DY_MEDIA_AUDIT_MAX_FILE_SIZE', str(10 * 1024 * 1024)))
 ALIYUN_CONTENT_AUDIT_ENABLE = str(os.getenv('ALIYUN_CONTENT_AUDIT_ENABLE', '0') or '0').strip() == '1'
 ALIBABA_CLOUD_ACCESS_KEY_ID = str(os.getenv('ALIBABA_CLOUD_ACCESS_KEY_ID', '') or '').strip()
 ALIBABA_CLOUD_ACCESS_KEY_SECRET = str(os.getenv('ALIBABA_CLOUD_ACCESS_KEY_SECRET', '') or '').strip()

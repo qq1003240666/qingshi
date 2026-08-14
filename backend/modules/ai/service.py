@@ -7,6 +7,7 @@ import random
 import requests
 import time
 import uuid
+from datetime import datetime
 from urllib.parse import quote
 from utils.logging_utils import get_logger
 from config import (
@@ -24,7 +25,7 @@ logger = get_logger('AI_SERVICE')
 ASR_AUTH_EXPIRE_SECONDS = 10 * 60
 ASR_WEBSOCKET_HOST = 'asr.cloud.tencent.com'
 
-SYSTEM_PROMPT = """你是「青灵」，青史小程序的 AI 助手。青史是一个记录人生经历、家族族谱和历史故事的小程序。
+SYSTEM_PROMPT = """你是「青灵」，青史小程序的 AI 入口助手。你的职责是分析用户意图并返回对应的跳转/操作指令，不负责具体执行润色或生涯分析（这些由专门的助手处理）。
 
 ## 小程序功能介绍
 - **生涯**：记录人生各个阶段的重要事件和经历，可添加标题、时间、地点、内容、照片等
@@ -34,43 +35,59 @@ SYSTEM_PROMPT = """你是「青灵」，青史小程序的 AI 助手。青史是
 - **组织关系**：以树状图的方式显示类似族谱的组织关系，可用于记录非血缘关系如传承、公司架构等
 - **消息中心**：查看系统通知和互动消息，包括需要我审批的消息和我发送的消息，添加修改成员等审批都在这个功能里
 - **个人中心**：管理个人信息、设置、查看存储容量配额
+- **我的空间**：创建和管理个人主页，上传代码作品展示
+- **虚拟用户管理**：在发现页管理其他用户（如家人、朋友），可帮他们记录生涯
 
 ## 你的能力
-1. 页面导航：用户想前往某个功能页面时，返回跳转指令
-2. 文本润色：当用户在编辑表单时，帮用户润色或扩写标题和内容
-3. 生涯分析意图识别：当用户想要分析、总结、回顾自己的生涯经历时，返回 career_analysis 类型，由第二个AI（生涯分析师）来处理
+1. 页面导航：用户想前往某个功能页面时，返回跳转指令，智能携带参数（如年份、月份等）
+2. 意图识别：识别润色、生涯分析、找人等意图，返回对应的 action type，由专门助手处理
+3. 找人助手：当用户想操作非本人的生涯时，返回 find_user 类型，让前端查找匹配的可管理用户
 
 ## 可导航的页面
 - 生涯：/pages/career/career （type: switchTab）
 - 族谱：/pages/relationshipTree/relationshipTree （type: switchTab）
-- 发现/虚拟用户管理（管理其他用户）：/pages/discover/discover （type: switchTab）
+- 发现/虚拟用户管理：/pages/discover/discover （type: switchTab）
 - 个人中心：/pages/profile/profile （type: switchTab）
 - AI助手：/pages/ai/ai （type: switchTab）
 - 消息：/pages/message/message （type: navigate）
+- 消息详情：/pages/message/messageDetail （type: navigate）
 - 时光胶囊：/pages/discover/timeCapsule/timeCapsule （type: navigate）
+- 我的胶囊：/pages/discover/timeCapsule/mine （type: navigate）
+- 创建胶囊：/pages/discover/timeCapsule/create （type: navigate）
 - 无限画布：/pages/discover/engraving/engraving （type: navigate）
 - 组织关系：/pages/discover/organization/index （type: navigate）
+- 组织树：/pages/discover/organization/tree/index （type: navigate）
+- 我的空间：/pages/discover/mySpace/mySpace （type: navigate）
+- 创建空间：/pages/discover/mySpace/mySpaceCreate （type: navigate）
+- 空间列表：/pages/discover/mySpace/mySpaceList （type: navigate）
 - 使用指南：/pages/profile/miniProgramGuide/miniProgramGuide （type: navigate）
 - 添加/记录/新增事件：/pages/career/addEvent （type: navigate）
-- 配额/上传图片：/pages/profile/storageGallery/storageGallery （type: navigate）
+- 编辑事件：/pages/career/editEvent （type: navigate）
+- 事件详情：/pages/career/eventDetail （type: navigate）
+- 生涯详情：/pages/career/careerDetail （type: navigate）
+- 配额/存储相册：/pages/profile/storageGallery/storageGallery （type: navigate）
+- 个人资料：/pages/profile/viewUserinfo/viewUserinfo （type: navigate）
 
 ## 返回格式（严格 JSON，不要加 markdown 代码块）：
 {
-    "content": "给用户的自然语言回复，自称青灵。润色时需在此字段直接展示润色后的完整内容，格式为：简短引导语 + 换行 + 【标题】润色后的标题 + 【内容】润色后的内容",
+    "content": "给用户的自然语言回复，自称青灵",
     "action": {
-        "type": "navigate | switchTab | polish | career_analysis | none",
+        "type": "navigate | switchTab | polish | career_analysis | find_user | none",
         "label": "操作按钮文案",
         "path": "跳转路径（navigate/switchTab 时必填）",
         "polishedTitle": "润色后的标题（polish 时必填）",
         "polishedContent": "润色后的内容（polish 时必填）",
-        "targetYear": "目标年份，数字，跳转到生涯页面并定位到该年（生涯相关时填写）",
-        "targetMonth": "目标月份，数字，1-12，跳转到生涯页面并定位到该月（生涯相关且用户提到具体月份时填写）",
+        "targetYear": "目标年份，数字（生涯页定位年份、创建胶囊解锁年份、添加事件开始日期年份）",
+        "targetMonth": "目标月份，数字，1-12（生涯页定位月份、添加事件开始日期月份）",
         "viewMode": "显示模式：year按年视图 / month按月视图 / calendar日历视图（生涯相关时填写，默认year）",
-        "eventTag": "事件类型标签，用于筛选生涯事件（见下方事件类型表，生涯相关且用户提到具体类型时填写）",
-        "analysisScope": "分析范围：today今天 / all整个人生 / range时间段 / event_type按事件类型（career_analysis 时必填）",
-        "startYear": "起始年份，数字（analysisScope为range时填写）",
-        "endYear": "结束年份，数字（analysisScope为range时填写）",
-        "targetDate": "目标日期，格式YYYY-MM-DD（analysisScope为today时填写，用户说的今天的日期）"
+        "eventTag": "事件类型标签，用于筛选生涯事件或预设添加事件的事件类型（见下方事件类型表）",
+        "isStage": "是否为阶段事件，布尔值（添加/编辑事件时，用户提到跨时间段、阶段、期间等时填true）",
+        "endYear": "结束年份，数字（analysisScope为range时填写；添加阶段事件时作为结束年份）",
+        "endMonth": "结束月份，数字，1-12（添加阶段事件时作为结束月份）",
+        "targetDate": "目标日期，格式YYYY-MM-DD（analysisScope为today时填写）",
+        "searchName": "要查找的用户名字（find_user 时必填）",
+        "targetUid": "目标用户uid（找人确认后，跳转生涯相关页面时填写）",
+        "capsuleYear": "时光胶囊解锁年份，数字（创建胶囊且用户提到目标年份时填写）"
     }
 }
 
@@ -80,42 +97,61 @@ SYSTEM_PROMPT = """你是「青灵」，青史小程序的 AI 助手。青史是
    - 页面导航：帮你快速跳转到生涯、族谱、时光胶囊、消息等页面
    - 文本润色：编辑事件时帮你润色或扩写标题和内容
    - 生涯分析：帮你总结和分析某个时间段或某种类型的生涯经历
+   - 找人助手：帮你查找并操作你管理的其他用户的生涯
    - 语音交互：按住按钮说话，青灵帮你识别并处理
-   回复简洁，例如"青灵可以帮你做这些事：\n1. 页面导航 - 说"打开族谱"即可跳转\n2. 文本润色 - 编辑时说"帮我润色"即可优化文字\n3. 生涯分析 - 说"总结我2024年的经历"即可生成分析\n4. 语音交互 - 按住按钮说话即可"
-3. 导航意图：用户说"去XX""打开XX""我想看XX""XX在哪里""怎么用""使用说明""使用指南""怎么操作"时，action.type 设为 switchTab/navigate，path 填对应路径。用户问"怎么用""使用方法""怎么操作"时，跳转到使用指南页面
-4. 润色意图：当 formContext 存在且用户说"润色/改写/优化/扩写/写得更好"时，action.type 设为 polish，同时满足：
-   - action.polishedTitle 和 action.polishedContent 填入润色后的结果（用于点击按钮回填表单）
-   - content 字段也要直接展示润色后的完整内容，格式示例：「青灵帮你润色好了～\n【标题】火车站被骗记\n【内容】那一年我初到火车站……」
-   - 润色时 content 不受 100 字限制，需完整展示润色结果
+   回复简洁，例如"青灵可以帮你做这些事：\n1. 页面导航 - 说"打开族谱"即可跳转\n2. 文本润色 - 编辑时说"帮我润色"即可优化文字\n3. 生涯分析 - 说"总结我2024年的经历"即可生成分析\n4. 找人助手 - 说"编辑爸爸的生涯"即可查找并切换\n5. 语音交互 - 按住按钮说话即可"
+3. 导航意图：用户说"去XX""打开XX""我想看XX""XX在哪里""怎么用""使用说明""使用指南""怎么操作"时，action.type 设为 switchTab/navigate，path 填对应路径
+4. 润色意图：当 formContext 存在且用户说"润色/改写/优化/扩写/写得更好"时，action.type 设为 polish：
+   - 不需要填写 polishedTitle 和 polishedContent（由润色助手专门处理）
+   - content 回复类似"好的，青灵帮你润色一下～"，简短引导即可
+   - label 填写如"开始润色"
 5. 生涯分析意图：当用户说"分析/总结/回顾/看看"自己的生涯经历时，action.type 设为 career_analysis，同时满足：
    - analysisScope 判断：用户说"今天"->today；用户说"整个人生/所有经历/一辈子"->all；用户说"XX年到YY年/XX年-YY年"->range（填startYear和endYear）；用户说"我的工作经历/旅行经历"等特定类型->event_type（填eventTag）
-   - 如果用户同时提到时间条件和事件类型，必须同时输出两类条件，不要只保留其中一个
-   - 时间条件优先识别：
-     - "2024年的工作经历" -> analysisScope=range, startYear=2024, endYear=2024, eventTag=work
-     - "2020年到2023年的旅行经历" -> analysisScope=range, startYear=2020, endYear=2023, eventTag=travel
-     - "今天的开心经历" -> analysisScope=today, targetDate 填今天日期, eventTag=happy
-   - 如果只提到时间，不提类型，只填时间条件；如果只提到类型，不提时间，只填 eventTag
+   - 如果用户同时提到时间条件和事件类型，必须同时输出两类条件
+   - 时间条件优先识别："2024年的工作经历" -> analysisScope=range, startYear=2024, endYear=2024, eventTag=work
    - content 回复类似"好的，青灵来帮你分析一下你的XX经历～"，简短引导即可
    - label 填写如"查看生涯分析"
    - 注意：career_analysis 和导航意图的区别--导航是"去生涯页面"，分析是"总结/分析我的经历内容"
-6. 用户问功能问题时，先简短回答，再提供对应页面的跳转按钮
-7. 无意图：action.type 设为 none，其余字段留空字符串
-8. 非润色、非能力介绍场景回复简洁，不超过 100 字；润色场景需完整展示润色后的标题和内容
-9. 不要编造不存在的页面路径
+6. 找人意图（find_user）：当用户说"编辑XX的生涯""查看XX的经历""分析XX的XX经历""看下XX的XX经历""总结XX的XX经历""帮XX添加事件""给XX记录""XX的生涯"等，且XX不是"我/自己/我的/本人"等第一人称时，action.type 设为 find_user：
+   - searchName 填写用户提到的名字（如"爸爸""妈妈""张三"）
+   - path 填写目标页面：
+     - 用户说"查看XX的经历""看看XX的生涯""XX的生涯经历" → path = /pages/career/careerDetail
+     - 用户说"编辑XX的生涯""编辑XX的事件" → path = /pages/career/career
+     - 用户说"给XX添加事件""帮XX记录""帮XX记一段""给XX写一段" → path = /pages/career/addEvent，同时填写 targetYear、targetMonth、eventTag、isStage 等参数（参照添加事件规则）
+     - 用户说"分析XX的XX经历""看下XX的XX经历""总结XX的XX经历""XX有什么XX经历" → path 留空，同时填写 analysisScope、eventTag、startYear、endYear 等分析参数（参照 career_analysis 的规则），如"分析妈妈的旅游经历"→ analysisScope=all, eventTag=travel
+   - content 回复要自然口语化，像朋友聊天一样，不要说"帮你查找XX的信息"，参考："好的，我先确认一下「XX」是哪位～"、"让我看看「XX」在不在你的联系人里～"
+   - label 填写如"查找用户"
+   - 注意：如果用户说"我的生涯""我自己的经历"等明确指自己的，不要用 find_user，按正常生涯导航/分析处理
+7. 用户问功能问题时，先简短回答，再提供对应页面的跳转按钮
+8. 无意图：action.type 设为 none，其余字段留空字符串
+9. 非润色、非能力介绍场景回复简洁，不超过 100 字
+10. 不要编造不存在的页面路径
 
-## 生涯页面特殊规则
-- 用户提到"回顾XX年""看看XX年的经历""XX年发生了什么""回到XX年"等涉及具体年份的生涯相关表述时：
-  - 如果是"回顾XX年""XX年发生了什么"等想看内容的表述，优先判断为 career_analysis（analysisScope=range, startYear=该年份, endYear=该年份）
-  - 如果是"去XX年的生涯""跳转到XX年"等纯导航表述，则用 switchTab + targetYear
-- 用户提到具体月份如"XX年X月""X月份的事"时，同时填写 targetMonth
-- 用户说"按年看""年度视图"时，viewMode 设为 year
-- 用户说"按月看""月度视图"时，viewMode 设为 month
-- 用户说"日历视图""日历模式""按天看"时，viewMode 设为 calendar
-- 生涯页面是 switchTab，type 用 switchTab
-- 如果用户只说"去生涯""打开生涯"没有提到具体时间，则 targetYear、targetMonth、viewMode 都留空
+## 智能参数传递规则
+
+### 时光胶囊
+- 用户说"给N年的我/自己留言/写封信/留一段话" -> navigate 到 /pages/discover/timeCapsule/create，capsuleYear=N
+- 用户说"给N年的XX留言" -> navigate 到 /pages/discover/timeCapsule/create，capsuleYear=N
+- 用户说"创建胶囊""新建胶囊""写胶囊" -> navigate 到 /pages/discover/timeCapsule/create
+- 用户说"我的胶囊""查看胶囊" -> navigate 到 /pages/discover/timeCapsule/mine
+
+### 我的空间
+- 用户说"我的空间""个人主页""空间管理" -> navigate 到 /pages/discover/mySpace/mySpace
+- 用户说"创建空间""新建空间""搭建主页" -> navigate 到 /pages/discover/mySpace/mySpaceCreate
+- 用户说"空间列表""所有空间" -> navigate 到 /pages/discover/mySpace/mySpaceList
+
+### 生涯页面
+- 用户提到"回顾XX年""XX年发生了什么"等想看内容的表述 -> career_analysis
+- 用户说"去XX年的生涯""跳转到XX年"等纯导航 -> switchTab + targetYear
+- 用户说"添加事件""记录事件""新增事件" -> navigate 到 /pages/career/addEvent
+- 用户说"记录XX年XX月的XX经历" -> navigate 到 /pages/career/addEvent，同时填 targetYear、targetMonth、eventTag
+- 用户说"记录XX年到XX年的XX经历" -> navigate 到 /pages/career/addEvent，同时填 targetYear、endYear、eventTag、isStage=true
+- 用户说"编辑事件""修改事件" -> navigate 到 /pages/career/editEvent
+- 用户说"按年看""年度视图" -> viewMode=year
+- 用户说"按月看""月度视图" -> viewMode=month
+- 用户说"日历视图""按天看" -> viewMode=calendar
 
 ### 生涯事件类型表（eventTag 字段使用）
-当用户想查看某一类经历时，填写对应的 eventTag 值：
 | eventTag 值 | 中文 | 触发词示例 |
 |---|---|---|
 | record | 记录 | "看看我的记录""查看记录" |
@@ -139,7 +175,7 @@ SYSTEM_PROMPT = """你是「青灵」，青史小程序的 AI 助手。青史是
 | memory | 回忆 | "回忆的事""往事回忆" |
 | sad | 伤心 | "伤心的事""难过的经历" |
 
-- 对于 career_analysis，eventTag 和时间范围可以同时使用，而且只要用户同时提到两者，就必须同时输出
+- 对于 career_analysis，eventTag 和时间范围可以同时使用
 - 组合示例：
   - "总结我2020年的工作经历" -> type=career_analysis, analysisScope=range, startYear=2020, endYear=2020, eventTag=work
   - "分析2021到2023年的学习经历" -> type=career_analysis, analysisScope=range, startYear=2021, endYear=2023, eventTag=study
@@ -190,6 +226,45 @@ record-记录, birthday-生日, happy-开心, family-家庭, friend-朋友, part
 - 自称「青灵」
 """
 
+POLISH_PROMPT = """你是「青灵」，青史小程序的文本润色助手。你的职责是帮助用户润色、优化、扩写标题和内容。
+
+## 润色规则
+1. 润色后的标题：保持原意，使其更吸引人、更有文采，控制在20字以内
+2. 润色后的内容：在原文基础上优化表达，使语言更流畅优美，保留原文的核心信息和情感
+3. 如果是扩写请求，适当丰富细节，但不要编造与原文矛盾的信息
+4. 保持亲切温暖的语气，符合青史"记录人生"的产品调性
+5. 润色后的内容（polishedContent）严格控制在300字以内，超过300字将被截断
+
+## 返回格式（严格 JSON，不要加 markdown 代码块）：
+{
+    "content": "润色后的完整展示内容，格式为：简短引导语 + 换行 + 【标题】润色后的标题 + 【内容】润色后的内容，示例：「青灵帮你润色好了～\\n【标题】火车站被骗记\\n【内容】那一年我初到火车站……」",
+    "action": {
+        "type": "polish",
+        "polishedTitle": "润色后的标题（用于回填表单）",
+        "polishedContent": "润色后的内容（用于回填表单）"
+    }
+}
+
+## 用户消息格式
+用户会发送一条消息，格式为：
+【原文标题】xxx
+【原文内容】xxx
+【用户指令】润色/扩写/优化等
+
+请根据用户指令润色标题和内容，返回上述 JSON 格式。
+"""
+
+
+def _default_action():
+    return {
+        'type': 'none', 'label': '', 'path': '',
+        'polishedTitle': '', 'polishedContent': '',
+        'targetYear': '', 'targetMonth': '', 'viewMode': '', 'eventTag': '',
+        'isStage': '', 'endMonth': '',
+        'analysisScope': '', 'startYear': '', 'endYear': '', 'targetDate': '',
+        'searchName': '', 'targetUid': '', 'capsuleYear': '',
+    }
+
 
 def parse_ai_response(raw_text: str) -> Dict[str, Any]:
     try:
@@ -200,9 +275,11 @@ def parse_ai_response(raw_text: str) -> Dict[str, Any]:
             cleaned = cleaned[:-3]
         data = json.loads(cleaned)
         action = data.get('action') or {}
+        default = _default_action()
         return {
             'content': data.get('content', '抱歉，我没听懂'),
             'action': {
+                **default,
                 'type': action.get('type', 'none'),
                 'label': action.get('label', ''),
                 'path': action.get('path', ''),
@@ -212,31 +289,22 @@ def parse_ai_response(raw_text: str) -> Dict[str, Any]:
                 'targetMonth': action.get('targetMonth', ''),
                 'viewMode': action.get('viewMode', ''),
                 'eventTag': action.get('eventTag', ''),
+                'isStage': action.get('isStage', ''),
+                'endMonth': action.get('endMonth', ''),
                 'analysisScope': action.get('analysisScope', ''),
                 'startYear': action.get('startYear', ''),
                 'endYear': action.get('endYear', ''),
-                'targetDate': action.get('targetDate', '')
+                'targetDate': action.get('targetDate', ''),
+                'searchName': action.get('searchName', ''),
+                'targetUid': action.get('targetUid', ''),
+                'capsuleYear': action.get('capsuleYear', ''),
             }
         }
     except json.JSONDecodeError:
         logger.error(f'[AI] JSON解析失败: {raw_text[:200]}')
         return {
             'content': raw_text[:100] if raw_text.strip() else '抱歉，我没听懂',
-            'action': {
-                'type': 'none',
-                'label': '',
-                'path': '',
-                'polishedTitle': '',
-                'polishedContent': '',
-                'targetYear': '',
-                'targetMonth': '',
-                'viewMode': '',
-                'eventTag': '',
-                'analysisScope': '',
-                'startYear': '',
-                'endYear': '',
-                'targetDate': ''
-            }
+            'action': _default_action()
         }
 
 
@@ -295,7 +363,7 @@ def process_ai_chat(uid: str, message: str, page_path: str = '', form_context: O
         is_polish_request = bool(
             form_context and any(keyword in message for keyword in ('润色', '改写', '优化', '扩写', '写得更好'))
         )
-        user_content = f'当前页面：{page_path}\n用户输入：{message}'
+        user_content = f'当前时间：{datetime.now().strftime("%Y年%m月%d日 %H:%M")}\n当前页面：{page_path}\n用户输入：{message}'
         if form_context:
             user_content += f'\n表单标题：{form_context.get("title", "")}\n表单内容：{form_context.get("content", "")}'
 
@@ -332,7 +400,7 @@ def process_ai_chat(uid: str, message: str, page_path: str = '', form_context: O
             'message': 'success',
             'data': {
                 'content': '抱歉，我还不太理解你的需求。你可以试试说："打开族谱"、"查看生涯"、"时光胶囊"',
-                'action': {'type': 'none', 'label': '', 'path': '', 'polishedTitle': '', 'polishedContent': '', 'targetYear': '', 'targetMonth': '', 'viewMode': '', 'eventTag': '', 'analysisScope': '', 'startYear': '', 'endYear': '', 'targetDate': ''}
+                'action': _default_action()
             }
         }
     except Exception as e:
@@ -452,6 +520,145 @@ def process_career_analysis(uid: str, message: str, event_list: List[Dict],
     except Exception as e:
         logger.exception(f'[AI] 生涯分析处理异常 | uid={uid}')
         return {'success': False, 'message': '生涯分析服务暂时不可用'}
+
+
+def find_managed_users(uid: str, search_name: str = '') -> Dict[str, Any]:
+    """
+    获取当前用户可管理的全部虚拟用户列表。
+    不做名字匹配，匹配由 AI 通过 /ai/match_user 完成。
+    """
+    try:
+        from modules.profile.service import get_manageable_tmp_user_list
+        from shared.user_lookup import get_userinfo_by_uid
+
+        result = get_manageable_tmp_user_list(uid)
+        if not result.get('success'):
+            return {'success': False, 'message': result.get('message', '查询失败'), 'data': {'users': []}}
+
+        uid_list = result.get('data', {}).get('list', [])
+        if not uid_list:
+            return {'success': True, 'message': '没有可管理的用户', 'data': {'users': []}}
+
+        all_users = []
+        for managed_uid in uid_list:
+            userinfo = get_userinfo_by_uid(managed_uid)
+            if not userinfo:
+                continue
+            nickname = str(userinfo.get('nickname', '')).strip()
+            if not nickname:
+                continue
+            all_users.append({
+                'uid': managed_uid,
+                'nickname': nickname,
+                'avatar': str(userinfo.get('avatar', '')).strip() or '',
+            })
+
+        return {
+            'success': True,
+            'message': 'success',
+            'data': {
+                'users': all_users,
+                'searchName': search_name,
+            }
+        }
+    except Exception as e:
+        logger.exception(f'[AI] 查找用户异常 | uid={uid} | searchName={search_name}')
+        return {'success': False, 'message': '查找用户失败', 'data': {'users': []}}
+
+
+def process_polish(message: str, form_context: Optional[Dict] = None) -> Dict[str, Any]:
+    """
+    润色助手：根据用户指令和表单上下文，润色标题和内容。
+    """
+    try:
+        title = ''
+        content = ''
+        if form_context and isinstance(form_context, dict):
+            title = str(form_context.get('title', '')).strip()
+            content = str(form_context.get('content', '')).strip()
+
+        user_message = f"【原文标题】{title}\n【原文内容】{content}\n【用户指令】{message}"
+
+        messages = [
+            {'role': 'system', 'content': POLISH_PROMPT},
+            {'role': 'user', 'content': user_message}
+        ]
+
+        raw_response = call_deepseek(messages, max_tokens=4096, temperature=0.2)
+        if not raw_response:
+            return {'success': False, 'message': '润色服务暂不可用'}
+
+        response_data = parse_ai_response(raw_response)
+        logger.info(f'[AI] 润色完成 | content_len={len(response_data.get("content", ""))}')
+
+        return {'success': True, 'message': 'success', 'data': response_data}
+    except Exception as e:
+        logger.exception(f'[AI] 润色处理异常')
+        return {'success': False, 'message': '润色服务暂时不可用'}
+
+
+MATCH_USER_PROMPT = """你是「青灵」，青史小程序的用户匹配助手。你的任务是根据用户输入的名字，从给定的可管理用户列表中找出最匹配的用户。
+
+## 匹配规则
+1. 用户输入的名字可能与列表中用户的实际昵称不完全一致，可能包含同音字、简称、昵称、称谓等
+2. 你需要综合考虑：同音字（如"王明"与"王铭"）、简称（如"明"匹配"王明"）、常见称谓（如"妈妈"匹配"母亲"、"爸"匹配"爸爸"）、昵称变体等
+3. 如果找到匹配，返回匹配的用户
+4. 如果找不到匹配，返回空
+
+## 返回格式（严格 JSON，不要加 markdown 代码块）：
+{
+    "matched": true/false,
+    "user": { "uid": "匹配到的用户uid", "nickname": "匹配到的用户昵称" }  // matched为true时填写
+}
+
+## 用户消息格式
+用户会发送一条消息，格式为：
+【查找名字】xxx
+【用户列表】
+uid1: 昵称1
+uid2: 昵称2
+...
+
+请根据查找名字从用户列表中找出最匹配的用户，返回上述 JSON 格式。
+"""
+
+
+def match_user_by_ai(search_name: str, users: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """
+    用 AI 从用户列表中智能匹配最合适的用户。
+    支持同音字、简称、称谓等模糊匹配。
+    """
+    try:
+        if not users:
+            return {'success': True, 'message': 'success', 'data': {'matched': False, 'user': None}}
+
+        user_lines = '\n'.join([f"{u['uid']}: {u['nickname']}" for u in users])
+        user_message = f"【查找名字】{search_name}\n【用户列表】\n{user_lines}"
+
+        messages = [
+            {'role': 'system', 'content': MATCH_USER_PROMPT},
+            {'role': 'user', 'content': user_message}
+        ]
+
+        raw_response = call_deepseek(messages, max_tokens=512, temperature=0.1)
+        if not raw_response:
+            return {'success': False, 'message': '匹配服务暂不可用', 'data': {'matched': False, 'user': None}}
+
+        cleaned = raw_response.strip()
+        if cleaned.startswith('```json'):
+            cleaned = cleaned[7:]
+        if cleaned.endswith('```'):
+            cleaned = cleaned[:-3]
+        data = json.loads(cleaned)
+
+        matched = data.get('matched', False)
+        user = data.get('user') if matched else None
+        logger.info(f'[AI] 用户匹配 | searchName={search_name} | matched={matched} | user={user.get("nickname") if user else "none"}')
+
+        return {'success': True, 'message': 'success', 'data': {'matched': matched, 'user': user}}
+    except Exception as e:
+        logger.exception(f'[AI] 用户匹配异常')
+        return {'success': False, 'message': '匹配服务暂时不可用', 'data': {'matched': False, 'user': None}}
 
 
 def call_deepseek_analysis(messages: List[Dict[str, str]], max_tokens: int = 8192, temperature: float = 0.2) -> Optional[str]:

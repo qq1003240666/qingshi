@@ -11,6 +11,16 @@
 			</view>
 		</view>
 
+		<!-- AI 润色提示条 -->
+		<view class="ai-hint-banner" @click="emit('openAi')">
+			<view class="ai-hint-icon">✦</view>
+			<view class="ai-hint-text">
+				<text class="ai-hint-title">青灵可以帮你润色内容</text>
+				<text class="ai-hint-desc">点击这里或右下角 AI 按钮，试试帮你润色标题和内容吧～</text>
+			</view>
+			<view class="ai-hint-arrow">›</view>
+		</view>
+
 		<view class="qs-panel form-card">
 			<view class="field-block">
 				<text class="field-label">标题</text>
@@ -172,7 +182,7 @@
 		}
 	})
 
-	const emit = defineEmits(['submit', 'delete'])
+	const emit = defineEmits(['submit', 'delete', 'openAi'])
 
 	const defaultAvatar = '/static/base/profile.png '
 	const invitePickerVisible = ref(false)
@@ -463,6 +473,50 @@
 	.form-page {
 		padding-top: 108rpx;
 		padding-bottom: 120rpx;
+	}
+
+	/* AI 润色提示条 */
+	.ai-hint-banner {
+		display: flex;
+		align-items: center;
+		margin: 20rpx 30rpx;
+		padding: 20rpx 24rpx;
+		background: linear-gradient(135deg, rgba(138, 75, 42, 0.08), rgba(138, 75, 42, 0.03));
+		border: 1rpx solid rgba(138, 75, 42, 0.12);
+		border-radius: 16rpx;
+	}
+
+	.ai-hint-icon {
+		font-size: 36rpx;
+		color: #8a4b2a;
+		margin-right: 16rpx;
+	}
+
+	.ai-hint-text {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.ai-hint-title {
+		font-size: 26rpx;
+		font-weight: 600;
+		color: #4a2818;
+		line-height: 1.4;
+	}
+
+	.ai-hint-desc {
+		font-size: 22rpx;
+		color: #8a4b2a;
+		line-height: 1.5;
+		opacity: 0.7;
+	}
+
+	.ai-hint-arrow {
+		font-size: 32rpx;
+		color: #8a4b2a;
+		opacity: 0.5;
+		margin-left: 12rpx;
 	}
 
 	.top-nav {

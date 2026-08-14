@@ -11,7 +11,7 @@ from fastapi.security import OAuth2PasswordBearer
 from shared.response import build_api_response
 from shared.auth_deps import require_valid_token, ensure_experience_user_action_allowed
 from shared.user_lookup import get_user_auth_by_uid
-from shared.wechat_openapi import generate_wechat_unlimited_qrcode
+from shared.wechat_openapi import generate_platform_qrcode
 from utils.logging_utils import get_logger
 
 from modules.homepage import service as homepage_service
@@ -93,13 +93,20 @@ async def create_recharge_order(request_data: dict = Body(...), token: Optional[
             return build_api_response(500, '当前登录状态无效')
         quota_type = str(request_data.get('quota_type', 'space') or 'space').strip().lower()
         quota_count = int(request_data.get('quota_count', 1) or 1)
+        client_platform = str(request_data.get('client_platform', '') or 'mp-weixin').strip()
         auth_document = get_user_auth_by_uid(current_uid)
         if not auth_document:
             return build_api_response(403, '用户认证信息不存在')
-        wx_openid = str(auth_document.get('wx_openid', '') or '').strip()
-        if not wx_openid:
-            return build_api_response(400, '当前账号缺少微信支付身份标识，请使用微信登录')
-        result = homepage_service.create_recharge_order(current_uid, wx_openid, quota_type, quota_count)
+        if client_platform == 'mp-toutiao':
+            dy_openid = str(auth_document.get('dy_openid', '') or '').strip()
+            if not dy_openid:
+                return build_api_response(400, '当前账号缺少抖音支付身份标识，请使用抖音登录')
+            result = homepage_service.create_douyin_recharge_order(current_uid, dy_openid, quota_type, quota_count)
+        else:
+            wx_openid = str(auth_document.get('wx_openid', '') or '').strip()
+            if not wx_openid:
+                return build_api_response(400, '当前账号缺少微信支付身份标识，请使用微信登录')
+            result = homepage_service.create_recharge_order(current_uid, wx_openid, quota_type, quota_count)
         if result.get('success'):
             return build_api_response(200, result.get('message', '下单成功'), result.get('data', {}))
         return build_api_response(400, result.get('message', '下单失败'), result.get('data', {}))
@@ -389,12 +396,13 @@ async def get_share_qrcode(request_data: dict = Body(...)):
     """
     try:
         homepage_id = str(request_data.get('homepage_id', '') or '').strip()
-        logger.info(f'[homepage/get_share_qrcode] 收到请求，入参 homepage_id = {homepage_id!r}, request_data keys = {list(request_data.keys())}')
+        client_platform = str(request_data.get('client_platform', '') or 'mp-weixin').strip()
+        logger.info(f'[homepage/get_share_qrcode] 收到请求，入参 homepage_id = {homepage_id!r}, client_platform = {client_platform!r}')
         if not homepage_id:
             logger.warning('[homepage/get_share_qrcode] 缺少 homepage_id，返回 400')
             return build_api_response(400, '缺少 homepage_id')
-        logger.info(f'[homepage/get_share_qrcode] 开始调用 generate_wechat_unlimited_qrcode：scene={homepage_id!r}, page=pages/discover/mySpace/mySpaceWebview, width=430, check_path=False')
-        result = generate_wechat_unlimited_qrcode(
+        result = generate_platform_qrcode(
+            client_platform=client_platform,
             scene=homepage_id,
             page='pages/discover/mySpace/mySpaceWebview',
             width=430,

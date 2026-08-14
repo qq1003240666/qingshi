@@ -301,7 +301,7 @@ const experienceAccessToken = APP_CONFIG.experienceUser?.accessToken || ''
 const loginPagePath = APP_CONFIG.loginPagePath || '/pages/profile/login/login'
 const instance = getCurrentInstance()
 const aiFabRef = ref(null)
-const screenWidth = uni.getWindowInfo().windowWidth
+const screenWidth = uni.getSystemInfoSync().windowWidth
 
 onShow(() => {
 	aiFabRef.value?.resetToInitial()
@@ -881,11 +881,21 @@ async function loadShareList() {
 	shareListLoading.value = false
 }
 
+function getClientPlatform() {
+	// #ifdef MP-WEIXIN
+	return 'mp-weixin'
+	// #endif
+	// #ifdef MP-TOUTIAO
+	return 'mp-toutiao'
+	// #endif
+	return 'mp-weixin'
+}
+
 function viewShareDetail(item) {
 	shareDetailItem.value = item
 	shareDetailVisible.value = true
 	uni.showLoading({ title: '正在加载二维码...' })
-	httpRequest('/get_share_qrcode', { share_id: item.share_id }, { method: 'POST', needToken: true, showErrorToast: false })
+	httpRequest('/get_share_qrcode', { share_id: item.share_id, client_platform: getClientPlatform() }, { method: 'POST', needToken: true, showErrorToast: false })
 		.then(res => {
 			uni.hideLoading()
 			shareDetailQrcode.value = (res?.code === 200 && res?.data?.qrcode_base64) ? res.data.qrcode_base64 : ''

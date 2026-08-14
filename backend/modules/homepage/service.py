@@ -738,6 +738,71 @@ def create_recharge_order(uid: str, payer_id: str, quota_type: str = 'space', qu
     }
 
 
+def create_douyin_recharge_order(uid: str, payer_id: str, quota_type: str = 'space', quota_count: int = 1) -> Dict[str, Any]:
+    """创建抖音支付充值订单"""
+    from shared.douyin_pay import create_douyin_pay_order, build_douyin_pay_client_params
+
+    safe_uid = str(uid or '').strip()
+    safe_payer_id = str(payer_id or '').strip()
+    safe_quota_type = str(quota_type or 'space').strip().lower()
+    safe_quota_count = max(1, int(quota_count or 1))
+    if safe_quota_type not in ('space', 'audit'):
+        return {'success': False, 'message': '配额类型不合法'}
+    if not safe_uid:
+        return {'success': False, 'message': '缺少用户标识'}
+    if not safe_payer_id:
+        return {'success': False, 'message': '当前账号缺少抖音支付身份标识'}
+
+    unit_price_fen = HOMEPAGE_SPACE_PRICE_FEN if safe_quota_type == 'space' else HOMEPAGE_AUDIT_PRICE_FEN
+    total_amount_fen = unit_price_fen * safe_quota_count
+    quota_label = '空间配额' if safe_quota_type == 'space' else '审核配额'
+
+    now_text = format_time_text()
+    order_no = generate_homepage_pay_order_no()
+    order_document = {
+        'order_no': order_no,
+        'uid': safe_uid,
+        'quota_type': safe_quota_type,
+        'unit_price_fen': unit_price_fen,
+        'amount_fen': total_amount_fen,
+        'quota_count': safe_quota_count,
+        'status': 'pending',
+        'quota_granted': False,
+        'pay_channel': 'dy_jsapi',
+        'prepay_id': '',
+        'transaction_id': '',
+        'paid_at': '',
+        'pay_error_message': '',
+        'created_at': now_text,
+        'updated_at': now_text,
+    }
+    insert_result = db_operator.insert_one('homepage_pay_orders', order_document)
+    if not insert_result.get('success'):
+        return {'success': False, 'message': '创建充值订单失败'}
+
+    dy_result = create_douyin_pay_order(
+        order_no,
+        total_amount_fen,
+        f'青史小程序-个人主页{quota_label}',
+    )
+    if not dy_result.get('success'):
+        return {'success': False, 'message': dy_result.get('message', '抖音支付下单失败')}
+    dy_data = dy_result.get('data', {})
+    client_params = build_douyin_pay_client_params(
+        dy_data.get('order_id', ''),
+        dy_data.get('order_token', ''),
+    )
+    db_operator.update_one('homepage_pay_orders', {'order_no': order_no}, {
+        'prepay_id': dy_data.get('order_id', ''),
+        'updated_at': format_time_text(),
+    }, upsert=False, use_set=True)
+    return {
+        'success': True,
+        'message': '充值下单成功',
+        'data': {'order_no': order_no, 'client_params': client_params},
+    }
+
+
 def handle_recharge_pay_notify(raw_body: bytes, timestamp: str, nonce: str, signature: str, serial: str) -> Dict[str, Any]:
     """处理充值支付回调：支付成功后给用户配额 +1"""
     body_text = raw_body.decode('utf-8') if isinstance(raw_body, (bytes, bytearray)) else str(raw_body or '')

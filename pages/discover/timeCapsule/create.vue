@@ -6,6 +6,16 @@
 			<view class="capsule-desc">把想写给未来的文字、照片或一段视频封存起来，等到约定的时间再被打开。</view>
 		</view>
 
+		<!-- AI 润色提示条 -->
+		<view class="ai-hint-banner" @click="openAiAssistant">
+			<view class="ai-hint-icon">✦</view>
+			<view class="ai-hint-text">
+				<text class="ai-hint-title">青灵可以帮你润色内容</text>
+				<text class="ai-hint-desc">点击这里或右下角 AI 按钮，试试帮你润色标题和文字吧～</text>
+			</view>
+			<view class="ai-hint-arrow">›</view>
+		</view>
+
 		<view class="capsule-panel">
 			<view class="capsule-section-head">
 				<view class="capsule-section-title">胶囊标题</view>
@@ -125,7 +135,7 @@
 			:selected-uids="selectedReceiverUidList"
 			@confirm="handleReceiverConfirm"
 		/>
-		<AiFloatingAssistant />
+		<AiFloatingAssistant ref="aiAssistantRef" />
 	</scroll-view>
 </template>
 
@@ -154,6 +164,7 @@
 	const mediaUploading = ref(false)
 	const mediaUploadProgress = ref(0)
 	const submitting = ref(false)
+const aiAssistantRef = ref(null)
 	const form = reactive({
 		title: '',
 		textContent: '',
@@ -410,10 +421,18 @@
 		}
 	}
 
-	onLoad(async () => {
+	onLoad(async (options) => {
 		myUid.value = getCurrentUid()
 		if (myUid.value) {
 			await getUserinfo(myUid.value)
+		}
+		// 接收 AI 导航传入的 capsuleYear 参数，自动设置解锁年份
+		const capsuleYear = options?.capsuleYear
+		if (capsuleYear && /^\d{4}$/.test(String(capsuleYear))) {
+			const year = parseInt(capsuleYear, 10)
+			if (year >= 2020 && year <= 2099) {
+				form.unlockDate = `${year}-06-15`
+			}
 		}
 	}),
 	
@@ -426,8 +445,12 @@
 	})
 
 	function applyPolishContent(data) {
-		if (data.title) form.title = data.title
-		if (data.content) form.textContent = data.content
+		if (data.title) form.title = String(data.title).slice(0, 30)
+		if (data.content) form.textContent = String(data.content).slice(0, 300)
+	}
+
+	function openAiAssistant() {
+		aiAssistantRef.value?.openChat('请告诉我你想记录的内容，比如"2024年夏天和朋友去海边的经历"，我会帮你润色成更生动的描述～')
 	}
 
 	onMounted(() => {
@@ -471,6 +494,54 @@
 		border-radius: 30rpx;
 		box-shadow: 0 16rpx 38rpx rgba(63, 47, 31, 0.07);
 		border: 2rpx solid rgba(208, 184, 156, 0.18);
+	}
+
+	/* AI 润色提示条 */
+	.ai-hint-banner {
+		display: flex;
+		align-items: center;
+		padding: 20rpx 24rpx;
+		margin-bottom: 22rpx;
+		background: linear-gradient(135deg, #f0e6ff 0%, #e8dcf8 100%);
+		border-radius: 20rpx;
+		border: 2rpx solid rgba(102, 126, 234, 0.15);
+	}
+
+	.ai-hint-icon {
+		width: 48rpx;
+		height: 48rpx;
+		line-height: 48rpx;
+		text-align: center;
+		font-size: 28rpx;
+		color: #667eea;
+		background: rgba(102, 126, 234, 0.1);
+		border-radius: 50%;
+		flex-shrink: 0;
+	}
+
+	.ai-hint-text {
+		flex: 1;
+		margin-left: 16rpx;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.ai-hint-title {
+		font-size: 26rpx;
+		font-weight: 600;
+		color: #5a3e85;
+	}
+
+	.ai-hint-desc {
+		font-size: 22rpx;
+		color: #8a6dab;
+		margin-top: 4rpx;
+	}
+
+	.ai-hint-arrow {
+		font-size: 32rpx;
+		color: #8a6dab;
+		padding: 0 8rpx;
 	}
 
 	.capsule-hero {

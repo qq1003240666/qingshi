@@ -33,6 +33,19 @@
 					</view>
 					<view class="chat-bubble">
 						<text class="chat-text">{{ item.content }}</text>
+						<!-- 消息内联按钮（找人确认等） -->
+						<view v-if="item.buttons && item.buttons.length" class="chat-msg-buttons">
+							<view 
+								v-for="(btn, idx) in item.buttons" 
+								:key="idx"
+								class="chat-msg-btn"
+								:class="btn.type === 'confirm' ? 'chat-msg-btn-confirm' : 'chat-msg-btn-secondary'"
+								@click="handleButtonClick(btn, item)"
+							>
+								<image v-if="btn.avatar" class="chat-msg-btn-avatar" :src="btn.avatar" mode="aspectFill" />
+								<text class="chat-msg-btn-text">{{ btn.text }}</text>
+							</view>
+						</view>
 						<view
 							v-if="item.action && item.action.type !== 'none'"
 							class="chat-action-btn"
@@ -156,13 +169,14 @@
 </template>
 
 <script setup>
-import { ref, nextTick, onUnmounted, getCurrentInstance, computed } from 'vue'
+import { ref, nextTick, onUnmounted, getCurrentInstance, computed, inject } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { httpRequest } from '@/utils/request'
 import { APP_CONFIG } from '@/config/app'
 import { useAsrVoice } from '@/composables/useAsrVoice'
 
 const instance = getCurrentInstance()
+const aiFormContext = inject('aiFormContext', ref(null))
 
 const defaultAvatar = '/static/base/profile.png'
 
@@ -245,12 +259,15 @@ function scrollToBottom() {
 	})
 }
 
-function addMessage(role, content, action = null) {
+function addMessage(role, content, action = null, buttons = null, extra = {}) {
 	chatList.value.push({
 		id: Date.now() + Math.random(),
 		role,
 		content,
-		action
+		action,
+		buttons,
+		_pendingAction: extra._pendingAction || null,
+		_searchName: extra._searchName || ''
 	})
 	scrollToBottom()
 	saveHistory()
@@ -415,13 +432,14 @@ async function sendText() {
 }
 
 // 生涯分析
-async function handleCareerAnalysis(action) {
+async function handleCareerAnalysis(action, targetUidParam = '') {
 	if (isCareerAnalyzing.value) {
 		uni.showToast({ title: '正在分析，请稍候', icon: 'none' })
 		return
 	}
 	const myUid = String(uni.getStorageSync(APP_CONFIG.storageKeys.myUid) || '').trim()
-	if (!myUid) {
+	const analyzeUid = targetUidParam || myUid
+	if (!analyzeUid) {
 		addMessage('ai', '请先登录后再使用生涯分析功能')
 		return
 	}
@@ -431,9 +449,9 @@ async function handleCareerAnalysis(action) {
 
 	try {
 		const careerResponse = await httpRequest('/get_career_list', {
-			get_uid: myUid,
-			id: myUid,
-			uid: myUid,
+			get_uid: analyzeUid,
+			id: analyzeUid,
+			uid: analyzeUid,
 			of_type: 'user',
 			content_preview_limit: 800
 		}, { showErrorToast: false, timeout: 60000 })
@@ -496,18 +514,195 @@ async function handleCareerAnalysis(action) {
 	}
 }
 
+async function handleFindUser(action) {
+	const searchName = action.searchName || ''
+	if (!searchName) {
+		addMessage('ai', '没有找到要查找的用户名字')
+		return
+	}
+
+	try {
+		// 1. 获取全部可管理用户
+		const userRes = await httpRequest('/ai/find_users', {
+			searchName: ''
+		}, { showErrorToast: false })
+
+		if (userRes.code !== 200 || !userRes.data) {
+			addMessage('ai', '查找用户失败，请稍后再试')
+			return
+		}
+
+		const users = userRes.data.users || []
+		if (users.length === 0) {
+			addMessage('ai', '你还没有任何可管理的用户，请先在发现页添加。')
+			return
+		}
+
+		// 2. 用 AI 智能匹配
+		const matchRes = await httpRequest('/ai/match_user', {
+			searchName,
+			users
+		}, { showErrorToast: false })
+
+		if (matchRes.code === 200 && matchRes.data) {
+			if (matchRes.data.matched && matchRes.data.user) {
+				const matchedUser = matchRes.data.user
+				const buttons = [{
+					text: `是 ta，${matchedUser.nickname}`,
+					uid: matchedUser.uid,
+					avatar: '',
+					type: 'confirm'
+				}, {
+					text: '不是，看看其他人',
+					type: 'show_all'
+				}]
+				addMessage('ai', `找到啦，你说的「${searchName}」是「${matchedUser.nickname}」对吗？`, null, buttons, { _pendingAction: action, _searchName: searchName })
+			} else {
+				showAllUsersAsButtons(action, searchName, users)
+			}
+		} else {
+			showAllUsersAsButtons(action, searchName, users)
+		}
+	} catch (error) {
+		addMessage('ai', '网络连接失败，请检查网络')
+	}
+}
+
+function showAllUsersAsButtons(action, searchName, users) {
+	const buttons = users.map(u => ({
+		text: u.nickname,
+		uid: u.uid,
+		avatar: u.avatar,
+		type: 'confirm'
+	}))
+	addMessage('ai', `没有找到「${searchName}」，下面是你的联系人列表，看看 ta 是哪一个？`, null, buttons, { _pendingAction: action, _searchName: searchName })
+}
+
+function handleButtonClick(btn, message) {
+	if (btn.type === 'confirm') {
+		const user = { uid: btn.uid, nickname: btn.text, avatar: btn.avatar || '' }
+		confirmUserSelect(user, message._pendingAction)
+	} else if (btn.type === 'show_all') {
+		const searchName = message._searchName || ''
+		addMessage('ai', `抱歉，请告诉我「${searchName}」在小程序中的准确昵称，青灵帮你再找一次～`)
+	}
+}
+
+function confirmUserSelect(user, action) {
+	const targetUid = user.uid
+	const targetNickname = user.nickname
+
+	if (action && action.path) {
+		// 查看他人经历 → careerDetail 页面
+		const isCareerDetail = action.path === '/pages/career/careerDetail'
+		if (isCareerDetail) {
+			const detailPath = `${action.path}?uid=${targetUid}`
+			setTimeout(() => {
+				uni.navigateTo({ url: detailPath })
+			}, 200)
+			addMessage('ai', `好的，已为「${targetNickname}」打开生涯详情`)
+			return
+		}
+
+		// 给他人添加/编辑事件 → addEvent/editEvent 页面
+		const isAddEvent = action.path === '/pages/career/addEvent'
+		const isEditEvent = action.path === '/pages/career/editEvent'
+		if (isAddEvent || isEditEvent) {
+			const queryParts = [`uid=${targetUid}`]
+			if (action.eventTag) queryParts.push(`eventTag=${action.eventTag}`)
+			if (action.targetYear) {
+				const month = action.targetMonth ? String(action.targetMonth).padStart(2, '0') : '01'
+				queryParts.push(`selectedDate=${action.targetYear}-${month}-01`)
+			}
+			if (action.isStage) {
+				queryParts.push('isStage=true')
+				if (action.endYear) {
+					const endMonth = action.endMonth ? String(action.endMonth).padStart(2, '0') : '12'
+					queryParts.push(`endDate=${action.endYear}-${endMonth}-01`)
+				}
+			}
+			const eventPath = `${action.path}?${queryParts.join('&')}`
+			setTimeout(() => {
+				uni.navigateTo({ url: eventPath })
+			}, 200)
+			addMessage('ai', `好的，已为「${targetNickname}」打开${isAddEvent ? '添加事件' : '编辑事件'}页面`)
+			return
+		}
+
+		const isCareerPage = action.path === '/pages/career/career'
+		const hasCareerParams = action.targetYear || action.targetMonth || action.viewMode || action.eventTag
+
+		if (isCareerPage && hasCareerParams) {
+			const careerParams = { targetUid }
+			if (action.targetYear) careerParams.targetYear = action.targetYear
+			if (action.targetMonth) careerParams.targetMonth = action.targetMonth
+			if (action.viewMode) careerParams.viewMode = action.viewMode
+			if (action.eventTag) careerParams.eventTag = action.eventTag
+			uni.setStorageSync('aiCareerNavigateParams', careerParams)
+		} else if (isCareerPage) {
+			uni.setStorageSync('aiCareerNavigateParams', { targetUid })
+		}
+
+		setTimeout(() => {
+			if (action.type === 'navigate') {
+				uni.navigateTo({ url: action.path })
+			} else if (action.type === 'switchTab') {
+				uni.switchTab({ url: action.path })
+			}
+		}, 200)
+
+		addMessage('ai', `好的，已切换至「${targetNickname}」的生涯`)
+		return
+	}
+
+	// 没有 path 但有分析参数 → 分析他人经历
+	if (action && (action.analysisScope || action.eventTag)) {
+		addMessage('ai', `好的，青灵正在分析「${targetNickname}」的生涯经历`)
+		handleCareerAnalysis(action, targetUid)
+		return
+	}
+
+	uni.setStorageSync('aiCareerNavigateParams', { targetUid })
+	setTimeout(() => {
+		uni.switchTab({ url: '/pages/career/career' })
+	}, 200)
+	addMessage('ai', `好的，已切换至「${targetNickname}」的生涯`)
+}
+
+async function handlePolish(action) {
+	try {
+		isSending.value = true
+		const response = await httpRequest('/ai/polish', {
+			message: lastUserMessage.value,
+			formContext: aiFormContext.value
+		}, { showErrorToast: false })
+
+		if (response.code === 200 && response.data) {
+			addMessage('ai', response.data.content)
+			const polishAction = response.data.action || {}
+			if (polishAction.polishedTitle || polishAction.polishedContent) {
+				uni.$emit('ai-polish-content', {
+					title: polishAction.polishedTitle || '',
+					content: polishAction.polishedContent || ''
+				})
+				uni.showToast({ title: '已应用润色', icon: 'success' })
+			}
+		} else {
+			addMessage('ai', response.message || '润色失败，请稍后再试')
+		}
+	} catch (error) {
+		addMessage('ai', '网络连接失败，请检查网络')
+	} finally {
+		isSending.value = false
+	}
+}
+
 // 处理导航动作
 function handleAction(action) {
 	if (!action) return
 
 	if (action.type === 'polish') {
-		if (action.polishedTitle || action.polishedContent) {
-			uni.$emit('ai-polish-content', {
-				title: action.polishedTitle || '',
-				content: action.polishedContent || ''
-			})
-			uni.showToast({ title: '已应用润色', icon: 'success' })
-		}
+		handlePolish(action)
 		return
 	}
 
@@ -516,10 +711,48 @@ function handleAction(action) {
 		return
 	}
 
+	if (action.type === 'find_user') {
+		handleFindUser(action)
+		return
+	}
+
 	if (!action.path) return
 
+	const isCapsuleCreate = action.path === '/pages/discover/timeCapsule/create'
 	const isCareerPage = action.path === '/pages/career/career'
+	const isAddEvent = action.path === '/pages/career/addEvent'
+	const isEditEvent = action.path === '/pages/career/editEvent'
 	const hasCareerParams = action.targetYear || action.targetMonth || action.viewMode || action.eventTag
+
+	if (isCapsuleCreate && action.capsuleYear) {
+		const capsulePath = `${action.path}?capsuleYear=${action.capsuleYear}`
+		setTimeout(() => {
+			uni.navigateTo({ url: capsulePath })
+		}, 200)
+		return
+	}
+
+	// 添加/编辑事件：传递日期、事件标签等参数
+	if ((isAddEvent || isEditEvent) && (action.targetYear || action.eventTag || action.isStage)) {
+		const queryParts = []
+		if (action.eventTag) queryParts.push(`eventTag=${action.eventTag}`)
+		if (action.targetYear) {
+			const month = action.targetMonth ? String(action.targetMonth).padStart(2, '0') : '01'
+			queryParts.push(`selectedDate=${action.targetYear}-${month}-01`)
+		}
+		if (action.isStage) {
+			queryParts.push(`isStage=true`)
+			if (action.endYear) {
+				const endMonth = action.endMonth ? String(action.endMonth).padStart(2, '0') : '12'
+				queryParts.push(`endDate=${action.endYear}-${endMonth}-01`)
+			}
+		}
+		const eventPath = queryParts.length ? `${action.path}?${queryParts.join('&')}` : action.path
+		setTimeout(() => {
+			uni.navigateTo({ url: eventPath })
+		}, 200)
+		return
+	}
 
 	if (isCareerPage && hasCareerParams) {
 		const careerParams = {}
@@ -1035,5 +1268,47 @@ onUnmounted(() => {
 	font-size: 20rpx;
 	font-weight: 600;
 	color: #fff;
+}
+
+/* 消息内联按钮 */
+.chat-msg-buttons {
+	margin-top: 16rpx;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12rpx;
+}
+
+.chat-msg-btn {
+	display: flex;
+	align-items: center;
+	padding: 12rpx 20rpx;
+	border-radius: 40rpx;
+	border: 2rpx solid rgba(138, 109, 59, 0.2);
+	background: rgba(255, 255, 255, 0.6);
+}
+
+.chat-msg-btn-confirm {
+	background: linear-gradient(135deg, rgba(217, 189, 148, 0.35), rgba(217, 189, 148, 0.15));
+	border-color: rgba(138, 109, 59, 0.3);
+}
+
+.chat-msg-btn-secondary {
+	background: rgba(255, 255, 255, 0.4);
+	border-color: rgba(138, 109, 59, 0.12);
+}
+
+.chat-msg-btn-avatar {
+	width: 44rpx;
+	height: 44rpx;
+	border-radius: 50%;
+	margin-right: 10rpx;
+	flex-shrink: 0;
+	background: rgba(217, 189, 148, 0.2);
+}
+
+.chat-msg-btn-text {
+	font-size: 24rpx;
+	color: #5a3e3e;
+	font-weight: 500;
 }
 </style>

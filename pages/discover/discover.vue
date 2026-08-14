@@ -18,7 +18,7 @@
 				<text class="card-desc">这是一张没有边界的画布，您可以上传图片并关联自己的生涯经历，让不同时代的人看见您的故事，与所有用户共同绘制历史。</text>
 			</view>
 
-			<view v-if="!isToutiaoMiniProgram" class="qs-panel discover-card muted-card" @click="navigateToOrganization">
+			<view class="qs-panel discover-card muted-card" @click="navigateToOrganization">
 				<text class="card-tag">ORGANIZATION</text>
 				<text class="card-title">组织关系</text>
 				<text class="card-desc">可以创建一个组织，页面和族谱类似，可以帮助您表达非血缘的关系，针对于技艺传承等场景。</text>
@@ -219,13 +219,6 @@
 		)
 	})
 	const showExperienceLoginBanner = computed(() => String(currentMyUid.value || '').trim() === String(experienceUid || '').trim())
-	const isToutiaoMiniProgram = computed(() => {
-		// #ifdef MP-TOUTIAO
-		return true
-		// #endif
-		return false
-	})
-
 	function syncCurrentMyUid() {
 		currentMyUid.value = String(uni.getStorageSync('myUid') || '').trim()
 	}

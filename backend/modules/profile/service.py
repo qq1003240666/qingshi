@@ -289,13 +289,28 @@ def resolve_storage_quota_pay_plan(client_platform: str, auth_document: Dict[str
             'contact_message': build_storage_quota_contact_message(safe_platform)
         }
     if safe_platform == 'mp-toutiao':
+        dy_openid = str(auth_document.get('dy_openid', '')).strip()
+        if not dy_openid:
+            return {
+                'success': False,
+                'message': '当前账号未绑定抖音 openid'
+            }
+        if not WX_STORAGE_PAY_ENABLED:
+            return {
+                'success': True,
+                'pay_channel': 'manual_contact',
+                'pay_action': 'contact',
+                'payer_platform': 'dy_mini',
+                'payer_id': dy_openid,
+                'contact_message': f'抖音小程序在线支付暂未启用，请联系作者微信 {SUPPORT_CONTACT_WECHAT} 开通配额。'
+            }
         return {
             'success': True,
-            'pay_channel': 'manual_contact',
-            'pay_action': 'contact',
+            'pay_channel': 'dy_jsapi',
+            'pay_action': 'requestPayment',
             'payer_platform': 'dy_mini',
-            'payer_id': str(auth_document.get('dy_openid', '')).strip(),
-            'contact_message': build_storage_quota_contact_message(safe_platform)
+            'payer_id': dy_openid,
+            'contact_message': ''
         }
     return {
         'success': True,
@@ -1162,6 +1177,41 @@ def get_wechat_access_token() -> Dict[str, Any]:
     WECHAT_TOKEN_CACHE['expire_at'] = current_time + expires_in - 200
     logger.info(f'微信access_token获取成功, expires_in={expires_in}')
     return {'success': True, 'data': {'access_token': access_token}, 'message': '微信 access_token 获取成功'}
+
+
+def get_douyin_access_token() -> Dict[str, Any]:
+    global DOUYIN_TOKEN_CACHE
+    if not DY_APPID or not DY_APPSECRET:
+        return {'success': False, 'data': {}, 'message': '抖音小程序环境变量未配置'}
+    current_time = time.time()
+    if DOUYIN_TOKEN_CACHE['access_token'] and current_time < float(DOUYIN_TOKEN_CACHE['expire_at'] or 0):
+        return {'success': True, 'data': {'access_token': str(DOUYIN_TOKEN_CACHE['access_token']).strip()}, 'message': '抖音 access_token 获取成功'}
+    try:
+        resp = requests.post(
+            'https://developer.toutiao.com/api/apps/v2/token',
+            json={'appid': DY_APPID, 'secret': DY_APPSECRET, 'grant_type': 'client_credential'},
+            timeout=10,
+        )
+        logger.info(f'抖音access_token请求: POST /api/apps/v2/token | status={resp.status_code} | body={resp.text[:500]}')
+        if resp.status_code != 200:
+            return {'success': False, 'data': {}, 'message': f'抖音 access_token 请求失败: HTTP {resp.status_code}'}
+        token_data = resp.json()
+    except Exception as e:
+        logger.exception('抖音access_token请求异常')
+        return {'success': False, 'data': {}, 'message': f'抖音 access_token 请求异常: {e}'}
+    err_no = int(token_data.get('err_no', 0) or 0)
+    if err_no != 0:
+        err_tips = str(token_data.get('err_tips', '') or token_data.get('message', '')).strip()
+        logger.error(f'抖音access_token获取失败: err_no={err_no} err_tips={err_tips}')
+        return {'success': False, 'data': {}, 'message': f'抖音 access_token 获取失败: {err_tips}'}
+    access_token = str(token_data.get('data', {}).get('access_token', '')).strip()
+    expires_in = int(token_data.get('data', {}).get('expires_in', 0) or 0)
+    if not access_token or expires_in <= 0:
+        return {'success': False, 'data': {}, 'message': '抖音 access_token 解析失败'}
+    DOUYIN_TOKEN_CACHE['access_token'] = access_token
+    DOUYIN_TOKEN_CACHE['expire_at'] = current_time + expires_in - 200
+    logger.info(f'抖音access_token获取成功, expires_in={expires_in}')
+    return {'success': True, 'data': {'access_token': access_token}, 'message': '抖音 access_token 获取成功'}
 
 
 def generate_tmp_user_replace_secret() -> str:

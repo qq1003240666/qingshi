@@ -415,6 +415,26 @@ async def create_storage_quota_pay_order(request_data: dict = Body(...), token: 
         if str(pay_plan.get('pay_action', '')).strip() == 'contact':
             return build_api_response(200, '已创建订单，请联系作者开通配额', build_storage_quota_pay_response(order_document, pay_plan))
         if str(pay_plan.get('pay_action', '')).strip() == 'requestPayment':
+            pay_channel = str(pay_plan.get('pay_channel', '')).strip()
+            if pay_channel == 'dy_jsapi':
+                from shared.douyin_pay import create_douyin_pay_order, build_douyin_pay_client_params
+                dy_result = create_douyin_pay_order(
+                    order_document['order_no'],
+                    int(order_document.get('amount_fen', 0) or 0),
+                    str(order_document.get('package_name', '青史存储配额')),
+                )
+                if not dy_result.get('success'):
+                    db_operator.update_one('storage_quota_pay_orders', {'order_no': order_document['order_no']}, {
+                        'pay_error_message': dy_result.get('message', '抖音支付下单失败'),
+                        'updated_at': format_time_text()
+                    }, upsert=False, use_set=True)
+                    return build_api_response(500, dy_result.get('message', '抖音支付下单失败'))
+                dy_data = dy_result.get('data', {})
+                client_params = build_douyin_pay_client_params(
+                    dy_data.get('order_id', ''),
+                    dy_data.get('order_token', ''),
+                )
+                return build_api_response(200, '下单成功', build_storage_quota_pay_response(order_document, pay_plan, {'client_params': client_params}))
             wx_pay_result = create_wechat_storage_quota_jsapi_order(order_document, pay_plan)
             if not wx_pay_result.get('success'):
                 db_operator.update_one('storage_quota_pay_orders', {'order_no': order_document['order_no']}, {
@@ -556,6 +576,82 @@ async def storage_quota_pay_notify(request: Request):
     except Exception:
         logger.exception('微信支付回调接口执行失败')
         return {'code': 'FAIL', 'message': '内部错误'}
+
+
+@router.post('/douyin_pay_notify')
+async def douyin_pay_notify(request: Request):
+    """抖音支付回调（无鉴权，抖音服务器调用）"""
+    try:
+        body_bytes = await request.body()
+        body_text = body_bytes.decode('utf-8') if isinstance(body_bytes, (bytes, bytearray)) else str(body_bytes or '')
+        from shared.douyin_pay import verify_douyin_pay_callback
+        verify_result = verify_douyin_pay_callback(body_text)
+        if not verify_result.get('success'):
+            return {'err_no': 1, 'err_tips': verify_result.get('message', '验签失败')}
+        order_data = verify_result.get('data', {})
+        out_order_no = str(order_data.get('cp_orderno', '') or order_data.get('out_order_no', '')).strip()
+        total_amount = int(order_data.get('total_amount', 0) or 0)
+        trade_state = str(order_data.get('trade_state', '') or order_data.get('status', '')).strip().upper()
+        if not out_order_no:
+            return {'err_no': 1, 'err_tips': '缺少订单号'}
+        order_result = db_operator.find_one('storage_quota_pay_orders', {'order_no': out_order_no})
+        if not order_result['success']:
+            return {'err_no': 1, 'err_tips': '查询订单失败'}
+        order_document = order_result.get('data') or {}
+        if not order_document:
+            from modules.homepage import service as homepage_service
+            homepage_result = db_operator.find_one('homepage_pay_orders', {'order_no': out_order_no})
+            if not homepage_result.get('success'):
+                return {'err_no': 1, 'err_tips': '查询个人主页订单失败'}
+            homepage_order = homepage_result.get('data') or {}
+            if not homepage_order:
+                return {'err_no': 1, 'err_tips': '订单不存在'}
+            if total_amount > 0 and int(homepage_order.get('amount_fen', 0) or 0) != total_amount:
+                logger.error('抖音个人主页支付回调金额不匹配 | order_no=%s | expected=%s | actual=%s', out_order_no, homepage_order.get('amount_fen', 0), total_amount)
+                return {'err_no': 1, 'err_tips': '订单金额不匹配'}
+            if trade_state != 'SUCCESS':
+                logger.info('抖音个人主页支付回调非成功状态 | order_no=%s | trade_state=%s', out_order_no, trade_state)
+                return {'err_no': 0, 'err_tips': 'success'}
+            transaction_id = str(order_data.get('payment_order_no', '') or order_data.get('trade_no', '') or order_data.get('transaction_id', '')).strip() or out_order_no
+            pay_result = homepage_service.mark_homepage_order_paid(homepage_order, transaction_id, format_time_text())
+            if not pay_result.get('success'):
+                return {'err_no': 1, 'err_tips': pay_result.get('message', '处理个人主页支付结果失败')}
+            db_operator.update_one('homepage_pay_orders', {'order_no': out_order_no}, {
+                'notify_raw': order_data,
+                'pay_channel': 'dy_jsapi',
+                'updated_at': format_time_text()
+            }, upsert=False, use_set=True)
+            return {'err_no': 0, 'err_tips': 'success'}
+        if str(order_document.get('status', '')).strip() == 'paid' and bool(order_document.get('quota_granted')):
+            return {'err_no': 0, 'err_tips': 'success'}
+        if trade_state != 'SUCCESS':
+            logger.info('抖音支付回调非成功状态 | order_no=%s | trade_state=%s', out_order_no, trade_state)
+            db_operator.update_one('storage_quota_pay_orders', {'order_no': out_order_no}, {
+                'status': 'failed',
+                'pay_error_message': f'回调状态: {trade_state}',
+                'updated_at': format_time_text()
+            }, upsert=False, use_set=True)
+            return {'err_no': 0, 'err_tips': 'success'}
+        pay_channel = str(order_data.get('pay_channel', '') or order_document.get('pay_channel', 'dy_jsapi')).strip()
+        transaction_id = str(order_data.get('payment_order_no', '') or order_data.get('trade_no', '') or order_data.get('transaction_id', '')).strip() or out_order_no
+        if pay_channel == 'dy_jsapi' and total_amount > 0 and int(order_document.get('amount_fen', 0) or 0) != total_amount:
+            logger.error('抖音支付回调金额不匹配 | order_no=%s | expected=%s | actual=%s', out_order_no, order_document.get('amount_fen', 0), total_amount)
+            return {'err_no': 1, 'err_tips': '订单金额不匹配'}
+        pay_result = mark_storage_quota_order_paid(order_document, transaction_id, format_time_text())
+        if not pay_result.get('success'):
+            logger.error('抖音支付回调处理失败 | order_no=%s | message=%s', out_order_no, pay_result.get('message', ''))
+            return {'err_no': 1, 'err_tips': pay_result.get('message', '处理支付结果失败')}
+        logger.info('抖音支付回调成功入账 | order_no=%s | uid=%s', out_order_no, str(order_document.get('uid', '')).strip())
+        db_operator.update_one('storage_quota_pay_orders', {'order_no': out_order_no}, {
+            'notify_raw': order_data,
+            'transaction_id': transaction_id,
+            'pay_channel': pay_channel,
+            'updated_at': format_time_text()
+        }, upsert=False, use_set=True)
+        return {'err_no': 0, 'err_tips': 'success'}
+    except Exception:
+        logger.exception('抖音支付回调接口执行失败')
+        return {'err_no': 1, 'err_tips': '内部错误'}
 
 
 @router.post('/sync_storage_with_oss')

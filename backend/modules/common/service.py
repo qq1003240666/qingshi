@@ -82,6 +82,8 @@ from config import (
     ALIBABA_CLOUD_REGION_ID,
     ALIBABA_CLOUD_SECURITY_TOKEN,
     ALIYUN_CONTENT_AUDIT_ENABLE,
+    DY_CONTENT_AUDIT_ENABLE,
+    DY_MEDIA_AUDIT_MAX_FILE_SIZE,
     GREEN_BIZ_TYPE,
     GREEN_CALLBACK_CRYPT_TYPE,
     GREEN_CALLBACK_SEED,
@@ -512,6 +514,22 @@ def get_wechat_audit_openid(uid: str) -> str:
     return str(auth_document.get('wx_openid', '')).strip() if isinstance(auth_document, dict) else ''
 
 
+def get_douyin_audit_openid(uid: str) -> str:
+    auth_document = get_user_auth_by_uid(uid)
+    return str(auth_document.get('dy_openid', '')).strip() if isinstance(auth_document, dict) else ''
+
+
+def _detect_audit_platform(uid: str) -> str:
+    """根据用户绑定的 openid 判断所属平台: wechat / douyin / unknown"""
+    wx_openid = get_wechat_audit_openid(uid)
+    if wx_openid:
+        return 'wechat'
+    dy_openid = get_douyin_audit_openid(uid)
+    if dy_openid:
+        return 'douyin'
+    return 'unknown'
+
+
 def get_text_audit_scene_value(scene_name: str) -> int:
     safe_scene_name = str(scene_name or '').strip().lower()
     scene_map = {
@@ -600,6 +618,97 @@ def wechat_msg_sec_check(uid: str, content: str, scene: int = 4, title: str = ''
     return {'success': True, 'message': '微信文本内容审核通过', 'data': {'suggest': suggest, 'label': label, 'trace_id': str(response_data.get('trace_id', '')).strip()}}
 
 
+def _submit_douyin_text_antidirt(content: str) -> Dict[str, Any]:
+    """调用抖音 api/v2/tags/text/antidirt 文本安全检测"""
+    safe_content = str(content or '').strip()
+    if not safe_content:
+        return {'success': True, 'message': '无文本需要审核', 'data': {'suggest': 'pass'}}
+    if not DY_CONTENT_AUDIT_ENABLE:
+        content_audit_logger.info('🎵 抖音文本审核 | 跳过=未启用审核')
+        return {'success': True, 'message': '未启用抖音内容审核', 'data': {'suggest': 'pass'}}
+    from modules.profile.service import get_douyin_access_token as _get_dy_token
+    access_token_result = _get_dy_token()
+    if not access_token_result.get('success'):
+        return {'success': False, 'message': access_token_result.get('message') or '抖音 access_token 获取失败', 'data': {}}
+    access_token = str(access_token_result.get('data', {}).get('access_token', '')).strip()
+    if not access_token:
+        return {'success': False, 'message': '抖音 access_token 为空', 'data': {}}
+    request_url = 'https://developer.toutiao.com/api/v2/tags/text/antidirt'
+    request_body = {'tasks': [{'content': safe_content}]}
+    content_audit_logger.info(
+        '🎵 抖音文本审核请求 | content=%s',
+        safe_content[:200],
+    )
+    try:
+        response_data = requests.post(
+            request_url,
+            json=request_body,
+            headers={'X-Token': access_token, 'Content-Type': 'application/json'},
+            timeout=5,
+        ).json()
+    except requests.exceptions.Timeout:
+        content_audit_logger.warning('🎵 抖音文本审核超时自动放行 | content=%s', safe_content[:100])
+        return {'success': True, 'message': '内容审核超时，已自动放行', 'data': {'suggest': 'pass', 'skipped': True, 'reason': 'timeout'}}
+    except Exception:
+        logger.exception('抖音文本内容审核请求失败')
+        return {'success': False, 'message': '抖音文本内容审核请求失败', 'data': {}}
+    content_audit_logger.info(
+        '🎵 抖音文本审核返回 | response=%s',
+        json.dumps(response_data, ensure_ascii=False, default=str),
+    )
+    log_id = str(response_data.get('log_id', '')).strip()
+    data_list = response_data.get('data', [])
+    if not isinstance(data_list, list) or not data_list:
+        return {'success': True, 'message': '抖音文本审核通过（无结果）', 'data': {'suggest': 'pass', 'log_id': log_id}}
+    for item in data_list:
+        item_code = int(item.get('code', 0) or 0)
+        if item_code != 0:
+            return {'success': False, 'message': f'抖音文本审核失败: code={item_code}, msg={item.get("msg", "")}', 'data': {'log_id': log_id}}
+        predicts = item.get('predicts', []) or []
+        for predict in predicts:
+            if predict.get('hit') is True:
+                model_name = str(predict.get('model_name', '')).strip()
+                content_audit_logger.warning('🎵 抖音文本审核命中 | log_id=%s | model=%s', log_id, model_name)
+                return {'success': False, 'message': '提交内容未通过平台内容审核，请修改后重试', 'data': {'suggest': 'block', 'log_id': log_id, 'task_id': str(item.get('task_id', '')).strip()}}
+    return {'success': True, 'message': '抖音文本审核通过', 'data': {'suggest': 'pass', 'log_id': log_id}}
+
+
+def _submit_aliyun_text_moderation(content: str, data_type: str = 'comment_detection') -> Dict[str, Any]:
+    """调用阿里云 Green TextModeration 接口审核文本"""
+    if not content or not ALIYUN_CONTENT_AUDIT_ENABLE:
+        return {'success': True, 'message': '跳过阿里云文本审核', 'data': {'suggest': 'pass', 'skipped': True}}
+    try:
+        client = create_aliyun_green_client()
+        request = green_models.TextModerationRequest(
+            service=data_type,
+            service_parameters=json.dumps({
+                'content': content,
+            }, ensure_ascii=False),
+        )
+        runtime = tea_util_models.RuntimeOptions(read_timeout=8000, connect_timeout=3000)
+        response = client.text_moderation_with_options(request, runtime)
+        if int(response.status_code or 0) != 200:
+            content_audit_logger.warning('阿里云文本审核 HTTP 异常 | status=%s | 放行', response.status_code)
+            return {'success': True, 'message': '阿里云文本审核请求异常，已放行', 'data': {'suggest': 'pass', 'skipped': True}}
+        body = response.body
+        body_code = int(getattr(body, 'code', 0) or 0)
+        if body_code != 200:
+            content_audit_logger.warning('阿里云文本审核 code=%s | 放行', body_code)
+            return {'success': True, 'message': '阿里云文本审核服务异常，已放行', 'data': {'suggest': 'pass', 'skipped': True}}
+        body_data = getattr(body, 'data', None)
+        if not body_data:
+            return {'success': True, 'message': '阿里云文本审核通过', 'data': {'suggest': 'pass'}}
+        labels = str(getattr(body_data, 'labels', '') or '').strip()
+        risk_words = str(getattr(body_data, 'risk_words', '') or '').strip()
+        content_audit_logger.info('阿里云文本审核结果 | labels=%s | risk_words=%s', labels, risk_words)
+        if labels or risk_words:
+            return {'success': False, 'message': '提交内容未通过平台内容审核，请修改后重试', 'data': {'suggest': 'block', 'labels': labels, 'risk_words': risk_words}}
+        return {'success': True, 'message': '阿里云文本审核通过', 'data': {'suggest': 'pass'}}
+    except Exception as error:
+        content_audit_logger.warning('阿里云文本审核异常，自动放行 | error=%s', error)
+        return {'success': True, 'message': '阿里云文本审核异常，已自动放行', 'data': {'suggest': 'pass', 'skipped': True, 'reason': str(error)}}
+
+
 def audit_text_fields_before_save(uid: str, scene_name: str, field_mapping: Dict[str, Any]) -> Dict[str, Any]:
     audit_fields = build_text_audit_fields(field_mapping)
     if not audit_fields:
@@ -613,11 +722,35 @@ def audit_text_fields_before_save(uid: str, scene_name: str, field_mapping: Dict
     nickname_text = next((item['text'] for item in audit_fields if item['field'] == 'nickname'), '')
     signature_text = next((item['text'] for item in audit_fields if item['field'] in {'bio', 'signature'}), '')
     merged_content = '\n'.join(item['text'] for item in audit_fields)
-    return wechat_msg_sec_check(uid, merged_content, scene=scene_value, title=title_text, nickname=nickname_text, signature=signature_text)
+
+    audit_platform = _detect_audit_platform(uid)
+
+    # 微信用户 → 微信文本审核
+    if audit_platform == 'wechat':
+        return wechat_msg_sec_check(uid, merged_content, scene=scene_value, title=title_text, nickname=nickname_text, signature=signature_text)
+
+    # 抖音用户 → 抖音文本安全检测
+    if audit_platform == 'douyin':
+        content_audit_logger.info('🎵 文字审核 → 抖音 | uid=%s', uid)
+        dy_result = _submit_douyin_text_antidirt(merged_content)
+        if dy_result.get('success'):
+            return dy_result
+        content_audit_logger.warning('🎵 抖音文本审核失败，回退阿里云 | uid=%s | reason=%s', uid, dy_result.get('message', ''))
+        if ALIYUN_CONTENT_AUDIT_ENABLE:
+            return _submit_aliyun_text_moderation(merged_content)
+        return {'success': True, 'message': '抖音审核失败，当前无备用审核通道，已放行', 'data': {'suggest': 'pass', 'skipped': True}}
+
+    # 未知平台 → 阿里云文本审核兜底
+    if ALIYUN_CONTENT_AUDIT_ENABLE:
+        content_audit_logger.info('📝 文字审核 → 阿里云 | uid=%s | platform=%s', uid, audit_platform)
+        return _submit_aliyun_text_moderation(merged_content)
+
+    content_audit_logger.info('📝 文字审核 | uid=%s | platform=%s | 跳过=无可用审核通道', uid, audit_platform)
+    return {'success': True, 'message': '无可用审核通道，已放行', 'data': {'suggest': 'pass', 'skipped': True}}
 
 
 def should_start_media_audit_for_upload_file(upload_file: Dict[str, Any]) -> bool:
-    if not WX_CONTENT_AUDIT_ENABLE and not ALIYUN_CONTENT_AUDIT_ENABLE:
+    if not WX_CONTENT_AUDIT_ENABLE and not ALIYUN_CONTENT_AUDIT_ENABLE and not DY_CONTENT_AUDIT_ENABLE:
         return False
     content_type = str(upload_file.get('content_type', '')).strip().lower()
     if content_type.startswith('image/') or content_type.startswith('video/'):
@@ -1080,7 +1213,7 @@ def _process_audit_reject(upload_file: Dict[str, Any], scene_name: str, audit_so
 
 
 def start_media_audit_jobs(upload_file_ids: List[str], scene_name: str) -> None:
-    """发起媒体审核任务：≤10MB 优先微信；大图走阿里云同步；大视频走 VideoModeration 轮询结果。"""
+    """发起媒体审核任务：按平台优先选择审核通道（微信→微信审核，抖音→阿里云兜底），均失败则阿里云兜底。"""
     if not upload_file_ids:
         return
     logger.info('开始媒体审核任务 | count=%s | scene=%s', len(upload_file_ids), scene_name)
@@ -1104,10 +1237,11 @@ def start_media_audit_jobs(upload_file_ids: List[str], scene_name: str) -> None:
         )
         audit_started = False
 
-        # 阶段一：≤10MB 且用户已绑定 wx_openid 时走微信审核，否则直接走阿里云
+        # 阶段一：根据用户登录平台选择优先审核通道
         operator_uid = str(upload_file.get('uid', '')).strip()
-        has_wx_openid = bool(get_wechat_audit_openid(operator_uid))
-        if has_wx_openid and file_size <= WX_MEDIA_AUDIT_MAX_FILE_SIZE:
+        audit_platform = _detect_audit_platform(operator_uid)
+
+        if audit_platform == 'wechat' and file_size <= WX_MEDIA_AUDIT_MAX_FILE_SIZE:
             wx_result = _submit_wx_media_check_async(upload_file, file_url, media_type)
             if wx_result.get('success'):
                 trace_id = str(wx_result.get('trace_id', '')).strip()
@@ -1116,8 +1250,8 @@ def start_media_audit_jobs(upload_file_ids: List[str], scene_name: str) -> None:
                     extra_data={'audit_task_id': trace_id, 'audit_task_type': 'wechat'},
                 )
                 content_audit_logger.info(
-                    '📤 图片审核 → 微信 | upload_file_id=%s | file_size=%sKB | file_url=%s | trace_id=%s',
-                    safe_id, round(file_size / 1024, 1), file_url, trace_id,
+                    '📤 媒体审核 → 微信 | upload_file_id=%s | file_size=%sKB | trace_id=%s',
+                    safe_id, round(file_size / 1024, 1), trace_id,
                 )
                 logger.info('微信审核已提交 | upload_file_id=%s | trace_id=%s', safe_id, trace_id)
                 audit_started = True
@@ -1127,19 +1261,29 @@ def start_media_audit_jobs(upload_file_ids: List[str], scene_name: str) -> None:
                     safe_id, wx_result.get('message', ''),
                 )
                 logger.warning('微信审核提交失败，回退阿里云 | upload_file_id=%s | reason=%s', safe_id, wx_result.get('message', ''))
-        elif not has_wx_openid:
+        elif audit_platform == 'douyin':
             content_audit_logger.info(
-                '⏭️ 用户未绑定 wx_openid，直接走阿里云审核 | upload_file_id=%s | uid=%s',
+                '🎵 抖音用户 → 阿里云审核 | upload_file_id=%s | uid=%s | platform=douyin',
+                safe_id, operator_uid,
+            )
+        elif audit_platform == 'wechat' and file_size > WX_MEDIA_AUDIT_MAX_FILE_SIZE:
+            content_audit_logger.info(
+                '📤 微信用户文件>10MB → 阿里云审核 | upload_file_id=%s | file_size=%sKB',
+                safe_id, round(file_size / 1024, 1),
+            )
+        else:
+            content_audit_logger.info(
+                '⏭️ 未识别平台 → 阿里云审核 | upload_file_id=%s | uid=%s | platform=unknown',
                 safe_id, operator_uid,
             )
 
-        # 阶段二：>10MB 或无 openid 或微信失败，图片走阿里云同步审核，视频走 VideoModeration callback 回调结果
+        # 阶段二：阿里云兜底审核（微信不可用/抖音用户/未识别平台均走此通道）
         if not audit_started:
+            fallback_reason = '微信审核失败' if audit_platform == 'wechat' else ('抖音平台' if audit_platform == 'douyin' else '未识别平台')
             if media_type == 'image':
                 content_audit_logger.info(
-                    '📤 图片审核 → 阿里云 | upload_file_id=%s | file_size=%sKB | file_url=%s | reason=%s',
-                    safe_id, round(file_size / 1024, 1), file_url,
-                    '文件>10MB' if file_size > WX_MEDIA_AUDIT_MAX_FILE_SIZE else '微信不可用回退',
+                    '📤 图片审核 → 阿里云 | upload_file_id=%s | file_size=%sKB | platform=%s | reason=%s',
+                    safe_id, round(file_size / 1024, 1), audit_platform, fallback_reason,
                 )
                 threading.Thread(
                     target=_run_aliyun_audit_and_process,
@@ -1148,9 +1292,8 @@ def start_media_audit_jobs(upload_file_ids: List[str], scene_name: str) -> None:
                 ).start()
             elif media_type == 'video':
                 content_audit_logger.info(
-                    '📤 视频审核 → 阿里云 | upload_file_id=%s | file_size=%sKB | file_url=%s | reason=%s',
-                    safe_id, round(file_size / 1024, 1), file_url,
-                    '文件>10MB' if file_size > WX_MEDIA_AUDIT_MAX_FILE_SIZE else '微信不可用回退',
+                    '📤 视频审核 → 阿里云 | upload_file_id=%s | file_size=%sKB | platform=%s | reason=%s',
+                    safe_id, round(file_size / 1024, 1), audit_platform, fallback_reason,
                 )
                 aliyun_video_result = _submit_aliyun_video_detection_task(upload_file, file_url)
                 if aliyun_video_result.get('success'):

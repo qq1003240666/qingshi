@@ -1,5 +1,5 @@
 <template>
-	<view>
+	<view class="page-container">
 		<event-form
 			ref="eventFormRef"
 			page-title="添加生涯事件"
@@ -10,6 +10,7 @@
 			:min-selectable-date="birthDate"
 			:initial-data="initialData"
 			@submit="handleSubmit"
+			@openAi="openAiAssistant"
 		/>
 		<view v-if="uploadingMedia" class="upload-progress-mask">
 			<view class="upload-progress-card">
@@ -20,7 +21,7 @@
 			</view>
 		</view>
 		</view>
-		<AiFloatingAssistant />
+		<AiFloatingAssistant ref="aiAssistantRef" />
 	</view>
 </template>
 
@@ -35,6 +36,7 @@ import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssi
 const submitting = ref(false)
 const uploadingMedia = ref(false)
 const eventFormRef = ref(null)
+const aiAssistantRef = ref(null)
 
 // #ifdef H5
 onLoad(() => {
@@ -171,13 +173,16 @@ onLoad(options => {
 	birthDate.value = String(options?.birthday || '').trim() || '1000-01-01'
 	const selectedDate = String(options?.selectedDate || '').trim()
 	const normalizedStartDate = selectedDate && selectedDate < birthDate.value ? birthDate.value : selectedDate
+	const aiEventTag = String(options?.eventTag || '').trim()
+	const aiIsStage = options?.isStage === 'true'
+	const aiEndDate = String(options?.endDate || '').trim()
 	initialData.value = {
 		title: '',
 		start_date: normalizedStartDate,
-		end_date: '',
+		end_date: aiEndDate || '',
 		content: '',
-		event_tag: 'record',
-		is_Stage: false,
+		event_tag: aiEventTag || 'record',
+		is_Stage: aiIsStage,
 		share_uids: targetType.value === 'organization' ? [] : (targetUid.value ? [targetUid.value] : []),
 		invite_uids: [],
 		location: {},
@@ -195,8 +200,12 @@ onShow(() => {
 function applyPolishContent(data) {
 	if (!eventFormRef.value || !eventFormRef.value.formData) return
 	const fd = eventFormRef.value.formData
-	if (data.title) fd.title = data.title
-	if (data.content) fd.content = data.content
+	if (data.title) fd.title = String(data.title).slice(0, 30)
+	if (data.content) fd.content = String(data.content).slice(0, 300)
+}
+
+function openAiAssistant() {
+	aiAssistantRef.value?.openChat('请告诉我你想记录的内容，比如"2024年夏天和朋友去海边的经历"，我会帮你润色成更生动的描述～')
 }
 
 onMounted(() => {
@@ -209,6 +218,10 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+	.page-container {
+		padding-top: 20rpx;
+	}
+
 	.upload-progress-mask {
 		position: fixed;
 		inset: 0;
@@ -257,4 +270,5 @@ onUnmounted(() => {
 		background: linear-gradient(90deg, #d4a76d 0%, #8a4b2a 100%);
 		transition: width 0.18s ease;
 	}
-</style>
+
+	</style>

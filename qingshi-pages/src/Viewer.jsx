@@ -57,6 +57,20 @@ export default function Viewer() {
     return '';
   }, []);
 
+  /**
+   * 解析 query 控制参数（用于控制分享/举报按钮显隐）
+   *   - hide_share=1   → 隐藏分享按钮
+   *   - hide_report=1  → 隐藏举报按钮
+   * 示例：pages.iyouwc.cn/xxx?hide_share=1&hide_report=1
+   */
+  const toolbarFlags = useMemo(() => {
+    if (typeof window === 'undefined') return { hideShare: false, hideReport: false };
+    const params = new URLSearchParams(window.location.search);
+    const hideShare = params.get('hide_share') === '1' || params.get('hide_share') === 'true';
+    const hideReport = params.get('hide_report') === '1' || params.get('hide_report') === 'true';
+    return { hideShare, hideReport };
+  }, []);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -451,14 +465,18 @@ export default function Viewer() {
       />
 
       <div className="hv-toolbar">
-        <button className="hv-toolbar-btn hv-toolbar-btn-ghost" onClick={openReport}>
-          <span className="hv-toolbar-icon" aria-hidden>🚩</span>
-          <span>举报</span>
-        </button>
-        <button className="hv-toolbar-btn hv-toolbar-btn-primary" onClick={handleShare}>
-          <span className="hv-toolbar-icon" aria-hidden>↗</span>
-          <span>分享</span>
-        </button>
+        {!toolbarFlags.hideReport && (
+          <button className="hv-toolbar-btn hv-toolbar-btn-ghost" onClick={openReport}>
+            <span className="hv-toolbar-icon" aria-hidden>🚩</span>
+            <span>举报</span>
+          </button>
+        )}
+        {!toolbarFlags.hideShare && (
+          <button className="hv-toolbar-btn hv-toolbar-btn-primary" onClick={handleShare}>
+            <span className="hv-toolbar-icon" aria-hidden>↗</span>
+            <span>分享</span>
+          </button>
+        )}
       </div>
 
       {shareOpen && (

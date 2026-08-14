@@ -406,7 +406,8 @@ async def get_engraving_qrcode(request_data: dict = Body(...), token: Optional[s
             return payload
         center_x = request_data.get('center_x', request_data.get('x', 0))
         center_y = request_data.get('center_y', request_data.get('y', 0))
-        return generate_engraving_qrcode(center_x, center_y)
+        client_platform = str(request_data.get('client_platform', '') or 'mp-weixin').strip()
+        return generate_engraving_qrcode(center_x, center_y, client_platform)
     except Exception:
         logger.exception('获取雕刻分享二维码接口执行失败')
         return build_api_response(500, '内部错误')

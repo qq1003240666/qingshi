@@ -885,10 +885,20 @@ function handleAddEvent() {
 	})
 }
 
+function getClientPlatform() {
+	// #ifdef MP-WEIXIN
+	return 'mp-weixin'
+	// #endif
+	// #ifdef MP-TOUTIAO
+	return 'mp-toutiao'
+	// #endif
+	return 'mp-weixin'
+}
+
 function openSharePopup() { sharePopupVisible.value = true; sharePopupTab.value = 0; loadShareList() }
 function closeSharePopup() { sharePopupVisible.value = false }
 async function loadShareList() { shareListLoading.value = true; try { const res = await httpRequest('/get_share_list', { target_uid: targetUid.value }, { method: 'POST', needToken: true, showErrorToast: false }); if (res?.code === 200) shareList.value = res?.data?.share_list || [] } catch (e) { shareList.value = [] }; shareListLoading.value = false }
-function viewShareDetail(item) { shareDetailItem.value = item; shareDetailVisible.value = true; uni.showLoading({ title: '正在加载二维码...' }); httpRequest('/get_share_qrcode', { share_id: item.share_id }, { method: 'POST', needToken: true, showErrorToast: false }).then(res => { uni.hideLoading(); shareDetailQrcode.value = (res?.code === 200 && res?.data?.qrcode_base64) ? res.data.qrcode_base64 : '' }).catch(() => { uni.hideLoading() }) }
+function viewShareDetail(item) { shareDetailItem.value = item; shareDetailVisible.value = true; uni.showLoading({ title: '正在加载二维码...' }); httpRequest('/get_share_qrcode', { share_id: item.share_id, client_platform: getClientPlatform() }, { method: 'POST', needToken: true, showErrorToast: false }).then(res => { uni.hideLoading(); shareDetailQrcode.value = (res?.code === 200 && res?.data?.qrcode_base64) ? res.data.qrcode_base64 : '' }).catch(() => { uni.hideLoading() }) }
 	function previewShare(shareId) { shareDetailVisible.value = false; uni.navigateTo({ url: '/pages/career/shareView?share_id=' + shareId }) }
 	function editShare(shareId) { sharePopupVisible.value = false; uni.navigateTo({ url: '/pages/career/shareCreate?target_uid=' + targetUid.value + '&share_id=' + shareId }) }
 	async function deleteShareItem(shareId) { const ok = await new Promise(r => uni.showModal({ title: '确认删除', content: '删除后将移除这条生涯分享，已分享出去的链接也会失效。', success: res => r(res.confirm) })); if (!ok) return; try { await httpRequest('/delete_share', { share_id: shareId }, { method: 'POST', needToken: true }); uni.showToast({ title: '删除成功', icon: 'success' }); loadShareList() } catch (e) {} }

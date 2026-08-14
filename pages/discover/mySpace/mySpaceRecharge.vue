@@ -113,6 +113,16 @@ import { ref, computed, onMounted } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { httpRequest } from '@/utils/request'
 
+function getClientPlatform() {
+	// #ifdef MP-WEIXIN
+	return 'mp-weixin'
+	// #endif
+	// #ifdef MP-TOUTIAO
+	return 'mp-toutiao'
+	// #endif
+	return 'mp-weixin'
+}
+
 const quota = ref({
 	spaceUsed: 0, spaceTotal: 0,
 	auditRemaining: 0, auditFreeRemaining: 0, auditFreeTotal: 0, auditPaidRemaining: 0
@@ -236,7 +246,8 @@ async function handleRecharge() {
 	try {
 		const response = await httpRequest('/homepage/create_recharge_order', {
 			quota_type: rechargeType.value,
-			quota_count: rechargeCount.value
+			quota_count: rechargeCount.value,
+			client_platform: getClientPlatform(),
 		}, { showErrorToast: false })
 		if (response?.code !== 200) {
 			uni.showToast({ title: response?.message || '创建订单失败', icon: 'none' })
@@ -244,16 +255,29 @@ async function handleRecharge() {
 		}
 		const clientParams = response.data?.client_params || {}
 		const payResult = await new Promise((resolve) => {
-			uni.requestPayment({
-				provider: 'wxpay',
-				timeStamp: String(clientParams.timeStamp || clientParams.timestamp || ''),
-				nonceStr: String(clientParams.nonceStr || clientParams.nonce_str || ''),
-				package: String(clientParams.package || ''),
-				signType: String(clientParams.signType || clientParams.sign_type || 'RSA'),
-				paySign: String(clientParams.paySign || clientParams.pay_sign || ''),
-				success: () => resolve(true),
-				fail: () => resolve(false)
-			})
+			const platform = getClientPlatform()
+			if (platform === 'mp-toutiao') {
+				tt.pay({
+					service: 5,
+					orderInfo: {
+						order_id: String(clientParams.order_id || ''),
+						order_token: String(clientParams.order_token || ''),
+					},
+					success: result => resolve(Number(result?.code) === 0),
+					fail: () => resolve(false)
+				})
+			} else {
+				uni.requestPayment({
+					provider: 'wxpay',
+					timeStamp: String(clientParams.timeStamp || clientParams.timestamp || ''),
+					nonceStr: String(clientParams.nonceStr || clientParams.nonce_str || ''),
+					package: String(clientParams.package || ''),
+					signType: String(clientParams.signType || clientParams.sign_type || 'RSA'),
+					paySign: String(clientParams.paySign || clientParams.pay_sign || ''),
+					success: () => resolve(true),
+					fail: () => resolve(false)
+				})
+			}
 		})
 		if (!payResult) {
 			uni.showToast({ title: '支付未完成', icon: 'none' })

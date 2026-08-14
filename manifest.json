@@ -71,6 +71,10 @@
         "usingComponents" : true
     },
     "mp-toutiao" : {
+        "appid" : "tt1fa5691881c3783901",
+        "setting" : {
+            "urlCheck" : true
+        },
         "usingComponents" : true
     },
     "uniStatistics" : {

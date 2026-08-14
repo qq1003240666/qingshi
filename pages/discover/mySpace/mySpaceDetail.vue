@@ -172,8 +172,8 @@
 					<text class="share-link-text">{{ shareUrl }}</text>
 					<view class="share-copy-btn" @click="copyShareLink">复制链接</view>
 				</view>
-				<text class="share-tip">复制链接可在浏览器中打开查看，或分享给微信好友</text>
-				<button class="share-friend-btn" open-type="share">分享给微信好友</button>
+				<text class="share-tip">{{ isWechat ? '复制链接可在浏览器中打开查看，或分享给微信好友' : '复制链接可在浏览器中打开查看，或分享给抖音好友' }}</text>
+				<button class="share-friend-btn" open-type="share">{{ isWechat ? '分享给微信好友' : '分享给抖音好友' }}</button>
 			</view>
 		</uni-popup>
 
@@ -263,6 +263,16 @@ const shareUrl = computed(() => {
 	return APP_CONFIG.pagesBaseUrl + '/' + homepageId.value
 })
 
+const isWechat = computed(() => {
+	// #ifdef MP-WEIXIN
+	return true
+	// #endif
+	// #ifdef MP-TOUTIAO
+	return false
+	// #endif
+	return true
+})
+
 onLoad(async (options) => {
 	homepageId.value = String(options?.homepage_id || options?.home_id || '').trim()
 	if (homepageId.value) {
@@ -309,24 +319,35 @@ function formatDate(dateStr) {
 }
 
 function handlePreview() {
-	// H5（Web 端 iyouwc.cn）：直接打开独立沙箱渲染页 Viewer，不走 uni-app 页面栈
+	// H5（Web 端）：直接打开独立沙箱渲染页
 	// #ifdef H5
 	const viewerUrl = APP_CONFIG.pagesBaseUrl + '/' + homepageId.value
 	window.open(viewerUrl, '_blank')
 	// #endif
 
-	// 小程序：跳小程序独立 pages 页，mySpaceWebview 内部用 <web-view> 打开上面的 Viewer
+	// 微信小程序
 	// #ifdef MP-WEIXIN
 	uni.navigateTo({
 		url: '/pages/discover/mySpace/mySpaceWebview?home_id=' + homepageId.value
 	})
 	// #endif
 
-	// 其它端兜底：走小程序路径
-	// #ifndef H5 || MP-WEIXIN
+	// 抖音小程序
+	// #ifdef MP-TOUTIAO
 	uni.navigateTo({
 		url: '/pages/discover/mySpace/mySpaceWebview?home_id=' + homepageId.value
 	})
+	// #endif
+
+	// APP 等其他端兜底
+	// #ifndef H5
+	// #ifndef MP-WEIXIN
+	// #ifndef MP-TOUTIAO
+	uni.navigateTo({
+		url: '/pages/discover/mySpace/mySpaceWebview?home_id=' + homepageId.value
+	})
+	// #endif
+	// #endif
 	// #endif
 }
 

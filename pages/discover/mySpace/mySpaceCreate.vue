@@ -1147,9 +1147,54 @@ function pickZipFile() {
 	ensurePrivacyThenPickZip()
 	// #endif
 
+	// 抖音小程序
+	// #ifdef MP-TOUTIAO
+	console.log('[pickZipFile] MP-TOUTIAO branch')
+	if (typeof tt.chooseMessageFile === 'function') {
+		tt.chooseMessageFile({
+			count: 1,
+			type: 'file',
+			success: (res) => {
+				const f = res.tempFiles && res.tempFiles[0]
+				if (!f) return
+				if (!f.name || !/\.zip$/i.test(f.name)) {
+					uni.showToast({ title: '请选择 .zip 格式的压缩包', icon: 'none' })
+					return
+				}
+				_applySelectedZipFile({ path: f.path, name: f.name, size: f.size })
+			},
+			fail: (err) => {
+				const msg = (err && (err.errMsg || err.message)) || JSON.stringify(err || {})
+				console.log('[pickZipFile] MP-TOUTIAO tt.chooseMessageFile fail:', msg)
+				if (msg && /cancel/i.test(msg)) return
+				uni.showToast({ title: '选择失败', icon: 'none' })
+			}
+		})
+	} else if (typeof uni.chooseFile === 'function') {
+		uni.chooseFile({
+			count: 1,
+			extension: ['zip'],
+			success: (res) => {
+				const f = res.tempFiles && res.tempFiles[0]
+				if (!f) return
+				_applySelectedZipFile({ path: f.path, name: f.name, size: f.size })
+			},
+			fail: (err) => {
+				const msg = (err && (err.errMsg || err.message)) || JSON.stringify(err || {})
+				console.log('[pickZipFile] MP-TOUTIAO uni.chooseFile fail:', msg)
+				if (msg && /cancel/i.test(msg)) return
+				uni.showToast({ title: '选择失败: ' + msg, icon: 'none', duration: 5000 })
+			}
+		})
+	} else {
+		uni.showToast({ title: '当前环境不支持选择文件，请使用 H5 端操作', icon: 'none' })
+	}
+	// #endif
+
 	// APP 等其他端
 	// #ifndef H5
 	// #ifndef MP-WEIXIN
+	// #ifndef MP-TOUTIAO
 	console.log('[pickZipFile] APP/other branch')
 	if (typeof uni.chooseFile === 'function') {
 		uni.chooseFile({
@@ -1170,6 +1215,7 @@ function pickZipFile() {
 	} else {
 		uni.showToast({ title: '当前环境不支持选择文件，请使用 H5 端操作', icon: 'none' })
 	}
+	// #endif
 	// #endif
 	// #endif
 }

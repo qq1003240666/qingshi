@@ -30,7 +30,7 @@ from shared.auth_deps import require_valid_token, ensure_experience_user_action_
 from shared.file_lifecycle import get_or_init_user_storage_quota, update_upload_file_lifecycle, update_upload_file_audit_fields, batch_set_upload_files_usage_status, cleanup_upload_files_and_release_quota, resolve_upload_file_usage_status, resolve_upload_file_audit_status, build_upload_file_status, build_upload_file_status_query, get_upload_file_by_id
 from shared.media_utils import normalize_media_type
 from shared.audit_trigger import audit_text_fields_before_save
-from shared.wechat_openapi import generate_wechat_unlimited_qrcode
+from shared.wechat_openapi import generate_platform_qrcode
 from utils.mongodb_utils import db_operator
 from utils.jwt_utils import generate_jwt_token, verify_jwt_token
 from utils.logging_utils import get_logger, get_rotating_file_logger
@@ -670,13 +670,14 @@ def sanitize_engraving_document_for_output(document: Dict[str, Any]) -> Dict[str
     return {}
 
 
-def generate_engraving_qrcode(center_x: Any, center_y: Any) -> Dict[str, Any]:
+def generate_engraving_qrcode(center_x: Any, center_y: Any, client_platform: str = 'mp-weixin') -> Dict[str, Any]:
     safe_center_x = parse_request_number_field(center_x, default=None)
     safe_center_y = parse_request_number_field(center_y, default=None)
     if safe_center_x is None or safe_center_y is None:
         return build_api_response(400, '雕刻分享坐标格式无效')
     scene = f'g={int(safe_center_x)}_{int(safe_center_y)}'
-    result = generate_wechat_unlimited_qrcode(
+    result = generate_platform_qrcode(
+        client_platform=client_platform,
         scene=scene,
         page='pages/discover/engraving/engraving',
         width=430,

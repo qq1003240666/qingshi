@@ -103,7 +103,28 @@ async function loadPackageList() {
 	}
 }
 
-function requestWechatPayment(payData = {}) {
+function requestPayment(payData = {}) {
+	const platform = detectClientPlatform()
+	if (platform === 'mp-toutiao') {
+		const cp = payData.client_params || payData
+		return new Promise((resolve, reject) => {
+			tt.pay({
+				service: 5,
+				orderInfo: {
+					order_id: String(cp.order_id || ''),
+					order_token: String(cp.order_token || ''),
+				},
+				success: result => {
+					if (Number(result?.code) === 0) {
+						resolve(result)
+						return
+					}
+					reject(new Error(`支付未完成（状态码 ${result?.code ?? 'unknown'}）`))
+				},
+				fail: reject
+			})
+		})
+	}
 	return new Promise((resolve, reject) => {
 		uni.requestPayment({
 			provider: 'wxpay',
@@ -139,7 +160,7 @@ async function submitOrder() {
 		}
 		const orderData = response.data || {}
 		if (orderData.pay_action === 'requestPayment') {
-			await requestWechatPayment(orderData)
+			await requestPayment(orderData)
 			uni.showToast({ title: '支付完成', icon: 'success' })
 			emit('success', { orderNo: orderData.order_no })
 			emit('update:visible', false)

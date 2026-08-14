@@ -607,6 +607,16 @@ import UserPickerPopup from '@/components/user-picker-popup/user-picker-popup.vu
 import { CANVAS_STYLE_PRESETS } from '@/pages/relationshipTree/constants'
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
+function getClientPlatform() {
+	// #ifdef MP-WEIXIN
+	return 'mp-weixin'
+	// #endif
+	// #ifdef MP-TOUTIAO
+	return 'mp-toutiao'
+	// #endif
+	return 'mp-weixin'
+}
+
 const minScale = 0.3
 const maxScale = 2.0
 const zoomStep = 0.1
@@ -2385,6 +2395,7 @@ async function openSharePopup() {
 		const response = await httpRequest('/get_engraving_qrcode', {
 			center_x: shareCenterX.value,
 			center_y: shareCenterY.value,
+			client_platform: getClientPlatform(),
 		}, { showErrorToast: false })
 		if (response.code !== 200) {
 			uni.showToast({ title: response.message || '二维码生成失败', icon: 'none' })
