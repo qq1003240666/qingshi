@@ -116,27 +116,49 @@
 					<text class="pending-config-title">关联设置</text>
 					<view class="relation-option-list">
 						<view class="relation-option-item" :class="{ active: pendingUpload.linkCareer }" @click="openCareerPicker">
-							<text class="relation-option-text">关联生涯</text>
+							<text class="relation-option-text">关联个人生涯</text>
 							<uni-icons v-if="pendingUpload.linkCareer" type="checkmarkempty" size="18" color="#16a34a"></uni-icons>
 						</view>
 						<view class="relation-option-item" :class="{ active: pendingUpload.linkExperience }" @click="openExperiencePicker">
-							<text class="relation-option-text">关联事迹</text>
+							<text class="relation-option-text">关联个人事件</text>
 							<uni-icons v-if="pendingUpload.linkExperience" type="checkmarkempty" size="18" color="#2563eb"></uni-icons>
 						</view>
+						<view class="relation-option-item" :class="{ active: pendingUpload.linkOrgCareer }" @click="openOrgCareerPicker">
+							<text class="relation-option-text">关联组织生涯</text>
+							<uni-icons v-if="pendingUpload.linkOrgCareer" type="checkmarkempty" size="18" color="#8a6d3b"></uni-icons>
+						</view>
+						<view class="relation-option-item" :class="{ active: pendingUpload.linkOrgEvent }" @click="openOrgEventPicker">
+							<text class="relation-option-text">关联组织事件</text>
+							<uni-icons v-if="pendingUpload.linkOrgEvent" type="checkmarkempty" size="18" color="#d97706"></uni-icons>
+						</view>
 						<view class="relation-option-item" :class="{ active: Boolean(pendingUpload.linkedHomepageId) }" @click="openHomepagePicker">
-							<text class="relation-option-text">关联主页</text>
+							<text class="relation-option-text">管理主页</text>
 							<uni-icons v-if="pendingUpload.linkedHomepageId" type="checkmarkempty" size="18" color="#A67C52"></uni-icons>
 						</view>
 					</view>
+					<!-- 个人关联卡片 -->
 					<view v-if="pendingUpload.relatedUserName" class="linked-user-card">
 						<image class="linked-user-avatar" :src="pendingUpload.relatedUserAvatar || defaultAvatar" mode="aspectFill"></image>
 						<view class="linked-user-copy">
-							<text class="linked-user-label">{{ pendingUpload.linkExperience ? '已关联事迹' : '已关联生涯' }}</text>
+							<text class="linked-user-label">{{ pendingUpload.linkExperience ? '已关联个人事件' : '已关联个人生涯' }}</text>
 							<text class="linked-user-name">{{ pendingUpload.relatedUserName }}</text>
 							<text v-if="pendingUpload.linkExperience && pendingUpload.relatedEventTitle" class="linked-user-extra">{{ pendingUpload.relatedEventTitle }}</text>
 							<text v-else-if="pendingUpload.linkCareer" class="linked-user-extra">{{ pendingUpload.relatedCareerMode === 'selected' ? (pendingUpload.relatedCareerShareTitle || '指定分享') : '全部生涯' }}</text>
 						</view>
 						<view class="linked-user-clear" @click="clearRelationSelection">清除</view>
+					</view>
+					<!-- 组织关联卡片 -->
+					<view v-if="pendingUpload.relatedOrgName" class="linked-user-card linked-org-card">
+						<view class="linked-home-icon">
+							<uni-icons type="flag-filled" size="20" color="#8a6d3b"></uni-icons>
+						</view>
+						<view class="linked-user-copy">
+							<text class="linked-user-label">{{ pendingUpload.linkOrgEvent ? '已关联组织事件' : '已关联组织生涯' }}</text>
+							<text class="linked-user-name">{{ pendingUpload.relatedOrgName }}</text>
+							<text v-if="pendingUpload.linkOrgEvent && pendingUpload.relatedOrgEventTitle" class="linked-user-extra">{{ pendingUpload.relatedOrgEventTitle }}</text>
+							<text v-else-if="pendingUpload.linkOrgCareer" class="linked-user-extra">{{ pendingUpload.relatedOrgCareerMode === 'selected' ? (pendingUpload.relatedOrgCareerShareTitle || '指定分享') : '全部生涯' }}</text>
+						</view>
+						<view class="linked-user-clear" @click="clearOrgRelationSelection">清除</view>
 					</view>
 					<view v-if="pendingUpload.linkedHomepageId" class="linked-user-card linked-home-card">
 						<view class="linked-home-icon">
@@ -320,6 +342,119 @@
 			</view>
 		</uni-popup>
 
+		<!-- 组织选择器：选择要关联的组织 -->
+		<uni-popup ref="orgPickerPopupRef" type="bottom" :mask-click="true">
+			<view class="event-picker-panel">
+				<view class="event-picker-header">
+					<view>
+						<text class="event-picker-title">{{ orgPickerTitle }}</text>
+						<text class="event-picker-subtitle">选择你要关联的组织</text>
+					</view>
+					<view class="event-picker-close" @click="closeOrgPicker">
+						<uni-icons type="close" size="18" color="#64748b"></uni-icons>
+					</view>
+				</view>
+				<scroll-view scroll-y class="event-picker-scroll">
+					<view v-if="orgPickerLoading" class="event-picker-empty">正在加载可管理组织...</view>
+					<view v-else-if="!orgPickerList.length" class="event-picker-empty">暂无可管理的组织</view>
+					<view v-else class="event-picker-list">
+						<view
+							v-for="item in orgPickerList"
+							:key="item.org_id"
+							class="event-picker-item"
+							@click="selectOrgItem(item)"
+						>
+							<view class="event-picker-main">
+								<text class="event-picker-name">{{ item.org_name || '未命名组织' }}</text>
+								<text class="event-picker-time">{{ item.role_title || '成员' }}</text>
+							</view>
+							<uni-icons
+								v-if="pendingUpload.relatedOrgId === String(item.org_id || '').trim()"
+								type="checkmarkempty"
+								size="18"
+								color="#8a6d3b"
+							></uni-icons>
+						</view>
+					</view>
+				</scroll-view>
+			</view>
+		</uni-popup>
+
+		<!-- 组织事件选择器 -->
+		<uni-popup ref="orgEventPickerPopupRef" type="bottom" :mask-click="true">
+			<view class="event-picker-panel">
+				<view class="event-picker-header">
+					<view>
+						<text class="event-picker-title">选择关联组织事件</text>
+						<text class="event-picker-subtitle">从 {{ pendingOrgRelationOrgName || '所选组织' }} 的事件中选择一条</text>
+					</view>
+					<view class="event-picker-close" @click="closeOrgEventPickerPopup">
+						<uni-icons type="close" size="18" color="#64748b"></uni-icons>
+					</view>
+				</view>
+				<scroll-view scroll-y class="event-picker-scroll">
+					<view v-if="orgEventPickerLoading" class="event-picker-empty">正在加载组织事件...</view>
+					<view v-else-if="!orgEventOptions.length" class="event-picker-empty">当前组织暂无可关联事件</view>
+					<view v-else class="event-picker-list">
+						<view v-for="item in orgEventOptions" :key="item.event_id" class="event-picker-item" @click="selectOrgEventItem(item)">
+							<view class="event-picker-main">
+								<text class="event-picker-name">{{ item.title || '无标题事件' }}</text>
+								<text class="event-picker-time">{{ item.start_date || item.date || '无时间' }}</text>
+							</view>
+							<uni-icons v-if="pendingUpload.relatedOrgEventId === item.event_id" type="checkmarkempty" size="18" color="#d97706"></uni-icons>
+						</view>
+					</view>
+				</scroll-view>
+			</view>
+		</uni-popup>
+
+		<!-- 组织生涯关联方式选择 -->
+		<view v-if="orgCareerLinkModePopupVisible" class="career-link-popup-overlay" @click="closeOrgCareerLinkModePopup">
+			<view class="career-link-popup-dialog" @click.stop>
+				<view class="career-link-popup-header">
+					<text class="career-link-popup-title">选择组织生涯关联方式</text>
+					<view class="career-link-popup-close" @click="closeOrgCareerLinkModePopup">x</view>
+				</view>
+				<text class="career-link-popup-subtitle">为 {{ pendingOrgCareerRelationOrgName || '所选组织' }} 选择要关联的生涯可见范围</text>
+
+				<view class="career-link-option-list">
+					<view class="career-link-option-card" :class="{ active: selectedOrgCareerLinkMode === 'all' }" @click="selectOrgCareerLinkMode('all')">
+						<view class="career-link-option-main">
+							<text class="career-link-option-title">全部生涯</text>
+							<text class="career-link-option-desc">关联该组织的完整生涯</text>
+						</view>
+						<uni-icons v-if="selectedOrgCareerLinkMode === 'all'" type="checkmarkempty" size="20" color="#8a6d3b"></uni-icons>
+					</view>
+
+					<view class="career-link-share-panel">
+						<text class="career-link-share-label">可分享生涯</text>
+						<view v-if="orgCareerLinkShareLoading" class="career-link-share-status">加载中...</view>
+						<view v-else-if="!orgCareerLinkShareList.length" class="career-link-share-status">当前没有可选分享，仍可使用"全部生涯"</view>
+						<view v-else class="career-link-share-list">
+							<view
+								v-for="item in orgCareerLinkShareList"
+								:key="item.share_id"
+								class="career-link-option-card share"
+								:class="{ active: selectedOrgCareerLinkMode === 'selected' && selectedOrgCareerLinkShareId === String(item.share_id || '').trim() }"
+								@click="selectOrgCareerLinkShare(item)"
+							>
+								<view class="career-link-option-main">
+									<text class="career-link-option-title">{{ item.title || '未命名分享' }}</text>
+									<text class="career-link-option-desc">{{ (item.event_ids && item.event_ids.length) || 0 }} 个事件</text>
+								</view>
+								<uni-icons v-if="selectedOrgCareerLinkMode === 'selected' && selectedOrgCareerLinkShareId === String(item.share_id || '').trim()" type="checkmarkempty" size="20" color="#8a6d3b"></uni-icons>
+							</view>
+						</view>
+					</view>
+				</view>
+
+				<view class="career-link-popup-actions">
+					<button class="pending-config-btn ghost" @click="closeOrgCareerLinkModePopup">取消</button>
+					<button class="pending-config-btn confirm" :disabled="orgCareerLinkShareLoading" @click="confirmOrgCareerLinkMode">确定关联</button>
+				</view>
+			</view>
+		</view>
+
 		<uni-popup ref="imageActionPopupRef" type="bottom" :mask-click="true" :safeArea="false">
 			<view class="image-action-panel">
 				<view class="image-action-head">
@@ -350,11 +485,19 @@
 					</view>
 					<view v-if="hasRelatedEvent" class="action-row" @click="viewRelatedEvent">
 						<uni-icons type="link" size="18" color="#2563eb"></uni-icons>
-						<text>查看关联事迹</text>
+						<text>查看关联个人事件</text>
 					</view>
 					<view v-else-if="hasRelatedCareer" class="action-row" @click="viewRelatedCareer">
 						<uni-icons type="person" size="18" color="#0f766e"></uni-icons>
-						<text>查看关联生涯</text>
+						<text>查看关联个人生涯</text>
+					</view>
+					<view v-if="hasRelatedOrgEvent" class="action-row" @click="viewRelatedOrgEvent">
+						<uni-icons type="flag-filled" size="18" color="#d97706"></uni-icons>
+						<text>查看关联组织事件</text>
+					</view>
+					<view v-else-if="hasRelatedOrgCareer" class="action-row" @click="viewRelatedOrgCareer">
+						<uni-icons type="flag-filled" size="18" color="#8a6d3b"></uni-icons>
+						<text>查看关联组织生涯</text>
 					</view>
 					<view v-if="hasRelatedHomepage" class="action-row" @click="viewRelatedHomepage">
 						<uni-icons type="home-filled" size="18" color="#A67C52"></uni-icons>
@@ -455,7 +598,7 @@
 					<view class="quick-locate-header">
 						<view>
 							<text class="quick-locate-title">快速定位</text>
-							<text class="quick-locate-subtitle">快速跳到原点、预设专区，或你上传过的图片位置</text>
+							<text class="quick-locate-subtitle">快速跳到专属坐标、预设专区，或你上传过的图片位置</text>
 						</view>
 						<view class="quick-locate-close" @click="closeQuickLocatePopup">
 							<uni-icons type="close" size="18" color="#64748b"></uni-icons>
@@ -463,11 +606,11 @@
 					</view>
 
 					<view class="quick-action-list">
-						<button class="quick-action-card" @click="jumpToOrigin">
-							<uni-icons type="location" size="18" color="#1d4ed8"></uni-icons>
+						<button class="quick-action-card" @click="jumpToHomeCoord">
+							<uni-icons type="home-filled" size="18" color="#1d4ed8"></uni-icons>
 							<view class="quick-action-copy">
-								<text class="quick-action-title">回到原点</text>
-								<text class="quick-action-desc">快速跳转到 0,0</text>
+								<text class="quick-action-title">专属坐标</text>
+								<text class="quick-action-desc">跳转到你的专属坐标 {{ homeCoordLabel }}</text>
 							</view>
 						</button>
 						<button class="quick-action-card" @click="toggleClassicPositionPanel">
@@ -604,7 +747,7 @@ import { chooseLocalImagesForPreview, deleteUploadedOssFile, uploadFilesWithOss 
 import { previewCachedImageUrls } from '@/utils/previewImageCache'
 import { getCachedUser, getCachedUserList } from '@/utils/userCache'
 import UserPickerPopup from '@/components/user-picker-popup/user-picker-popup.vue'
-import { CANVAS_STYLE_PRESETS } from '@/pages/relationshipTree/constants'
+import { CANVAS_STYLE_PRESETS, generateStarryStarsBg } from '@/pages/relationshipTree/constants'
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
 function getClientPlatform() {
@@ -694,6 +837,24 @@ const homepagePickerPopupRef = ref(null)
 const homepagePickerVisible = ref(false)
 const homepagePickerLoading = ref(false)
 const homepagePickerList = ref([])
+// 组织选择器
+const orgPickerPopupRef = ref(null)
+const orgPickerLoading = ref(false)
+const orgPickerList = ref([])
+const orgPickerMode = ref('career') // 'career' | 'event'
+const orgEventPickerPopupRef = ref(null)
+const orgEventPickerLoading = ref(false)
+const orgEventOptions = ref([])
+const pendingOrgRelationOrgName = ref('')
+const pendingOrgRelationOrgId = ref('')
+// 组织生涯关联方式
+const orgCareerLinkModePopupVisible = ref(false)
+const orgCareerLinkShareLoading = ref(false)
+const orgCareerLinkShareList = ref([])
+const selectedOrgCareerLinkMode = ref('all')
+const selectedOrgCareerLinkShareId = ref('')
+const selectedOrgCareerLinkShareTitle = ref('')
+const pendingOrgCareerRelationOrgName = ref('')
 const activeImageItem = ref(null)
 const selectedReportTypeIndex = ref(0)
 const reportContent = ref('')
@@ -712,31 +873,27 @@ const myImageMoreMenuId = ref('')
 const classicPositionPanelVisible = ref(false)
 const canvasStyleId = ref((CANVAS_STYLE_PRESETS[0] || {}).id || 'classic')
 
-// 星空背景：一次性生成 200 颗随机星星，避免每次渲染重新 random
-const starryStarsBg = (() => {
-	const stars = []
-	for (let i = 0; i < 600; i++) {
-		const x = Math.floor(Math.random() * 100 * 10) / 10
-		const y = Math.floor(Math.random() * 100 * 10) / 10
-		const size = (2 + Math.random() * 11).toFixed(1)
-		const alpha = (0.6 + Math.random() * 0.4).toFixed(2)
-		const warm = Math.random() > 0.8 ? '255,240,210' : '255,255,255'
-		stars.push(`radial-gradient(${size}px ${size}px at ${x}% ${y}%, rgba(${warm},${alpha}), transparent)`)
-	}
-	return stars.join(', ')
-})()
+// 星空背景：使用共享的星点生成函数，与族谱、组织关系树保持一致
+const starryStarsBg = generateStarryStarsBg()
 const hideImageAuthorInfo = ref(false)
 const canvasStyleSwitcherVisible = ref(false)
 const sharePopupVisible = ref(false)
 const sharePopupLoading = ref(false)
 const shareQrcodeBase64 = ref('')
 const classicPositionList = [
-	{ key: 'classic-0-0', label: '原点坐标', x: 0, y: 0 },
 	{ key: 'classic-personal-homepage', label: '个人主页专区', x: 30000, y: 100000 },
 	{ key: 'classic-shici', label: '诗词', x: 100759, y: 411133 },
 	{ key: 'classic-mobao', label: '墨宝', x: 742978, y: 638665 },
 	{ key: 'classic-lishi', label: '历史', x: 386979, y: 718686 },
 ]
+const homeCoordX = ref(0)
+const homeCoordY = ref(0)
+const homeCoordLoaded = ref(false)
+const homeCoordIsNew = ref(false)
+const homeCoordLabel = computed(() => {
+	if (!homeCoordLoaded.value) return '加载中...'
+	return `X: ${homeCoordX.value}, Y: ${homeCoordY.value}`
+})
 const pendingUpload = ref({
 	mode: 'create',
 	imageId: '',
@@ -761,6 +918,15 @@ const pendingUpload = ref({
 	relatedEventTitle: '',
 	linkedHomepageId: '',
 	linkedHomepageTitle: '',
+	linkOrgCareer: false,
+	linkOrgEvent: false,
+	relatedOrgCareerMode: 'all',
+	relatedOrgCareerShareId: '',
+	relatedOrgCareerShareTitle: '',
+	relatedOrgId: '',
+	relatedOrgName: '',
+	relatedOrgEventId: '',
+	relatedOrgEventTitle: '',
 	backgroundGroupId: '',
 	backgroundSourceRatio: 1,
 	backgroundSplitRows: 1,
@@ -912,6 +1078,7 @@ const currentUid = computed(() => String(getCurrentUid() || '').trim())
 const minUploadImageWidth = computed(() => isPendingBackground.value ? backgroundMinUploadWidth : 50)
 const maxUploadImageWidth = computed(() => isPendingBackground.value ? backgroundMaxUploadWidth : 300)
 const userPickerTitle = computed(() => pickerMode.value === 'experience' ? '选择要关联事迹的人物' : '选择要关联生涯的人物')
+const orgPickerTitle = computed(() => orgPickerMode.value === 'event' ? '选择要关联事件的组织' : '选择要关联生涯的组织')
 const pickerSelectedUids = computed(() => pendingUpload.value.relatedPerson ? [pendingUpload.value.relatedPerson] : [])
 const manageableUidSet = computed(() => {
 	const safeCurrentUid = currentUid.value
@@ -940,6 +1107,11 @@ const hasRelatedCareer = computed(() => {
 	return Boolean(String(activeImageItem.value?.related_person_career || activeImageItem.value?.related_person || '').trim()) && !hasRelatedEvent.value
 })
 const hasRelatedHomepage = computed(() => Boolean(String(activeImageItem.value?.link_homepage_id || '').trim()))
+const hasRelatedOrgCareer = computed(() => {
+	const orgCareer = String(activeImageItem.value?.related_org_career || '').trim()
+	return Boolean(orgCareer) && !hasRelatedOrgEvent.value
+})
+const hasRelatedOrgEvent = computed(() => Boolean(String(activeImageItem.value?.related_org_event_id || '').trim()))
 const canDeleteCurrentImage = computed(() => String(activeImageItem.value?.uid || '').trim() === currentUid.value)
 const activeImageUserAvatar = computed(() => String(activeImageItem.value?.uploader_avatar || activeImageItem.value?.avatar || defaultAvatar || '').trim() || defaultAvatar)
 const inputShowX = ref('0')
@@ -1219,6 +1391,15 @@ function resetPendingUpload() {
 		relatedEventTitle: '',
 		linkedHomepageId: '',
 		linkedHomepageTitle: '',
+		linkOrgCareer: false,
+		linkOrgEvent: false,
+		relatedOrgCareerMode: 'all',
+		relatedOrgCareerShareId: '',
+		relatedOrgCareerShareTitle: '',
+		relatedOrgId: '',
+		relatedOrgName: '',
+		relatedOrgEventId: '',
+		relatedOrgEventTitle: '',
 		backgroundGroupId: '',
 		backgroundSourceRatio: 1,
 		backgroundSplitRows: 1,
@@ -1232,6 +1413,11 @@ function resetPendingUpload() {
 	eventOptions.value = []
 	careerLinkShareList.value = []
 	selectedCareerLinkMode.value = 'all'
+	orgEventOptions.value = []
+	orgCareerLinkShareList.value = []
+	selectedOrgCareerLinkMode.value = 'all'
+	selectedOrgCareerLinkShareId.value = ''
+	selectedOrgCareerLinkShareTitle.value = ''
 	selectedCareerLinkShareId.value = ''
 	selectedCareerLinkShareTitle.value = ''
 	careerLinkModePopupVisible.value = false
@@ -1265,6 +1451,15 @@ function preparePendingUploadPreview({ localPath = '', ratio = 1 }) {
 		relatedEventTitle: '',
 		linkedHomepageId: '',
 		linkedHomepageTitle: '',
+		linkOrgCareer: false,
+		linkOrgEvent: false,
+		relatedOrgCareerMode: 'all',
+		relatedOrgCareerShareId: '',
+		relatedOrgCareerShareTitle: '',
+		relatedOrgId: '',
+		relatedOrgName: '',
+		relatedOrgEventId: '',
+		relatedOrgEventTitle: '',
 		backgroundGroupId: '',
 		backgroundSourceRatio: 1,
 		backgroundSplitRows: 1,
@@ -1304,6 +1499,15 @@ function preparePendingBackgroundPreview({ localPath = '', ratio = 1, originalWi
 		relatedEventTitle: '',
 		linkedHomepageId: '',
 		linkedHomepageTitle: '',
+		linkOrgCareer: false,
+		linkOrgEvent: false,
+		relatedOrgCareerMode: 'all',
+		relatedOrgCareerShareId: '',
+		relatedOrgCareerShareTitle: '',
+		relatedOrgId: '',
+		relatedOrgName: '',
+		relatedOrgEventId: '',
+		relatedOrgEventTitle: '',
 		backgroundGroupId: '',
 		backgroundSourceRatio: safeRatio,
 		backgroundSplitRows: split.rows,
@@ -1347,6 +1551,15 @@ function prepareExistingImageAdjust(item = {}) {
 		relatedEventTitle: String(item.related_event_title || '').trim(),
 		linkedHomepageId: String(item.link_homepage_id || '').trim(),
 		linkedHomepageTitle: String(item.link_homepage_title || '').trim(),
+		linkOrgCareer: Boolean(String(item.related_org_career || '').trim()),
+		linkOrgEvent: Boolean(String(item.related_org_event_id || '').trim()),
+		relatedOrgCareerMode: String(item.related_org_career_share_id || '').trim() ? 'selected' : 'all',
+		relatedOrgCareerShareId: String(item.related_org_career_share_id || '').trim(),
+		relatedOrgCareerShareTitle: String(item.related_org_career_share_title || '').trim(),
+		relatedOrgId: String(item.related_org_career || item.related_org_event || '').trim(),
+		relatedOrgName: String(item.related_org_name || '').trim(),
+		relatedOrgEventId: String(item.related_org_event_id || '').trim(),
+		relatedOrgEventTitle: String(item.related_org_event_title || '').trim(),
 		backgroundGroupId: '',
 		backgroundSourceRatio: 1,
 		backgroundSplitRows: 1,
@@ -1611,9 +1824,245 @@ function confirmCareerLinkMode() {
 		relatedUserName: getDisplayName(userinfo),
 		relatedUserAvatar: getDisplayAvatar(userinfo),
 		relatedEventTitle: '',
+		linkOrgCareer: false,
+		linkOrgEvent: false,
+		relatedOrgCareerMode: 'all',
+		relatedOrgCareerShareId: '',
+		relatedOrgCareerShareTitle: '',
+		relatedOrgId: '',
+		relatedOrgName: '',
+		relatedOrgEventId: '',
+		relatedOrgEventTitle: '',
 	}
 	selectedRelationUser.value = userinfo
 	closeCareerLinkModePopup()
+}
+
+// ============================================================
+// 关联组织生涯 & 组织事件
+// ============================================================
+function clearOrgRelationSelection() {
+	pendingUpload.value = {
+		...pendingUpload.value,
+		linkOrgCareer: false,
+		linkOrgEvent: false,
+		relatedOrgCareerMode: 'all',
+		relatedOrgCareerShareId: '',
+		relatedOrgCareerShareTitle: '',
+		relatedOrgId: '',
+		relatedOrgName: '',
+		relatedOrgEventId: '',
+		relatedOrgEventTitle: '',
+	}
+	orgEventOptions.value = []
+	orgCareerLinkShareList.value = []
+	selectedOrgCareerLinkMode.value = 'all'
+	selectedOrgCareerLinkShareId.value = ''
+	selectedOrgCareerLinkShareTitle.value = ''
+	orgCareerLinkModePopupVisible.value = false
+}
+
+async function loadMyOrgList() {
+	orgPickerLoading.value = true
+	orgPickerList.value = []
+	try {
+		const response = await httpRequest('/get_my_org_list', {}, { showErrorToast: false })
+		if (response.code === 200) {
+			orgPickerList.value = response.data?.list || []
+		}
+	} finally {
+		orgPickerLoading.value = false
+	}
+}
+
+function openOrgCareerPicker() {
+	orgPickerMode.value = 'career'
+	loadMyOrgList()
+	orgPickerPopupRef.value?.open()
+}
+
+function openOrgEventPicker() {
+	orgPickerMode.value = 'event'
+	loadMyOrgList()
+	orgPickerPopupRef.value?.open()
+}
+
+function closeOrgPicker() {
+	orgPickerPopupRef.value?.close()
+}
+
+async function selectOrgItem(orgItem) {
+	const orgId = String(orgItem?.org_id || '').trim()
+	const orgName = String(orgItem?.org_name || '未命名组织').trim()
+	if (!orgId) return
+	closeOrgPicker()
+	pendingOrgRelationOrgId.value = orgId
+	pendingOrgRelationOrgName.value = orgName
+
+	if (orgPickerMode.value === 'career') {
+		// 打开组织生涯关联方式选择
+		await openOrgCareerLinkModePopup(orgItem)
+	} else {
+		// 加载组织事件列表
+		const loaded = await loadOrgEvents(orgId)
+		if (!loaded) return
+		if (!orgEventOptions.value.length) {
+			uni.showToast({ title: '该组织暂无可关联事件', icon: 'none' })
+			return
+		}
+		// 预设组织关联信息
+		pendingUpload.value = {
+			...pendingUpload.value,
+			linkOrgCareer: false,
+			linkOrgEvent: false,
+			relatedOrgId: orgId,
+			relatedOrgName: orgName,
+			relatedOrgEventId: '',
+			relatedOrgEventTitle: '',
+			linkCareer: false,
+			linkExperience: false,
+			relatedCareerMode: 'all',
+			relatedCareerShareId: '',
+			relatedCareerShareTitle: '',
+			relatedPerson: '',
+			relatedEvent: '',
+			relatedUserName: '',
+			relatedUserAvatar: '',
+			relatedEventTitle: '',
+		}
+		orgEventPickerPopupRef.value?.open()
+	}
+}
+
+async function loadOrgEvents(orgId) {
+	orgEventPickerLoading.value = true
+	orgEventOptions.value = []
+	try {
+		const response = await httpRequest('/get_career_list', {
+			of_type: 'organization',
+			org_id: orgId,
+		}, { showErrorToast: false })
+		if (response.code !== 200) {
+			uni.showToast({ title: response.message || '获取组织事件列表失败', icon: 'none' })
+			return false
+		}
+		const eventList = response.event_list || []
+		orgEventOptions.value = eventList
+		return true
+	} finally {
+		orgEventPickerLoading.value = false
+	}
+}
+
+function selectOrgEventItem(item) {
+	pendingUpload.value = {
+		...pendingUpload.value,
+		linkOrgCareer: false,
+		linkOrgEvent: true,
+		relatedOrgCareerMode: 'all',
+		relatedOrgCareerShareId: '',
+		relatedOrgCareerShareTitle: '',
+		relatedOrgEventId: String(item?.event_id || '').trim(),
+		relatedOrgEventTitle: String(item?.title || '无标题事件').trim(),
+		linkCareer: false,
+		linkExperience: false,
+		relatedCareerMode: 'all',
+		relatedCareerShareId: '',
+		relatedCareerShareTitle: '',
+		relatedPerson: '',
+		relatedEvent: '',
+		relatedUserName: '',
+		relatedUserAvatar: '',
+		relatedEventTitle: '',
+	}
+	closeOrgEventPickerPopup()
+}
+
+function closeOrgEventPickerPopup() {
+	orgEventPickerPopupRef.value?.close()
+}
+
+// 组织生涯关联方式弹窗
+async function openOrgCareerLinkModePopup(orgItem = {}) {
+	const orgName = String(orgItem?.org_name || '').trim()
+	pendingOrgCareerRelationOrgName.value = orgName
+	selectedOrgCareerLinkMode.value = 'all'
+	selectedOrgCareerLinkShareId.value = ''
+	selectedOrgCareerLinkShareTitle.value = ''
+	orgCareerLinkModePopupVisible.value = true
+	orgCareerLinkShareLoading.value = true
+	orgCareerLinkShareList.value = []
+	try {
+		const orgId = String(orgItem?.org_id || '').trim()
+		if (!orgId) return
+		const response = await httpRequest('/get_share_list', {
+			target_uid: orgId,
+			of_type: 'organization',
+		}, { method: 'POST', needToken: true, showErrorToast: false })
+		orgCareerLinkShareList.value = response?.code === 200 ? (response?.data?.share_list || []) : []
+	} finally {
+		orgCareerLinkShareLoading.value = false
+	}
+}
+
+function closeOrgCareerLinkModePopup() {
+	orgCareerLinkModePopupVisible.value = false
+	orgCareerLinkShareList.value = []
+	selectedOrgCareerLinkMode.value = 'all'
+	selectedOrgCareerLinkShareId.value = ''
+	selectedOrgCareerLinkShareTitle.value = ''
+}
+
+function selectOrgCareerLinkMode(mode) {
+	selectedOrgCareerLinkMode.value = String(mode || 'all') === 'selected' ? 'selected' : 'all'
+	if (selectedOrgCareerLinkMode.value !== 'selected') {
+		selectedOrgCareerLinkShareId.value = ''
+		selectedOrgCareerLinkShareTitle.value = ''
+	}
+}
+
+function selectOrgCareerLinkShare(shareItem = {}) {
+	selectedOrgCareerLinkMode.value = 'selected'
+	selectedOrgCareerLinkShareId.value = String(shareItem?.share_id || '').trim()
+	selectedOrgCareerLinkShareTitle.value = String(shareItem?.title || '').trim() || selectedOrgCareerLinkShareId.value
+	if (!selectedOrgCareerLinkShareId.value) {
+		selectedOrgCareerLinkMode.value = 'all'
+	}
+}
+
+function confirmOrgCareerLinkMode() {
+	const orgId = String(pendingOrgRelationOrgId.value || '').trim()
+	if (!orgId) {
+		uni.showToast({ title: '请选择组织', icon: 'none' })
+		return
+	}
+	if (selectedOrgCareerLinkMode.value === 'selected' && !selectedOrgCareerLinkShareId.value) {
+		uni.showToast({ title: '请选择一个可分享生涯', icon: 'none' })
+		return
+	}
+	pendingUpload.value = {
+		...pendingUpload.value,
+		linkOrgCareer: true,
+		linkOrgEvent: false,
+		relatedOrgCareerMode: selectedOrgCareerLinkMode.value,
+		relatedOrgCareerShareId: selectedOrgCareerLinkMode.value === 'selected' ? selectedOrgCareerLinkShareId.value : '',
+		relatedOrgCareerShareTitle: selectedOrgCareerLinkMode.value === 'selected' ? selectedOrgCareerLinkShareTitle.value : '全部生涯',
+		relatedOrgId: orgId,
+		relatedOrgName: pendingOrgRelationOrgName.value,
+		relatedOrgEventId: '',
+		relatedOrgEventTitle: '',
+		linkCareer: false,
+		linkExperience: false,
+		relatedCareerMode: 'all',
+		relatedCareerShareId: '',
+		relatedCareerShareTitle: '',
+		relatedPerson: '',
+		relatedEvent: '',
+		relatedUserName: '',
+		relatedUserAvatar: '',
+		relatedEventTitle: '',
+	}
+	closeOrgCareerLinkModePopup()
 }
 
 // ============================================================
@@ -1958,6 +2407,15 @@ async function handleUserPickerConfirm(uidList = []) {
 		relatedUserName: getDisplayName(userinfo),
 		relatedUserAvatar: getDisplayAvatar(userinfo),
 		relatedEventTitle: '',
+		linkOrgCareer: false,
+		linkOrgEvent: false,
+		relatedOrgCareerMode: 'all',
+		relatedOrgCareerShareId: '',
+		relatedOrgCareerShareTitle: '',
+		relatedOrgId: '',
+		relatedOrgName: '',
+		relatedOrgEventId: '',
+		relatedOrgEventTitle: '',
 	}
 }
 
@@ -2177,6 +2635,31 @@ function viewRelatedEvent() {
 	uni.navigateTo({ url: `/pages/career/eventDetail?event_id=${encodeURIComponent(eventId)}` })
 }
 
+function viewRelatedOrgCareer() {
+	const orgId = String(activeImageItem.value?.related_org_career || '').trim()
+	if (!orgId) {
+		uni.showToast({ title: '关联组织生涯不存在', icon: 'none' })
+		return
+	}
+	const shareId = String(activeImageItem.value?.related_org_career_share_id || '').trim()
+	closeImageActionPanel()
+	if (shareId) {
+		uni.navigateTo({ url: `/pages/career/shareView?share_id=${encodeURIComponent(shareId)}` })
+		return
+	}
+	uni.navigateTo({ url: `/pages/career/careerDetail?type=organization&org_id=${encodeURIComponent(orgId)}` })
+}
+
+function viewRelatedOrgEvent() {
+	const eventId = String(activeImageItem.value?.related_org_event_id || '').trim()
+	if (!eventId) {
+		uni.showToast({ title: '关联组织事件不存在', icon: 'none' })
+		return
+	}
+	closeImageActionPanel()
+	uni.navigateTo({ url: `/pages/career/eventDetail?event_id=${encodeURIComponent(eventId)}` })
+}
+
 function openReportPopup() {
 	selectedReportTypeIndex.value = 0
 	reportContent.value = ''
@@ -2260,6 +2743,15 @@ function selectExperienceEvent(item) {
 		relatedCareerShareTitle: '',
 		relatedEvent: String(item?.event_id || '').trim(),
 		relatedEventTitle: String(item?.title || '无标题事迹').trim(),
+		linkOrgCareer: false,
+		linkOrgEvent: false,
+		relatedOrgCareerMode: 'all',
+		relatedOrgCareerShareId: '',
+		relatedOrgCareerShareTitle: '',
+		relatedOrgId: '',
+		relatedOrgName: '',
+		relatedOrgEventId: '',
+		relatedOrgEventTitle: '',
 	}
 	closeEventPickerPopup()
 }
@@ -2460,6 +2952,46 @@ async function jumpToOrigin() {
 		scale: scale.value
 	})
 	closeQuickLocatePopup()
+}
+
+async function jumpToHomeCoord() {
+	if (!homeCoordLoaded.value) {
+		uni.showToast({ title: '专属坐标加载中，请稍后', icon: 'none' })
+		return
+	}
+	await settleViewport({
+		showX: Number(homeCoordX.value) - windowWidth.value / 2,
+		showY: Number(homeCoordY.value) - windowHeight.value / 2,
+		scale: scale.value
+	})
+	closeQuickLocatePopup()
+}
+
+async function loadHomeCoord() {
+	try {
+		const response = await httpRequest('/get_engraving_home_coord', {}, { showErrorToast: false })
+		if (response.code === 200 && response.data) {
+			homeCoordX.value = Number(response.data.home_x || 0)
+			homeCoordY.value = Number(response.data.home_y || 0)
+			homeCoordIsNew.value = response.data.is_new === true
+			homeCoordLoaded.value = true
+			if (homeCoordIsNew.value) {
+				uni.showModal({
+					title: '专属坐标',
+					content: `已为您分配专属画布坐标（${homeCoordX.value}, ${homeCoordY.value}），您可以在此位置开始您的创作，后续可通过「快速跳转」一键回到这里`,
+					showCancel: false,
+					confirmText: '知道了',
+				})
+			}
+			return { homeX: homeCoordX.value, homeY: homeCoordY.value, isNew: homeCoordIsNew.value }
+		}
+	} catch (e) {
+		console.error('[专属坐标] 加载失败', e)
+	}
+	homeCoordX.value = 0
+	homeCoordY.value = 0
+	homeCoordLoaded.value = true
+	return { homeX: 0, homeY: 0, isNew: false }
 }
 
 function toggleClassicPositionPanel() {
@@ -2955,6 +3487,13 @@ async function confirmPendingUpload() {
 				related_share_title: pendingUpload.value.relatedCareerMode === 'selected' ? pendingUpload.value.relatedCareerShareTitle : '',
 				link_homepage_id: pendingUpload.value.linkedHomepageId || '',
 				link_homepage_title: pendingUpload.value.linkedHomepageTitle || '',
+				related_org_career: pendingUpload.value.linkOrgCareer ? pendingUpload.value.relatedOrgId : '',
+				related_org_event: pendingUpload.value.linkOrgEvent ? pendingUpload.value.relatedOrgId : '',
+				related_org_event_id: pendingUpload.value.linkOrgEvent ? pendingUpload.value.relatedOrgEventId : '',
+				related_org_event_title: pendingUpload.value.linkOrgEvent ? pendingUpload.value.relatedOrgEventTitle : '',
+				related_org_name: pendingUpload.value.relatedOrgName || '',
+				related_org_career_share_id: pendingUpload.value.linkOrgCareer && pendingUpload.value.relatedOrgCareerMode === 'selected' ? pendingUpload.value.relatedOrgCareerShareId : '',
+				related_org_career_share_title: pendingUpload.value.linkOrgCareer && pendingUpload.value.relatedOrgCareerMode === 'selected' ? pendingUpload.value.relatedOrgCareerShareTitle : '',
 			})
 		} else {
 			const localPath = String(pendingUpload.value.localPath || '').trim()
@@ -2994,6 +3533,13 @@ async function confirmPendingUpload() {
 				related_share_title: pendingUpload.value.relatedCareerMode === 'selected' ? pendingUpload.value.relatedCareerShareTitle : '',
 				link_homepage_id: pendingUpload.value.linkedHomepageId || '',
 				link_homepage_title: pendingUpload.value.linkedHomepageTitle || '',
+				related_org_career: pendingUpload.value.linkOrgCareer ? pendingUpload.value.relatedOrgId : '',
+				related_org_event: pendingUpload.value.linkOrgEvent ? pendingUpload.value.relatedOrgId : '',
+				related_org_event_id: pendingUpload.value.linkOrgEvent ? pendingUpload.value.relatedOrgEventId : '',
+				related_org_event_title: pendingUpload.value.linkOrgEvent ? pendingUpload.value.relatedOrgEventTitle : '',
+				related_org_name: pendingUpload.value.relatedOrgName || '',
+				related_org_career_share_id: pendingUpload.value.linkOrgCareer && pendingUpload.value.relatedOrgCareerMode === 'selected' ? pendingUpload.value.relatedOrgCareerShareId : '',
+				related_org_career_share_title: pendingUpload.value.linkOrgCareer && pendingUpload.value.relatedOrgCareerMode === 'selected' ? pendingUpload.value.relatedOrgCareerShareTitle : '',
 			})
 		}
 		if (response.code !== 200) {
@@ -3123,7 +3669,9 @@ onLoad(async (options = {}) => {
 	setCanvasSize()
 	const cachedViewport = restoreViewportPosition()
 	const sharedCenterPosition = parseSharedCenterPosition(options)
-	// 优先级：URL 带的坐标（分享/跳转链接）> 本地缓存的中心坐标（用户上次离开位置）> 默认原点
+	// 提前加载专属坐标（快速定位弹窗需要展示）
+	const homeResult = await loadHomeCoord()
+	// 优先级：URL 带的坐标（分享/跳转链接）> 本地缓存的中心坐标（用户上次离开位置）> 专属坐标
 	if (sharedCenterPosition) {
 		await settleViewport(buildViewportStateFromCenter(sharedCenterPosition.centerX, sharedCenterPosition.centerY, cachedViewport.scale || 1))
 		return
@@ -3132,7 +3680,8 @@ onLoad(async (options = {}) => {
 		await settleViewport(buildViewportStateFromCenter(cachedViewport.centerX, cachedViewport.centerY, cachedViewport.scale || 1))
 		return
 	}
-	await settleViewport({ showX: 0, showY: 0, scale: cachedViewport.scale || 1 })
+	// 无缓存坐标，使用专属坐标
+	await settleViewport(buildViewportStateFromCenter(homeResult.homeX, homeResult.homeY, cachedViewport.scale || 1))
 })
 
 // 页面隐藏（切后台 / 被新页面覆盖）时再存一次，避免 onUnload 不触发时丢失最后位置

@@ -184,8 +184,10 @@ async function onRegister() {
 	}
 	isLoading.value = true
 	try {
-		const response = await httpRequest('/login/sms_register', { phone, code }, { needToken: false, showErrorToast: false })
+		const inviteCode = String(uni.getStorageSync('pending_invite_code') || '').trim()
+		const response = await httpRequest('/login/sms_register', { phone, code, invite_code: inviteCode }, { needToken: false, showErrorToast: false })
 		if (response && response.code === 200) {
+			uni.removeStorageSync('pending_invite_code')
 			const authData = response.data || {}
 			setAuthStorage(authData)
 			const safeUid = String(authData.uid || '').trim()
@@ -208,7 +210,12 @@ async function onRegister() {
 	}
 }
 
-onLoad(() => {})
+onLoad((options) => {
+	const inviteCode = String(options?.invite_code || '').trim()
+	if (inviteCode) {
+		uni.setStorageSync('pending_invite_code', inviteCode)
+	}
+})
 </script>
 
 <style scoped>

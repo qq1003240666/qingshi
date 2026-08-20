@@ -201,6 +201,9 @@
 						<text class="upload-progress-text">{{ uploadProgress }}%</text>
 					</view>
 				</view>
+				<view class="upload-hint upload-hint-tip">
+					<text class="upload-hint-text">上传前可先去 pages.iyouwc.cn/?mode=verify 测试你的 ZIP 包能否在沙箱中正常运行，确认无误后再上传。</text>
+				</view>
 				<view class="upload-hint">
 					<text class="upload-hint-text">上传后将自动提交审核，审核结果通过消息通知。审核通过即可预览和分享。</text>
 				</view>
@@ -2164,6 +2167,17 @@ async function doUpload() {
 	font-size: 24rpx;
 	color: #9C8B78;
 	line-height: 1.6;
+}
+
+.upload-hint-tip {
+	background: rgba(166, 124, 82, 0.06);
+	border-radius: 12rpx;
+	padding: 16rpx 20rpx;
+	margin-bottom: 8rpx;
+}
+
+.upload-hint-tip .upload-hint-text {
+	color: #A67C52;
 }
 
 .step-btn {

@@ -62,7 +62,11 @@
         },
         "requiredPrivateInfos" : [ "getLocation", "chooseLocation" ],
         "requiredBackgroundModes" : [ "audio" ],
-        "permission" : {}
+        "permission" : {
+            "scope.userLocation" : {
+                "desc" : "用于地图选点记录事件发生地点"
+            }
+        }
     },
     "mp-alipay" : {
         "usingComponents" : true

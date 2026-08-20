@@ -208,6 +208,7 @@ function redirectToCareerThenOpenProfile(uid, profileUrl) {
 }
 
 async function handleLoginSuccess(authData) {
+	uni.removeStorageSync('pending_invite_code')
 	setAuthStorage(authData || {})
 	const loginUserinfo = await warmLoginUserCache(authData?.uid)
 	syncLoginState()
@@ -269,7 +270,8 @@ async function callMiniProgramLogin(provider, api, loginOptions = {}) {
 				fail: err => reject(new Error(err?.errMsg || '登录授权失败'))
 			})
 		})
-		const response = await httpRequest(api, { code: loginResult.code }, { needToken: false })
+		const inviteCode = String(uni.getStorageSync('pending_invite_code') || '').trim()
+		const response = await httpRequest(api, { code: loginResult.code, invite_code: inviteCode }, { needToken: false })
 		if (!response || response.code !== 200) {
 			uni.showToast({ title: response?.message || '登录失败', icon: 'none' })
 			return
@@ -362,6 +364,10 @@ function resetLoginState() {
 onLoad(options => {
 	if (options?.message) {
 		uni.showToast({ title: decodeURIComponent(options.message), icon: 'none' })
+	}
+	const inviteCode = String(options?.invite_code || '').trim()
+	if (inviteCode) {
+		uni.setStorageSync('pending_invite_code', inviteCode)
 	}
 	try {
 		const systemInfo = uni.getSystemInfoSync()

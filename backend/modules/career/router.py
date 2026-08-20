@@ -7,6 +7,7 @@ from fastapi import APIRouter, Body, Depends, Request
 
 from shared.response import build_api_response
 from shared.auth_deps import oauth2_scheme, require_valid_token, ensure_experience_user_action_allowed
+from shared.wechat_openapi import generate_platform_qrcode
 from utils.logging_utils import get_logger
 
 logger = get_logger('CAREER')
@@ -368,11 +369,13 @@ async def edit_career_event_privacy_setting(request_data: dict = Body(...), toke
             return build_api_response(404, '事件不存在')
         event_of_type = str(event_document.get('of_type', 'user')).strip() or 'user'
         event_of_id = str(event_document.get('of_id', event_document.get('of_uid', ''))).strip() or str(event_document.get('of_uid', '')).strip()
-        if event_of_type == 'organization':
-            return build_api_response(400, '组织事件暂不支持单独隐私设置')
         target_uid = str(event_document.get('of_uid', '')).strip()
-        if not can_manage_target_user(current_uid, target_uid):
-            return build_api_response(500, '没有修改该事件隐私设置的权限')
+        if event_of_type == 'organization':
+            if not can_access_career_target(current_uid, 'organization', event_of_id, require_manage=True):
+                return build_api_response(403, '没有修改该组织事件隐私设置的权限')
+        else:
+            if not can_manage_target_user(current_uid, target_uid):
+                return build_api_response(500, '没有修改该事件隐私设置的权限')
         timeline_document = ensure_career_timeline_document(target_uid, event_of_type, event_of_id)
         event_list = timeline_document.get('event_list', []) if isinstance(timeline_document.get('event_list'), list) else []
         current_link_item = get_career_event_link_item(target_uid, event_id, event_of_type, event_of_id)
@@ -383,12 +386,43 @@ async def edit_career_event_privacy_setting(request_data: dict = Body(...), toke
             'privacy_setting': privacy_setting,
             'designated_uid': designated_uid if privacy_setting == 'selected' else []
         }
+        timeline_query = {'of_type': 'organization', 'of_id': event_of_id} if event_of_type == 'organization' else {'uid': target_uid}
         next_event_list = replace_career_event_link_item(event_list, event_id, next_link_item)
-        if not db_operator.update_one('career_timeline', {'uid': target_uid}, {'event_list': next_event_list}, upsert=False, use_set=True)['success']:
+        if not db_operator.update_one('career_timeline', timeline_query, {'event_list': next_event_list}, upsert=False, use_set=True)['success']:
             return build_api_response(500, '更新生涯隐私设置失败')
         return build_api_response(200, '修改隐私设置成功', next_link_item)
     except Exception:
         logger.exception('修改生涯事件隐私设置接口执行失败')
+        return build_api_response(500, '内部错误')
+
+@router.post('/get_org_career_qrcode')
+async def get_org_career_qrcode(request_data: dict = Body(...), token: Optional[str] = Depends(oauth2_scheme)):
+    """生成组织生涯分享小程序码"""
+    try:
+        payload = require_valid_token(token or '')
+        if payload.get('code') != 200:
+            return payload
+        current_uid = str(payload.get('uid', '')).strip()
+        org_id = str(request_data.get('org_id', '')).strip()
+        client_platform = str(request_data.get('client_platform', '') or 'mp-weixin').strip()
+        if not org_id:
+            return build_api_response(400, '缺少 org_id')
+        if not can_access_career_target(current_uid, 'organization', org_id, require_manage=False):
+            return build_api_response(403, '非本组织成员不可生成分享码')
+        result = generate_platform_qrcode(
+            client_platform=client_platform,
+            scene=org_id,
+            page='pages/career/careerDetail',
+            width=430,
+            is_hyaline=False,
+            check_path=False,
+        )
+        if not result.get('success'):
+            return build_api_response(400, result.get('message') or '小程序码生成失败', {})
+        qr_code_base64 = str(result.get('data', {}).get('qr_code_base64', '') or '').strip()
+        return build_api_response(200, '小程序码生成成功', {'qrcode_base64': qr_code_base64, 'org_id': org_id})
+    except Exception:
+        logger.exception('生成组织生涯分享码接口执行失败')
         return build_api_response(500, '内部错误')
 
 @router.post('/quit_shared_event')

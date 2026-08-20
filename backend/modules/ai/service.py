@@ -496,7 +496,8 @@ def process_career_analysis(uid: str, message: str, event_list: List[Dict],
             event_summaries.append(summary)
 
         analysis_intent = _build_analysis_intent(message, analysis_scope, start_year, end_year, event_tag, target_date)
-        user_content = f'分析意图：{analysis_intent}\n\n事件数据（共{len(event_summaries)}条）：\n{json.dumps(event_summaries, ensure_ascii=False)}'
+        today_str = datetime.now().strftime('%Y年%m月%d日')
+        user_content = f'今天是：{today_str}\n分析意图：{analysis_intent}\n\n事件数据（共{len(event_summaries)}条）：\n{json.dumps(event_summaries, ensure_ascii=False)}'
 
         messages = [
             {'role': 'system', 'content': CAREER_ANALYSIS_PROMPT},

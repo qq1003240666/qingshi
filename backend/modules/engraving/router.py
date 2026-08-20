@@ -411,3 +411,15 @@ async def get_engraving_qrcode(request_data: dict = Body(...), token: Optional[s
     except Exception:
         logger.exception('获取雕刻分享二维码接口执行失败')
         return build_api_response(500, '内部错误')
+
+@router.post('/get_engraving_home_coord')
+async def get_engraving_home_coord_api(token: Optional[str] = Depends(oauth2_scheme)):
+    try:
+        payload = require_valid_token(token or '')
+        if payload.get('code') != 200:
+            return payload
+        current_uid = str(payload.get('uid', '')).strip()
+        return get_or_create_engraving_home_coord(current_uid)
+    except Exception:
+        logger.exception('获取雕刻专属坐标接口执行失败')
+        return build_api_response(500, '内部错误')

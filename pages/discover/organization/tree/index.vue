@@ -214,7 +214,7 @@ import FamilyCanvasControls from '../../../relationshipTree/components/FamilyCan
 import { useFamilyInteraction } from '../../../relationshipTree/composables/useFamilyInteraction'
 import { useFamilyViewport } from '../../../relationshipTree/composables/useFamilyViewport'
 import TreeStyleSwitcher from '@/components/tree-style-switcher/tree-style-switcher.vue'
-import { CANVAS_STYLE_PRESETS, CARD_STYLE_PRESETS, DEFAULT_CANVAS_STYLE_ID, DEFAULT_CARD_STYLE_ID } from '@/components/tree-style-switcher/stylePresets'
+import { CANVAS_STYLE_PRESETS, CARD_STYLE_PRESETS, DEFAULT_CANVAS_STYLE_ID, DEFAULT_CARD_STYLE_ID, generateStarryStarsBg } from '@/components/tree-style-switcher/stylePresets'
 import OrganizationInfoDialog from '@/pages/discover/organization/components/OrganizationInfoDialog.vue'
 import OrgCanvasBoard from './components/OrgCanvasBoard.vue'
 import OrgRightMenu from './components/OrgRightMenu.vue'
@@ -320,7 +320,13 @@ const canvasStylePresets = CANVAS_STYLE_PRESETS
 const cardStylePresets = CARD_STYLE_PRESETS
 const currentCanvasPreset = computed(() => CANVAS_STYLE_PRESETS.find(item => item.id === canvasStyleId.value) || CANVAS_STYLE_PRESETS[0])
 const currentCardPreset = computed(() => CARD_STYLE_PRESETS.find(item => item.id === cardStyleId.value) || CARD_STYLE_PRESETS[0])
-const canvasContainerStyle = computed(() => currentCanvasPreset.value?.canvas || {})
+const canvasContainerStyle = computed(() => {
+	const base = { ...(currentCanvasPreset.value?.canvas || {}) }
+	if (canvasStyleId.value === 'starry') {
+		base.backgroundImage = [base.backgroundImage, generateStarryStarsBg()].filter(Boolean).join(', ')
+	}
+	return base
+})
 const canvasLineColor = computed(() => currentCanvasPreset.value?.lineColor || '#a5845d')
 const cardStyleConfig = computed(() => currentCardPreset.value?.card || {})
 

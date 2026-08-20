@@ -84,12 +84,47 @@
 		}
 	}
 
+	// 微信新版隐私授权处理器
+	// #ifdef MP-WEIXIN
+	let privacyResolveHandler = null
+	let privacyResolved = false
+
+	function onNeedPrivacyAuthorization(resolve, eventInfo) {
+		privacyResolveHandler = resolve
+		privacyResolved = false
+		uni.showModal({
+			title: '隐私授权提示',
+			content: '为了使用地图选点功能，需要您同意隐私授权。点击"同意"后将继续。',
+			confirmText: '同意',
+			cancelText: '拒绝',
+			confirmColor: '#8a4b2a',
+			success(modalRes) {
+				if (modalRes.confirm) {
+					privacyResolved = true
+					resolve({ buttonId: 'agree', event: 'agree' })
+				} else {
+					resolve({ buttonId: 'disagree', event: 'disagree' })
+				}
+			},
+			fail() {
+				resolve({ buttonId: 'disagree', event: 'disagree' })
+			}
+		})
+	}
+	// #endif
+
 	export default {
 		onLaunch: function() {
 			// console.log('App Launch')
 			preloadExperienceAuth()
 			checkNeedCompleteProfile()
 			refreshAppUnreadMessageCount()
+
+			// #ifdef MP-WEIXIN
+			if (wx.onNeedPrivacyAuthorization) {
+				wx.onNeedPrivacyAuthorization(onNeedPrivacyAuthorization)
+			}
+			// #endif
 		},
 		onShow: function() {
 			// console.log('App Show')

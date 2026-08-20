@@ -31,6 +31,11 @@
 			</view>
 
 			<button class="quota-submit-button" :loading="submitting" :disabled="loading || !packageList.length" @click="submitOrder">立即充值</button>
+			<view class="quota-invite-tip" @click="openInvitePopup">
+				<text class="quota-invite-icon">&#183;</text>
+				<text class="quota-invite-text">邀请好友注册，也能获得 20MB 存储空间</text>
+				<text class="quota-invite-arrow">&#8250;</text>
+			</view>
 			<view class="quota-promise-tip">
 				<text class="quota-promise-icon">·</text>
 				<text class="quota-promise-text">青史承诺：购买配额后不会进行二次收费，只要小程序持续运行，我们就会一直为您保存数据，让记忆跨越时光。</text>
@@ -49,7 +54,7 @@ const props = defineProps({
 		default: false
 	}
 })
-const emit = defineEmits(['update:visible', 'success'])
+const emit = defineEmits(['update:visible', 'success', 'invite'])
 
 const loading = ref(false)
 const submitting = ref(false)
@@ -78,6 +83,11 @@ function closePopup() {
 	if (submitting.value) {
 		return
 	}
+	emit('update:visible', false)
+}
+
+function openInvitePopup() {
+	emit('invite')
 	emit('update:visible', false)
 }
 
@@ -340,5 +350,36 @@ watch(() => props.visible, nextVisible => {
 	font-size: 22rpx;
 	line-height: 1.7;
 	color: #8a6d3b;
+}
+
+.quota-invite-tip {
+	display: flex;
+	align-items: center;
+	gap: 10rpx;
+	margin-top: 18rpx;
+	padding: 16rpx 20rpx;
+	border-radius: 16rpx;
+	background: rgba(138, 75, 42, 0.04);
+	border: 2rpx solid rgba(138, 75, 42, 0.08);
+}
+
+.quota-invite-icon {
+	flex-shrink: 0;
+	font-size: 28rpx;
+	color: #a07f57;
+	line-height: 1.6;
+}
+
+.quota-invite-text {
+	flex: 1;
+	font-size: 22rpx;
+	line-height: 1.7;
+	color: #8a6d3b;
+}
+
+.quota-invite-arrow {
+	flex-shrink: 0;
+	font-size: 28rpx;
+	color: #a07f57;
 }
 </style>

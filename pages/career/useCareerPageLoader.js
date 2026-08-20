@@ -44,6 +44,30 @@ export function useCareerPageLoader(options = {}) {
 		const passedUid = String(optionsValue.uid || '').trim()
 		const passedId = String(optionsValue.id || '').trim()
 
+		function extractOrgIdFromScene() {
+			let rawScene = decodeURIComponent(String(optionsValue.scene || optionsValue.q || '').trim()).replace(/^g=/, '')
+			if (rawScene && rawScene.startsWith('org_')) return rawScene
+			try {
+				const launchQuery = uni.getLaunchOptionsSync()?.query || {}
+				rawScene = decodeURIComponent(String(launchQuery.scene || launchQuery.q || '').trim()).replace(/^g=/, '')
+				if (rawScene && rawScene.startsWith('org_')) return rawScene
+			} catch (e) { /* ignore */ }
+			try {
+				const enterQuery = uni.getEnterOptionsSync()?.query || {}
+				rawScene = decodeURIComponent(String(enterQuery.scene || enterQuery.q || '').trim()).replace(/^g=/, '')
+				if (rawScene && rawScene.startsWith('org_')) return rawScene
+			} catch (e) { /* ignore */ }
+			return ''
+		}
+
+		const passedScene = extractOrgIdFromScene()
+		if (passedScene) {
+			targetType.value = 'organization'
+			targetOrgId.value = passedScene
+			targetUid.value = ''
+			return
+		}
+
 		if (passedType === 'organization' || passedOrgId.startsWith('org_')) {
 			targetType.value = 'organization'
 			targetOrgId.value = passedOrgId

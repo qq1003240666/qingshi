@@ -26,7 +26,7 @@ from pymongo import ReturnDocument
 from config import *
 from shared.response import build_api_response
 from shared.time_utils import now_ts, now_ms, format_time_text, format_ymdhms_for_id, parse_time_text_to_ts, parse_request_int_field, parse_request_number_field, parse_flexible_date_tuple, build_future_time_text, build_future_datetime
-from shared.uid_utils import generate_uid, generate_tmp_user_uid, generate_upload_file_id, generate_career_event_id, generate_family_layer_id, generate_message_id, generate_time_capsule_id, generate_time_capsule_receiver_record_id, generate_storage_quota_pay_order_no, generate_storage_quota_pay_log_id, generate_storage_quota_redeem_code_id, generate_engraving_image_id, generate_engraving_report_id, is_tmp_user_uid, is_normal_user_uid, is_valid_user_uid, ensure_existing_user_uid
+from shared.uid_utils import generate_uid, generate_tmp_user_uid, generate_upload_file_id, generate_career_event_id, generate_family_layer_id, generate_message_id, generate_time_capsule_id, generate_time_capsule_receiver_record_id, generate_storage_quota_pay_order_no, generate_storage_quota_pay_log_id, generate_storage_quota_redeem_code_id, generate_invite_code_id, generate_engraving_image_id, generate_engraving_report_id, is_tmp_user_uid, is_normal_user_uid, is_valid_user_uid, ensure_existing_user_uid
 from shared.user_lookup import get_user_profile, get_tmp_user_profile, get_userinfo_by_uid, get_userinfo_by_phone, get_user_auth_by_field, get_user_auth_by_uid, update_user_login_time, format_userinfo_manage_data, can_manage_target_user, ensure_existing_user_uid
 from shared.auth_deps import require_valid_token, ensure_experience_user_action_allowed, build_experience_user_forbidden_response
 from shared.file_lifecycle import get_or_init_user_storage_quota, update_upload_file_lifecycle, update_upload_file_audit_fields, batch_set_upload_files_usage_status, cleanup_upload_files_and_release_quota, resolve_upload_file_usage_status, resolve_upload_file_audit_status, build_upload_file_status, build_upload_file_status_query, get_upload_file_by_id
@@ -808,6 +808,7 @@ def build_storage_quota_quota_response(quota_document: Dict[str, Any], uid: str)
     storage_limit_bytes = max(int(quota_document.get('storage_limit_bytes', 0) or 0), 0)
     total_gift_quota_bytes = max(int(quota_document.get('total_gift_quota_bytes', 0) or 0), 0)
     total_paid_quota_bytes = max(int(quota_document.get('total_paid_quota_bytes', 0) or 0), 0)
+    total_invited_quota_bytes = max(int(quota_document.get('total_invited_quota_bytes', 0) or 0), 0)
     used_bytes = max(int(quota_document.get('used_bytes', 0) or 0), 0)
     reserved_bytes = max(int(quota_document.get('reserved_bytes', 0) or 0), 0)
     remaining_bytes = max(storage_limit_bytes - used_bytes, 0)
@@ -818,12 +819,192 @@ def build_storage_quota_quota_response(quota_document: Dict[str, Any], uid: str)
         'storage_limit_bytes': storage_limit_bytes,
         'total_gift_quota_bytes': total_gift_quota_bytes,
         'total_paid_quota_bytes': total_paid_quota_bytes,
+        'total_invited_quota_bytes': total_invited_quota_bytes,
         'used_bytes': used_bytes,
         'reserved_bytes': reserved_bytes,
         'remaining_bytes': remaining_bytes,
         'usage_percent': usage_percent,
         'remaining_percent': remaining_percent
     }
+
+
+def generate_invite_code() -> str:
+    chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+    return ''.join(secrets.choice(chars) for _ in range(8))
+
+
+def get_or_create_user_invite_code(uid: str) -> Dict[str, Any]:
+    safe_uid = str(uid or '').strip()
+    if not safe_uid:
+        return {'success': False, 'data': {}, 'message': '缺少用户标识'}
+
+    existing = db_operator.find_one('user_invite_codes', {'uid': safe_uid})
+    if existing['success'] and existing['data']:
+        return {'success': True, 'data': existing['data'], 'message': '获取邀请码成功'}
+
+    max_attempts = 10
+    for _ in range(max_attempts):
+        code = generate_invite_code()
+        check = db_operator.find_one('user_invite_codes', {'invite_code': code})
+        if not check['success'] or not check['data']:
+            break
+    else:
+        return {'success': False, 'data': {}, 'message': '生成邀请码失败，请重试'}
+
+    now_text = format_time_text()
+    doc = {
+        '_id': generate_invite_code_id(),
+        'uid': safe_uid,
+        'invite_code': code,
+        'invite_count': 0,
+        'total_quota_granted': 0,
+        'created_at': now_text,
+        'updated_at': now_text
+    }
+    result = db_operator.insert_one('user_invite_codes', doc)
+    if not result['success']:
+        return {'success': False, 'data': {}, 'message': '创建邀请码失败'}
+    return {'success': True, 'data': doc, 'message': '邀请码生成成功'}
+
+
+def generate_invite_qrcode_data(invite_code: str) -> Dict[str, Any]:
+    from shared.wechat_openapi import generate_wechat_unlimited_qrcode
+
+    safe_code = str(invite_code or '').strip()
+    if not safe_code:
+        return {'success': False, 'data': {}, 'message': '邀请码不能为空'}
+
+    scene = f'invite_{safe_code}'
+    result = generate_wechat_unlimited_qrcode(
+        scene=scene,
+        page='pages/profile/login/login',
+        width=500,
+        is_hyaline=True,
+        check_path=True,
+        timeout=10,
+    )
+    if not result.get('success'):
+        return {'success': False, 'data': {}, 'message': result.get('message') or '邀请二维码生成失败'}
+    return {'success': True, 'data': {'qr_code_base64': result.get('data', {}).get('qr_code_base64', '')}, 'message': '邀请二维码生成成功'}
+
+
+def grant_invite_quota(invite_code: str, new_uid: str) -> Dict[str, Any]:
+    safe_code = str(invite_code or '').strip().upper()
+    safe_new_uid = str(new_uid or '').strip()
+    if not safe_code or not safe_new_uid:
+        return {'success': False, 'message': '参数不完整'}
+
+    invite_doc = db_operator.find_one('user_invite_codes', {'invite_code': safe_code})
+    if not invite_doc['success'] or not invite_doc['data']:
+        return {'success': False, 'message': '邀请码无效'}
+    inviter_uid = str(invite_doc['data'].get('uid', '')).strip()
+
+    if inviter_uid == safe_new_uid:
+        return {'success': False, 'message': '不能使用自己的邀请码'}
+
+    from config import INVITE_QUOTA_REWARD_BYTES
+    reward_bytes = INVITE_QUOTA_REWARD_BYTES
+
+    session = db_operator.get_client().start_session()
+    try:
+        with session.start_transaction():
+            collection = db_operator.get_collection('user_storage_quota')
+            collection.update_one(
+                {'uid': inviter_uid},
+                {'$inc': {'storage_limit_bytes': reward_bytes, 'total_invited_quota_bytes': reward_bytes}},
+                session=session
+            )
+
+            collection = db_operator.get_collection('user_invite_codes')
+            collection.update_one(
+                {'uid': inviter_uid},
+                {
+                    '$inc': {'invite_count': 1, 'total_quota_granted': reward_bytes},
+                    '$set': {'updated_at': format_time_text()}
+                },
+                session=session
+            )
+
+            collection = db_operator.get_collection('invite_records')
+            collection.insert_one({
+                'inviter_uid': inviter_uid,
+                'new_uid': safe_new_uid,
+                'invite_code': safe_code,
+                'quota_reward_bytes': reward_bytes,
+                'created_at': format_time_text()
+            }, session=session)
+
+            session.commit_transaction()
+
+            now_text = format_time_text()
+            try:
+                from shared.uid_utils import generate_message_id
+                message_document = {
+                    'message_id': generate_message_id(),
+                    'sender_uid': 'system',
+                    'carete_at': now_text,
+                    'recv_uids': [inviter_uid],
+                    'read_uids': [],
+                    'approval_groups': [],
+                    'biz_key': f'system_invite_quota_reward:{safe_new_uid}',
+                    'message_type': 'system_invite_quota_reward',
+                    'message_status': 'done',
+                    'executed_status': True,
+                    'executed_at': now_text,
+                    'payload': {
+                        'title': '邀请配额到账',
+                        'content': f'恭喜！有新用户通过你的邀请码注册，你获得了 {reward_bytes // (1024 * 1024)}MB 存储空间。',
+                        'invite_code': safe_code,
+                        'new_uid': safe_new_uid,
+                        'quota_bytes': reward_bytes,
+                        'quota_display': format_storage_quota_size(reward_bytes),
+                    }
+                }
+                db_operator.insert_one('messages', message_document)
+            except Exception:
+                logger.exception('邀请配额系统消息发送失败 | inviter=%s', inviter_uid)
+
+            logger.info('邀请配额发放成功 | inviter=%s | new_uid=%s | reward=%d bytes', inviter_uid, safe_new_uid, reward_bytes)
+            return {'success': True, 'message': '邀请配额发放成功'}
+    except Exception as exc:
+        logger.exception('邀请配额发放失败: %s', exc)
+        try:
+            session.abort_transaction()
+        except Exception:
+            pass
+        return {'success': False, 'message': f'邀请配额发放失败: {exc}'}
+    finally:
+        try:
+            session.end_session()
+        except Exception:
+            pass
+
+
+def get_my_invite_code_info(uid: str) -> Dict[str, Any]:
+    safe_uid = str(uid or '').strip()
+    if not safe_uid:
+        return build_api_response(400, '缺少用户标识')
+
+    result = get_or_create_user_invite_code(safe_uid)
+    if not result['success']:
+        return build_api_response(500, result['message'])
+
+    invite_doc = result['data']
+    invite_code = str(invite_doc.get('invite_code', '')).strip()
+    invite_count = int(invite_doc.get('invite_count', 0) or 0)
+    total_quota_granted = int(invite_doc.get('total_quota_granted', 0) or 0)
+
+    qr_result = generate_invite_qrcode_data(invite_code)
+    qr_code_base64 = ''
+    if qr_result['success']:
+        qr_code_base64 = str(qr_result['data'].get('qr_code_base64', '') or '').strip()
+
+    return build_api_response(200, '获取邀请码成功', {
+        'invite_code': invite_code,
+        'invite_count': invite_count,
+        'total_quota_granted': total_quota_granted,
+        'qr_code_base64': qr_code_base64
+    })
 
 
 def redeem_storage_quota_code(uid: str, redeem_code: str) -> Dict[str, Any]:
@@ -999,7 +1180,7 @@ def generate_random_nickname() -> str:
     return f'{random.choice(adjectives)}{random.choice(nouns)}'
 
 
-def registry_user(auth_type: str, openid: str) -> Dict[str, Any]:
+def registry_user(auth_type: str, openid: str, invite_code: str = '') -> Dict[str, Any]:
     from modules.family.service import init_family_uid_collation_layer
     from modules.career.service import init_career_timeline
     uid = generate_uid('1')
@@ -1028,12 +1209,23 @@ def registry_user(auth_type: str, openid: str) -> Dict[str, Any]:
         return {'success': False, 'data': {}, 'message': '认证信息自动注册失败'}
     if not db_operator.insert_one('user_profile', profile_document)['success']:
         return {'success': False, 'data': {}, 'message': '用户资料自动注册失败'}
-    if not db_operator.update_one('user_storage_quota', {'uid': uid}, {'reserved_bytes': 0, 'storage_limit_bytes': DEFAULT_USER_STORAGE_LIMIT_BYTES, 'total_gift_quota_bytes': 0, 'total_paid_quota_bytes': 0, 'uid': uid, 'used_bytes': 0}, upsert=True, use_set=True)['success']:
+    if not db_operator.update_one('user_storage_quota', {'uid': uid}, {'base_storage_limit_bytes': DEFAULT_USER_STORAGE_LIMIT_BYTES, 'reserved_bytes': 0, 'storage_limit_bytes': DEFAULT_USER_STORAGE_LIMIT_BYTES,
+        'total_gift_quota_bytes': 0,
+        'total_paid_quota_bytes': 0,
+        'total_invited_quota_bytes': 0,
+        'uid': uid, 'used_bytes': 0}, upsert=True, use_set=True)['success']:
         return {'success': False, 'data': {}, 'message': '用户配额自动初始化失败'}
     if not init_career_timeline(uid)['success']:
         return {'success': False, 'data': {}, 'message': '生涯数据自动初始化失败'}
     if not init_family_uid_collation_layer(uid)['success']:
         return {'success': False, 'data': {}, 'message': '族谱数据自动初始化失败'}
+
+    safe_invite_code = str(invite_code or '').strip()
+    if safe_invite_code:
+        grant_result = grant_invite_quota(safe_invite_code, uid)
+        if not grant_result['success']:
+            logger.warning('邀请配额发放失败(不影响注册) | new_uid=%s | invite_code=%s | reason=%s', uid, safe_invite_code, grant_result.get('message', ''))
+
     return {'success': True, 'data': {'uid': uid, 'auth': auth_document, 'profile': profile_document}, 'message': '自动注册成功'}
 
 
@@ -1092,10 +1284,10 @@ def build_login_response(uid: str, auto_registered: bool = False) -> Dict[str, A
     return build_api_response(200, '登录成功', response_data)
 
 
-def handle_third_party_login(auth_type: str, openid_field: str, openid: str) -> Dict[str, Any]:
+def handle_third_party_login(auth_type: str, openid_field: str, openid: str, invite_code: str = '') -> Dict[str, Any]:
     auth_data = get_user_auth_by_field(openid_field, openid)
     if not auth_data:
-        registry_result = registry_user(auth_type, openid)
+        registry_result = registry_user(auth_type, openid, invite_code)
         if not registry_result['success']:
             return build_api_response(500, registry_result['message'])
         return build_login_response(registry_result['data']['uid'], auto_registered=True)
@@ -1394,10 +1586,12 @@ def build_invite_registered_auth_document(auth_type: str, openid: str, uid: str)
 
 def build_invite_registered_storage_quota(uid: str) -> Dict[str, Any]:
     return {
+        'base_storage_limit_bytes': DEFAULT_USER_STORAGE_LIMIT_BYTES,
         'last_pay_order_no': '',
         'reserved_bytes': 0,
         'storage_limit_bytes': DEFAULT_USER_STORAGE_LIMIT_BYTES,
         'total_gift_quota_bytes': 0,
+        'total_invited_quota_bytes': 0,
         'total_paid_quota_bytes': 0,
         'uid': str(uid or '').strip(),
         'used_bytes': 0,
@@ -1765,6 +1959,13 @@ def invite_register_replace_tmp_user(request_data: Dict[str, Any]) -> Dict[str, 
     except Exception as error:
         logger.exception('邀请注册替换临时用户失败')
         return build_api_response(500, f'邀请注册失败: {error}')
+
+    safe_invite_code = str(request_data.get('invite_code', '')).strip()
+    if safe_invite_code:
+        grant_result = grant_invite_quota(safe_invite_code, new_uid)
+        if not grant_result['success']:
+            logger.warning('邀请注册-邀请配额发放失败(不影响注册) | new_uid=%s | invite_code=%s | reason=%s', new_uid, safe_invite_code, grant_result.get('message', ''))
+
     return build_login_response(new_uid)
 
 
@@ -1944,13 +2145,13 @@ def handle_phone_login(phone: str) -> Dict[str, Any]:
     return build_login_response(uid)
 
 
-def handle_phone_register(phone: str) -> Dict[str, Any]:
+def handle_phone_register(phone: str, invite_code: str = '') -> Dict[str, Any]:
     safe_phone = str(phone or '').strip()
     existing = get_user_auth_by_field('phone', safe_phone)
     if existing:
         return build_api_response(400, '该手机号已注册，请直接登录')
 
-    registry_result = registry_user('phone', safe_phone)
+    registry_result = registry_user('phone', safe_phone, invite_code)
     if not registry_result['success']:
         return build_api_response(500, registry_result['message'])
 

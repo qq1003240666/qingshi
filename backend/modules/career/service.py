@@ -389,11 +389,24 @@ def can_view_career_event_link_item(current_uid: str, target_uid: str, career_li
         return False
     safe_of_type = str(of_type or 'user').strip().lower() or 'user'
     safe_of_id = str(of_id or target_uid or '').strip()
-    if safe_of_type == 'organization':
-        return can_access_career_target(current_uid, 'organization', safe_of_id, require_manage=False)
     safe_current_uid = str(current_uid or '').strip()
-    safe_target_uid = str(target_uid or '').strip()
     privacy_setting = str(career_link_item.get('privacy_setting', 'all')).strip() or 'all'
+    if safe_of_type == 'organization':
+        if privacy_setting == 'all':
+            return True
+        if not safe_current_uid:
+            return False
+        if privacy_setting == 'private':
+            from modules.organization.service import is_org_member, is_org_manager
+            return is_org_member(safe_current_uid, safe_of_id) or is_org_manager(safe_current_uid, safe_of_id)
+        if privacy_setting == 'selected':
+            from modules.organization.service import is_org_manager
+            designated_uid_list = [str(item).strip() for item in (career_link_item.get('designated_uid') or []) if str(item).strip()]
+            if safe_current_uid in designated_uid_list:
+                return True
+            return is_org_manager(safe_current_uid, safe_of_id)
+        return True
+    safe_target_uid = str(target_uid or '').strip()
     if privacy_setting == 'all':
         return True
     if not safe_current_uid:

@@ -268,6 +268,13 @@ def build_engraving_item_response(document: Dict[str, Any]) -> Dict[str, Any]:
     related_share_title = str(document.get('related_share_title', '')).strip()
     link_homepage_id = str(document.get('link_homepage_id', '')).strip()
     link_homepage_title = str(document.get('link_homepage_title', '')).strip()
+    related_org_career = str(document.get('related_org_career', '')).strip()
+    related_org_event = str(document.get('related_org_event', '')).strip()
+    related_org_event_id = str(document.get('related_org_event_id', '')).strip()
+    related_org_event_title = str(document.get('related_org_event_title', '')).strip()
+    related_org_name = str(document.get('related_org_name', '')).strip()
+    related_org_career_share_id = str(document.get('related_org_career_share_id', '')).strip()
+    related_org_career_share_title = str(document.get('related_org_career_share_title', '')).strip()
     line_list = normalize_engraving_line_list(document)
     first_line_item = line_list[0] if line_list else {}
     uploader_userinfo = get_userinfo_by_uid(uploader_uid) if uploader_uid else {}
@@ -305,6 +312,13 @@ def build_engraving_item_response(document: Dict[str, Any]) -> Dict[str, Any]:
         'related_share_title': related_share_title,
         'link_homepage_id': link_homepage_id,
         'link_homepage_title': link_homepage_title,
+        'related_org_career': related_org_career,
+        'related_org_event': related_org_event,
+        'related_org_event_id': related_org_event_id,
+        'related_org_event_title': related_org_event_title,
+        'related_org_name': related_org_name,
+        'related_org_career_share_id': related_org_career_share_id,
+        'related_org_career_share_title': related_org_career_share_title,
         'line_list': line_list,
         'line_target_image_id': str(first_line_item.get('target_image_id', '')).strip(),
         'line_target_type': str(first_line_item.get('line_type', '')).strip(),
@@ -345,6 +359,14 @@ def build_engraving_relation_fields(request_data: Dict[str, Any]) -> Dict[str, A
     related_share_title = str(request_data.get('related_share_title', '')).strip()
     link_homepage_id = str(request_data.get('link_homepage_id', '')).strip()
     link_homepage_title = str(request_data.get('link_homepage_title', '')).strip()
+    # 组织关联字段
+    related_org_career = str(request_data.get('related_org_career', '')).strip()
+    related_org_event = str(request_data.get('related_org_event', '')).strip()
+    related_org_event_id = str(request_data.get('related_org_event_id', '')).strip()
+    related_org_event_title = str(request_data.get('related_org_event_title', '')).strip()
+    related_org_name = str(request_data.get('related_org_name', '')).strip()
+    related_org_career_share_id = str(request_data.get('related_org_career_share_id', '')).strip()
+    related_org_career_share_title = str(request_data.get('related_org_career_share_title', '')).strip()
 
     if related_event and not related_person_event:
         related_person_event = related_person
@@ -366,7 +388,23 @@ def build_engraving_relation_fields(request_data: Dict[str, Any]) -> Dict[str, A
         related_share_password = ''
         related_share_title = ''
 
-    related_type = 'event' if related_event else ('career' if related_person_career or related_person else '')
+    # 组织关联互斥：如果设置了组织关联，清除个人关联
+    if related_org_career or related_org_event:
+        related_person_career = ''
+        related_person_event = ''
+        related_share_id = ''
+        related_share_password = ''
+        related_share_title = ''
+        if related_org_event:
+            related_org_career = ''
+            related_org_career_share_id = ''
+            related_org_career_share_title = ''
+        elif related_org_career:
+            related_org_event = ''
+            related_org_event_id = ''
+            related_org_event_title = ''
+
+    related_type = 'org_event' if related_org_event else ('org_career' if related_org_career else ('event' if related_event else ('career' if related_person_career or related_person else '')))
 
     return {
         'related_type': related_type,
@@ -379,6 +417,13 @@ def build_engraving_relation_fields(request_data: Dict[str, Any]) -> Dict[str, A
         'related_share_title': related_share_title,
         'link_homepage_id': link_homepage_id,
         'link_homepage_title': link_homepage_title,
+        'related_org_career': related_org_career,
+        'related_org_event': related_org_event,
+        'related_org_event_id': related_org_event_id,
+        'related_org_event_title': related_org_event_title,
+        'related_org_name': related_org_name,
+        'related_org_career_share_id': related_org_career_share_id,
+        'related_org_career_share_title': related_org_career_share_title,
     }
 
 
@@ -810,4 +855,42 @@ def delete_engraving_line(current_uid: str, image_id: str, target_image_id: str)
     return build_api_response(200, '删除连线成功', {
         'item': build_engraving_item_response(merged_document),
         'target_image_id': safe_target_image_id,
+    })
+
+
+def get_or_create_engraving_home_coord(current_uid: str) -> Dict[str, Any]:
+    """获取或生成用户的专属坐标，使用 engraving_home_coords 集合存储"""
+    import random
+    safe_uid = str(current_uid or '').strip()
+    if not safe_uid:
+        return build_api_response(400, '缺少用户标识')
+    # 查找已有专属坐标
+    result = db_operator.find_one('engraving_home_coords', {'uid': safe_uid})
+    if result.get('success') and result.get('data'):
+        doc = result['data']
+        return build_api_response(200, '获取专属坐标成功', {
+            'uid': safe_uid,
+            'home_x': int(doc.get('home_x', 0)),
+            'home_y': int(doc.get('home_y', 0)),
+            'is_new': False,
+        })
+    # 生成随机专属坐标：范围 [-1000000, +100000]
+    home_x = random.randint(-1000000, 100000)
+    home_y = random.randint(-1000000, 100000)
+    now_text = format_time_text()
+    doc = {
+        'uid': safe_uid,
+        'home_x': home_x,
+        'home_y': home_y,
+        'created_at': now_text,
+        'updated_at': now_text,
+    }
+    insert_result = db_operator.insert_one('engraving_home_coords', doc)
+    if not insert_result.get('success'):
+        return build_api_response(500, '生成专属坐标失败')
+    return build_api_response(200, '生成专属坐标成功', {
+        'uid': safe_uid,
+        'home_x': home_x,
+        'home_y': home_y,
+        'is_new': True,
     })

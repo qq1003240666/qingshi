@@ -13,11 +13,13 @@ def get_or_init_user_storage_quota(uid: str) -> Dict[str, Any]:
     if result['success'] and result['data']:
         return result['data']
     quota_document = {
+        'base_storage_limit_bytes': DEFAULT_USER_STORAGE_LIMIT_BYTES,
         'last_pay_order_no': '',
         'reserved_bytes': 0,
         'storage_limit_bytes': DEFAULT_USER_STORAGE_LIMIT_BYTES,
         'total_gift_quota_bytes': 0,
         'total_paid_quota_bytes': 0,
+        'total_invited_quota_bytes': 0,
         'uid': safe_uid,
         'used_bytes': 0
     }

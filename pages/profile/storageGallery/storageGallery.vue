@@ -35,6 +35,11 @@
 			<button class="qs-button quota-action-button secondary-action-button" :loading="syncingStorage" @click="syncStorageWithOss">校验存储</button>
 			<button class="qs-button quota-action-button" @click="openUpgradePopup">提升配额</button>
 		</view>
+		<view class="invite-guide-row" @click="openInvitePopup">
+			<text class="invite-guide-icon">&#183;</text>
+			<text class="invite-guide-text">邀请好友也能增加配额</text>
+			<text class="invite-guide-arrow">&#8250;</text>
+		</view>
 		</view>
 
 		<view v-if="loading" class="qs-panel state-panel">
@@ -76,16 +81,19 @@
 			</view>
 		</view>
 
-		<storage-quota-upgrade-popup v-model:visible="upgradePopupVisible" @success="handleUpgradeSuccess" />
+		<storage-quota-upgrade-popup v-model:visible="upgradePopupVisible" @success="handleUpgradeSuccess" @invite="openInvitePopup" />
+
+		<invite-quota-popup ref="invitePopupRef" v-model:visible="invitePopupVisible" />
 		<AiFloatingAssistant />
 	</view>
 </template>
 
 <script setup>
 import { computed, ref } from 'vue'
-import { onLoad, onPullDownRefresh } from '@dcloudio/uni-app'
+import { onLoad, onPullDownRefresh, onShareAppMessage } from '@dcloudio/uni-app'
 import { APP_CONFIG } from '@/config/app'
 import StorageQuotaUpgradePopup from '@/components/storage-quota-upgrade-popup/storage-quota-upgrade-popup.vue'
+import InviteQuotaPopup from '@/components/invite-quota-popup/invite-quota-popup.vue'
 import { getOptimizedImageUrl } from '@/utils/image'
 import { httpRequest } from '@/utils/request'
 import { previewCachedImageUrls } from '@/utils/previewImageCache'
@@ -123,6 +131,8 @@ const loading = ref(true)
 const fileList = ref([])
 const defaultAvatar = '/static/base/profile.png'
 const upgradePopupVisible = ref(false)
+const invitePopupVisible = ref(false)
+const invitePopupRef = ref(null)
 const syncingStorage = ref(false)
 const quotaInfo = ref({
 	storage_limit_bytes: 0,
@@ -344,6 +354,10 @@ function openUpgradePopup() {
 	upgradePopupVisible.value = true
 }
 
+function openInvitePopup() {
+	invitePopupVisible.value = true
+}
+
 async function syncStorageWithOss() {
 	if (syncingStorage.value) {
 		return
@@ -404,6 +418,17 @@ onLoad(async () => {
 onPullDownRefresh(async () => {
 	await reloadFiles()
 	uni.stopPullDownRefresh()
+})
+
+onShareAppMessage(() => {
+	const popup = invitePopupRef.value
+	if (popup && popup.shareInfo) {
+		return popup.shareInfo
+	}
+	return {
+		title: '青史 - 记录你的精彩人生',
+		path: '/pages/profile/login/login'
+	}
 })
 </script>
 
@@ -781,5 +806,35 @@ onPullDownRefresh(async () => {
 	background: rgba(138, 118, 95, 0.06);
 }
 
+.invite-guide-row {
+	display: flex;
+	align-items: center;
+	gap: 10rpx;
+	margin-top: 18rpx;
+	padding: 16rpx 20rpx;
+	border-radius: 16rpx;
+	background: rgba(138, 75, 42, 0.04);
+	border: 2rpx solid rgba(138, 75, 42, 0.08);
+}
+
+.invite-guide-icon {
+	flex-shrink: 0;
+	font-size: 28rpx;
+	color: #a07f57;
+	line-height: 1.6;
+}
+
+.invite-guide-text {
+	flex: 1;
+	font-size: 22rpx;
+	line-height: 1.7;
+	color: #8a6d3b;
+}
+
+.invite-guide-arrow {
+	flex-shrink: 0;
+	font-size: 28rpx;
+	color: #a07f57;
+}
 
 </style>

@@ -200,3 +200,20 @@ export const CARD_STYLE_PRESETS = [
 
 export const DEFAULT_CANVAS_STYLE_ID = 'starry'
 export const DEFAULT_CARD_STYLE_ID = 'classic'
+
+/**
+ * 生成星空背景的随机星点（600颗），每次调用返回新的一组随机星点
+ * 无限画布、族谱、组织关系树共用此函数，确保星空样式一致
+ */
+export function generateStarryStarsBg() {
+	const stars = []
+	for (let i = 0; i < 600; i++) {
+		const x = Math.floor(Math.random() * 100 * 10) / 10
+		const y = Math.floor(Math.random() * 100 * 10) / 10
+		const size = (2 + Math.random() * 11).toFixed(1)
+		const alpha = (0.6 + Math.random() * 0.4).toFixed(2)
+		const warm = Math.random() > 0.8 ? '255,240,210' : '255,255,255'
+		stars.push(`radial-gradient(${size}px ${size}px at ${x}% ${y}%, rgba(${warm},${alpha}), transparent)`)
+	}
+	return stars.join(', ')
+}

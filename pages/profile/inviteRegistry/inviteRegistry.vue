@@ -109,6 +109,10 @@
 	}
 
 	onLoad(async (options) => {
+		const inviteCode = String(options?.invite_code || '').trim()
+		if (inviteCode) {
+			uni.setStorageSync('pending_invite_code', inviteCode)
+		}
 		try {
 			const system_info = uni.getSystemInfoSync()
 			platform.value = system_info.uniPlatform
@@ -175,9 +179,11 @@
 				uid: uid.value,
 				provider: 'weixin',
 				client_platform: 'mp-weixin',
+				invite_code: String(uni.getStorageSync('pending_invite_code') || '').trim(),
 			}
 			const response = await httpRequest('/login/invite_register', data, { needToken: false })
 			if (response.code === 200) {
+				uni.removeStorageSync('pending_invite_code')
 				const authData = response.data || {}
 				setAuthStorage(authData)
 				console.log(new Date().toLocaleString(), '[wx-inviteRegistry] 登录成功')

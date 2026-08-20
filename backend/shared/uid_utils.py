@@ -86,6 +86,10 @@ def generate_storage_quota_redeem_code_id() -> str:
     return f"quota_redeem_{format_ymdhms_for_id()}_{secrets.token_hex(3)}"
 
 
+def generate_invite_code_id() -> str:
+    return f"invite_code_{format_ymdhms_for_id()}_{secrets.token_hex(3)}"
+
+
 def generate_engraving_image_id() -> str:
     return f"engraving_{format_ymdhms_for_id()}_{secrets.token_hex(3)}"
 

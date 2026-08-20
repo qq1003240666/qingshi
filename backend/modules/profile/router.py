@@ -23,7 +23,8 @@ async def wx_login(request_data: dict = Body(...)):
         session_result = get_wechat_session(request_data.get('code', ''))
         if not session_result['success']:
             return build_api_response(500, session_result['message'])
-        return handle_third_party_login('wx_mini', 'wx_openid', session_result['data']['openid'])
+        invite_code = str(request_data.get('invite_code', '')).strip()
+        return handle_third_party_login('wx_mini', 'wx_openid', session_result['data']['openid'], invite_code)
     except Exception:
         logger.exception('微信登录接口执行失败')
         return build_api_response(500, '内部错误')
@@ -34,7 +35,8 @@ async def dy_login(request_data: dict = Body(...)):
         session_result = get_toutiao_session(request_data.get('code', ''), request_data.get('anonymous_code', ''))
         if not session_result['success']:
             return build_api_response(500, session_result['message'])
-        return handle_third_party_login('dy_mini', 'dy_openid', session_result['data']['openid'])
+        invite_code = str(request_data.get('invite_code', '')).strip()
+        return handle_third_party_login('dy_mini', 'dy_openid', session_result['data']['openid'], invite_code)
     except Exception:
         logger.exception('抖音登录接口执行失败')
         return build_api_response(500, '内部错误')
@@ -83,7 +85,8 @@ async def sms_register(request_data: dict = Body(...)):
         verify_result = verify_sms_code(phone, code, SMS_SCENE_REGISTER)
         if not verify_result.get('success'):
             return build_api_response(400, verify_result.get('message', '验证码校验失败'))
-        return handle_phone_register(phone)
+        invite_code = str(request_data.get('invite_code', '')).strip()
+        return handle_phone_register(phone, invite_code)
     except Exception:
         logger.exception('短信注册接口执行失败')
         return build_api_response(500, '内部错误')
@@ -347,6 +350,20 @@ async def get_user_storage_quota(token: Optional[str] = Depends(oauth2_scheme)):
         return build_api_response(200, '获取用户存储配额成功', build_storage_quota_quota_response(quota_document, current_uid))
     except Exception:
         logger.exception('获取用户存储配额接口执行失败')
+        return build_api_response(500, '内部错误')
+
+@router.post('/get_my_invite_code')
+async def get_my_invite_code(token: Optional[str] = Depends(oauth2_scheme)):
+    try:
+        payload = require_valid_token(token or '')
+        if payload.get('code') != 200:
+            return payload
+        current_uid = str(payload.get('uid', '')).strip()
+        if not current_uid:
+            return build_api_response(500, '当前登录状态无效')
+        return get_my_invite_code_info(current_uid)
+    except Exception:
+        logger.exception('获取我的邀请码接口执行失败')
         return build_api_response(500, '内部错误')
 
 @router.post('/get_storage_quota_package_list')

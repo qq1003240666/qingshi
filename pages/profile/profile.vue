@@ -77,7 +77,9 @@
 			</view>
 		</view>
 
-		<storage-quota-upgrade-popup v-model:visible="upgradePopupVisible" @success="handleUpgradeSuccess" />
+		<storage-quota-upgrade-popup v-model:visible="upgradePopupVisible" @success="handleUpgradeSuccess" @invite="openInvitePopup" />
+
+		<invite-quota-popup ref="invitePopupRef" v-model:visible="invitePopupVisible" />
 
 		<view v-if="redeemPopupVisible" class="redeem-popup-overlay" @click="closeRedeemPopup">
 			<view class="redeem-popup-panel" @click.stop>
@@ -99,8 +101,9 @@
 
 <script setup>
 import { computed, reactive, ref } from 'vue'
-import { onLoad, onPullDownRefresh, onShow } from '@dcloudio/uni-app'
+import { onLoad, onPullDownRefresh, onShow, onShareAppMessage } from '@dcloudio/uni-app'
 import StorageQuotaUpgradePopup from '@/components/storage-quota-upgrade-popup/storage-quota-upgrade-popup.vue'
+import InviteQuotaPopup from '@/components/invite-quota-popup/invite-quota-popup.vue'
 import { APP_CONFIG } from '@/config/app'
 import { httpRequest } from '@/utils/request'
 import { getUserinfo, userCache } from '@/utils/userCache'
@@ -108,11 +111,13 @@ import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssi
 
 const myUid = ref('')
 const aiFabRef = ref(null)
+const invitePopupRef = ref(null)
 const defaultAvatar = '/static/base/profile.png'
 const experienceUid = String(APP_CONFIG.experienceUser?.uid || '').trim()
 const supportContactWechat = 'qq1003240666'
 const clientPlatform = ref('web')
 const upgradePopupVisible = ref(false)
+const invitePopupVisible = ref(false)
 const redeemPopupVisible = ref(false)
 const redeemCodeInput = ref('')
 const redeemSubmitting = ref(false)
@@ -255,6 +260,13 @@ const profileMenuList = computed(() => [
 		bg: 'linear-gradient(135deg, rgba(245, 223, 202, 0.96) 0%, rgba(255, 244, 237, 1) 100%)'
 	},
 	{
+		key: 'invite',
+		title: '邀请好友',
+		icon: 'personadd',
+		color: '#7f4f1d',
+		bg: 'linear-gradient(135deg, rgba(248, 230, 191, 0.96) 0%, rgba(255, 248, 232, 1) 100%)'
+	},
+	{
 		key: 'redeem',
 		title: '兑换码',
 		icon: 'gift-filled',
@@ -373,6 +385,14 @@ function openRedeemPopup() {
 	redeemPopupVisible.value = true
 }
 
+function openInvitePopup() {
+	if (!isRealLogin.value) {
+		uni.showToast({ title: '请先登录', icon: 'none' })
+		return
+	}
+	invitePopupVisible.value = true
+}
+
 function closeRedeemPopup() {
 	if (redeemSubmitting.value) {
 		return
@@ -481,6 +501,10 @@ function handleProfileMenuClick(menuKey) {
 		openRedeemPopup()
 		return
 	}
+	if (menuKey === 'invite') {
+		openInvitePopup()
+		return
+	}
 	if (menuKey === 'guide') {
 		showQuotaHelp()
 		return
@@ -523,6 +547,17 @@ onPullDownRefresh(async () => {
 		uni.showToast({ title: '刷新成功', icon: 'success' })
 	} finally {
 		uni.stopPullDownRefresh()
+	}
+})
+
+onShareAppMessage(() => {
+	const popup = invitePopupRef.value
+	if (popup && popup.shareInfo) {
+		return popup.shareInfo
+	}
+	return {
+		title: '青史 - 记录你的精彩人生',
+		path: '/pages/profile/login/login'
 	}
 })
 </script>

@@ -428,6 +428,7 @@
 	function chooseLocation() {
 		uni.getSetting({
 			success(res) {
+				// 用户明确拒绝过定位权限
 				if (res.authSetting['scope.userLocation'] === false) {
 					uni.showModal({
 						title: '需要位置权限',
@@ -441,6 +442,8 @@
 					})
 					return
 				}
+				// 已授权或权限状态未知（新版隐私授权下可能为 undefined），
+				// 直接调用 chooseLocation，隐私授权由 App.vue 全局 onNeedPrivacyAuthorization 处理
 				doChooseLocation()
 			},
 			fail() {

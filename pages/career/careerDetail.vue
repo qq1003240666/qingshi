@@ -3,9 +3,17 @@
 		<scroll-view class="page-scroll" scroll-y="true" show-scrollbar="false">
 			<view class="life-inner-wrapper">
 				<view class="life-header">
+				<view v-if="isOrganizationMode" class="header-org-tree-btn" @click="goToOrgTree">
+					<uni-icons type="home" size="22" color="#fff"></uni-icons>
+					<text class="header-org-tree-label">关系树</text>
+				</view>
 				<view v-if="isManager && !isOrganizationMode" class="header-share-btn" @click="openSharePopup">
 					<uni-icons type="paperplane-filled" size="22" color="#fff"></uni-icons>
 					<text class="header-share-label">生涯分享</text>
+				</view>
+				<view v-if="isOrganizationMode" class="header-org-share-btn" @click="generateOrgShareQrcode">
+					<uni-icons type="redo" size="22" color="#fff"></uni-icons>
+					<text class="header-org-share-label">分享</text>
 				</view>
 					<view class="avatar-name-box">
 						<image class="avatar-img" :src="character.avatar_url || defaultAvatar" mode="aspectFill" @tap="previewCharacterAvatar"></image>
@@ -260,6 +268,18 @@
 			</view>
 		</view>
 
+		<view v-if="orgQrcodeVisible" class="org-qrcode-overlay" @click="orgQrcodeVisible = false">
+			<view class="org-qrcode-dialog" @click.stop>
+				<view class="org-qrcode-header">
+					<text class="org-qrcode-title">组织生涯分享</text>
+					<view class="org-qrcode-close" @click="orgQrcodeVisible = false">x</view>
+				</view>
+				<text class="org-qrcode-tip">扫码即可查看组织生涯</text>
+				<image v-if="orgQrcodeBase64" class="org-qrcode-img" :src="orgQrcodeBase64" mode="widthFix"></image>
+				<view v-else class="org-qrcode-loading">二维码生成中...</view>
+			</view>
+		</view>
+
 		<user-picker-popup :visible="privacyPickerVisible" title="选择指定可见用户" include-mode="formal" :selected-uids="privacyDesignatedUids" @update:visible="privacyPickerVisible = $event" @confirm="handleConfirmPrivacyUsers" />
 		<AiFloatingAssistant />
 	</view>
@@ -315,6 +335,9 @@ const shareListLoading = ref(false)
 const shareDetailVisible = ref(false)
 const shareDetailItem = ref({})
 const shareDetailQrcode = ref('')
+const orgQrcodeVisible = ref(false)
+const orgQrcodeBase64 = ref('')
+const orgQrcodeLoading = ref(false)
 const privacyPickerVisible = ref(false)
 const privacyDesignatedUids = ref([])
 const privacyEventId = ref('')
@@ -651,6 +674,9 @@ function getProfileLabelStyle(label, index = 0) {
 }
 
 function getVisibilityText(visibility) {
+	if (isOrganizationMode.value && visibility === 'private') {
+		return '仅组织内成员可见'
+	}
 	return getCareerVisibilityText(visibility)
 }
 
@@ -897,6 +923,38 @@ function getClientPlatform() {
 
 function openSharePopup() { sharePopupVisible.value = true; sharePopupTab.value = 0; loadShareList() }
 function closeSharePopup() { sharePopupVisible.value = false }
+function goToOrgTree() {
+	const orgId = String(targetOrgId.value || '').trim()
+	if (!orgId) {
+		uni.showToast({ title: '组织信息缺失', icon: 'none' })
+		return
+	}
+	uni.navigateTo({ url: `/pages/discover/organization/tree/index?org_id=${orgId}` })
+}
+async function generateOrgShareQrcode() {
+	const orgId = String(targetOrgId.value || '').trim()
+	if (!orgId) {
+		uni.showToast({ title: '组织信息缺失', icon: 'none' })
+		return
+	}
+	orgQrcodeVisible.value = true
+	if (orgQrcodeBase64.value) return
+	orgQrcodeLoading.value = true
+	try {
+		const res = await httpRequest('/get_org_career_qrcode', {
+			org_id: orgId,
+			client_platform: getClientPlatform()
+		}, { method: 'POST', needToken: true, showErrorToast: false })
+		if (res?.code === 200 && res?.data?.qrcode_base64) {
+			orgQrcodeBase64.value = res.data.qrcode_base64
+		} else {
+			uni.showToast({ title: res?.message || '二维码生成失败', icon: 'none' })
+		}
+	} catch (e) {
+		uni.showToast({ title: '二维码生成失败', icon: 'none' })
+	}
+	orgQrcodeLoading.value = false
+}
 async function loadShareList() { shareListLoading.value = true; try { const res = await httpRequest('/get_share_list', { target_uid: targetUid.value }, { method: 'POST', needToken: true, showErrorToast: false }); if (res?.code === 200) shareList.value = res?.data?.share_list || [] } catch (e) { shareList.value = [] }; shareListLoading.value = false }
 function viewShareDetail(item) { shareDetailItem.value = item; shareDetailVisible.value = true; uni.showLoading({ title: '正在加载二维码...' }); httpRequest('/get_share_qrcode', { share_id: item.share_id, client_platform: getClientPlatform() }, { method: 'POST', needToken: true, showErrorToast: false }).then(res => { uni.hideLoading(); shareDetailQrcode.value = (res?.code === 200 && res?.data?.qrcode_base64) ? res.data.qrcode_base64 : '' }).catch(() => { uni.hideLoading() }) }
 	function previewShare(shareId) { shareDetailVisible.value = false; uni.navigateTo({ url: '/pages/career/shareView?share_id=' + shareId }) }
@@ -911,14 +969,25 @@ function viewShareDetail(item) { shareDetailItem.value = item; shareDetailVisibl
 function openPrivacyActionSheet(eventId, currentVisibility) {
 	if (!isManager.value) return
 	privacyEventId.value = eventId
-	uni.showActionSheet({
-		itemList: ['所有人可见', '仅自己可见', '指定人可见'],
-		success(res) {
-			if (res.tapIndex === 0) changePrivacySetting('all')
-			else if (res.tapIndex === 1) changePrivacySetting('private')
-			else if (res.tapIndex === 2) openPrivacyUserPicker()
-		}
-	})
+	if (isOrganizationMode.value) {
+		uni.showActionSheet({
+			itemList: ['所有人可见', '仅组织内成员可见', '指定人可见'],
+			success(res) {
+				if (res.tapIndex === 0) changePrivacySetting('all')
+				else if (res.tapIndex === 1) changePrivacySetting('private')
+				else if (res.tapIndex === 2) openPrivacyUserPicker()
+			}
+		})
+	} else {
+		uni.showActionSheet({
+			itemList: ['所有人可见', '仅自己可见', '指定人可见'],
+			success(res) {
+				if (res.tapIndex === 0) changePrivacySetting('all')
+				else if (res.tapIndex === 1) changePrivacySetting('private')
+				else if (res.tapIndex === 2) openPrivacyUserPicker()
+			}
+		})
+	}
 }
 
 async function changePrivacySetting(nextSetting) {
@@ -1171,9 +1240,39 @@ async function initializeCareerPage(options = {}) {
 	await loadCareerPage()
 }
 
+function extractOrgIdFromScene(optionsValue = {}) {
+	const safeOptions = optionsValue && typeof optionsValue === 'object' ? optionsValue : {}
+	let rawScene = decodeURIComponent(String(safeOptions.scene || safeOptions.q || '').trim()).replace(/^g=/, '')
+	if (rawScene && rawScene.startsWith('org_')) {
+		return rawScene
+	}
+	try {
+		const launchQuery = uni.getLaunchOptionsSync()?.query || {}
+		rawScene = decodeURIComponent(String(launchQuery.scene || launchQuery.q || '').trim()).replace(/^g=/, '')
+		if (rawScene && rawScene.startsWith('org_')) {
+			return rawScene
+		}
+	} catch (e) { /* ignore */ }
+	try {
+		const enterQuery = uni.getEnterOptionsSync()?.query || {}
+		rawScene = decodeURIComponent(String(enterQuery.scene || enterQuery.q || '').trim()).replace(/^g=/, '')
+		if (rawScene && rawScene.startsWith('org_')) {
+			return rawScene
+		}
+	} catch (e) { /* ignore */ }
+	return ''
+}
+
 onLoad(async options => {
+	const safeOptions = { ...(options || {}) }
+	const orgIdFromScene = extractOrgIdFromScene(safeOptions)
+	console.log('[careerDetail onLoad] options:', JSON.stringify(options), 'orgIdFromScene:', orgIdFromScene)
+	if (orgIdFromScene) {
+		safeOptions.type = 'organization'
+		safeOptions.org_id = orgIdFromScene
+	}
 	registerCareerEventListeners()
-	await initializeCareerPage(options || {})
+	await initializeCareerPage(safeOptions)
 })
 
 onShow(async () => {
@@ -1275,6 +1374,48 @@ onUnload(() => {
 	}
 
 	.header-share-label {
+		font-size: 20rpx;
+		color: #ffffff;
+		font-weight: 600;
+		line-height: 1;
+	}
+
+	.header-org-tree-btn {
+		position: absolute;
+		top: 22rpx;
+		left: 22rpx;
+		display: inline-flex;
+		align-items: center;
+		gap: 6rpx;
+		padding: 10rpx 18rpx;
+		border-radius: 999rpx;
+		background: linear-gradient(135deg, #8a6d3b 0%, #6f5647 100%);
+		box-shadow: 0 6rpx 16rpx rgba(138, 109, 59, 0.18);
+		z-index: 2;
+	}
+
+	.header-org-tree-label {
+		font-size: 20rpx;
+		color: #ffffff;
+		font-weight: 600;
+		line-height: 1;
+	}
+
+	.header-org-share-btn {
+		position: absolute;
+		top: 22rpx;
+		right: 22rpx;
+		display: inline-flex;
+		align-items: center;
+		gap: 6rpx;
+		padding: 10rpx 18rpx;
+		border-radius: 999rpx;
+		background: linear-gradient(135deg, #8a6d3b 0%, #6f5647 100%);
+		box-shadow: 0 6rpx 16rpx rgba(138, 109, 59, 0.18);
+		z-index: 2;
+	}
+
+	.header-org-share-label {
 		font-size: 20rpx;
 		color: #ffffff;
 		font-weight: 600;
@@ -2221,6 +2362,72 @@ onUnload(() => {
 		border-radius: 999rpx;
 		font-size: 28rpx;
 		font-weight: 600;
+	}
+
+	.org-qrcode-overlay {
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		background: rgba(0, 0, 0, 0.5);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		z-index: 1000;
+	}
+
+	.org-qrcode-dialog {
+		width: 500rpx;
+		background: #fff;
+		border-radius: 24rpx;
+		padding: 40rpx 30rpx 30rpx;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+	}
+
+	.org-qrcode-header {
+		width: 100%;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		margin-bottom: 16rpx;
+	}
+
+	.org-qrcode-title {
+		font-size: 32rpx;
+		font-weight: 700;
+		color: #5d4037;
+	}
+
+	.org-qrcode-close {
+		font-size: 36rpx;
+		color: #999;
+		padding: 0 10rpx;
+	}
+
+	.org-qrcode-tip {
+		font-size: 24rpx;
+		color: #999;
+		margin-bottom: 24rpx;
+	}
+
+	.org-qrcode-img {
+		width: 320rpx;
+		height: 320rpx;
+	}
+
+	.org-qrcode-loading {
+		width: 320rpx;
+		height: 320rpx;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		background: #f5f5f5;
+		border-radius: 12rpx;
+		color: #999;
+		font-size: 26rpx;
 	}
 
 	.add-career-btn {
