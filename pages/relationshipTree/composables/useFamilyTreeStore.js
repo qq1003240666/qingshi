@@ -19,7 +19,7 @@
 import { computed, ref } from 'vue'
 import { APP_CONFIG } from '@/config/app'
 import { getCachedUser } from '@/utils/userCache'
-import { TREE_CANVAS_SIZE, TREE_SCALE_LIMIT, TREE_STORAGE_KEYS, CAN_VIEW_LEVEL_LABELS, CANVAS_STYLE_PRESETS, CARD_STYLE_PRESETS, DEFAULT_CANVAS_STYLE_ID, DEFAULT_CARD_STYLE_ID, generateStarryStarsBg } from '../constants'
+import { TREE_CANVAS_SIZE, TREE_SCALE_LIMIT, TREE_STORAGE_KEYS, CAN_VIEW_LEVEL_LABELS, CANVAS_STYLE_PRESETS, CARD_STYLE_PRESETS, DEFAULT_CANVAS_STYLE_ID, DEFAULT_CARD_STYLE_ID } from '../constants'
 
 const experienceUid = APP_CONFIG.experienceUser?.uid || '100000000000'
 
@@ -95,13 +95,9 @@ const currentCardPreset = computed(() => {
 	return CARD_STYLE_PRESETS.find(item => item.id === cardStyleId.value) || CARD_STYLE_PRESETS[0]
 })
 
-const starryStarsBg = generateStarryStarsBg()
-
 const canvasContainerStyle = computed(() => {
 	const base = { ...currentCanvasPreset.value.canvas }
-	if (canvasStyleId.value === 'starry') {
-		base.backgroundImage = [base.backgroundImage, starryStarsBg].filter(Boolean).join(', ')
-	}
+	// 星点通过 StarryBackground 组件以独立 DOM 元素渲染，不再放在 backgroundImage 中
 	return base
 })
 const canvasLineColor = computed(() => currentCanvasPreset.value.lineColor)
@@ -376,7 +372,6 @@ export function useFamilyTreeStore() {
 		canvasContainerStyle,
 		canvasLineColor,
 		cardStyleConfig,
-		starryStarsBg,
 		setCanvasStyle,
 		setCardStyle,
 		// 工具方法

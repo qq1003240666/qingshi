@@ -14,6 +14,7 @@
 			:get-userinfo="getCanvasUserinfo"
 			:card-style-config="cardStyleConfig"
 			:active-node-id="popupVisible ? String(currentSelectCard.node_id || '') : ''"
+			:show-star-twinkle="canvasStyleId === 'starry'"
 			:on-pointer-start="onPointerStart"
 			:on-pointer-move="onPointerMove"
 			:on-pointer-end="onPointerEnd"
@@ -214,7 +215,7 @@ import FamilyCanvasControls from '../../../relationshipTree/components/FamilyCan
 import { useFamilyInteraction } from '../../../relationshipTree/composables/useFamilyInteraction'
 import { useFamilyViewport } from '../../../relationshipTree/composables/useFamilyViewport'
 import TreeStyleSwitcher from '@/components/tree-style-switcher/tree-style-switcher.vue'
-import { CANVAS_STYLE_PRESETS, CARD_STYLE_PRESETS, DEFAULT_CANVAS_STYLE_ID, DEFAULT_CARD_STYLE_ID, generateStarryStarsBg } from '@/components/tree-style-switcher/stylePresets'
+import { CANVAS_STYLE_PRESETS, CARD_STYLE_PRESETS, DEFAULT_CANVAS_STYLE_ID, DEFAULT_CARD_STYLE_ID } from '@/components/tree-style-switcher/stylePresets'
 import OrganizationInfoDialog from '@/pages/discover/organization/components/OrganizationInfoDialog.vue'
 import OrgCanvasBoard from './components/OrgCanvasBoard.vue'
 import OrgRightMenu from './components/OrgRightMenu.vue'
@@ -322,9 +323,7 @@ const currentCanvasPreset = computed(() => CANVAS_STYLE_PRESETS.find(item => ite
 const currentCardPreset = computed(() => CARD_STYLE_PRESETS.find(item => item.id === cardStyleId.value) || CARD_STYLE_PRESETS[0])
 const canvasContainerStyle = computed(() => {
 	const base = { ...(currentCanvasPreset.value?.canvas || {}) }
-	if (canvasStyleId.value === 'starry') {
-		base.backgroundImage = [base.backgroundImage, generateStarryStarsBg()].filter(Boolean).join(', ')
-	}
+	// 星点通过 StarryBackground 组件以独立 DOM 元素渲染，不再放在 backgroundImage 中
 	return base
 })
 const canvasLineColor = computed(() => currentCanvasPreset.value?.lineColor || '#a5845d')

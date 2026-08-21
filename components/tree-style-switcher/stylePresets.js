@@ -202,12 +202,13 @@ export const DEFAULT_CANVAS_STYLE_ID = 'starry'
 export const DEFAULT_CARD_STYLE_ID = 'classic'
 
 /**
- * 生成星空背景的随机星点（600颗），每次调用返回新的一组随机星点
+ * 生成星空背景的随机星点，每次调用返回新的一组随机星点
  * 无限画布、族谱、组织关系树共用此函数，确保星空样式一致
+ * @param {number} count 星点数量，默认200
  */
-export function generateStarryStarsBg() {
+export function generateStarryStarsBg(count = 200) {
 	const stars = []
-	for (let i = 0; i < 600; i++) {
+	for (let i = 0; i < count; i++) {
 		const x = Math.floor(Math.random() * 100 * 10) / 10
 		const y = Math.floor(Math.random() * 100 * 10) / 10
 		const size = (2 + Math.random() * 11).toFixed(1)
@@ -217,3 +218,134 @@ export function generateStarryStarsBg() {
 	}
 	return stars.join(', ')
 }
+
+/**
+ * 星空星云渐变（4层），供固定叠加层使用
+ */
+export const STARRY_NEBULA_BG = [
+	'radial-gradient(ellipse at 25% 30%, rgba(60, 30, 110, 0.25) 0%, transparent 55%)',
+	'radial-gradient(ellipse at 65% 60%, rgba(20, 50, 130, 0.2) 0%, transparent 55%)',
+	'radial-gradient(ellipse at 40% 12%, rgba(70, 20, 90, 0.18) 0%, transparent 40%)',
+	'radial-gradient(ellipse at 80% 25%, rgba(40, 50, 140, 0.15) 0%, transparent 45%)',
+].join(', ')
+
+/**
+ * 生成星空 box-shadow 星点（供画布背景使用，星点随画布移动）
+ * 使用 box-shadow 替代 radial-gradient，GPU 合成，大幅降低重绘开销
+ * @param {number} canvasWidth 画布宽度(px)
+ * @param {number} canvasHeight 画布高度(px)
+ * @param {number} count 星点数量，默认400
+ * @returns {string} box-shadow 值字符串
+ */
+export function generateStarryBoxShadows(canvasWidth = 4400, canvasHeight = 5200, count = 400) {
+	const stars = []
+	for (let i = 0; i < count; i++) {
+		const x = Math.floor(Math.random() * canvasWidth)
+		const y = Math.floor(Math.random() * canvasHeight)
+		const alpha = (0.5 + Math.random() * 0.5).toFixed(2)
+		const warm = Math.random() > 0.85 ? '255,240,210' : '255,255,255'
+		stars.push(`${x}px ${y}px rgba(${warm},${alpha})`)
+	}
+	return stars.join(', ')
+}
+
+// ── 高性能星空 DOM 数据 ──────────────────────────────────────────────────
+// 星星和光团数据只在模块加载时生成一次，所有页面共享同一片星空
+// 使用独立 DOM 元素 + CSS transform/opacity 动画，GPU 合成，拖动不触发重绘
+
+const STAR_COLORS = [
+	'255,255,255',   // 白色（大多数）
+	'255,240,210',   // 暖黄
+	'210,225,255',   // 蓝白
+]
+
+function randomStarColor() {
+	const r = Math.random()
+	if (r > 0.85) return STAR_COLORS[1] // 暖黄 15%
+	if (r > 0.75) return STAR_COLORS[2] // 蓝白 10%
+	return STAR_COLORS[0]               // 白色 75%
+}
+
+function buildStarryStars() {
+	const list = []
+	let id = 0
+
+	// 小星星 140颗（2.5~4.5px），快速闪烁
+	for (let i = 0; i < 140; i++) {
+		list.push({
+			id: id++,
+			x: +(Math.random() * 100).toFixed(2),
+			y: +(Math.random() * 100).toFixed(2),
+			size: +(2.5 + Math.random() * 2).toFixed(1),
+			alpha: +(0.3 + Math.random() * 0.5).toFixed(2),
+			color: randomStarColor(),
+			glow: false,
+			duration: +(2 + Math.random() * 3).toFixed(1),
+			delay: +(Math.random() * 5).toFixed(1),
+		})
+	}
+
+	// 中等星星 45颗（4.5~7px），中速呼吸
+	for (let i = 0; i < 45; i++) {
+		list.push({
+			id: id++,
+			x: +(Math.random() * 100).toFixed(2),
+			y: +(Math.random() * 100).toFixed(2),
+			size: +(4.5 + Math.random() * 2.5).toFixed(1),
+			alpha: +(0.5 + Math.random() * 0.4).toFixed(2),
+			color: randomStarColor(),
+			glow: false,
+			duration: +(3 + Math.random() * 3).toFixed(1),
+			delay: +(Math.random() * 5).toFixed(1),
+		})
+	}
+
+	// 大星星 15颗（7~11px），带光晕，慢速明显呼吸
+	for (let i = 0; i < 15; i++) {
+		list.push({
+			id: id++,
+			x: +(Math.random() * 100).toFixed(2),
+			y: +(Math.random() * 100).toFixed(2),
+			size: +(7 + Math.random() * 4).toFixed(1),
+			alpha: +(0.6 + Math.random() * 0.3).toFixed(2),
+			color: randomStarColor(),
+			glow: true,
+			duration: +(4 + Math.random() * 3).toFixed(1),
+			delay: +(Math.random() * 4).toFixed(1),
+		})
+	}
+
+	return list
+}
+
+function buildStarryOrbs() {
+	const orbColors = [
+		'80,50,160',   // 紫色
+		'40,70,160',   // 蓝色
+		'100,40,120',  // 深紫
+		'30,80,140',   // 深蓝
+		'120,60,100',  // 紫红
+		'60,40,140',   // 靛蓝
+		'140,50,100',  // 玫红
+		'20,60,120',   // 暗蓝
+		'90,40,140',   // 紫罗兰
+		'40,90,150',   // 天蓝
+	]
+	const list = []
+	for (let i = 0; i < 10; i++) {
+		list.push({
+			id: i,
+			x: +(5 + Math.random() * 90).toFixed(2),
+			y: +(5 + Math.random() * 90).toFixed(2),
+			size: Math.floor(150 + Math.random() * 200),
+			color: orbColors[i % orbColors.length],
+			duration: +(6 + Math.random() * 5).toFixed(1),
+			delay: +(Math.random() * 6).toFixed(1),
+		})
+	}
+	return list
+}
+
+// 模块级单例，只生成一次
+export const STARRY_STARS = buildStarryStars()
+export const STARRY_ORBS = buildStarryOrbs()

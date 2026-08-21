@@ -12,6 +12,8 @@
 				@mouseup="handleMouseEnd"
 				@mouseleave="handleMouseEnd"
 			>
+				<!-- 星空背景：独立DOM星星，GPU合成动画，拖动不卡 -->
+				<StarryBackground :visible="canvasStyleId === 'starry'" />
 
 				<view
 					v-for="item in backgroundEngravingList"
@@ -747,7 +749,8 @@ import { chooseLocalImagesForPreview, deleteUploadedOssFile, uploadFilesWithOss 
 import { previewCachedImageUrls } from '@/utils/previewImageCache'
 import { getCachedUser, getCachedUserList } from '@/utils/userCache'
 import UserPickerPopup from '@/components/user-picker-popup/user-picker-popup.vue'
-import { CANVAS_STYLE_PRESETS, generateStarryStarsBg } from '@/pages/relationshipTree/constants'
+import { CANVAS_STYLE_PRESETS } from '@/pages/relationshipTree/constants'
+import StarryBackground from '@/components/tree-style-switcher/StarryBackground.vue'
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
 function getClientPlatform() {
@@ -793,6 +796,7 @@ const scale = ref(1)
 const showX = ref(0)
 const showY = ref(0)
 const dragState = ref(null)
+const pinchState = ref(null)
 const loading = ref(false)
 const engravingList = ref([])
 const uploading = ref(false)
@@ -873,8 +877,6 @@ const myImageMoreMenuId = ref('')
 const classicPositionPanelVisible = ref(false)
 const canvasStyleId = ref((CANVAS_STYLE_PRESETS[0] || {}).id || 'classic')
 
-// 星空背景：使用共享的星点生成函数，与族谱、组织关系树保持一致
-const starryStarsBg = generateStarryStarsBg()
 const hideImageAuthorInfo = ref(false)
 const canvasStyleSwitcherVisible = ref(false)
 const sharePopupVisible = ref(false)
@@ -951,9 +953,7 @@ const currentCanvasPreset = computed(() => {
 
 const boardStyle = computed(() => {
 	const base = { ...(currentCanvasPreset.value.canvas || {}) }
-	if (canvasStyleId.value === 'starry') {
-		base.backgroundImage = [base.backgroundImage, starryStarsBg].filter(Boolean).join(', ')
-	}
+	// 星点通过 StarryBackground 组件以独立 DOM 元素渲染，不再放在 backgroundImage 中
 	return {
 		...base,
 		'--engraving-line-color': currentCanvasPreset.value.lineColor || '#8B5E3C',
@@ -3561,6 +3561,83 @@ function getTouchPoint(event) {
 	return { x: Number(touch.clientX || touch.pageX || 0), y: Number(touch.clientY || touch.pageY || 0) }
 }
 
+function getTwoTouchInfo(event) {
+	const touches = event?.touches
+	if (!touches || touches.length < 2) return null
+	const t1 = touches[0]
+	const t2 = touches[1]
+	const x1 = Number(t1.clientX || t1.pageX || 0)
+	const y1 = Number(t1.clientY || t1.pageY || 0)
+	const x2 = Number(t2.clientX || t2.pageX || 0)
+	const y2 = Number(t2.clientY || t2.pageY || 0)
+	const dx = x2 - x1
+	const dy = y2 - y1
+	return {
+		distance: Math.sqrt(dx * dx + dy * dy),
+		centerX: (x1 + x2) / 2,
+		centerY: (y1 + y2) / 2,
+	}
+}
+
+function startPinch(touchInfo) {
+	if (!touchInfo) return
+	const s = getSafeScale()
+	const curOx = Number(offsetX.value || 0)
+	const curOy = Number(offsetY.value || 0)
+	const curSx = Number(showX.value || 0)
+	const curSy = Number(showY.value || 0)
+	// 记录双指开始时屏幕中心点对应的世界坐标，作为缩放锚点
+	const cwX = (windowWidth.value - curOx) / s + curSx - canvasWidth.value / 2
+	const cwY = (windowHeight.value - curOy) / s + curSy - canvasHeight.value / 2
+	// 立即转换到基准偏移模式（steady state），视觉无跳跃（数学等价）
+	offsetX.value = getBaselineOffsetX()
+	offsetY.value = getBaselineOffsetY()
+	showX.value = cwX - windowWidth.value / (2 * s)
+	showY.value = cwY - windowHeight.value / (2 * s)
+	pinchState.value = {
+		lastDistance: touchInfo.distance,
+		centerWorldX: cwX,
+		centerWorldY: cwY,
+	}
+	// 开始双指缩放时取消单指拖拽
+	dragState.value = null
+}
+
+function movePinch(touchInfo) {
+	if (!touchInfo || !pinchState.value) return
+	const { distance } = touchInfo
+	const lastDist = Number(pinchState.value.lastDistance || 0)
+	if (lastDist < 1) {
+		pinchState.value.lastDistance = distance
+		return
+	}
+	const ratio = distance / lastDist
+	const nextScale = getSafeScale(getSafeScale() * ratio)
+	if (Math.abs(nextScale - getSafeScale()) < 0.001) {
+		pinchState.value.lastDistance = distance
+		return
+	}
+
+	// 以屏幕中心为锚点缩放：缩放前后屏幕中心对应的世界坐标保持不变
+	const cwX = pinchState.value.centerWorldX
+	const cwY = pinchState.value.centerWorldY
+	const newShowX = cwX - windowWidth.value / (2 * nextScale)
+	const newShowY = cwY - windowHeight.value / (2 * nextScale)
+
+	scale.value = nextScale
+	showX.value = newShowX
+	showY.value = newShowY
+	// 使用基准偏移（steady state 渲染），保证印记位置正确
+	offsetX.value = getBaselineOffsetX()
+	offsetY.value = getBaselineOffsetY()
+
+	pinchState.value.lastDistance = distance
+}
+
+function endPinch() {
+	pinchState.value = null
+}
+
 function getMousePoint(event) {
 	if (event?.clientX === undefined) return null
 	return { x: Number(event.clientX || 0), y: Number(event.clientY || 0) }
@@ -3619,15 +3696,62 @@ async function endDrag() {
 }
 
 function handleTouchStart(event) {
+	const twoTouch = getTwoTouchInfo(event)
+	if (twoTouch) {
+		startPinch(twoTouch)
+		return
+	}
 	startDrag(getTouchPoint(event))
 }
 
 function handleTouchMove(event) {
-	moveDrag(getTouchPoint(event))
+	const twoTouch = getTwoTouchInfo(event)
+	if (twoTouch && pinchState.value) {
+		movePinch(twoTouch)
+		return
+	}
+	if (twoTouch && !pinchState.value) {
+		// 第二根手指按下，开始捏合缩放
+		startPinch(twoTouch)
+		return
+	}
+	// 单指拖动（仅在没有捏合状态时）
+	if (!pinchState.value) {
+		moveDrag(getTouchPoint(event))
+	}
 }
 
-async function handleTouchEnd() {
+async function handleTouchEnd(event) {
+	// 如果还有手指在屏幕上，检查是否从双指变为单指
+	const remainingTouches = event?.touches
+	if (remainingTouches && remainingTouches.length >= 1 && pinchState.value) {
+		// 双指变单指：结束缩放，同步坐标显示，不开始新拖拽避免跳动
+		await finishPinch()
+		dragState.value = null
+		return
+	}
+	// 所有手指抬起
+	if (pinchState.value) {
+		await finishPinch()
+		return
+	}
 	await endDrag()
+}
+
+async function finishPinch() {
+	endPinch()
+	inputShowX.value = String(Math.round(showX.value))
+	inputShowY.value = String(Math.round(showY.value))
+	clampPendingUploadToScreen()
+	const requestDx = Number(showX.value || 0) - Number(lastRequestedShowX.value || 0)
+	const requestDy = Number(showY.value || 0) - Number(lastRequestedShowY.value || 0)
+	const distance = Math.sqrt(requestDx * requestDx + requestDy * requestDy)
+	if (distance >= VIEWPORT_REFRESH_THRESHOLD || isAtBoundary.value) {
+		await settleViewport({ showX: showX.value, showY: showY.value, scale: scale.value })
+	} else {
+		persistViewportPosition()
+	}
+	isAtBoundary.value = false
 }
 
 function handleMouseStart(event) {

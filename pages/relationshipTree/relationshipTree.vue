@@ -14,6 +14,7 @@
 			:get-userinfo="getCanvasUserinfo"
 			:dragging-cards="draggingCards"
 			:active-uid="popupVisible ? String(currentSelectCard.uid || '') : ''"
+			:show-star-twinkle="canvasStyleId === 'starry'"
 			:on-pointer-start="onPointerStart"
 			:on-pointer-move="onPointerMove"
 			:on-pointer-end="onPointerEnd"
@@ -494,6 +495,8 @@ onUnload(() => {
 .tree-page {
 	height: 100vh;
 	padding: 0;
+	overflow: hidden;
+	position: relative;
 	background: linear-gradient(180deg, #f5efe5 0%, #efe7da 100%);
 }
 

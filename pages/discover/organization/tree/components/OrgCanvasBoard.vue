@@ -17,6 +17,9 @@
 		@mouseup.stop="onPointerEnd && onPointerEnd($event)"
 		@mouseleave.stop="onPointerEnd && onPointerEnd($event)"
 	>
+		<!-- 星空背景：独立DOM星星，GPU合成动画，拖动不卡 -->
+		<StarryBackground :visible="showStarTwinkle" />
+
 		<view v-for="segment in lineSegments" :key="segment.id" class="line-segment" :style="segment.style" />
 
 		<view
@@ -65,6 +68,7 @@
 <script setup>
 import { computed } from 'vue'
 import { CANVAS_STYLE_PRESETS, CARD_STYLE_PRESETS } from '@/components/tree-style-switcher/stylePresets'
+import StarryBackground from '@/components/tree-style-switcher/StarryBackground.vue'
 
 const props = defineProps({
 	canvasContainerStyle: { type: Object, default: () => (CANVAS_STYLE_PRESETS[0] || {}).canvas || {} },
@@ -73,6 +77,7 @@ const props = defineProps({
 	scale: { type: Number, default: 1 },
 	canvasWidth: { type: Number, default: 2200 },
 	canvasHeight: { type: Number, default: 2600 },
+	showStarTwinkle: { type: Boolean, default: false },
 	cardList: { type: Array, default: () => [] },
 	lineList: { type: Array, default: () => [] },
 	draggingCards: { type: Array, default: () => [] },
@@ -284,15 +289,15 @@ const lineSegments = computed(() => {
 
 <style scoped>
 .canvas-container {
-	position: relative;
-	overflow: visible;
+	position: absolute;
+	top: 0;
+	left: 0;
+	overflow: hidden;
 	transform-origin: 0 0;
 	touch-action: none;
 }
 
 .board-root {
-	width: 100%;
-	height: 100vh;
 	overflow: hidden;
 }
 
