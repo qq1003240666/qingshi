@@ -2,6 +2,7 @@ import base64
 import datetime
 import hashlib
 import hmac
+import io
 import json
 import mimetypes
 import re
@@ -166,25 +167,150 @@ def read_agreement_text(file_name: str) -> str:
     return target_file.read_text(encoding='utf-8')
 
 
+def _read_image_as_base64(file_path: Path, max_width: int = 720, quality: int = 82) -> str:
+    """
+    读取图片文件并返回base64 data URI。
+    如果Pillow可用，则缩放并压缩后编码，减小传输体积；否则直接读取原文件编码。
+    """
+    mime_type, _ = mimetypes.guess_type(str(file_path))
+    if not mime_type:
+        ext = file_path.suffix.lower().lstrip('.')
+        mime_map = {'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'png': 'image/png',
+                    'webp': 'image/webp', 'gif': 'image/gif'}
+        mime_type = mime_map.get(ext, 'image/jpeg')
+
+    try:
+        from PIL import Image
+        img = Image.open(file_path)
+        # 转为RGB（去除alpha通道，兼容JPEG输出）
+        if img.mode in ('RGBA', 'P', 'LA'):
+            background = Image.new('RGB', img.size, (0, 0, 0))
+            if img.mode == 'P':
+                img = img.convert('RGBA')
+            background.paste(img, mask=img.split()[-1] if img.mode in ('RGBA', 'LA') else None)
+            img = background
+        elif img.mode != 'RGB':
+            img = img.convert('RGB')
+        # 等比缩放
+        w, h = img.size
+        if w > max_width:
+            ratio = max_width / w
+            new_h = int(h * ratio)
+            img = img.resize((max_width, new_h), Image.LANCZOS)
+        # 输出为JPEG到内存
+        buf = io.BytesIO()
+        img.save(buf, format='JPEG', quality=quality, optimize=True)
+        b64 = base64.b64encode(buf.getvalue()).decode('ascii')
+        return f'data:image/jpeg;base64,{b64}'
+    except ImportError:
+        # 服务器未安装Pillow时降级：直接读取原文件
+        raw = file_path.read_bytes()
+        b64 = base64.b64encode(raw).decode('ascii')
+        return f'data:{mime_type};base64,{b64}'
+    except Exception:
+        logger.exception('图片base64编码失败，降级读取原文件 | file_path=%s', file_path)
+        raw = file_path.read_bytes()
+        b64 = base64.b64encode(raw).decode('ascii')
+        return f'data:{mime_type};base64,{b64}'
+
+
 def build_launch_poster_list() -> List[Dict[str, Any]]:
+    """
+    构建启动海报列表，每张海报直接返回base64编码的图片数据。
+    海报元数据配置：POSTER_DIR 下的 poster_config.json，格式：
+    {
+        "version": "20260821",
+        "posters": [
+            {
+                "file_name": "poster-main.jpg",
+                "title": "青史",
+                "subtitle": "记录生涯 · 传承族谱 · AI智能回顾",
+                "slogan": "保留我们来过这个世界的痕迹"
+            }
+        ]
+    }
+    """
     if not POSTER_DIR.exists() or not POSTER_DIR.is_dir():
         return []
+
+    # 读取海报配置
+    config_path = POSTER_DIR / 'poster_config.json'
     poster_list = []
-    for file_path in sorted([item for item in POSTER_DIR.rglob('*') if item.is_file()], key=lambda item: str(item.relative_to(POSTER_DIR)).lower()):
+    config_file_names = []
+    poster_meta_map = {}
+    version = '20260821'
+    if config_path.exists():
+        try:
+            config_data = json.loads(config_path.read_text(encoding='utf-8'))
+            version = str(config_data.get('version', version)).strip() or version
+            for item in (config_data.get('posters') or []):
+                fn = str(item.get('file_name', '')).strip()
+                if fn:
+                    config_file_names.append(fn)
+                    poster_meta_map[fn] = {
+                        'title': str(item.get('title', '')).strip(),
+                        'subtitle': str(item.get('subtitle', '')).strip(),
+                        'slogan': str(item.get('slogan', '')).strip(),
+                    }
+        except Exception:
+            logger.exception('读取海报配置失败，将使用默认方式')
+
+    for file_name in config_file_names:
+        file_path = POSTER_DIR / file_name
+        if not file_path.exists() or not file_path.is_file():
+            continue
         file_ext = file_path.suffix.lower().lstrip('.')
         if file_ext not in IMAGE_EXTENSIONS:
             continue
         try:
-            mime_type = mimetypes.guess_type(str(file_path))[0] or ('image/jpeg' if file_ext == 'jpg' else f'image/{file_ext}')
-            image_base64 = base64.b64encode(file_path.read_bytes()).decode('utf-8')
+            meta = poster_meta_map.get(file_name, {})
             poster_list.append({
-                'id': str(file_path.relative_to(POSTER_DIR).as_posix()).replace('/', '_'),
-                'file_name': file_path.name,
-                'image_url': f'data:{mime_type};base64,{image_base64}'
+                'id': file_path.stem,
+                'image_base64': _read_image_as_base64(file_path),
+                'title': meta.get('title', ''),
+                'subtitle': meta.get('subtitle', ''),
+                'slogan': meta.get('slogan', ''),
             })
         except Exception:
             logger.exception('读取启动海报失败 | file_path=%s', file_path)
+
+    configured_files = set(config_file_names)
+
+    # 再添加配置中未定义的图片（按文件名排序）
+    for file_path in sorted([item for item in POSTER_DIR.iterdir() if item.is_file()], key=lambda item: item.name.lower()):
+        if file_path.name in configured_files:
+            continue
+        if file_path.name == 'poster_config.json':
+            continue
+        file_ext = file_path.suffix.lower().lstrip('.')
+        if file_ext not in IMAGE_EXTENSIONS:
+            continue
+        try:
+            poster_list.append({
+                'id': file_path.stem,
+                'image_base64': _read_image_as_base64(file_path),
+                'title': '',
+                'subtitle': '',
+                'slogan': '',
+            })
+        except Exception:
+            logger.exception('读取启动海报失败 | file_path=%s', file_path)
+
     return poster_list
+
+
+def get_launch_poster_version() -> str:
+    """获取当前海报版本号"""
+    config_path = POSTER_DIR / 'poster_config.json'
+    if config_path.exists():
+        try:
+            config_data = json.loads(config_path.read_text(encoding='utf-8'))
+            v = str(config_data.get('version', '')).strip()
+            if v:
+                return v
+        except Exception:
+            pass
+    return '20260821'
 
 
 # ============================================================

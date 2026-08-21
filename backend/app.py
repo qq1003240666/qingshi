@@ -3,10 +3,12 @@ from typing import Iterable
 
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from utils.logging_utils import get_logger, setup_logging
 from utils.middleware_utils import create_request_log_middleware
 from db.init_mongodb import init_mongodb_collections
+from config import POSTER_DIR
 
 
 MODULE_ROUTER_NAMES = (
@@ -49,6 +51,13 @@ app.add_middleware(
 )
 app.middleware('http')(create_request_log_middleware())
 load_module_routers(app)
+
+# 挂载海报静态文件目录
+if POSTER_DIR.exists():
+    app.mount('/posters', StaticFiles(directory=str(POSTER_DIR)), name='posters')
+    logger.info('已挂载海报静态目录: %s', POSTER_DIR)
+else:
+    logger.warning('海报目录不存在，跳过静态挂载: %s', POSTER_DIR)
 
 from shared.audit_trigger import set_audit_fn
 from modules.common.service import audit_text_fields_before_save

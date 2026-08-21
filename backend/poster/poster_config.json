@@ -1,0 +1,29 @@
+{
+  "version": "20260821",
+  "posters": [
+    {
+      "file_name": "poster-main.jpg",
+      "title": "青史",
+      "subtitle": "记录生涯 · 传承族谱 · AI智能回顾",
+      "slogan": "保留我们来过这个世界的痕迹"
+    },
+    {
+      "file_name": "poster-eternal.jpg",
+      "title": "青史",
+      "subtitle": "将信息永久保留到未来",
+      "slogan": "跨越时空 与未来对话"
+    },
+    {
+      "file_name": "poster-family.jpg",
+      "title": "青史",
+      "subtitle": "记录家族族谱 传承血脉记忆",
+      "slogan": "枝叶相连 根系永续"
+    },
+    {
+      "file_name": "poster-ai.jpg",
+      "title": "青史",
+      "subtitle": "AI智能分析 快速查找你的经历",
+      "slogan": "智能回顾 洞察人生"
+    }
+  ]
+}

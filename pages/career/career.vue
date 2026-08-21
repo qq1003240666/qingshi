@@ -267,6 +267,7 @@
 			@confirm="handleConfirmPrivacyUsers"
 		/>
 		<AiFloatingAssistant ref="aiFabRef" />
+		<LaunchPosterPopup />
 	</view>
 </template>
 
@@ -284,6 +285,7 @@ import { useCareerTimelineScroll2 } from './useCareerTimelineScroll2'
 import ExperienceLoginBanner from '@/components/experience-login-banner/experience-login-banner.vue'
 import UserPickerPopup from '@/components/user-picker-popup/user-picker-popup.vue'
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
+import LaunchPosterPopup from '@/components/launch-poster-popup/launch-poster-popup.vue'
 
 const CONSTS = {
 	SCROLL_DEBOUNCE_TIME: 5,

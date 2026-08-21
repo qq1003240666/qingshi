@@ -101,7 +101,9 @@ async def get_userinfo(request_data: dict = Body(...), token: Optional[str] = De
 async def get_launch_posters():
     try:
         poster_list = build_launch_poster_list()
+        version = get_launch_poster_version()
         return build_api_response(200, '获取启动海报成功', {
+            'version': version,
             'count': len(poster_list),
             'poster_list': poster_list
         })
