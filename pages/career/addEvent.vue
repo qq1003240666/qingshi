@@ -189,6 +189,19 @@ onLoad(options => {
 		persisted_media_list: [],
 		local_media_list: []
 	}
+
+	// 读取 AI 写操作回填的数据（标题/内容/时间等）
+	const aiPreFill = uni.getStorageSync('aiPreFillData') || {}
+	if (aiPreFill && (aiPreFill.title || aiPreFill.content || aiPreFill.start_date || aiPreFill.event_tag || aiPreFill.target_uid)) {
+		if (aiPreFill.title) initialData.value.title = String(aiPreFill.title).slice(0, 30)
+		if (aiPreFill.content) initialData.value.content = String(aiPreFill.content).slice(0, 300)
+		if (aiPreFill.start_date) initialData.value.start_date = String(aiPreFill.start_date)
+		if (aiPreFill.end_date) initialData.value.end_date = String(aiPreFill.end_date)
+		if (aiPreFill.event_tag) initialData.value.event_tag = String(aiPreFill.event_tag)
+		if (aiPreFill.is_stage) initialData.value.is_Stage = true
+		if (aiPreFill.target_uid) targetUid.value = String(aiPreFill.target_uid)
+		uni.removeStorageSync('aiPreFillData')
+	}
 })
 
 onShow(() => {

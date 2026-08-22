@@ -30,15 +30,32 @@ async def get_career_list(request_data: dict = Body(...), token: Optional[str] =
         target_id = str(target_info.get('of_id', '')).strip()
         if not target_id:
             return build_api_response(400, '缺少生涯目标')
+        user_access = None
         if target_type == 'organization':
             if not can_access_career_target(current_uid, 'organization', target_id, require_manage=False):
                 return build_api_response(403, '非本组织成员不可访问组织生涯')
         else:
             if not ensure_existing_user_uid(target_id):
                 return build_api_response(404, '生涯目标用户不存在')
+            user_access = resolve_user_career_access(current_uid, target_id)
+            if user_access['mode'] == 'denied':
+                return {
+                    'code': 200,
+                    'message': user_access.get('message') or '无权查看对方生涯',
+                    'career_access': 'denied',
+                    'career_list': [],
+                    'event_id_list': [],
+                    'event_list': [],
+                }
         timeline_document = ensure_career_timeline_document(target_id, target_type, target_id)
         career_list = timeline_document.get('event_list', []) if isinstance(timeline_document.get('event_list'), list) else []
-        career_list = filter_career_event_link_list_by_permission(career_list, current_uid, target_id, target_type, target_id)
+        apply_privacy_filter = True
+        if user_access and user_access['mode'] == 'shared':
+            allowed_ids = set(get_shared_career_event_ids(user_access['share_id']))
+            career_list = [item for item in career_list if isinstance(item, dict) and str(item.get('event_id', '')).strip() in allowed_ids]
+            apply_privacy_filter = False
+        else:
+            career_list = filter_career_event_link_list_by_permission(career_list, current_uid, target_id, target_type, target_id)
         event_id_list = [str(item.get('event_id', '')).strip() for item in career_list if str(item.get('event_id', '')).strip()]
         content_preview_limit = parse_request_int_field(request_data.get('content_preview_limit'), default=CAREER_EVENT_CONTENT_PREVIEW_LIMIT)
         event_list = build_career_event_list_from_link_items(
@@ -48,14 +65,18 @@ async def get_career_list(request_data: dict = Body(...), token: Optional[str] =
             target_type,
             target_id,
             content_preview_limit=content_preview_limit,
+            apply_privacy_filter=apply_privacy_filter,
         )
-        return {
+        result = {
             'code': 200,
             'message': '获取生涯列表成功',
             'career_list': career_list,
             'event_id_list': event_id_list,
             'event_list': event_list,
         }
+        if user_access is not None:
+            result['career_access'] = user_access['mode']
+        return result
     except Exception:
         logger.exception('获取生涯列表接口执行失败')
         return build_api_response(500, '内部错误')
@@ -79,7 +100,19 @@ async def get_event(request_data: dict = Body(...), token: Optional[str] = Depen
         event_of_type = str(event_document.get('of_type', 'user')).strip() or 'user'
         event_of_id = str(event_document.get('of_id', event_document.get('of_uid', ''))).strip() or str(event_document.get('of_uid', '')).strip()
         career_link_item = get_career_event_link_item(str(event_document.get('of_uid', '')).strip(), event_id, event_of_type, event_of_id)
-        if career_link_item and not can_view_career_event_link_item(current_uid, str(event_document.get('of_uid', '')).strip(), career_link_item, event_of_type, event_of_id):
+        owner_uid = str(event_document.get('of_uid', '')).strip()
+        view_allowed = True
+        if event_of_type == 'user':
+            user_access = resolve_user_career_access(current_uid, owner_uid)
+            if user_access['mode'] == 'denied':
+                return build_api_response(403, user_access.get('message') or '没有查看该事件的权限')
+            if user_access['mode'] == 'shared':
+                view_allowed = event_id in set(get_shared_career_event_ids(user_access['share_id']))
+            else:
+                view_allowed = (not career_link_item) or can_view_career_event_link_item(current_uid, owner_uid, career_link_item, event_of_type, event_of_id)
+        else:
+            view_allowed = (not career_link_item) or can_view_career_event_link_item(current_uid, owner_uid, career_link_item, event_of_type, event_of_id)
+        if not view_allowed:
             return build_api_response(403, '没有查看该事件的权限')
         if career_link_item:
             event_document['privacy_setting'] = str(career_link_item.get('privacy_setting', 'all')).strip() or 'all'
@@ -106,19 +139,33 @@ async def get_events(request_data: dict = Body(...), token: Optional[str] = Depe
         document_list = list(collection.find({'event_id': {'$in': event_ids}}))
         event_list = []
         for item in document_list:
-            if isinstance(item, dict):
-                item.pop('_id', None)
-                event_of_type = str(item.get('of_type', 'user')).strip() or 'user'
-                event_of_id = str(item.get('of_id', item.get('of_uid', ''))).strip() or str(item.get('of_uid', '')).strip()
-                career_link_item = get_career_event_link_item(str(item.get('of_uid', '')).strip(), str(item.get('event_id', '')).strip(), event_of_type, event_of_id)
-                if career_link_item and not can_view_career_event_link_item(current_uid, str(item.get('of_uid', '')).strip(), career_link_item, event_of_type, event_of_id):
+            if not isinstance(item, dict):
+                continue
+            item.pop('_id', None)
+            event_of_type = str(item.get('of_type', 'user')).strip() or 'user'
+            event_of_id = str(item.get('of_id', item.get('of_uid', ''))).strip() or str(item.get('of_uid', '')).strip()
+            owner_uid = str(item.get('of_uid', '')).strip()
+            event_id_val = str(item.get('event_id', '')).strip()
+            career_link_item = get_career_event_link_item(owner_uid, event_id_val, event_of_type, event_of_id)
+            view_allowed = True
+            if event_of_type == 'user':
+                user_access = resolve_user_career_access(current_uid, owner_uid)
+                if user_access['mode'] == 'denied':
                     continue
-                if career_link_item:
-                    item['privacy_setting'] = str(career_link_item.get('privacy_setting', 'all')).strip() or 'all'
-                    item['designated_uid'] = [str(uid).strip() for uid in (career_link_item.get('designated_uid') or []) if str(uid).strip()]
-                item = build_career_event_summary_for_list(item)
-                item['media_list'] = sanitize_career_media_list_for_output(item.get('media_list', []), str(item.get('of_uid', '')).strip())
-                event_list.append(item)
+                if user_access['mode'] == 'shared':
+                    view_allowed = event_id_val in set(get_shared_career_event_ids(user_access['share_id']))
+                else:
+                    view_allowed = (not career_link_item) or can_view_career_event_link_item(current_uid, owner_uid, career_link_item, event_of_type, event_of_id)
+            else:
+                view_allowed = (not career_link_item) or can_view_career_event_link_item(current_uid, owner_uid, career_link_item, event_of_type, event_of_id)
+            if not view_allowed:
+                continue
+            if career_link_item:
+                item['privacy_setting'] = str(career_link_item.get('privacy_setting', 'all')).strip() or 'all'
+                item['designated_uid'] = [str(uid).strip() for uid in (career_link_item.get('designated_uid') or []) if str(uid).strip()]
+            item = build_career_event_summary_for_list(item)
+            item['media_list'] = sanitize_career_media_list_for_output(item.get('media_list', []), owner_uid)
+            event_list.append(item)
         event_list.sort(key=lambda item: event_ids.index(str(item.get('event_id', '')).strip()) if str(item.get('event_id', '')).strip() in event_ids else 999999)
         return {'code': 200, 'message': '获取事件成功', 'event_list': event_list, 'data': {'event_list': event_list}}
     except Exception:

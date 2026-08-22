@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Request, Depends
 from fastapi.concurrency import run_in_threadpool
 from shared.response import build_api_response
-from shared.auth_deps import require_valid_token
-from modules.ai.service import build_realtime_asr_auth, process_ai_chat, process_career_analysis, find_managed_users, process_polish, match_user_by_ai
+from shared.auth_deps import require_valid_token, ensure_experience_user_action_allowed
+from modules.ai.service import build_realtime_asr_auth, process_ai_chat, process_career_analysis, find_managed_users, process_polish, match_user_by_ai, find_user_by_appellation, build_execute_success_content
+from modules.ai.tools import execute_write_tool, WRITE_TOOLS
 
 router = APIRouter(prefix='/ai', tags=['AI'])
 
@@ -27,6 +28,36 @@ async def api_ai_chat(request: Request, token: dict = Depends(require_valid_toke
     if result.get('success'):
         return build_api_response(200, 'success', result.get('data'))
     return build_api_response(400, result.get('message', '请求失败'))
+
+
+@router.post('/execute')
+async def api_ai_execute(request: Request, token: dict = Depends(require_valid_token)):
+    if token.get('code') != 200:
+        return build_api_response(401, token.get('message', '登录已失效，请重新登录'))
+    blocked_response = ensure_experience_user_action_allowed(token)
+    if blocked_response:
+        return blocked_response
+    uid = str(token.get('uid', '')).strip()
+    try:
+        body = await request.json()
+    except Exception:
+        return build_api_response(400, '请求格式错误')
+
+    tool_name = str(body.get('toolName', '')).strip()
+    arguments = body.get('toolArguments') or body.get('arguments') or {}
+    if not tool_name or tool_name not in WRITE_TOOLS:
+        return build_api_response(400, '不支持的操作')
+
+    result = await run_in_threadpool(execute_write_tool, tool_name, arguments, uid)
+    if not result.get('success'):
+        return build_api_response(400, result.get('message', '操作失败'))
+
+    content = build_execute_success_content(tool_name, result.get('data', {}))
+    return build_api_response(200, 'success', {
+        'content': content,
+        'action': None,
+        'tool_result': {'tool_name': tool_name, 'data': result.get('data', {})},
+    })
 
 
 @router.post('/career_analysis')
@@ -122,3 +153,38 @@ async def api_match_user(request: Request, token: dict = Depends(require_valid_t
     if result.get('success'):
         return build_api_response(200, 'success', result.get('data'))
     return build_api_response(400, result.get('message', '匹配失败'))
+
+
+@router.post('/find_user_by_appellation')
+async def api_find_user_by_appellation(request: Request, token: dict = Depends(require_valid_token)):
+    uid = str(token.get('uid', '')).strip()
+    try:
+        body = await request.json()
+    except Exception:
+        return build_api_response(400, '请求格式错误')
+    appellation = str(body.get('appellation', '')).strip()
+    if not appellation:
+        return build_api_response(400, '请输入要查找的称谓')
+    result = await run_in_threadpool(find_user_by_appellation, uid, appellation)
+    if result.get('success'):
+        return build_api_response(200, 'success', result.get('data'))
+    return build_api_response(400, result.get('message', '称谓找人失败'))
+
+
+@router.post('/get_user_career_access')
+async def api_get_user_career_access(request: Request, token: dict = Depends(require_valid_token)):
+    uid = str(token.get('uid', '')).strip()
+    try:
+        body = await request.json()
+    except Exception:
+        return build_api_response(400, '请求格式错误')
+    target_uid = str(body.get('target_uid', '')).strip()
+    if not target_uid:
+        return build_api_response(400, '缺少目标用户')
+    from modules.career.service import resolve_user_career_access
+    access = await run_in_threadpool(resolve_user_career_access, uid, target_uid)
+    return build_api_response(200, 'success', {
+        'mode': str(access.get('mode', 'denied') or 'denied'),
+        'share_id': str(access.get('share_id', '') or ''),
+        'message': str(access.get('message', '') or ''),
+    })

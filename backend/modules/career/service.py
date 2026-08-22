@@ -467,7 +467,7 @@ def build_career_event_summary_for_list(event_document: Dict[str, Any], content_
     return result
 
 
-def build_career_event_list_from_link_items(career_link_list: Any, current_uid: str, target_uid: str, of_type: str = 'user', of_id: str = '', content_preview_limit: Any = None) -> List[Dict[str, Any]]:
+def build_career_event_list_from_link_items(career_link_list: Any, current_uid: str, target_uid: str, of_type: str = 'user', of_id: str = '', content_preview_limit: Any = None, apply_privacy_filter: bool = True) -> List[Dict[str, Any]]:
     if not isinstance(career_link_list, list) or not career_link_list:
         return []
     event_id_list = [str(item.get('event_id', '')).strip() for item in career_link_list if isinstance(item, dict) and str(item.get('event_id', '')).strip()]
@@ -485,7 +485,7 @@ def build_career_event_list_from_link_items(career_link_list: Any, current_uid: 
         event_of_type = str(item.get('of_type', 'user')).strip() or 'user'
         event_of_id = str(item.get('of_id', item.get('of_uid', ''))).strip() or str(item.get('of_uid', '')).strip()
         career_link_item = get_career_event_link_item(str(item.get('of_uid', '')).strip(), str(item.get('event_id', '')).strip(), event_of_type, event_of_id)
-        if career_link_item and not can_view_career_event_link_item(current_uid, target_uid, career_link_item, event_of_type, event_of_id):
+        if apply_privacy_filter and career_link_item and not can_view_career_event_link_item(current_uid, target_uid, career_link_item, event_of_type, event_of_id):
             continue
         if career_link_item:
             item['privacy_setting'] = str(career_link_item.get('privacy_setting', 'all')).strip() or 'all'
@@ -495,6 +495,46 @@ def build_career_event_list_from_link_items(career_link_list: Any, current_uid: 
         event_list.append(item)
     event_list.sort(key=lambda item: event_id_list.index(str(item.get('event_id', '')).strip()) if str(item.get('event_id', '')).strip() in event_id_list else 999999)
     return event_list
+
+
+def resolve_user_career_access(current_uid: str, target_uid: str) -> Dict[str, Any]:
+    """
+    判断 current_uid 对 target_uid 个人生涯的访问方式（用于查看他人生涯）。
+
+    返回 {'mode': 'manage'|'full'|'shared'|'denied', 'share_id': str, 'message': str}
+    - manage：本人或管理者，可查看全部（仍受事件级隐私约束）
+    - full  ：非管理者，对方家族隐私(show_career=true 且 default_career=true)允许展示全部非隐私生涯
+    - shared：非管理者，对方仅通过 share_id 共享了指定生涯
+    - denied：无访问权限
+    """
+    safe_current = str(current_uid or '').strip()
+    safe_target = str(target_uid or '').strip()
+    if not safe_target:
+        return {'mode': 'denied', 'share_id': '', 'message': '缺少目标用户'}
+    if safe_current == safe_target or can_manage_target_user(safe_current, safe_target):
+        return {'mode': 'manage', 'share_id': '', 'message': ''}
+    from modules.family.service import get_family_privacy_setting
+    privacy = get_family_privacy_setting(safe_target)
+    if not privacy.get('show_career'):
+        return {'mode': 'denied', 'share_id': '', 'message': '对方未开启生涯展示'}
+    if privacy.get('default_career'):
+        return {'mode': 'full', 'share_id': '', 'message': ''}
+    share_id = privacy.get('share_id', '')
+    if share_id:
+        return {'mode': 'shared', 'share_id': share_id, 'message': ''}
+    return {'mode': 'denied', 'share_id': '', 'message': '对方未配置可查看的生涯'}
+
+
+def get_shared_career_event_ids(share_id: str) -> list:
+    """读取 share_career 中指定分享包含的 event_id 列表。"""
+    safe_share_id = str(share_id or '').strip()
+    if not safe_share_id:
+        return []
+    share_result = db_operator.find_one('share_career', {'share_id': safe_share_id})
+    share = share_result.get('data', {}) if share_result.get('success') else {}
+    if not share:
+        return []
+    return [str(item).strip() for item in (share.get('event_ids') or []) if str(item).strip()]
 
 
 def cleanup_career_event_media(media_list: Any, target_uid: str) -> None:

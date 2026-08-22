@@ -10,6 +10,9 @@
 					<text class="hero-ai-label-text">内容由AI生成 仅供参考</text>
 				</view>
 			</view>
+			<view class="hero-clear-btn" @click="clearChatHistory">
+				<text class="hero-clear-btn-text">清空</text>
+			</view>
 		</view>
 
 		<!-- 聊天记录 -->
@@ -47,11 +50,23 @@
 							</view>
 						</view>
 						<view
-							v-if="item.action && item.action.type !== 'none'"
+							v-if="item.action && item.action.type !== 'none' && item.action.type !== 'confirm'"
 							class="chat-action-btn"
-							@click="handleAction(item.action)"
+							@click="handleAction(item.action, item)"
 						>
 							<text>{{ item.action.label }}</text>
+						</view>
+						<!-- 写操作确认按钮（确认记录 / 确认创建） -->
+						<view v-if="item.action && item.action.type === 'confirm'" class="chat-confirm-actions">
+							<view
+								class="chat-action-btn"
+								@click="handleAction(item.action, item)"
+							>
+								<text>{{ item.action.label }}</text>
+							</view>
+							<view class="chat-action-btn chat-action-btn-cancel" @click="cancelConfirm(item)">
+								<text>取消</text>
+							</view>
 						</view>
 					</view>
 				</view>
@@ -205,6 +220,8 @@ const isCareerAnalyzing = ref(false)
 const lastUserMessage = ref('')
 const defaultLoadingText = '青灵正在思考...'
 const loadingText = ref(defaultLoadingText)
+// 处于"等待输入昵称按姓名查找"状态时，保存待执行的 find_user 动作，下一条文本直接按姓名查找
+const pendingNameSearch = ref(null)
 
 // ASR 语音识别
 const {
@@ -300,6 +317,25 @@ function saveHistory() {
 	} catch (e) {}
 }
 
+// 清空聊天历史：重置为默认欢迎消息并清除本地缓存
+function clearChatHistory() {
+	uni.showModal({
+		title: '清空聊天记录',
+		content: '确定要清空当前所有聊天记录吗？',
+		confirmText: '清空',
+		cancelText: '取消',
+		success: (res) => {
+			if (!res.confirm) return
+			uni.removeStorageSync('aiChatHistory')
+			loadHistory()
+			pendingNameSearch.value = null
+			lastUserMessage.value = ''
+			inputText.value = ''
+			scrollToBottom()
+		}
+	})
+}
+
 function clearRecognizedText() {
 	recognizedText.value = ''
 }
@@ -375,6 +411,25 @@ async function sendText() {
 		return
 	}
 
+	// 若处于"等待输入昵称按姓名查找"状态，直接把本次输入当作昵称做按名查找，不再走 AI 对话识别
+	if (pendingNameSearch.value) {
+		const pending = pendingNameSearch.value
+		pendingNameSearch.value = null
+		isSending.value = true
+		inputText.value = ''
+		lastUserMessage.value = text
+		addMessage('user', text)
+		isListening.value = true
+		try {
+			await handleFindUser({ ...pending, appellation: '', searchName: text })
+		} finally {
+			isSending.value = false
+			isListening.value = false
+			loadingText.value = defaultLoadingText
+		}
+		return
+	}
+
 	isSending.value = true
 	inputText.value = ''
 	lastUserMessage.value = text
@@ -418,6 +473,10 @@ async function sendText() {
 			const action = aiResponse.action || null
 			if (action && action.type === 'career_analysis') {
 				action.userMessage = text
+			}
+			if (action && action.type === 'find_user') {
+				const findLabel = String(action.appellation || action.searchName || '').trim()
+				action.label = findLabel ? `查找${findLabel}` : '查找'
 			}
 			addMessage('ai', aiResponse.content || '抱歉，我没听懂', action)
 		} else {
@@ -463,6 +522,13 @@ async function handleCareerAnalysis(action, targetUidParam = '') {
 		}
 
 		const rawEventList = careerResponse.event_list || []
+
+		if (careerResponse.career_access === 'denied') {
+			isListening.value = false
+			loadingText.value = defaultLoadingText
+			addMessage('ai', careerResponse.message || '你没有权限查看该成员的生涯')
+			return
+		}
 
 		if (!rawEventList.length) {
 			isListening.value = false
@@ -515,6 +581,13 @@ async function handleCareerAnalysis(action, targetUidParam = '') {
 }
 
 async function handleFindUser(action) {
+	// 称谓找人（妈妈/爸爸/二姑/爷爷等），走家族关系定位
+	const appellation = action.appellation || ''
+	if (appellation) {
+		await handleFindUserByAppellation(action, appellation)
+		return
+	}
+
 	const searchName = action.searchName || ''
 	if (!searchName) {
 		addMessage('ai', '没有找到要查找的用户名字')
@@ -549,6 +622,7 @@ async function handleFindUser(action) {
 				const matchedUser = matchRes.data.user
 				const buttons = [{
 					text: `是 ta，${matchedUser.nickname}`,
+					nickname: matchedUser.nickname,
 					uid: matchedUser.uid,
 					avatar: '',
 					type: 'confirm'
@@ -568,6 +642,52 @@ async function handleFindUser(action) {
 	}
 }
 
+async function handleFindUserByAppellation(action, appellation) {
+	try {
+		const res = await httpRequest('/ai/find_user_by_appellation', {
+			appellation
+		}, { showErrorToast: false })
+
+		if (res.code !== 200 || !res.data) {
+			addMessage('ai', '称谓找人失败，请稍后再试')
+			return
+		}
+
+		const users = res.data.users || []
+		if (users.length === 0) {
+			addMessage('ai', `青灵没能在族谱里找到「${appellation}」，你可以告诉我 ta 的姓名，我帮你再找找～`)
+			return
+		}
+
+		if (users.length === 1) {
+			const u = users[0]
+			const buttons = [{
+				text: `是 ta，${u.nickname}`,
+				nickname: u.nickname,
+				uid: u.uid,
+				avatar: u.avatar || '',
+				type: 'confirm'
+			}, {
+				text: '不是，看看其他人',
+				type: 'show_all'
+			}]
+			addMessage('ai', `找到啦，你说的「${appellation}」是「${u.nickname}」对吗？`, null, buttons, { _pendingAction: action, _searchName: appellation })
+		} else {
+			const buttons = users.map(u => ({
+				text: u.relation ? `${u.relation}（${u.nickname}）` : u.nickname,
+				nickname: u.nickname,
+				uid: u.uid,
+				avatar: u.avatar,
+				type: 'confirm'
+			}))
+			buttons.push({ text: '都不是，看看其他人', type: 'show_all' })
+			addMessage('ai', `「${appellation}」可能指的是这几位，你找的是哪一位？`, null, buttons, { _pendingAction: action, _searchName: appellation })
+		}
+	} catch (error) {
+		addMessage('ai', '网络连接失败，请检查网络')
+	}
+}
+
 function showAllUsersAsButtons(action, searchName, users) {
 	const buttons = users.map(u => ({
 		text: u.nickname,
@@ -580,12 +700,27 @@ function showAllUsersAsButtons(action, searchName, users) {
 
 function handleButtonClick(btn, message) {
 	if (btn.type === 'confirm') {
-		const user = { uid: btn.uid, nickname: btn.text, avatar: btn.avatar || '' }
+		// 用户已做出选择，清空候选按钮并清除残留的"查找xx"动作按钮，避免重复查找
+		message.buttons = null
+		clearFindUserActions()
+		const user = { uid: btn.uid, nickname: btn.nickname || btn.text, avatar: btn.avatar || '' }
 		confirmUserSelect(user, message._pendingAction)
 	} else if (btn.type === 'show_all') {
+		// 用户说"不对"，清除候选按钮并进入"等待输入昵称按姓名查找"状态，下一条文本将直接按姓名查找
+		message.buttons = null
 		const searchName = message._searchName || ''
+		pendingNameSearch.value = message._pendingAction || null
 		addMessage('ai', `抱歉，请告诉我「${searchName}」在小程序中的准确昵称，青灵帮你再找一次～`)
 	}
+}
+
+// 清除所有残留的"查找xx"（find_user）动作按钮，避免称谓查找流程结束后按钮仍残留并重复触发查找
+function clearFindUserActions() {
+	chatList.value.forEach(msg => {
+		if (msg.action && msg.action.type === 'find_user') {
+			msg.action = null
+		}
+	})
 }
 
 function confirmUserSelect(user, action) {
@@ -596,11 +731,7 @@ function confirmUserSelect(user, action) {
 		// 查看他人经历 → careerDetail 页面
 		const isCareerDetail = action.path === '/pages/career/careerDetail'
 		if (isCareerDetail) {
-			const detailPath = `${action.path}?uid=${targetUid}`
-			setTimeout(() => {
-				uni.navigateTo({ url: detailPath })
-			}, 200)
-			addMessage('ai', `好的，已为「${targetNickname}」打开生涯详情`)
+			openTargetCareerDetail(targetUid, targetNickname)
 			return
 		}
 
@@ -669,6 +800,44 @@ function confirmUserSelect(user, action) {
 	addMessage('ai', `好的，已切换至「${targetNickname}」的生涯`)
 }
 
+async function openTargetCareerDetail(targetUid, targetNickname) {
+	try {
+		const response = await httpRequest('/ai/get_user_career_access', {
+			target_uid: targetUid
+		}, { showErrorToast: false })
+
+		if (response.code !== 200 || !response.data) {
+			uni.showToast({ title: '获取生涯权限失败，请稍后重试', icon: 'none' })
+			return
+		}
+
+		const mode = String(response.data.mode || 'denied').trim()
+		const shareId = String(response.data.share_id || '').trim()
+
+		if (mode === 'denied') {
+			const msg = String(response.data.message || '').trim() || '暂无权限查看该成员的生涯'
+			addMessage('ai', msg)
+			return
+		}
+
+		if (mode === 'shared' && shareId) {
+			setTimeout(() => {
+				uni.navigateTo({ url: `/pages/career/shareView?share_id=${shareId}` })
+			}, 200)
+			addMessage('ai', `好的，正在打开「${targetNickname}」分享的生涯`)
+			return
+		}
+
+		// mode === 'manage' 或 'full'：跳转生涯详情页，正常加载生涯事件
+		setTimeout(() => {
+			uni.navigateTo({ url: `/pages/career/careerDetail?uid=${targetUid}&type=user` })
+		}, 200)
+		addMessage('ai', `好的，正在打开「${targetNickname}」的生涯`)
+	} catch (error) {
+		uni.showToast({ title: '网络连接失败，请检查网络', icon: 'none' })
+	}
+}
+
 async function handlePolish(action) {
 	try {
 		isSending.value = true
@@ -697,9 +866,53 @@ async function handlePolish(action) {
 	}
 }
 
+// 执行已确认的写操作（新增生涯/创建胶囊）
+async function handleConfirm(action, item) {
+	if (isSending.value) return
+	const toolName = action.toolName
+	const toolArguments = action.toolArguments || {}
+	if (!toolName) {
+		addMessage('ai', '无法识别要执行的操作，请重试')
+		return
+	}
+
+	isSending.value = true
+	try {
+		const response = await httpRequest('/ai/execute', {
+			toolName,
+			toolArguments
+		}, { showErrorToast: false, timeout: 60000 })
+
+		if (response.code === 200 && response.data) {
+			if (item) {
+				item.action = null
+			}
+			addMessage('ai', response.data.content || '操作已完成')
+		} else {
+			addMessage('ai', response.message || '操作失败，请稍后再试')
+		}
+	} catch (error) {
+		addMessage('ai', '网络连接失败，请检查网络')
+	} finally {
+		isSending.value = false
+	}
+}
+
+function cancelConfirm(item) {
+	if (item) {
+		item.action = null
+		item.content = (item.content || '') + '\n已取消该操作。'
+	}
+}
+
 // 处理导航动作
-function handleAction(action) {
+function handleAction(action, item) {
 	if (!action) return
+
+	if (action.type === 'confirm') {
+		handleConfirm(action, item)
+		return
+	}
 
 	if (action.type === 'polish') {
 		handlePolish(action)
@@ -712,6 +925,7 @@ function handleAction(action) {
 	}
 
 	if (action.type === 'find_user') {
+		item.action = null
 		handleFindUser(action)
 		return
 	}
@@ -723,6 +937,25 @@ function handleAction(action) {
 	const isAddEvent = action.path === '/pages/career/addEvent'
 	const isEditEvent = action.path === '/pages/career/editEvent'
 	const hasCareerParams = action.targetYear || action.targetMonth || action.viewMode || action.eventTag
+
+	// 写操作跳转表单页：把标题/内容等预填信息写入 storage，由目标页 onLoad 读取回填
+	if ((isAddEvent && (action.title !== undefined || action.content !== undefined || action.start_date)) ||
+		(isCapsuleCreate && (action.title !== undefined || action.content !== undefined || action.unlock_date))) {
+		uni.setStorageSync('aiPreFillData', {
+			title: action.title || '',
+			content: action.content || '',
+			start_date: action.start_date || '',
+			end_date: action.end_date || '',
+			event_tag: action.event_tag || '',
+			is_stage: !!action.is_stage,
+			target_uid: action.target_uid || '',
+			unlock_date: action.unlock_date || ''
+		})
+		setTimeout(() => {
+			uni.navigateTo({ url: action.path })
+		}, 200)
+		return
+	}
 
 	if (isCapsuleCreate && action.capsuleYear) {
 		const capsulePath = `${action.path}?capsuleYear=${action.capsuleYear}`
@@ -857,6 +1090,24 @@ onUnmounted(() => {
 	letter-spacing: 2rpx;
 }
 
+.hero-clear-btn {
+	margin-left: auto;
+	padding: 10rpx 20rpx;
+	border-radius: 24rpx;
+	border: 2rpx solid rgba(138, 75, 42, 0.25);
+	background: rgba(138, 75, 42, 0.06);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+}
+
+.hero-clear-btn-text {
+	font-size: 22rpx;
+	color: #8a4b2a;
+	letter-spacing: 2rpx;
+}
+
 /* 聊天记录 */
 .chat-scroll {
 	flex: 1;
@@ -945,6 +1196,27 @@ onUnmounted(() => {
 
 .chat-action-btn:active {
 	transform: scale(0.98);
+}
+
+.chat-confirm-actions {
+	margin-top: 12rpx;
+	display: flex;
+	gap: 16rpx;
+}
+
+.chat-confirm-actions .chat-action-btn {
+	margin-top: 0;
+	flex: 1;
+}
+
+.chat-action-btn-cancel {
+	background: rgba(255, 255, 255, 0.9) !important;
+	box-shadow: none !important;
+	border: 2rpx solid rgba(138, 109, 59, 0.25);
+}
+
+.chat-action-btn-cancel text {
+	color: #8a6d3b;
 }
 
 .chat-action-btn-disabled {

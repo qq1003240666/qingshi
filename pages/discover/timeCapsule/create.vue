@@ -434,6 +434,16 @@ const aiAssistantRef = ref(null)
 				form.unlockDate = `${year}-06-15`
 			}
 		}
+		// 读取 AI 写操作回填的数据（标题/内容/解锁时间）
+		const aiPreFill = uni.getStorageSync('aiPreFillData') || {}
+		if (aiPreFill && (aiPreFill.title || aiPreFill.content || aiPreFill.unlock_date)) {
+			if (aiPreFill.title) form.title = String(aiPreFill.title).slice(0, 30)
+			if (aiPreFill.content) form.textContent = String(aiPreFill.content).slice(0, 300)
+			if (aiPreFill.unlock_date && /^\d{4}-\d{2}-\d{2}$/.test(String(aiPreFill.unlock_date))) {
+				form.unlockDate = String(aiPreFill.unlock_date)
+			}
+			uni.removeStorageSync('aiPreFillData')
+		}
 	}),
 	
 	

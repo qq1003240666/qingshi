@@ -910,3 +910,280 @@ def replace_uid_in_family_layer_document(layer_document: Dict[str, Any], old_uid
         'parent_uids_list': parent_uids_list,
         'child_uids_list': child_uids_list,
     }
+
+
+# ══════════════════════════════════════════════════════════════════════════
+#  称谓定位（通过称谓在家族层中递归查找亲属）
+#  依赖 family_uid_collation_layer（用户索引）与 family_layer（家庭层）
+#  最多递归两层（例如 爷爷 = 爸爸的爸爸、二姑 = 爸爸的第二个姐妹）
+# ══════════════════════════════════════════════════════════════════════════
+
+def _dedupe_uid_list(uid_list: Any) -> list:
+    result = []
+    for item in (uid_list or []):
+        safe_item = str(item or '').strip()
+        if safe_item and safe_item not in result:
+            result.append(safe_item)
+    return result
+
+
+def get_family_parent_uids(target_uid: str) -> tuple:
+    """返回某用户的 (父亲uid, 母亲uid)，缺失则为空串。"""
+    document = get_family_uid_collation_document(target_uid)
+    parent_layer_ids = normalize_family_uid_list(document.get('parent_layer_ids', []))
+    for layer_id in parent_layer_ids:
+        layer_document = get_family_layer_document(layer_id)
+        if not layer_document:
+            continue
+        members = normalize_family_layer_members(layer_document)
+        parents = members.get('parent_uids_list') or ['', '']
+        if parents[0] or parents[1]:
+            return parents[0], parents[1]
+    return '', ''
+
+
+def get_family_spouse_uids(target_uid: str) -> list:
+    """返回某用户的配偶 uid 列表（作为父母的子家庭中的另一方）。"""
+    document = get_family_uid_collation_document(target_uid)
+    child_layer_ids = normalize_family_uid_list(document.get('child_layer_ids', []))
+    safe_uid = str(target_uid or '').strip()
+    spouses = []
+    for layer_id in child_layer_ids:
+        layer_document = get_family_layer_document(layer_id)
+        if not layer_document:
+            continue
+        members = normalize_family_layer_members(layer_document)
+        for parent_uid in (members.get('parent_uids_list') or []):
+            safe_parent = str(parent_uid or '').strip()
+            if safe_parent and safe_parent != safe_uid:
+                spouses.append(safe_parent)
+    return _dedupe_uid_list(spouses)
+
+
+def get_family_child_uids(target_uid: str) -> list:
+    """返回某用户的子女 uid 列表。"""
+    document = get_family_uid_collation_document(target_uid)
+    child_layer_ids = normalize_family_uid_list(document.get('child_layer_ids', []))
+    children = []
+    for layer_id in child_layer_ids:
+        layer_document = get_family_layer_document(layer_id)
+        if not layer_document:
+            continue
+        members = normalize_family_layer_members(layer_document)
+        children.extend(members.get('child_uids_list') or [])
+    return _dedupe_uid_list(children)
+
+
+def get_family_sibling_uids(target_uid: str) -> list:
+    """返回与某用户同父同母的兄弟姐妹 uid 列表（不含自己）。"""
+    document = get_family_uid_collation_document(target_uid)
+    parent_layer_ids = normalize_family_uid_list(document.get('parent_layer_ids', []))
+    safe_uid = str(target_uid or '').strip()
+    siblings = []
+    for layer_id in parent_layer_ids:
+        layer_document = get_family_layer_document(layer_id)
+        if not layer_document:
+            continue
+        members = normalize_family_layer_members(layer_document)
+        for child_uid in (members.get('child_uids_list') or []):
+            safe_child = str(child_uid or '').strip()
+            if safe_child and safe_child != safe_uid:
+                siblings.append(safe_child)
+    return _dedupe_uid_list(siblings)
+
+
+def _filter_uid_list_by_gender(uid_list: list, gender: int) -> list:
+    result = []
+    for item in uid_list:
+        if get_family_member_gender(item) == gender:
+            result.append(item)
+    return result
+
+
+def _sort_uid_list_by_birthday_ascending(uid_list: list) -> list:
+    def _key(item_uid):
+        birthday = get_family_member_birthday(item_uid)
+        return birthday or '9999-12-31'
+    return sorted(uid_list, key=_key)
+
+
+# 排行前缀映射：大=1，二=2，……，小/老/幺=最小
+_RANK_PREFIX_MAP = {
+    '大': 1, '一': 1, '二': 2, '两': 2, '三': 3, '四': 4, '五': 5,
+    '六': 6, '七': 7, '八': 8, '九': 9, '十': 10,
+    '小': 'youngest', '老': 'youngest', '幺': 'youngest', '末': 'youngest',
+}
+
+# 亲属称谓 -> 规范化类型（不含排行前缀）
+_APPellation_ALIASES = {
+    'father': ['爸爸', '爸', '父亲', '爹', '老爸', '阿爸'],
+    'mother': ['妈妈', '妈', '母亲', '娘', '老妈', '阿妈'],
+    'spouse': ['老公', '老婆', '丈夫', '妻子', '对象', '伴侣', '爱人'],
+    'son': ['儿子', '仔', '小子'],
+    'daughter': ['女儿', '闺女', '丫头'],
+    'brother': ['哥哥', '哥', '弟弟', '弟', '兄弟'],
+    'sister': ['姐姐', '姐', '妹妹', '妹', '姐妹'],
+    'grandfather_paternal': ['爷爷', '祖父'],
+    'grandmother_paternal': ['奶奶', '祖母'],
+    'grandfather_maternal': ['外公', '外祖父', '姥爷'],
+    'grandmother_maternal': ['外婆', '外祖母', '姥姥'],
+    'uncle_paternal': ['伯父', '伯伯', '伯', '叔叔', '叔', '叔父', '大爷'],
+    'aunt_paternal': ['姑姑', '姑', '姑妈'],
+    'uncle_maternal': ['舅舅', '舅'],
+    'aunt_maternal': ['姨妈', '姨', '小姨', '阿姨'],
+}
+
+
+def parse_appellation_text(appellation: str) -> Dict[str, Any]:
+    """把用户输入的称谓解析为 {term, rank}，rank 为 None / int / 'youngest'。"""
+    text = str(appellation or '').strip()
+    if not text:
+        return {}
+    term = ''
+    rank = None
+
+    # 先尝试剥离排行前缀（如"二姑"中的"二"）
+    if text and text[0] in _RANK_PREFIX_MAP:
+        rank = _RANK_PREFIX_MAP[text[0]]
+        base = text[1:]
+        for candidate_name, aliases in _APPellation_ALIASES.items():
+            if base in aliases:
+                term = candidate_name
+                break
+        if not term:
+            rank = None
+
+    # 未剥离前缀或未命中时，直接全量匹配未去前缀的原文
+    if not term:
+        for candidate_name, aliases in _APPellation_ALIASES.items():
+            if text in aliases:
+                term = candidate_name
+                rank = None
+                break
+
+    if not term:
+        return {}
+    return {'term': term, 'rank': rank}
+
+
+def _apply_rank_to_uid_list(uid_list: list, rank: Any) -> list:
+    uid_list = _dedupe_uid_list(uid_list)
+    if not uid_list:
+        return []
+    sorted_list = _sort_uid_list_by_birthday_ascending(uid_list)
+    if rank is None:
+        return sorted_list
+    if rank == 'youngest':
+        return [sorted_list[-1]]
+    idx = int(rank) - 1
+    if idx < 0 or idx >= len(sorted_list):
+        return sorted_list
+    return [sorted_list[idx]]
+
+
+def _resolve_parent_of_parent(target_uid: str, parent_term: str, gender: int) -> list:
+    """祖辈定位：target -> 父/母 -> 父/母。gender: 1=父(男)，2=母(女)。"""
+    if parent_term == 'father':
+        father_uid, _ = get_family_parent_uids(target_uid)
+        parent_uid = father_uid
+    else:
+        _, parent_uid = get_family_parent_uids(target_uid)
+    if not parent_uid:
+        return []
+    gp_father, gp_mother = get_family_parent_uids(parent_uid)
+    if gender == 1:
+        return [gp_father] if gp_father else []
+    return [gp_mother] if gp_mother else []
+
+
+def _resolve_parent_siblings(target_uid: str, parent_term: str, sibling_gender: int, rank: Any) -> list:
+    """父/母的兄弟姐妹定位（伯/叔/姑/舅/姨），支持排行。"""
+    if parent_term == 'father':
+        father_uid, _ = get_family_parent_uids(target_uid)
+        parent_uid = father_uid
+    else:
+        _, parent_uid = get_family_parent_uids(target_uid)
+    if not parent_uid:
+        return []
+    siblings = get_family_sibling_uids(parent_uid)
+    filtered = _filter_uid_list_by_gender(siblings, sibling_gender)
+    return _apply_rank_to_uid_list(filtered, rank)
+
+
+def _grandfather_candidates(target_uid: str) -> list:
+    """祖父辈歧义候选："爷爷"在不同地区既可能指爸爸的爸爸（祖父），也可能指妈妈的爸爸（外公）。
+    返回 [{uid, relation}]，供前端展示关系说明。"""
+    father_uid, mother_uid = get_family_parent_uids(target_uid)
+    result = []
+    if father_uid:
+        gf, _ = get_family_parent_uids(father_uid)
+        if gf:
+            result.append({'uid': gf, 'relation': '爸爸的爸爸'})
+    if mother_uid:
+        mgf, _ = get_family_parent_uids(mother_uid)
+        if mgf:
+            result.append({'uid': mgf, 'relation': '妈妈的爸爸'})
+    return result
+
+
+def resolve_appellation_to_uid_list(target_uid: str, appellation: str) -> list:
+    """通过称谓在家族层中递归定位亲属 uid 列表（最多两层）。
+
+    返回候选 uid 列表（去重、按生日升序），可能为空；歧义称谓会返回多个候选。
+    """
+    parsed = parse_appellation_text(appellation)
+    if not parsed:
+        return []
+    term = parsed['term']
+    rank = parsed['rank']
+    target_uid = str(target_uid or '').strip()
+
+    if term == 'father':
+        father_uid, _ = get_family_parent_uids(target_uid)
+        return [father_uid] if father_uid else []
+    if term == 'mother':
+        _, mother_uid = get_family_parent_uids(target_uid)
+        return [mother_uid] if mother_uid else []
+    if term == 'spouse':
+        return get_family_spouse_uids(target_uid)
+    if term == 'son':
+        return _apply_rank_to_uid_list(_filter_uid_list_by_gender(get_family_child_uids(target_uid), 1), rank)
+    if term == 'daughter':
+        return _apply_rank_to_uid_list(_filter_uid_list_by_gender(get_family_child_uids(target_uid), 2), rank)
+    if term == 'brother':
+        return _apply_rank_to_uid_list(_filter_uid_list_by_gender(get_family_sibling_uids(target_uid), 1), rank)
+    if term == 'sister':
+        return _apply_rank_to_uid_list(_filter_uid_list_by_gender(get_family_sibling_uids(target_uid), 2), rank)
+    if term == 'grandfather_paternal':
+        return _dedupe_uid_list([c['uid'] for c in _grandfather_candidates(target_uid)])
+    if term == 'grandmother_paternal':
+        return _resolve_parent_of_parent(target_uid, 'father', 2)
+    if term == 'grandfather_maternal':
+        return _resolve_parent_of_parent(target_uid, 'mother', 1)
+    if term == 'grandmother_maternal':
+        return _resolve_parent_of_parent(target_uid, 'mother', 2)
+    if term == 'uncle_paternal':
+        return _resolve_parent_siblings(target_uid, 'father', 1, rank)
+    if term == 'aunt_paternal':
+        return _resolve_parent_siblings(target_uid, 'father', 2, rank)
+    if term == 'uncle_maternal':
+        return _resolve_parent_siblings(target_uid, 'mother', 1, rank)
+    if term == 'aunt_maternal':
+        return _resolve_parent_siblings(target_uid, 'mother', 2, rank)
+    return []
+
+
+def resolve_appellation_candidates_with_relation(target_uid: str, appellation: str) -> list:
+    """返回带关系描述的候选 [{uid, relation}]，便于前端在歧义时展示"爸爸的爸爸/妈妈的爸爸"等。
+    仅对存在父系/母系歧义的祖辈称谓补充 relation，其余称谓 relation 为空。"""
+    parsed = parse_appellation_text(appellation)
+    if not parsed:
+        return []
+    term = parsed['term']
+    target_uid = str(target_uid or '').strip()
+
+    if term == 'grandfather_paternal':
+        return _grandfather_candidates(target_uid)
+
+    uid_list = resolve_appellation_to_uid_list(target_uid, appellation)
+    return [{'uid': u, 'relation': ''} for u in uid_list]
