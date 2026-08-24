@@ -1,21 +1,201 @@
+/**
+ * 画布样式预设 & 卡片样式预设
+ *
+ * 星空背景方案（SVG → image 标签）：
+ * - SVG 固定宽度 1000px，高度按画布宽高比计算
+ * - 固定 200 颗星星，固定 6 个星云
+ * - 星星大小随机 3~10px（SVG坐标系内）
+ * - >5px：8芒星（宝剑形）+ 径向渐变光晕（光晕不超过星星大小）
+ * - ≤5px：4芒星（十字形，中间宽两端细）
+ * - 星云：径向渐变圆（边缘平滑模糊），多种明显颜色
+ * - 生成 base64 data URI，通过 <image> 标签显示（避免CSS背景图长度限制）
+ * - image 作为画布容器子元素，跟随画布自然拖动/缩放
+ * - 无CSS动画，保证流畅
+ */
+
+export const STARRY_STYLE_ID = 'starry'
+
+// ── 种子随机 ──────────────────────────────────────────────────────────
+function mulberry32(seed) {
+	let t = seed
+	return function() {
+		t = (t + 0x6D2B79F5) | 0
+		let r = Math.imul(t ^ (t >>> 15), 1 | t)
+		r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r
+		return ((r ^ (r >>> 14)) >>> 0) / 4294967296
+	}
+}
+
+// ── UTF-8 → Base64（不依赖 btoa，兼容小程序）──────────────────────────
+function toBase64(str) {
+	const C = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+	const bytes = []
+	for (let i = 0; i < str.length; i++) {
+		let c = str.charCodeAt(i)
+		if (c < 0x80) { bytes.push(c) }
+		else if (c < 0x800) { bytes.push(0xC0 | (c >> 6), 0x80 | (c & 0x3F)) }
+		else if (c < 0xD800 || c >= 0xE000) { bytes.push(0xE0 | (c >> 12), 0x80 | ((c >> 6) & 0x3F), 0x80 | (c & 0x3F)) }
+		else { i++; const c2 = str.charCodeAt(i); c = 0x10000 + (((c & 0x3FF) << 10) | (c2 & 0x3FF)); bytes.push(0xF0 | (c >> 18), 0x80 | ((c >> 12) & 0x3F), 0x80 | ((c >> 6) & 0x3F), 0x80 | (c & 0x3F)) }
+	}
+	let out = '', i = 0
+	while (i < bytes.length) {
+		const b1 = bytes[i++], b2 = i < bytes.length ? bytes[i++] : 0, b3 = i < bytes.length ? bytes[i++] : 0
+		out += C[b1 >> 2] + C[((b1 & 0x3) << 4) | (b2 >> 4)] + C[((b2 & 0xF) << 2) | (b3 >> 6)] + C[b3 & 0x3F]
+	}
+	const pad = bytes.length % 3
+	if (pad === 1) out = out.slice(0, -2) + '=='
+	else if (pad === 2) out = out.slice(0, -1) + '='
+	return out
+}
+
+/**
+ * 生成星空背景图的 data URI（供 <image> 标签 src 使用）
+ * @param {number} cw 画布宽度
+ * @param {number} ch 画布高度
+ * @returns {string} data:image/svg+xml;base64,...
+ */
+export function generateStarryBgImage(cw, ch) {
+	const canvasW = Number(cw) || 4400
+	const canvasH = Number(ch) || 5200
+
+	// SVG 固定宽度 1000px，高度按画布比例
+	const W = 1000
+	const H = Math.round(W * (canvasH / canvasW))
+
+	const seed = (Date.now() & 0x7FFFFFFF)
+	const rand = mulberry32(seed)
+
+	// 星星颜色（冷白、暖白、淡蓝、淡金）
+	const tints = ['#c8e1ff','#e1eeff','#ffffff','#fffaf0','#ffeec8','#ffd7a0','#a0c4ff','#bdb2ff','#f0e6ff','#ffe0c0']
+	const TOTAL = 200
+	const MIN_R = 3   // 原8~30缩小到1/3
+	const MAX_R = 10
+	const THRESHOLD = 5  // >5: 8芒星+光晕; ≤5: 4芒星
+
+	// 星云配色（紫、蓝、品红等，提高亮度与透明度保证可见）
+	const nebulae = [
+		{ color: '#7a5ab0', opacity: 0.35 },
+		{ color: '#3a6ab0', opacity: 0.30 },
+		{ color: '#b05a8a', opacity: 0.28 },
+		{ color: '#4a7ab0', opacity: 0.26 },
+		{ color: '#6a5ab0', opacity: 0.26 },
+		{ color: '#b06a5a', opacity: 0.22 },
+	]
+
+	let s = ''
+	s += '<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'' + W + '\' height=\'' + H + '\' viewBox=\'0 0 ' + W + ' ' + H + '\'>'
+	s += '<defs>'
+	// 星星光晕渐变（每种颜色一个，供大星复用）
+	for (let i = 0; i < tints.length; i++) {
+		s += '<radialGradient id=\'glow' + i + '\'>'
+		s += '<stop offset=\'0%\' stop-color=\'' + tints[i] + '\' stop-opacity=\'0.32\'/>'
+		s += '<stop offset=\'50%\' stop-color=\'' + tints[i] + '\' stop-opacity=\'0.12\'/>'
+		s += '<stop offset=\'100%\' stop-color=\'' + tints[i] + '\' stop-opacity=\'0\'/>'
+		s += '</radialGradient>'
+	}
+	// 星云渐变（中心到边缘透明度平滑递减 → 边缘模糊）
+	for (let i = 0; i < nebulae.length; i++) {
+		const o = nebulae[i].opacity
+		s += '<radialGradient id=\'neb' + i + '\'>'
+		s += '<stop offset=\'0%\' stop-color=\'' + nebulae[i].color + '\' stop-opacity=\'' + o.toFixed(2) + '\'/>'
+		s += '<stop offset=\'40%\' stop-color=\'' + nebulae[i].color + '\' stop-opacity=\'' + (o * 0.6).toFixed(2) + '\'/>'
+		s += '<stop offset=\'75%\' stop-color=\'' + nebulae[i].color + '\' stop-opacity=\'' + (o * 0.25).toFixed(2) + '\'/>'
+		s += '<stop offset=\'100%\' stop-color=\'' + nebulae[i].color + '\' stop-opacity=\'0\'/>'
+		s += '</radialGradient>'
+	}
+	s += '</defs>'
+	s += '<rect width=\'100%\' height=\'100%\' fill=\'#050810\'/>'
+
+	// 6 个星云（径向渐变圆，边缘自然模糊）
+	for (let i = 0; i < nebulae.length; i++) {
+		const nx = Math.round(rand() * W)
+		const ny = Math.round(rand() * H)
+		const nr = Math.round(W * (0.15 + rand() * 0.25))
+		s += '<circle cx=\'' + nx + '\' cy=\'' + ny + '\' r=\'' + nr + '\' fill=\'url(#neb' + i + ')\'/>'
+	}
+
+	// 4芒星 points（十字形，中间宽两端细）
+	// 8个点：4个尖角(0°,90°,180°,270°) + 4个内凹点(45°,135°,225°,315°)
+	function p4(cx, cy, lr, iw) {
+		const pts = []
+		for (let i = 0; i < 8; i++) {
+			const d = i >> 1
+			let angle, radius
+			if ((i & 1) === 0) {
+				angle = d * Math.PI / 2         // 0°, 90°, 180°, 270°
+				radius = lr
+			} else {
+				angle = d * Math.PI / 2 + Math.PI / 4  // 45°, 135°, 225°, 315°
+				radius = iw
+			}
+			const px = Math.round(cx + Math.cos(angle) * radius)
+			const py = Math.round(cy + Math.sin(angle) * radius)
+			pts.push(px + ',' + py)
+		}
+		return pts.join(' ')
+	}
+
+	// 8芒星 points（宝剑形，横竖长芒、对角短芒、中间宽两端细）
+	// 16个点：8个尖角 + 8个内凹点
+	function p8(cx, cy, lr, sr, iw) {
+		const pts = []
+		for (let i = 0; i < 16; i++) {
+			const d = i >> 1
+			let angle, radius
+			if ((i & 1) === 0) {
+				angle = d * Math.PI / 4
+				radius = (d & 1) === 0 ? lr : sr  // 横竖长芒，对角短芒
+			} else {
+				angle = d * Math.PI / 4 + Math.PI / 8
+				radius = iw
+			}
+			const px = Math.round(cx + Math.cos(angle) * radius)
+			const py = Math.round(cy + Math.sin(angle) * radius)
+			pts.push(px + ',' + py)
+		}
+		return pts.join(' ')
+	}
+
+	// 生成星星
+	for (let i = 0; i < TOTAL; i++) {
+		const rLen = MIN_R + rand() * (MAX_R - MIN_R)
+		const x = Math.round(rand() * W)
+		const y = Math.round(rand() * H)
+		const ti = Math.floor(rand() * tints.length)
+		const col = tints[ti]
+		const brightness = 0.35 + (rLen / MAX_R) * 0.45 + rand() * 0.2
+		const op = Math.min(1, brightness).toFixed(2)
+		const isBig = rLen > THRESHOLD
+
+		if (isBig) {
+			// ── 大星：8芒星 + 径向渐变光晕（光晕半径为星芒的85%，不超过星星大小） ──
+			s += '<circle cx=\'' + x + '\' cy=\'' + y + '\' r=\'' + Math.round(rLen * 0.85) + '\' fill=\'url(#glow' + ti + ')\'/>'
+
+			// 8芒星主体
+			const dLen = Math.max(2, Math.round(rLen * (0.35 + rand() * 0.15)))
+			const iw = Math.max(1, parseFloat((rLen * 0.16).toFixed(1)))
+			s += '<polygon points=\'' + p8(x, y, Math.round(rLen), dLen, iw) + '\' fill=\'' + col + '\' opacity=\'' + op + '\'/>'
+		} else {
+			// ── 小星：4芒星 ──
+			const iw = Math.max(1, parseFloat((rLen * 0.18).toFixed(1)))
+			s += '<polygon points=\'' + p4(x, y, Math.round(rLen), iw) + '\' fill=\'' + col + '\' opacity=\'' + op + '\'/>'
+		}
+
+		// 中心亮核（所有星星）
+		const cr = Math.max(1, Math.round(rLen * 0.22))
+		const cop = Math.min(1, brightness + 0.25).toFixed(2)
+		s += '<circle cx=\'' + x + '\' cy=\'' + y + '\' r=\'' + cr + '\' fill=\'#ffffff\' opacity=\'' + cop + '\'/>'
+	}
+
+	s += '</svg>'
+
+	const b64 = toBase64(s)
+	return 'data:image/svg+xml;base64,' + b64
+}
+
+// ── 画布样式预设 ────────────────────────────────────────────────────────
+
 export const CANVAS_STYLE_PRESETS = [
-	{
-		id: 'starry',
-		name: '星空',
-		canvas: {
-			backgroundColor: '#0a0a1a',
-			backgroundImage: [
-				'radial-gradient(ellipse at 25% 30%, rgba(60, 30, 110, 0.25) 0%, transparent 55%)',
-				'radial-gradient(ellipse at 65% 60%, rgba(20, 50, 130, 0.2) 0%, transparent 55%)',
-				'radial-gradient(ellipse at 40% 12%, rgba(70, 20, 90, 0.18) 0%, transparent 40%)',
-				'radial-gradient(ellipse at 80% 25%, rgba(40, 50, 140, 0.15) 0%, transparent 45%)',
-			].join(', '),
-			backgroundSize: '100% 100%',
-			backgroundRepeat: 'no-repeat',
-			boxShadow: 'inset 0 0 0 2px rgba(100, 130, 180, 0.1)',
-		},
-		lineColor: '#8a9bb5',
-	},
 	{
 		id: 'classic',
 		name: '经典暖棕',
@@ -73,7 +253,18 @@ export const CANVAS_STYLE_PRESETS = [
 		},
 		lineColor: '#b06a82',
 	},
+	{
+		id: 'starry',
+		name: '星空',
+		canvas: {
+			// 星空模式：仅设置深空底色，星星/星云通过 <image> 子元素渲染
+			backgroundColor: '#050810',
+		},
+		lineColor: '#8a9bb5',
+	},
 ]
+
+// ── 卡片样式预设 ────────────────────────────────────────────────────────
 
 export const CARD_STYLE_PRESETS = [
 	{
@@ -198,154 +389,7 @@ export const CARD_STYLE_PRESETS = [
 	},
 ]
 
-export const DEFAULT_CANVAS_STYLE_ID = 'starry'
+// ── 默认样式 ──────────────────────────────────────────────────────────
+
+export const DEFAULT_CANVAS_STYLE_ID = 'classic'
 export const DEFAULT_CARD_STYLE_ID = 'classic'
-
-/**
- * 生成星空背景的随机星点，每次调用返回新的一组随机星点
- * 无限画布、族谱、组织关系树共用此函数，确保星空样式一致
- * @param {number} count 星点数量，默认200
- */
-export function generateStarryStarsBg(count = 200) {
-	const stars = []
-	for (let i = 0; i < count; i++) {
-		const x = Math.floor(Math.random() * 100 * 10) / 10
-		const y = Math.floor(Math.random() * 100 * 10) / 10
-		const size = (2 + Math.random() * 11).toFixed(1)
-		const alpha = (0.6 + Math.random() * 0.4).toFixed(2)
-		const warm = Math.random() > 0.8 ? '255,240,210' : '255,255,255'
-		stars.push(`radial-gradient(${size}px ${size}px at ${x}% ${y}%, rgba(${warm},${alpha}), transparent)`)
-	}
-	return stars.join(', ')
-}
-
-/**
- * 星空星云渐变（4层），供固定叠加层使用
- */
-export const STARRY_NEBULA_BG = [
-	'radial-gradient(ellipse at 25% 30%, rgba(60, 30, 110, 0.25) 0%, transparent 55%)',
-	'radial-gradient(ellipse at 65% 60%, rgba(20, 50, 130, 0.2) 0%, transparent 55%)',
-	'radial-gradient(ellipse at 40% 12%, rgba(70, 20, 90, 0.18) 0%, transparent 40%)',
-	'radial-gradient(ellipse at 80% 25%, rgba(40, 50, 140, 0.15) 0%, transparent 45%)',
-].join(', ')
-
-/**
- * 生成星空 box-shadow 星点（供画布背景使用，星点随画布移动）
- * 使用 box-shadow 替代 radial-gradient，GPU 合成，大幅降低重绘开销
- * @param {number} canvasWidth 画布宽度(px)
- * @param {number} canvasHeight 画布高度(px)
- * @param {number} count 星点数量，默认400
- * @returns {string} box-shadow 值字符串
- */
-export function generateStarryBoxShadows(canvasWidth = 4400, canvasHeight = 5200, count = 400) {
-	const stars = []
-	for (let i = 0; i < count; i++) {
-		const x = Math.floor(Math.random() * canvasWidth)
-		const y = Math.floor(Math.random() * canvasHeight)
-		const alpha = (0.5 + Math.random() * 0.5).toFixed(2)
-		const warm = Math.random() > 0.85 ? '255,240,210' : '255,255,255'
-		stars.push(`${x}px ${y}px rgba(${warm},${alpha})`)
-	}
-	return stars.join(', ')
-}
-
-// ── 高性能星空 DOM 数据 ──────────────────────────────────────────────────
-// 星星和光团数据只在模块加载时生成一次，所有页面共享同一片星空
-// 使用独立 DOM 元素 + CSS transform/opacity 动画，GPU 合成，拖动不触发重绘
-
-const STAR_COLORS = [
-	'255,255,255',   // 白色（大多数）
-	'255,240,210',   // 暖黄
-	'210,225,255',   // 蓝白
-]
-
-function randomStarColor() {
-	const r = Math.random()
-	if (r > 0.85) return STAR_COLORS[1] // 暖黄 15%
-	if (r > 0.75) return STAR_COLORS[2] // 蓝白 10%
-	return STAR_COLORS[0]               // 白色 75%
-}
-
-function buildStarryStars() {
-	const list = []
-	let id = 0
-
-	// 小星星 140颗（2.5~4.5px），快速闪烁
-	for (let i = 0; i < 140; i++) {
-		list.push({
-			id: id++,
-			x: +(Math.random() * 100).toFixed(2),
-			y: +(Math.random() * 100).toFixed(2),
-			size: +(2.5 + Math.random() * 2).toFixed(1),
-			alpha: +(0.3 + Math.random() * 0.5).toFixed(2),
-			color: randomStarColor(),
-			glow: false,
-			duration: +(2 + Math.random() * 3).toFixed(1),
-			delay: +(Math.random() * 5).toFixed(1),
-		})
-	}
-
-	// 中等星星 45颗（4.5~7px），中速呼吸
-	for (let i = 0; i < 45; i++) {
-		list.push({
-			id: id++,
-			x: +(Math.random() * 100).toFixed(2),
-			y: +(Math.random() * 100).toFixed(2),
-			size: +(4.5 + Math.random() * 2.5).toFixed(1),
-			alpha: +(0.5 + Math.random() * 0.4).toFixed(2),
-			color: randomStarColor(),
-			glow: false,
-			duration: +(3 + Math.random() * 3).toFixed(1),
-			delay: +(Math.random() * 5).toFixed(1),
-		})
-	}
-
-	// 大星星 15颗（7~11px），带光晕，慢速明显呼吸
-	for (let i = 0; i < 15; i++) {
-		list.push({
-			id: id++,
-			x: +(Math.random() * 100).toFixed(2),
-			y: +(Math.random() * 100).toFixed(2),
-			size: +(7 + Math.random() * 4).toFixed(1),
-			alpha: +(0.6 + Math.random() * 0.3).toFixed(2),
-			color: randomStarColor(),
-			glow: true,
-			duration: +(4 + Math.random() * 3).toFixed(1),
-			delay: +(Math.random() * 4).toFixed(1),
-		})
-	}
-
-	return list
-}
-
-function buildStarryOrbs() {
-	const orbColors = [
-		'80,50,160',   // 紫色
-		'40,70,160',   // 蓝色
-		'100,40,120',  // 深紫
-		'30,80,140',   // 深蓝
-		'120,60,100',  // 紫红
-		'60,40,140',   // 靛蓝
-		'140,50,100',  // 玫红
-		'20,60,120',   // 暗蓝
-		'90,40,140',   // 紫罗兰
-		'40,90,150',   // 天蓝
-	]
-	const list = []
-	for (let i = 0; i < 10; i++) {
-		list.push({
-			id: i,
-			x: +(5 + Math.random() * 90).toFixed(2),
-			y: +(5 + Math.random() * 90).toFixed(2),
-			size: Math.floor(150 + Math.random() * 200),
-			color: orbColors[i % orbColors.length],
-			duration: +(6 + Math.random() * 5).toFixed(1),
-			delay: +(Math.random() * 6).toFixed(1),
-		})
-	}
-	return list
-}
-
-// 模块级单例，只生成一次
-export const STARRY_STARS = buildStarryStars()
-export const STARRY_ORBS = buildStarryOrbs()

@@ -443,7 +443,7 @@
 					return
 				}
 				// 已授权或权限状态未知（新版隐私授权下可能为 undefined），
-				// 直接调用 chooseLocation，隐私授权由 App.vue 全局 onNeedPrivacyAuthorization 处理
+				// 直接调用 chooseLocation，未授权时微信会弹出默认隐私授权弹窗
 				doChooseLocation()
 			},
 			fail() {

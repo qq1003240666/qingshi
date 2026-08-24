@@ -20,6 +20,7 @@ import { computed, ref } from 'vue'
 import { APP_CONFIG } from '@/config/app'
 import { getCachedUser } from '@/utils/userCache'
 import { TREE_CANVAS_SIZE, TREE_SCALE_LIMIT, TREE_STORAGE_KEYS, CAN_VIEW_LEVEL_LABELS, CANVAS_STYLE_PRESETS, CARD_STYLE_PRESETS, DEFAULT_CANVAS_STYLE_ID, DEFAULT_CARD_STYLE_ID } from '../constants'
+import { STARRY_STYLE_ID, generateStarryBgImage } from '@/components/tree-style-switcher/stylePresets'
 
 const experienceUid = APP_CONFIG.experienceUser?.uid || '100000000000'
 
@@ -43,6 +44,12 @@ const windowHeight = ref(0)
 // ── 样式预设 ────────────────────────────────────────────────────────────
 const canvasStyleId = ref(DEFAULT_CANVAS_STYLE_ID)
 const cardStyleId = ref(DEFAULT_CARD_STYLE_ID)
+// 星空背景图 data URI（通过 <image> 标签渲染，不使用CSS background-image）
+const starryBgSrc = ref('')
+
+function refreshStarryBg() {
+	starryBgSrc.value = generateStarryBgImage(canvasWidth.value, canvasHeight.value)
+}
 
 // ── 菜单态 ──────────────────────────────────────────────────────────────
 const displaySiblings = ref(true)
@@ -95,11 +102,13 @@ const currentCardPreset = computed(() => {
 	return CARD_STYLE_PRESETS.find(item => item.id === cardStyleId.value) || CARD_STYLE_PRESETS[0]
 })
 
+// 画布容器样式：星空模式下仅设置深空底色，星星/星云通过 <image> 子元素渲染
 const canvasContainerStyle = computed(() => {
-	const base = { ...currentCanvasPreset.value.canvas }
-	// 星点通过 StarryBackground 组件以独立 DOM 元素渲染，不再放在 backgroundImage 中
-	return base
+	return { ...(currentCanvasPreset.value.canvas || {}) }
 })
+
+const isStarryMode = computed(() => canvasStyleId.value === STARRY_STYLE_ID)
+
 const canvasLineColor = computed(() => currentCanvasPreset.value.lineColor)
 const cardStyleConfig = computed(() => currentCardPreset.value.card)
 
@@ -188,6 +197,7 @@ function restorePageState() {
 	const nextCardId = String(state.cardStyleId || '').trim()
 	if (nextCanvasId && CANVAS_STYLE_PRESETS.some(item => item.id === nextCanvasId)) {
 		canvasStyleId.value = nextCanvasId
+		if (nextCanvasId === STARRY_STYLE_ID) refreshStarryBg()
 	}
 	if (nextCardId && CARD_STYLE_PRESETS.some(item => item.id === nextCardId)) {
 		cardStyleId.value = nextCardId
@@ -281,6 +291,7 @@ function setCanvasStyle(presetId) {
 	const safeId = String(presetId || '').trim()
 	if (!safeId || !CANVAS_STYLE_PRESETS.some(item => item.id === safeId)) return
 	canvasStyleId.value = safeId
+	if (safeId === STARRY_STYLE_ID) refreshStarryBg()
 	savePageState()
 }
 
@@ -370,10 +381,13 @@ export function useFamilyTreeStore() {
 		currentCanvasPreset,
 		currentCardPreset,
 		canvasContainerStyle,
+		isStarryMode,
 		canvasLineColor,
 		cardStyleConfig,
 		setCanvasStyle,
 		setCardStyle,
+		refreshStarryBg,
+		starryBgSrc,
 		// 工具方法
 		isGeneratedPlaceholderUid,
 	}

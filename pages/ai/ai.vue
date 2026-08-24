@@ -167,7 +167,7 @@
 			<view class="voice-area">
 				<view 
 					class="voice-btn" 
-					:class="{ 'voice-btn-active': isRecording, 'voice-btn-disabled': !canRecord || isSending }"
+					:class="{ 'voice-btn-active': isRecording, 'voice-btn-disabled': isSending }"
 					@touchstart="handleTouchStart"
 					@touchend="handleTouchEnd"
 					@touchcancel="handleTouchEnd"
@@ -208,7 +208,7 @@ const chatList = ref([
 	{
 		id: 1,
 		role: 'ai',
-		content: '你好！我是青灵助手，可以帮你：\n1. 页面导航 - 说"打开族谱"即可跳转\n2. 文本润色 - 编辑时说"帮我润色"即可优化文字\n3. 生涯分析 - 说"总结我2024年的经历"即可生成分析\n按住按钮说话或输入文字，我来帮你～',
+		content: '你好！我是青灵助手，可以帮你：\n\n1. 查生涯 - 说"看看我2020年的工作经历"，也能看家人（如"看看我爷爷的故事"）\n2. 记生涯 - 说"帮我记录2025年8月的故事：xxx"，我会帮你打开记录页并填好内容，你只需补全照片即可\n3. 生涯分析 - 说"总结我2024年的经历"即可生成分析\n4. 找人与导航 - 说"打开族谱""去时光胶囊""二姑是谁"即可跳转或找人\n5. 文本润色 - 在编辑生涯事件或时光胶囊时，说"帮我润色一下内容"即可优化文字\n6. 帮助与使用 - 不明白"小程序是做什么的""怎么使用""怎么收费"等问题，也可以直接问我\n\n按住按钮说话或输入文字，我来帮你～',
 		action: null
 	}
 ])
@@ -227,12 +227,10 @@ const pendingNameSearch = ref(null)
 const {
 	isRecording,
 	recognizedText,
-	canRecord,
 	recordingState,
 	recordingStatusText,
 	isConnecting,
 	isRecognizing,
-	requestRecordPermission,
 	handleTouchStart,
 	handleTouchMove,
 	handleTouchEnd,
@@ -304,7 +302,7 @@ function loadHistory() {
 	chatList.value = [{
 		id: 1,
 		role: 'ai',
-		content: '你好！我是青灵助手，可以帮你：\n1. 页面导航 - 说"打开族谱"即可跳转\n2. 文本润色 - 编辑时说"帮我润色"即可优化文字\n3. 生涯分析 - 说"总结我2024年的经历"即可生成分析\n按住按钮说话或输入文字，我来帮你～',
+		content: '你好！我是青灵助手，可以帮你：\n\n1. 查生涯 - 说"看看我2020年的工作经历"，也能看家人（如"看看我爷爷的故事"）\n2. 记生涯 - 说"帮我记录2025年8月的故事：xxx"，我会帮你打开记录页并填好内容，你只需补全照片即可\n3. 生涯分析 - 说"总结我2024年的经历"即可生成分析\n4. 找人与导航 - 说"打开族谱""去时光胶囊""二姑是谁"即可跳转或找人\n5. 文本润色 - 在编辑生涯事件或时光胶囊时，说"帮我润色一下内容"即可优化文字\n6. 帮助与使用 - 不明白"小程序是做什么的""怎么使用""怎么收费"等问题，也可以直接问我\n\n按住按钮说话或输入文字，我来帮你～',
 		action: null
 	}]
 }
@@ -936,6 +934,7 @@ function handleAction(action, item) {
 	const isCareerPage = action.path === '/pages/career/career'
 	const isAddEvent = action.path === '/pages/career/addEvent'
 	const isEditEvent = action.path === '/pages/career/editEvent'
+	const isEventDetail = action.path === '/pages/career/eventDetail'
 	const hasCareerParams = action.targetYear || action.targetMonth || action.viewMode || action.eventTag
 
 	// 写操作跳转表单页：把标题/内容等预填信息写入 storage，由目标页 onLoad 读取回填
@@ -987,6 +986,51 @@ function handleAction(action, item) {
 		return
 	}
 
+	// 事件详情：必须携带 event_id，可选 uid
+	if (isEventDetail && action.eventId) {
+		const queryParts = [`event_id=${encodeURIComponent(action.eventId)}`]
+		if (action.targetUid) queryParts.push(`uid=${encodeURIComponent(action.targetUid)}`)
+		const eventPath = `${action.path}?${queryParts.join('&')}`
+		setTimeout(() => {
+			uni.navigateTo({ url: eventPath })
+		}, 200)
+		return
+	}
+
+	// 编辑事件：必须携带 event_id（目标页需要才能加载）
+	if (isEditEvent && action.eventId) {
+		const queryParts = [`event_id=${encodeURIComponent(action.eventId)}`]
+		if (action.targetUid) queryParts.push(`uid=${encodeURIComponent(action.targetUid)}`)
+		setTimeout(() => {
+			uni.navigateTo({ url: `${action.path}?${queryParts.join('&')}` })
+		}, 200)
+		return
+	}
+
+	// 消息详情：必须携带 message_id
+	if (action.path === '/pages/message/messageDetail' && action.messageId) {
+		uni.navigateTo({ url: `${action.path}?message_id=${encodeURIComponent(action.messageId)}` })
+		return
+	}
+
+	// 胶囊详情：必须携带 capsule_id
+	if (action.path === '/pages/discover/timeCapsule/detail' && action.capsuleId) {
+		uni.navigateTo({ url: `${action.path}?capsule_id=${encodeURIComponent(action.capsuleId)}` })
+		return
+	}
+
+	// 共享生涯：必须携带 share_id
+	if (action.path === '/pages/career/shareView' && action.shareId) {
+		uni.navigateTo({ url: `${action.path}?share_id=${encodeURIComponent(action.shareId)}` })
+		return
+	}
+
+	// 空间详情：建议携带 homepage_id
+	if (action.path === '/pages/discover/mySpace/mySpaceDetail' && action.homepageId) {
+		uni.navigateTo({ url: `${action.path}?homepage_id=${encodeURIComponent(action.homepageId)}` })
+		return
+	}
+
 	if (isCareerPage && hasCareerParams) {
 		const careerParams = {}
 		if (action.targetYear) careerParams.targetYear = action.targetYear
@@ -1008,7 +1052,6 @@ function handleAction(action, item) {
 }
 
 onLoad(() => {
-	requestRecordPermission()
 })
 
 onShow(() => {

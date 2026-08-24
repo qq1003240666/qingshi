@@ -65,6 +65,9 @@
         "permission" : {
             "scope.userLocation" : {
                 "desc" : "用于地图选点记录事件发生地点"
+            },
+            "scope.record" : {
+                "desc" : "用于语音输入"
             }
         }
     },

@@ -1,7 +1,8 @@
 <template>
-	<view class="tree-page">
+	<view class="tree-page" :style="isStarryMode ? 'background:#050810' : ''">
 		<OrgCanvasBoard
 			:canvas-container-style="canvasContainerStyle"
+			:starry-bg-src="isStarryMode ? starryBgSrc : ''"
 			:card-list="cardList"
 			:line-list="lineList"
 			:dragging-cards="draggingCards"
@@ -14,7 +15,6 @@
 			:get-userinfo="getCanvasUserinfo"
 			:card-style-config="cardStyleConfig"
 			:active-node-id="popupVisible ? String(currentSelectCard.node_id || '') : ''"
-			:show-star-twinkle="canvasStyleId === 'starry'"
 			:on-pointer-start="onPointerStart"
 			:on-pointer-move="onPointerMove"
 			:on-pointer-end="onPointerEnd"
@@ -215,7 +215,7 @@ import FamilyCanvasControls from '../../../relationshipTree/components/FamilyCan
 import { useFamilyInteraction } from '../../../relationshipTree/composables/useFamilyInteraction'
 import { useFamilyViewport } from '../../../relationshipTree/composables/useFamilyViewport'
 import TreeStyleSwitcher from '@/components/tree-style-switcher/tree-style-switcher.vue'
-import { CANVAS_STYLE_PRESETS, CARD_STYLE_PRESETS, DEFAULT_CANVAS_STYLE_ID, DEFAULT_CARD_STYLE_ID } from '@/components/tree-style-switcher/stylePresets'
+import { CANVAS_STYLE_PRESETS, CARD_STYLE_PRESETS, DEFAULT_CANVAS_STYLE_ID, DEFAULT_CARD_STYLE_ID, STARRY_STYLE_ID, generateStarryBgImage } from '@/components/tree-style-switcher/stylePresets'
 import OrganizationInfoDialog from '@/pages/discover/organization/components/OrganizationInfoDialog.vue'
 import OrgCanvasBoard from './components/OrgCanvasBoard.vue'
 import OrgRightMenu from './components/OrgRightMenu.vue'
@@ -316,16 +316,21 @@ const careerShareListLoading = ref(false)
 const styleSwitcherVisible = ref(false)
 const canvasStyleId = ref(DEFAULT_CANVAS_STYLE_ID)
 const cardStyleId = ref(DEFAULT_CARD_STYLE_ID)
+const starryBgSrc = ref('')
+
+function refreshStarryBg() {
+	starryBgSrc.value = generateStarryBgImage(canvasWidth.value, canvasHeight.value)
+}
 
 const canvasStylePresets = CANVAS_STYLE_PRESETS
 const cardStylePresets = CARD_STYLE_PRESETS
 const currentCanvasPreset = computed(() => CANVAS_STYLE_PRESETS.find(item => item.id === canvasStyleId.value) || CANVAS_STYLE_PRESETS[0])
 const currentCardPreset = computed(() => CARD_STYLE_PRESETS.find(item => item.id === cardStyleId.value) || CARD_STYLE_PRESETS[0])
+// 画布容器样式：星空模式下仅设置深空底色，星星/星云通过 <image> 子元素渲染
 const canvasContainerStyle = computed(() => {
-	const base = { ...(currentCanvasPreset.value?.canvas || {}) }
-	// 星点通过 StarryBackground 组件以独立 DOM 元素渲染，不再放在 backgroundImage 中
-	return base
+	return { ...(currentCanvasPreset.value?.canvas || {}) }
 })
+const isStarryMode = computed(() => canvasStyleId.value === STARRY_STYLE_ID)
 const canvasLineColor = computed(() => currentCanvasPreset.value?.lineColor || '#a5845d')
 const cardStyleConfig = computed(() => currentCardPreset.value?.card || {})
 
@@ -493,6 +498,7 @@ onLoad((options = {}) => {
 
 onShow(() => {
 	orgInfoPopupVisible.value = false
+	if (canvasStyleId.value === STARRY_STYLE_ID) refreshStarryBg()
 	if (orgId.value) {
 		loadOrganizationDetail(false)
 	}
@@ -638,6 +644,7 @@ function handleSelectCanvas(id) {
 		return
 	}
 	canvasStyleId.value = safeId
+	if (safeId === STARRY_STYLE_ID) refreshStarryBg()
 	savePageState()
 }
 

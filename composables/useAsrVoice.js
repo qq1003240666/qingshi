@@ -2,19 +2,19 @@ import { ref } from 'vue'
 import { httpRequest } from '@/utils/request'
 import { createTencentRealtimeAsrSession } from '@/utils/tencentRealtimeAsr'
 
-/**
- * ASR 实时语音识别 composable
- * 抽取自 AiFloatingAssistant.vue 和 ai.vue 的公共逻辑
- * @param {Object} options
- * @param {Function} options.onSend - 识别完成后发送文字的回调
- * @param {Function} options.onAppend - 识别完成后追加到输入框的回调
- * @param {Function} options.isSending - 返回当前是否正在发送AI消息的函数
- * @param {String} options.debugTag - 日志标识
- */
+// 录音器配置常量
+const RECORDER_CONFIG = {
+	duration: 60000,
+	sampleRate: 16000,
+	numberOfChannels: 1,
+	audioSource: 'auto',
+	format: 'pcm',
+	frameSize: 6,
+}
+
 export function useAsrVoice({ onSend, onAppend, isSending, debugTag = 'ASR' }) {
 	const isRecording = ref(false)
 	const recognizedText = ref('')
-	const canRecord = ref(false)
 	const recordingState = ref('normal')
 	const startY = ref(0)
 	const startX = ref(0)
@@ -23,44 +23,13 @@ export function useAsrVoice({ onSend, onAppend, isSending, debugTag = 'ASR' }) {
 	const isRecognizing = ref(false)
 
 	let asrSession = null
+	let recorderManager = null
 	let resultText = ''
 	let lastMoveTs = 0
 	let finalAction = 'send'
 	let asrPressStartTs = 0
-
-	// 录音权限
-	function requestRecordPermission() {
-		return new Promise((resolve) => {
-			// #ifdef MP-WEIXIN
-			wx.getSetting({
-				success(res) {
-					if (!res.authSetting['scope.record']) {
-						wx.authorize({
-							scope: 'scope.record',
-							success() {
-								canRecord.value = true
-								resolve(true)
-							},
-							fail() {
-								canRecord.value = false
-								resolve(false)
-							}
-						})
-					} else {
-						canRecord.value = true
-						resolve(true)
-					}
-				},
-				fail() {
-					resolve(false)
-				}
-			})
-			// #endif
-			// #ifndef MP-WEIXIN
-			resolve(true)
-			// #endif
-		})
-	}
+	// 标记用户是否已经松手（用于快速点击场景：session还没建立用户就松手了）
+	let userReleased = false
 
 	function finalizeRecognizedText() {
 		if (finalAction === 'cancel') {
@@ -68,57 +37,92 @@ export function useAsrVoice({ onSend, onAppend, isSending, debugTag = 'ASR' }) {
 			resultText = ''
 			return
 		}
-
 		if (!recognizedText.value.trim()) {
 			uni.showToast({ title: '未识别到语音内容', icon: 'none' })
 			return
 		}
-
 		if (recognizedText.value.length > 200) {
 			uni.showToast({ title: '语音内容超过200字，请精简后重试', icon: 'none' })
 			recognizedText.value = ''
 			resultText = ''
 			return
 		}
-
 		if (finalAction === 'append') {
-			if (typeof onAppend === 'function') {
-				onAppend(recognizedText.value)
-			}
+			if (typeof onAppend === 'function') onAppend(recognizedText.value)
 			recognizedText.value = ''
 			resultText = ''
 			uni.showToast({ title: '已追加', icon: 'none' })
 			return
 		}
-
 		const text = recognizedText.value
 		recognizedText.value = ''
 		resultText = ''
 		onSend(text)
 	}
 
-	async function fetchAsrAuthParams() {
-		const response = await httpRequest('/ai/asr_auth', {}, { showErrorToast: false })
-		if (response.code !== 200) {
-			uni.showToast({ title: response.message || '语音识别鉴权失败', icon: 'none' })
-			return null
-		}
-		return response.data || null
+	function setupRecorderAndSession() {
+		recorderManager = wx.getRecorderManager()
+
+		// 录音器事件回调 → 转发给 ASR Session
+		recorderManager.onFrameRecorded((res) => {
+			if (!res || !res.frameBuffer) return
+			if (asrSession) {
+				asrSession.sendFrame(res.frameBuffer, res.isLastFrame)
+			}
+		})
+
+		recorderManager.onStop(() => {
+			if (asrSession) {
+				asrSession.notifyStop()
+			}
+		})
+
+		recorderManager.onError((error) => {
+			if (asrSession) {
+				asrSession.notifyError(error)
+			} else {
+				// Session 还没建立就出错了
+				handleAsrError(createError('录音失败', { detail: error }))
+			}
+		})
 	}
 
-	async function startAsr() {
+	function handleAsrError(error) {
+		console.error(`[${debugTag}] 语音识别错误`, error)
+		const pressDuration = asrPressStartTs ? (Date.now() - asrPressStartTs) : 0
+		isRecording.value = false
+		isConnecting.value = false
+		isRecognizing.value = false
+		asrSession = null
+		if (pressDuration > 0 && pressDuration < 1000) {
+			uni.showToast({ title: '说话时间太短', icon: 'none' })
+			return
+		}
+		uni.showToast({ title: String(error?.message || '语音识别失败').slice(0, 30), icon: 'none' })
+	}
+
+	function createError(message, extra = {}) {
+		const error = new Error(message)
+		Object.assign(error, extra)
+		return error
+	}
+
+	async function connectAsrWebSocket() {
 		resultText = ''
 		let authParams = null
 		try {
-			authParams = await fetchAsrAuthParams()
+			const response = await httpRequest('/ai/asr_auth', {}, { showErrorToast: false })
+			if (response.code !== 200) {
+				uni.showToast({ title: response.message || '语音识别鉴权失败', icon: 'none' })
+				return false
+			}
+			authParams = response.data || null
 		} catch (error) {
 			uni.showToast({ title: '语音识别鉴权失败', icon: 'none' })
 			return false
 		}
 
-		if (!authParams || !isRecording.value) {
-			return false
-		}
+		if (!authParams || !isRecording.value) return false
 		if (!String(authParams.signature || '').trim()) {
 			uni.showToast({ title: '语音识别签名缺失', icon: 'none' })
 			return false
@@ -135,6 +139,10 @@ export function useAsrVoice({ onSend, onAppend, isSending, debugTag = 'ASR' }) {
 					isConnecting.value = false
 					isRecognizing.value = true
 					recordingStatusText.value = '正在听你说...'
+					// 如果用户已经松手（快速点击场景），连接建立后立即停止录音发送
+					if (userReleased) {
+						recorderManager.stop()
+					}
 				},
 				onRecognitionResultChange: ({ resultText: currentText }) => {
 					recognizedText.value = currentText
@@ -149,19 +157,7 @@ export function useAsrVoice({ onSend, onAppend, isSending, debugTag = 'ASR' }) {
 					finalizeRecognizedText()
 					asrSession = null
 				},
-				onError: (error) => {
-					console.error(`[${debugTag}] 语音识别错误`, error)
-					const pressDuration = asrPressStartTs ? (Date.now() - asrPressStartTs) : 0
-					isRecording.value = false
-					isConnecting.value = false
-					isRecognizing.value = false
-					asrSession = null
-					if (pressDuration > 0 && pressDuration < 1000) {
-						uni.showToast({ title: '说话时间太短', icon: 'none' })
-						return
-					}
-					uni.showToast({ title: String(error?.message || '语音识别失败').slice(0, 30), icon: 'none' })
-				},
+				onError: handleAsrError,
 			})
 			asrSession.start()
 		} catch (error) {
@@ -170,8 +166,39 @@ export function useAsrVoice({ onSend, onAppend, isSending, debugTag = 'ASR' }) {
 			return false
 		}
 
-		wx.vibrateShort()
 		return true
+	}
+
+	function startRecordingAndAsr() {
+		isRecording.value = true
+		userReleased = false
+		asrPressStartTs = Date.now()
+		recognizedText.value = ''
+		resultText = ''
+		recordingState.value = 'normal'
+		finalAction = 'send'
+		isConnecting.value = true
+		isRecognizing.value = false
+		recordingStatusText.value = '正在连接...'
+
+		// 振动反馈（按下即振动，无需等待连接）
+		wx.vibrateShort({ type: 'light' })
+
+		// 创建录音器并注册回调（每次录音重新创建，避免监听累积）
+		setupRecorderAndSession()
+
+		// 同步启动录音器（必须在用户手势中调用）
+		recorderManager.start(RECORDER_CONFIG)
+
+		// 异步鉴权 + 连接 WebSocket
+		connectAsrWebSocket().then(started => {
+			if (!started) {
+				isRecording.value = false
+				isConnecting.value = false
+				isRecognizing.value = false
+				try { recorderManager.stop() } catch (e) {}
+			}
+		})
 	}
 
 	// 触摸事件
@@ -182,64 +209,27 @@ export function useAsrVoice({ onSend, onAppend, isSending, debugTag = 'ASR' }) {
 		const touch = e.touches ? e.touches[0] : e
 		startY.value = touch.clientY
 		startX.value = touch.clientX
-
-		requestRecordPermission().then(async granted => {
-			if (!granted) {
-				uni.showToast({ title: '请先授权录音权限', icon: 'none' })
-				return
-			}
-
-			isRecording.value = true
-			asrPressStartTs = Date.now()
-			recognizedText.value = ''
-			resultText = ''
-			recordingState.value = 'normal'
-			finalAction = 'send'
-			isConnecting.value = true
-			isRecognizing.value = false
-			recordingStatusText.value = '正在连接...'
-
-			const started = await startAsr()
-			if (!started) {
-				isRecording.value = false
-				isConnecting.value = false
-				isRecognizing.value = false
-			}
-		})
+		startRecordingAndAsr()
 	}
 
 	function handleTouchMove(e) {
 		e.preventDefault()
 		if (!isRecording.value) return
-
 		const now = Date.now()
 		if (now - lastMoveTs < 20) return
 		lastMoveTs = now
-
 		const touch = e.touches ? e.touches[0] : e
 		const deltaY = startY.value - touch.clientY
-		const deltaX = Math.abs(startX.value - touch.clientX)
-
 		if (deltaY > 30) {
 			if (touch.clientX < startX.value - 50) {
-				if (recordingState.value !== 'cancel') {
-					recordingState.value = 'cancel'
-					wx.vibrateShort()
-				}
+				if (recordingState.value !== 'cancel') { recordingState.value = 'cancel'; wx.vibrateShort({ type: 'light' }) }
 			} else if (touch.clientX > startX.value + 50) {
-				if (recordingState.value !== 'send') {
-					recordingState.value = 'send'
-					wx.vibrateShort()
-				}
+				if (recordingState.value !== 'send') { recordingState.value = 'send'; wx.vibrateShort({ type: 'light' }) }
 			} else {
-				if (recordingState.value !== 'normal') {
-					recordingState.value = 'normal'
-				}
+				if (recordingState.value !== 'normal') recordingState.value = 'normal'
 			}
 		} else {
-			if (recordingState.value !== 'normal') {
-				recordingState.value = 'normal'
-			}
+			if (recordingState.value !== 'normal') recordingState.value = 'normal'
 		}
 	}
 
@@ -251,51 +241,45 @@ export function useAsrVoice({ onSend, onAppend, isSending, debugTag = 'ASR' }) {
 			finalAction = 'cancel'
 			recognizedText.value = ''
 			resultText = ''
-			recordingState.value = 'normal'
 		} else if (recordingState.value === 'send') {
 			finalAction = 'append'
-			recordingState.value = 'normal'
 		} else {
 			finalAction = 'send'
-			recordingState.value = 'normal'
 		}
-
+		recordingState.value = 'normal'
 		isRecording.value = false
 		isConnecting.value = false
 		isRecognizing.value = false
+		userReleased = true
 
 		if (asrSession) {
-			asrSession.stop()
+			// Session 已就绪，停止录音（触发 onStop → sendEndFrame）
+			recorderManager.stop()
 		}
+		// 如果 asrSession 还没建立（快速点击），等 onRecognitionStart 中检测 userReleased 再 stop
 
 		if (finalAction === 'cancel') {
 			uni.showToast({ title: '已取消', icon: 'none' })
-			return
 		}
 	}
 
 	function destroyAsr() {
 		if (asrSession) {
-			try {
-				finalAction = 'cancel'
-				asrSession.destroy()
-			} catch (e) {}
+			try { finalAction = 'cancel'; asrSession.destroy() } catch (e) {}
 			asrSession = null
 		}
+		if (recorderManager) {
+			try { recorderManager.stop() } catch (e) {}
+			recorderManager = null
+		}
+		isRecording.value = false
+		isConnecting.value = false
+		isRecognizing.value = false
 	}
 
 	return {
-		isRecording,
-		recognizedText,
-		canRecord,
-		recordingState,
-		recordingStatusText,
-		isConnecting,
-		isRecognizing,
-		requestRecordPermission,
-		handleTouchStart,
-		handleTouchMove,
-		handleTouchEnd,
-		destroyAsr,
+		isRecording, recognizedText, recordingState, recordingStatusText,
+		isConnecting, isRecognizing,
+		handleTouchStart, handleTouchMove, handleTouchEnd, destroyAsr,
 	}
 }

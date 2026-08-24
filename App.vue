@@ -84,25 +84,12 @@
 		}
 	}
 
-	// 微信新版隐私授权处理器 - 隐私协议已在用户协议中说明，无需二次确认
-	// #ifdef MP-WEIXIN
-	function onNeedPrivacyAuthorization(resolve, eventInfo) {
-		resolve({ buttonId: 'agree', event: 'agree' })
-	}
-	// #endif
-
 	export default {
 		onLaunch: function() {
 			// console.log('App Launch')
 			preloadExperienceAuth()
 			checkNeedCompleteProfile()
 			refreshAppUnreadMessageCount()
-
-			// #ifdef MP-WEIXIN
-			if (wx.onNeedPrivacyAuthorization) {
-				wx.onNeedPrivacyAuthorization(onNeedPrivacyAuthorization)
-			}
-			// #endif
 		},
 		onShow: function() {
 			// console.log('App Show')

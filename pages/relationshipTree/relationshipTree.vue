@@ -1,7 +1,8 @@
 <template>
-	<view class="tree-page">
+	<view class="tree-page" :style="isStarryMode ? 'background:#050810' : ''">
 		<FamilyCanvasBoard
 			:canvas-container-style="canvasContainerStyle"
+			:starry-bg-src="isStarryMode ? starryBgSrc : ''"
 			:line-color="canvasLineColor"
 			:card-style-config="cardStyleConfig"
 			:card-list="cardList"
@@ -14,7 +15,6 @@
 			:get-userinfo="getCanvasUserinfo"
 			:dragging-cards="draggingCards"
 			:active-uid="popupVisible ? String(currentSelectCard.uid || '') : ''"
-			:show-star-twinkle="canvasStyleId === 'starry'"
 			:on-pointer-start="onPointerStart"
 			:on-pointer-move="onPointerMove"
 			:on-pointer-end="onPointerEnd"
@@ -143,12 +143,15 @@ const aiFabRef = ref(null)
 
 onShow(() => {
 	aiFabRef.value?.resetToInitial()
+	if (store.isStarryMode.value) store.refreshStarryBg()
 })
 
 const {
 	rootUid,
 	canvasWidth,
 	canvasHeight,
+	windowWidth,
+	windowHeight,
 	offsetX,
 	offsetY,
 	scale,
@@ -187,6 +190,9 @@ const {
 	cardStyleId,
 	setCanvasStyle,
 	setCardStyle,
+	refreshStarryBg,
+	starryBgSrc,
+	isStarryMode,
 	applyRouteParams,
 	syncWindowSize,
 	syncCurrentMyUid,

@@ -17,9 +17,13 @@
 		@mouseup.stop()="onPointerEnd"
 		@mouseleave.stop()="onPointerEnd"
 	>
-		<!-- 星空背景：独立DOM星星，GPU合成动画，拖动不卡 -->
-		<StarryBackground :visible="showStarTwinkle" />
-
+		<!-- 星空背景图（image标签方式，避免CSS background-image长度限制） -->
+		<image
+			v-if="starryBgSrc"
+			class="starry-bg-image"
+			:src="starryBgSrc"
+			mode="scaleToFill"
+		/>
 		<view v-for="segment in lineSegments" :key="segment.id" class="line-segment" :style="segment.style" />
 
 		<view
@@ -68,10 +72,10 @@
 <script setup>
 import { computed } from 'vue'
 import { CANVAS_STYLE_PRESETS, CARD_STYLE_PRESETS } from '../constants'
-import StarryBackground from '@/components/tree-style-switcher/StarryBackground.vue'
 
 const props = defineProps({
 	canvasContainerStyle: { type: Object, default: () => (CANVAS_STYLE_PRESETS[0] || {}).canvas || {} },
+	starryBgSrc: { type: String, default: '' },
 	offsetX: { type: Number, default: 0 },
 	offsetY: { type: Number, default: 0 },
 	scale: { type: Number, default: 1 },
@@ -81,7 +85,6 @@ const props = defineProps({
 	onPointerStart: { type: Function, default: null },
 	onPointerMove: { type: Function, default: null },
 	onPointerEnd: { type: Function, default: null },
-	showStarTwinkle: { type: Boolean, default: false },
 	cardList: { type: Array, default: () => [] },
 	lineList: { type: Array, default: () => [] },
 	getUserinfo: { type: Function, required: true },
@@ -266,6 +269,16 @@ const lineSegments = computed(() => {
 	overflow: hidden;
 	transform-origin: 0 0;
 	touch-action: none;
+}
+
+.starry-bg-image {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+	z-index: 0;
+	pointer-events: none;
 }
 
 .board-root {

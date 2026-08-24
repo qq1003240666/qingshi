@@ -50,5 +50,4 @@ export {
 	CARD_STYLE_PRESETS,
 	DEFAULT_CANVAS_STYLE_ID,
 	DEFAULT_CARD_STYLE_ID,
-	generateStarryStarsBg,
 } from '@/components/tree-style-switcher/stylePresets'

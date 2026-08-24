@@ -1,5 +1,5 @@
 <template>
-	<view class="engraving-page">
+	<view class="engraving-page" :style="isStarryMode ? 'background:#050810' : ''">
 		<view class="engraving-stage">
 			<view
 				class="engraving-board"
@@ -12,9 +12,13 @@
 				@mouseup="handleMouseEnd"
 				@mouseleave="handleMouseEnd"
 			>
-				<!-- 星空背景：独立DOM星星，GPU合成动画，拖动不卡 -->
-				<StarryBackground :visible="canvasStyleId === 'starry'" />
-
+				<!-- 星空背景图（image标签方式，避免CSS background-image长度限制） -->
+				<image
+					v-if="isStarryMode && starryBgSrc"
+					class="engraving-starry-bg"
+					:src="starryBgSrc"
+					mode="scaleToFill"
+				/>
 				<view
 					v-for="item in backgroundEngravingList"
 					:key="item.image_id"
@@ -713,6 +717,7 @@
 								<text class="preset-name">{{ preset.name }}</text>
 								<view v-if="preset.id === canvasStyleId" class="preset-active-tag">已选</view>
 							</view>
+							<text v-if="preset.warning" class="preset-warning">⚠ {{ preset.warning }}</text>
 						</view>
 					</view>
 				</view>
@@ -750,7 +755,7 @@ import { previewCachedImageUrls } from '@/utils/previewImageCache'
 import { getCachedUser, getCachedUserList } from '@/utils/userCache'
 import UserPickerPopup from '@/components/user-picker-popup/user-picker-popup.vue'
 import { CANVAS_STYLE_PRESETS } from '@/pages/relationshipTree/constants'
-import StarryBackground from '@/components/tree-style-switcher/StarryBackground.vue'
+import { STARRY_STYLE_ID, generateStarryBgImage } from '@/components/tree-style-switcher/stylePresets'
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
 function getClientPlatform() {
@@ -876,6 +881,11 @@ const myImagePanelVisible = ref(false)
 const myImageMoreMenuId = ref('')
 const classicPositionPanelVisible = ref(false)
 const canvasStyleId = ref((CANVAS_STYLE_PRESETS[0] || {}).id || 'classic')
+const starryBgSrc = ref('')
+
+function refreshStarryBg() {
+	starryBgSrc.value = generateStarryBgImage(canvasWidth.value, canvasHeight.value)
+}
 
 const hideImageAuthorInfo = ref(false)
 const canvasStyleSwitcherVisible = ref(false)
@@ -951,12 +961,15 @@ const currentCanvasPreset = computed(() => {
 	return CANVAS_STYLE_PRESETS.find(item => item.id === canvasStyleId.value) || CANVAS_STYLE_PRESETS[0] || {}
 })
 
+// 星空模式判断
+const isStarryMode = computed(() => canvasStyleId.value === STARRY_STYLE_ID)
+
 const boardStyle = computed(() => {
-	const base = { ...(currentCanvasPreset.value.canvas || {}) }
-	// 星点通过 StarryBackground 组件以独立 DOM 元素渲染，不再放在 backgroundImage 中
+	const preset = currentCanvasPreset.value
+	const base = { ...(preset.canvas || {}) }
 	return {
 		...base,
-		'--engraving-line-color': currentCanvasPreset.value.lineColor || '#8B5E3C',
+		'--engraving-line-color': preset.lineColor || '#8B5E3C',
 		width: `${canvasWidth.value}px`,
 		height: `${canvasHeight.value}px`,
 		transform: `translate(${offsetX.value}px, ${offsetY.value}px) scale(${scale.value})`
@@ -1295,6 +1308,7 @@ function checkBoundaries(nextOffsetX, nextOffsetY) {
 function setCanvasSize() {
 	canvasWidth.value = windowWidth.value * boardSizeMultiplier
 	canvasHeight.value = windowHeight.value * boardSizeMultiplier
+	if (canvasStyleId.value === STARRY_STYLE_ID) refreshStarryBg()
 }
 
 // 统一把视口坐标 + 显示偏好（画布风格 / 是否隐藏作者）写入同一个 storage 对象
@@ -2936,6 +2950,7 @@ function selectCanvasStyle(styleId) {
 	const safeStyleId = String(styleId || '').trim()
 	if (!CANVAS_STYLE_PRESETS.some(item => item.id === safeStyleId)) return
 	canvasStyleId.value = safeStyleId
+	if (safeStyleId === STARRY_STYLE_ID) refreshStarryBg()
 	persistViewportPosition()
 	closeCanvasStylePopup()
 }
@@ -3841,47 +3856,16 @@ onUnload(() => {
 	left: 0;
 	top: 0;
 	transform-origin: 0 0;
-	background-color: #0a0a1a;
-	background-image:
-		radial-gradient(ellipse at 25% 30%, rgba(60, 30, 110, 0.25) 0%, transparent 55%),
-		radial-gradient(ellipse at 65% 60%, rgba(20, 50, 130, 0.2) 0%, transparent 55%),
-		radial-gradient(ellipse at 40% 12%, rgba(70, 20, 90, 0.18) 0%, transparent 40%),
-		radial-gradient(ellipse at 80% 25%, rgba(40, 50, 140, 0.15) 0%, transparent 45%),
-		radial-gradient(1px 1px at 5% 15%, rgba(255,255,255,0.9), transparent),
-		radial-gradient(1.5px 1.5px at 12% 8%, rgba(255,255,255,0.85), transparent),
-		radial-gradient(1px 1px at 20% 22%, rgba(255,255,255,0.75), transparent),
-		radial-gradient(2px 2px at 28% 35%, rgba(255,255,255,0.9), transparent),
-		radial-gradient(1px 1px at 35% 10%, rgba(255,255,255,0.7), transparent),
-		radial-gradient(1px 1px at 42% 28%, rgba(255,255,255,0.8), transparent),
-		radial-gradient(1.5px 1.5px at 50% 18%, rgba(255,255,255,0.85), transparent),
-		radial-gradient(1px 1px at 55% 45%, rgba(255,255,255,0.7), transparent),
-		radial-gradient(2px 2px at 62% 12%, rgba(255,255,255,0.9), transparent),
-		radial-gradient(1px 1px at 68% 38%, rgba(255,255,255,0.75), transparent),
-		radial-gradient(1.5px 1.5px at 75% 20%, rgba(255,255,255,0.8), transparent),
-		radial-gradient(1px 1px at 82% 32%, rgba(255,255,255,0.7), transparent),
-		radial-gradient(1px 1px at 88% 8%, rgba(255,255,255,0.85), transparent),
-		radial-gradient(1.5px 1.5px at 93% 42%, rgba(255,255,255,0.75), transparent),
-		radial-gradient(1px 1px at 8% 50%, rgba(255,255,255,0.65), transparent),
-		radial-gradient(1px 1px at 18% 58%, rgba(255,255,255,0.7), transparent),
-		radial-gradient(2px 2px at 25% 70%, rgba(255,255,255,0.85), transparent),
-		radial-gradient(1px 1px at 33% 78%, rgba(255,255,255,0.65), transparent),
-		radial-gradient(1.5px 1.5px at 45% 52%, rgba(255,255,255,0.75), transparent),
-		radial-gradient(1px 1px at 52% 65%, rgba(255,255,255,0.7), transparent),
-		radial-gradient(1px 1px at 60% 75%, rgba(255,255,255,0.65), transparent),
-		radial-gradient(2px 2px at 70% 58%, rgba(255,255,255,0.8), transparent),
-		radial-gradient(1px 1px at 78% 70%, rgba(255,255,255,0.7), transparent),
-		radial-gradient(1.5px 1.5px at 85% 80%, rgba(255,255,255,0.75), transparent),
-		radial-gradient(1px 1px at 15% 88%, rgba(255,255,255,0.65), transparent),
-		radial-gradient(1px 1px at 38% 90%, rgba(255,255,255,0.7), transparent),
-		radial-gradient(1.5px 1.5px at 55% 85%, rgba(255,255,255,0.75), transparent),
-		radial-gradient(1px 1px at 72% 88%, rgba(255,255,255,0.65), transparent),
-		radial-gradient(2px 2px at 90% 55%, rgba(255,255,255,0.8), transparent),
-		radial-gradient(1px 1px at 95% 72%, rgba(255,255,255,0.7), transparent),
-		radial-gradient(1px 1px at 2% 38%, rgba(255,255,255,0.65), transparent),
-		radial-gradient(2px 2px at 48% 85%, rgba(255,255,255,0.85), transparent),
-		radial-gradient(1px 1px at 15% 38%, rgba(255,255,255,0.7), transparent),
-		radial-gradient(1.5px 1.5px at 82% 52%, rgba(255,255,255,0.75), transparent);
-	box-shadow: inset 0 0 0 2px rgba(100, 130, 180, 0.1);
+}
+
+.engraving-starry-bg {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+	z-index: 0;
+	pointer-events: none;
 }
 
 .engraving-line {
@@ -5483,6 +5467,14 @@ onUnload(() => {
 	background: rgba(138, 75, 42, 0.85);
 	font-size: 18rpx;
 	color: #fffaf2;
+}
+
+.preset-warning {
+	display: block;
+	margin-top: 6rpx;
+	font-size: 20rpx;
+	color: #c47a3a;
+	line-height: 1.4;
 }
 
 .bottom-toolbar {

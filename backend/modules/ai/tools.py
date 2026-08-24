@@ -28,6 +28,9 @@ READ_TOOLS = {
     'get_message_list',
     'get_unread_message_count',
     'find_managed_users',
+    'get_time_capsule_list',
+    'get_share_list',
+    'get_homepage_list',
 }
 
 WRITE_TOOLS = {
@@ -88,6 +91,42 @@ def build_tool_definitions() -> List[Dict[str, Any]]:
                 'name': 'find_managed_users',
                 'description': '查找当前用户可管理的虚拟用户列表。仅当用户用具体姓名/昵称（如"王明"）点名非本人时才调用本工具；用户用亲属称谓（爸爸/妈妈/爷爷/奶奶等）表达目标时不要调用本工具，应返回 find_user 流程按家族关系链定位。',
                 'parameters': {'type': 'object', 'properties': {}, 'required': []},
+            },
+        },
+        {
+            'type': 'function',
+            'function': {
+                'name': 'get_time_capsule_list',
+                'description': '查询当前用户的时光胶囊列表（自己写的、别人写给自己的，或全部）。用于查看胶囊、打开某条胶囊详情时先拿到 capsule_id。',
+                'parameters': {
+                    'type': 'object',
+                    'properties': {
+                        'tab': {'type': 'string', 'enum': ['mine', 'received', 'all'], 'description': 'mine=我写的，received=别人写给我的，all=全部，默认 all'},
+                    },
+                    'required': [],
+                },
+            },
+        },
+        {
+            'type': 'function',
+            'function': {
+                'name': 'get_share_list',
+                'description': '查询当前用户的生涯分享列表。用于查看/打开某条共享生涯时先拿到 share_id。',
+                'parameters': {'type': 'object', 'properties': {}, 'required': []},
+            },
+        },
+        {
+            'type': 'function',
+            'function': {
+                'name': 'get_homepage_list',
+                'description': '查询当前用户的个人空间（个人主页）列表。用于查看/打开某个空间详情时先拿到 homepage_id。',
+                'parameters': {
+                    'type': 'object',
+                    'properties': {
+                        'status': {'type': 'string', 'description': '按状态筛选，如 published/draft，不填则返回全部（不含已删除）'},
+                    },
+                    'required': [],
+                },
             },
         },
         {
@@ -190,6 +229,7 @@ def _read_career_list(uid: str, args: Dict[str, Any]) -> Dict[str, Any]:
         if isinstance(location, dict) and location:
             loc_parts = [str(v).strip() for v in location.values() if v and str(v).strip()]
         summaries.append({
+            'event_id': str(it.get('event_id', '')).strip(),
             'title': str(it.get('title', '')).strip(),
             'date': str(it.get('start_date', '')).strip(),
             'end_date': str(it.get('end_date', '')).strip(),
@@ -253,11 +293,114 @@ def _read_find_managed_users(uid: str, args: Dict[str, Any]) -> Dict[str, Any]:
     return {'success': True, 'data': {'users': users}}
 
 
+def _read_time_capsule_list(uid: str, args: Dict[str, Any]) -> Dict[str, Any]:
+    from utils.mongodb_utils import db_operator
+    from modules.time_capsule.service import format_time_capsule_datetime_text
+
+    tab = (str(args.get('tab') or 'all').strip().lower()) or 'all'
+    items = []
+    seen = set()
+
+    def _append_mine():
+        result = db_operator.find_many('time_capsules', query={'sender_uid': uid, 'status': 'active'}, sort=[('created_at', -1)], limit=50)
+        for doc in (result.get('data') or []) if result.get('success') else []:
+            if not isinstance(doc, dict):
+                continue
+            cid = str(doc.get('capsule_id', '')).strip()
+            if not cid or cid in seen:
+                continue
+            seen.add(cid)
+            items.append({
+                'capsule_id': cid,
+                'title': str(doc.get('title', '')).strip(),
+                'unlock_date': str(doc.get('unlock_date', '')).strip(),
+                'create_time': format_time_capsule_datetime_text(doc.get('created_at') or doc.get('create_time')),
+                'status': str(doc.get('status', 'active')).strip() or 'active',
+                'direction': 'mine',
+            })
+
+    def _append_received():
+        receiver_result = db_operator.find_many('time_capsule_receivers', query={'receiver_uid': uid}, sort=[('created_at', -1)], limit=50)
+        receiver_docs = (receiver_result.get('data') or []) if receiver_result.get('success') else []
+        capsule_ids = [str(d.get('capsule_id', '')).strip() for d in receiver_docs if isinstance(d, dict) and str(d.get('capsule_id', '')).strip()]
+        capsule_map = {}
+        if capsule_ids:
+            capsule_result = db_operator.find_many('time_capsules', query={'capsule_id': {'$in': capsule_ids}, 'status': 'active'}, limit=len(capsule_ids))
+            raw_capsules = (capsule_result.get('data') or []) if capsule_result.get('success') else []
+            capsule_map = {str(d.get('capsule_id', '')).strip(): d for d in raw_capsules if isinstance(d, dict)}
+        for doc in receiver_docs:
+            if not isinstance(doc, dict):
+                continue
+            cid = str(doc.get('capsule_id', '')).strip()
+            if not cid or cid in seen:
+                continue
+            capsule_doc = capsule_map.get(cid) or {}
+            seen.add(cid)
+            items.append({
+                'capsule_id': cid,
+                'title': str(capsule_doc.get('title', '')).strip() or '（未命名胶囊）',
+                'unlock_date': str(capsule_doc.get('unlock_date', '')).strip(),
+                'create_time': format_time_capsule_datetime_text(capsule_doc.get('created_at') or doc.get('created_at')),
+                'status': str(capsule_doc.get('status', 'active')).strip() or 'active',
+                'direction': 'received',
+            })
+
+    if tab in ('mine', 'all'):
+        _append_mine()
+    if tab in ('received', 'all'):
+        _append_received()
+
+    return {'success': True, 'data': {'count': len(items), 'capsules': items}}
+
+
+def _read_share_list(uid: str, args: Dict[str, Any]) -> Dict[str, Any]:
+    from utils.mongodb_utils import db_operator
+
+    result = db_operator.find_many('share_career', query={'uid': uid}, sort=[('created_at', -1)], limit=50)
+    shares = (result.get('data') or []) if result.get('success') else []
+    items = []
+    for doc in shares:
+        if not isinstance(doc, dict):
+            continue
+        event_ids = doc.get('event_ids', []) if isinstance(doc.get('event_ids'), list) else []
+        items.append({
+            'share_id': str(doc.get('share_id', '')).strip(),
+            'title': str(doc.get('title', '')).strip() or '（未命名分享）',
+            'event_count': len(event_ids),
+            'created_at': str(doc.get('created_at', '')).strip(),
+        })
+    return {'success': True, 'data': {'count': len(items), 'shares': items}}
+
+
+def _read_homepage_list(uid: str, args: Dict[str, Any]) -> Dict[str, Any]:
+    from modules.homepage.service import get_my_list
+
+    status = (str(args.get('status') or '').strip())
+    result = get_my_list(uid, of_uid='', status=status, page=1, page_size=50)
+    if not result.get('success'):
+        return {'success': False, 'message': result.get('message', '查询失败')}
+    homepage_list = result.get('data', {}).get('homepage_list') or []
+    items = []
+    for hp in homepage_list:
+        if not isinstance(hp, dict):
+            continue
+        items.append({
+            'homepage_id': str(hp.get('homepage_id', '')).strip(),
+            'title': str(hp.get('title', '')).strip() or '（未命名空间）',
+            'status': str(hp.get('status', '')).strip(),
+            'created_at': str(hp.get('created_at', '')).strip(),
+        })
+    return {'success': True, 'data': {'count': len(items), 'homepages': items}}
+
+
 _READ_EXECUTORS = {
     'get_career_list': _read_career_list,
     'get_message_list': _read_message_list,
     'get_unread_message_count': _read_unread_message_count,
     'find_managed_users': _read_find_managed_users,
+    'get_time_capsule_list': _read_time_capsule_list,
+    'get_share_list': _read_share_list,
+    'get_homepage_list': _read_homepage_list,
 }
 
 

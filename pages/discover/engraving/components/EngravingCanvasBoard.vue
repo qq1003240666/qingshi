@@ -11,6 +11,13 @@
 			@mouseup="onMouseEnd"
 			@mouseleave="onMouseEnd"
 		>
+			<!-- 星空背景图（image标签方式，避免CSS background-image长度限制） -->
+			<image
+				v-if="starryBgSrc"
+				class="starry-bg-image"
+				:src="starryBgSrc"
+				mode="scaleToFill"
+			/>
 			<view class="engraving-line-layer">
 				<view v-for="lineItem in lineLayerList" :key="lineItem.key" class="engraving-line-group">
 					<view
@@ -123,6 +130,7 @@ const props = defineProps({
 	canvasWidth: { type: Number, required: true },
 	canvasHeight: { type: Number, required: true },
 	boardStyle: { type: Object, required: true },
+	starryBgSrc: { type: String, default: '' },
 	renderLineList: { type: Array, default: () => [] },
 	visibleEngravingList: { type: Array, default: () => [] },
 	loading: { type: Boolean, default: false },
@@ -440,6 +448,16 @@ defineExpose({
 		radial-gradient(circle at center, rgba(165, 132, 97, 0.08) 0, rgba(165, 132, 97, 0.08) 140px, transparent 140px);
 	background-size: 80px 80px, 80px 80px, 600px 600px;
 	box-shadow: inset 0 0 0 2px rgba(124, 92, 66, 0.12);
+}
+
+.starry-bg-image {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+	z-index: 0;
+	pointer-events: none;
 }
 
 .engraving-line-layer {

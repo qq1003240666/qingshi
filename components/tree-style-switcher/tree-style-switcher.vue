@@ -25,6 +25,7 @@
 							<text class="preset-name">{{ preset.name }}</text>
 							<view v-if="preset.id === canvasId" class="preset-active-tag">已选</view>
 						</view>
+						<text v-if="preset.warning" class="preset-warning">⚠ {{ preset.warning }}</text>
 					</view>
 				</view>
 			</view>
@@ -243,5 +244,13 @@ function buildCardStyle(cardStyle) {
 	background: rgba(138, 75, 42, 0.85);
 	font-size: 18rpx;
 	color: #fffaf2;
+}
+
+.preset-warning {
+	display: block;
+	margin-top: 6rpx;
+	font-size: 20rpx;
+	color: #c47a3a;
+	line-height: 1.4;
 }
 </style>
