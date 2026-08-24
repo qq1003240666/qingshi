@@ -197,6 +197,15 @@ export function generateStarryBgImage(cw, ch) {
 
 export const CANVAS_STYLE_PRESETS = [
 	{
+		id: 'starry',
+		name: '星空',
+		canvas: {
+			// 星空模式：仅设置深空底色，星星/星云通过 <image> 子元素渲染
+			backgroundColor: '#050810',
+		},
+		lineColor: '#8a9bb5',
+	},
+	{
 		id: 'classic',
 		name: '经典暖棕',
 		canvas: {
@@ -252,15 +261,6 @@ export const CANVAS_STYLE_PRESETS = [
 			backgroundPosition: '0 0, 0 0',
 		},
 		lineColor: '#b06a82',
-	},
-	{
-		id: 'starry',
-		name: '星空',
-		canvas: {
-			// 星空模式：仅设置深空底色，星星/星云通过 <image> 子元素渲染
-			backgroundColor: '#050810',
-		},
-		lineColor: '#8a9bb5',
 	},
 ]
 
@@ -391,5 +391,5 @@ export const CARD_STYLE_PRESETS = [
 
 // ── 默认样式 ──────────────────────────────────────────────────────────
 
-export const DEFAULT_CANVAS_STYLE_ID = 'classic'
+export const DEFAULT_CANVAS_STYLE_ID = 'starry'
 export const DEFAULT_CARD_STYLE_ID = 'classic'

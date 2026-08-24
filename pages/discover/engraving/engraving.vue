@@ -691,7 +691,7 @@
 		<view v-if="canvasStyleSwitcherVisible" class="style-switcher-overlay" @click="closeCanvasStylePopup">
 			<view class="style-switcher-dialog" @click.stop>
 				<view class="style-switcher-header">
-					<text class="style-switcher-title">画布样式</text>
+					<text class="style-switcher-title">星空</text>
 					<view class="style-switcher-close" @click="closeCanvasStylePopup">x</view>
 				</view>
 
