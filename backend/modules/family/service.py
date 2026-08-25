@@ -150,6 +150,34 @@ def get_family_privacy_setting(target_uid: str) -> Dict[str, Any]:
     return normalize_family_privacy_setting(document.get('privacy_setting', {}))
 
 
+def resolve_family_career_access(current_uid: str, target_uid: str) -> Dict[str, Any]:
+    """
+    判断 current_uid 对 target_uid 个人生涯在族谱中的访问方式（用于「查看此人生涯」）。
+
+    依据 family_uid_collation_layer 中 privacy_setting 决定：
+    返回 {'mode': 'manage'|'full'|'shared'|'denied', 'share_id': str, 'message': str}
+    - manage：本人或管理者，可直接查看全部
+    - full  ：非管理者，对方 show_career=true 且 default_career=true，查看全部非隐私生涯
+    - shared：非管理者，对方 default_career=false，依据 share_id 查看指定分享
+    - denied：无访问权限
+    """
+    safe_current = str(current_uid or '').strip()
+    safe_target = str(target_uid or '').strip()
+    if not safe_target:
+        return {'mode': 'denied', 'share_id': '', 'message': '缺少目标用户'}
+    if safe_current == safe_target or can_manage_target_user(safe_current, safe_target):
+        return {'mode': 'manage', 'share_id': '', 'message': ''}
+    privacy = get_family_privacy_setting(safe_target)
+    if not privacy.get('show_career'):
+        return {'mode': 'denied', 'share_id': '', 'message': '对方未开启生涯展示'}
+    if privacy.get('default_career'):
+        return {'mode': 'full', 'share_id': '', 'message': ''}
+    share_id = str(privacy.get('share_id', '') or '').strip()
+    if share_id:
+        return {'mode': 'shared', 'share_id': share_id, 'message': ''}
+    return {'mode': 'denied', 'share_id': '', 'message': '对方未配置可查看的生涯'}
+
+
 def can_family_member_be_visible(target_uid: str, current_distance: int) -> bool:
     privacy_setting = get_family_privacy_setting(target_uid)
     raw_visible_level = privacy_setting.get('visible_level', 99)
@@ -992,6 +1020,47 @@ def get_family_sibling_uids(target_uid: str) -> list:
     return _dedupe_uid_list(siblings)
 
 
+def get_family_relations_summary(target_uid: str) -> Dict[str, Any]:
+    """汇总某用户的直系亲属信息（父母、配偶、子女、兄弟姐妹），供 AI 回答家庭关系问题。"""
+    target_uid = str(target_uid or '').strip()
+
+    def _brief(uid_value: Any) -> Optional[Dict[str, Any]]:
+        safe_uid = str(uid_value or '').strip()
+        if not safe_uid:
+            return None
+        userinfo = get_userinfo_by_uid(safe_uid) or {}
+        gender = get_family_member_gender(safe_uid)
+        return {
+            'uid': safe_uid,
+            'nickname': str(userinfo.get('nickname', '')).strip(),
+            'birthday': str(userinfo.get('birthday', '')).strip(),
+            'gender': gender,
+            'genderText': '男' if gender == 1 else ('女' if gender == 2 else ''),
+        }
+
+    father_uid, mother_uid = get_family_parent_uids(target_uid)
+    children = [b for b in (_brief(u) for u in get_family_child_uids(target_uid)) if b]
+    siblings = [b for b in (_brief(u) for u in get_family_sibling_uids(target_uid)) if b]
+    spouses = [b for b in (_brief(u) for u in get_family_spouse_uids(target_uid)) if b]
+
+    children.sort(key=lambda x: x.get('birthday') or '9999-12-31')
+    siblings.sort(key=lambda x: x.get('birthday') or '9999-12-31')
+
+    return {
+        'target': _brief(target_uid) or {'uid': target_uid, 'nickname': '', 'birthday': '', 'gender': 0, 'genderText': ''},
+        'father': _brief(father_uid),
+        'mother': _brief(mother_uid),
+        'spouses': spouses,
+        'children': children,
+        'siblings': siblings,
+        'counts': {
+            'children': len(children),
+            'siblings': len(siblings),
+            'spouses': len(spouses),
+        },
+    }
+
+
 def _filter_uid_list_by_gender(uid_list: list, gender: int) -> list:
     result = []
     for item in uid_list:
@@ -1126,17 +1195,16 @@ def _grandfather_candidates(target_uid: str) -> list:
     return result
 
 
-def resolve_appellation_to_uid_list(target_uid: str, appellation: str) -> list:
-    """通过称谓在家族层中递归定位亲属 uid 列表（最多两层）。
+def resolve_appellation_term_to_uid_list(target_uid: str, term: str, rank: Any = None) -> list:
+    """根据标准称谓类型 term 与可选排行 rank，递归定位亲属 uid 列表。
 
-    返回候选 uid 列表（去重、按生日升序），可能为空；歧义称谓会返回多个候选。
+    term 取值见 _APPellation_ALIASES 的 key；rank 为 None / int / 'youngest'。
+    供 AI 解析出的关系链候选直接调用（如 term='aunt_maternal', rank=3 表示"妈妈的第三个姐妹"）。
     """
-    parsed = parse_appellation_text(appellation)
-    if not parsed:
-        return []
-    term = parsed['term']
-    rank = parsed['rank']
     target_uid = str(target_uid or '').strip()
+    term = str(term or '').strip()
+    if not term or not target_uid:
+        return []
 
     if term == 'father':
         father_uid, _ = get_family_parent_uids(target_uid)
@@ -1171,6 +1239,17 @@ def resolve_appellation_to_uid_list(target_uid: str, appellation: str) -> list:
     if term == 'aunt_maternal':
         return _resolve_parent_siblings(target_uid, 'mother', 2, rank)
     return []
+
+
+def resolve_appellation_to_uid_list(target_uid: str, appellation: str) -> list:
+    """通过称谓在家族层中递归定位亲属 uid 列表（最多两层）。
+
+    返回候选 uid 列表（去重、按生日升序），可能为空；歧义称谓会返回多个候选。
+    """
+    parsed = parse_appellation_text(appellation)
+    if not parsed:
+        return []
+    return resolve_appellation_term_to_uid_list(target_uid, parsed['term'], parsed['rank'])
 
 
 def resolve_appellation_candidates_with_relation(target_uid: str, appellation: str) -> list:

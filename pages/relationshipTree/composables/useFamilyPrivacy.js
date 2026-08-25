@@ -18,14 +18,13 @@
  * - default_career: 是否使用默认全部生涯（true 时忽略 share_id）
  */
 import { httpRequest } from '@/utils/request'
-import { requestEditUserFamilyPrivacySetting, requestGetUserFamilyPrivacySetting } from '../adapters/familyTreeApi'
+import { requestEditUserFamilyPrivacySetting, requestGetUserFamilyPrivacySetting, requestGetFamilyCareerAccess } from '../adapters/familyTreeApi'
 import { CAN_VIEW_LEVEL_VALUES } from '../constants'
 
 export function useFamilyPrivacy(store) {
 	const {
 		currentSelectCard,
 		currentCardUserinfo,
-		currentCareerPrivacySetting,
 		privacySettingLoading,
 		privacySettingState,
 		careerShareList,
@@ -243,13 +242,13 @@ export function useFamilyPrivacy(store) {
 
 	/**
 	 * 查看此人生涯
-	 * 根据隐私设置跳转到不同页面：
-	 * - manage 权限 -> 直接跳转生涯详情
-	 * - show_career=false -> 提示无权限
-	 * - default_career=true -> 跳转生涯详情
-	 * - default_career=false + share_id -> 跳转分享查看页
+	 * 具备管理权限直接进入生涯详情；否则请求后端读取该用户在
+	 * family_uid_collation_layer 中的 privacy_setting 决定跳转：
+	 * - show_career=false → 提示未开放
+	 * - default_career=true → 生涯详情（uid）
+	 * - default_career=false → 依据 share_id 跳分享查看页
 	 */
-	function handleViewCareer() {
+	async function handleViewCareer() {
 		const safeUid = String(currentSelectCard.value?.uid || '').trim()
 		if (!safeUid) {
 			return
@@ -258,23 +257,29 @@ export function useFamilyPrivacy(store) {
 			uni.navigateTo({ url: `/pages/career/careerDetail?uid=${safeUid}&type=user` })
 			return
 		}
-		const privacySetting = currentCareerPrivacySetting.value && typeof currentCareerPrivacySetting.value === 'object'
-			? currentCareerPrivacySetting.value
-			: {}
-		if (!Boolean(privacySetting.show_career)) {
-			uni.showToast({ title: '该成员未开放生涯查看权限', icon: 'none' })
+		let response
+		try {
+			response = await requestGetFamilyCareerAccess({ target_uid: safeUid }, { showErrorToast: false })
+		} catch (error) {
+			uni.showToast({ title: '获取生涯权限失败，请稍后重试', icon: 'none' })
 			return
 		}
-		if (Boolean(privacySetting.default_career ?? true)) {
-			uni.navigateTo({ url: `/pages/career/careerDetail?uid=${safeUid}&type=user` })
+		if (response.code !== 200 || !response.data) {
+			uni.showToast({ title: '获取生涯权限失败，请稍后重试', icon: 'none' })
 			return
 		}
-		const shareId = String(privacySetting.share_id || '').trim()
-		if (!shareId) {
-			uni.showToast({ title: '该成员未设置可查看的生涯分享', icon: 'none' })
+		const mode = String(response.data.mode || 'denied').trim()
+		const shareId = String(response.data.share_id || '').trim()
+		if (mode === 'denied') {
+			uni.showToast({ title: '该成员未开放生涯权限', icon: 'none' })
 			return
 		}
-		uni.navigateTo({ url: `/pages/career/shareView?share_id=${shareId}` })
+		if (mode === 'shared' && shareId) {
+			uni.navigateTo({ url: `/pages/career/shareView?share_id=${shareId}` })
+			return
+		}
+		// mode === 'manage' 或 'full'
+		uni.navigateTo({ url: `/pages/career/careerDetail?uid=${safeUid}&type=user` })
 	}
 
 	return {

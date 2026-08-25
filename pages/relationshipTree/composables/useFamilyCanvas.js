@@ -61,6 +61,30 @@ export function useFamilyCanvas(store) {
 		return nextFamilyData
 	}
 
+	function normalizeChildFamilyData(familyData = {}, selectedUid = '') {
+		const nextFamilyData = {
+			...familyData,
+			childs: Array.isArray(familyData?.childs) ? familyData.childs : [],
+		}
+		const safeSelectedUid = String(selectedUid || '').trim()
+		const hasChilds = nextFamilyData.childs.length > 0
+		if (!hasChilds) {
+			return nextFamilyData
+		}
+		const hasMan = Boolean(nextFamilyData.man?.uid)
+		const hasWoman = Boolean(nextFamilyData.woman?.uid)
+		if (!hasMan && !hasWoman) {
+			return nextFamilyData
+		}
+		if (!hasMan) {
+			nextFamilyData.man = buildMissingParentPlaceholder('man')
+		}
+		if (!hasWoman) {
+			nextFamilyData.woman = buildMissingParentPlaceholder('woman')
+		}
+		return nextFamilyData
+	}
+
 	function updateCard(cardUid, patch = {}) {
 		const safeUid = String(cardUid || '').trim()
 		cardList.value = (cardList.value || []).map(item => String(item?.uid || '').trim() === safeUid ? { ...item, ...patch } : item)
@@ -258,7 +282,7 @@ export function useFamilyCanvas(store) {
 		if (response.code !== 200) {
 			return
 		}
-		const familyData = response.data?.family_data || {}
+		const familyData = normalizeChildFamilyData(response.data?.family_data || {}, safeUid)
 		const childFamilyCount = Number(response.data?.child_family_count || 0)
 		const nextCards = resolveExpandedCardLayout(buildChildFamilyCards(cardInfo, familyData, childFamilyCount))
 		const expandedUidList = nextCards.map(item => item.uid)

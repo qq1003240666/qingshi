@@ -49,6 +49,17 @@ export function requestGetUserFamilyPrivacySetting(payload = {}) {
 }
 
 /**
+ * 获取族谱成员生涯访问方式（用于「查看此人生涯」跳转判断）
+ * 后端依据 family_uid_collation_layer 的 privacy_setting 返回 mode + share_id
+ * @param {Object} payload
+ * @param {string} payload.target_uid - 目标用户 uid
+ * @param {Object} options - 请求选项（透传给 httpRequest）
+ */
+export function requestGetFamilyCareerAccess(payload = {}, options = {}) {
+	return httpRequest('/get_family_career_access', payload, options)
+}
+
+/**
  * 发送添加家庭成员申请
  * @param {Object} payload - 添加成员参数
  * @param {Object} options - 请求选项

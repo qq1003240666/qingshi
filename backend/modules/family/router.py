@@ -171,6 +171,26 @@ async def get_user_family_privacy_setting_api(request_data: dict = Body(...), to
         logger.exception('获取族谱隐私设置接口执行失败')
         return build_api_response(500, '内部错误')
 
+@router.post('/get_family_career_access')
+async def get_family_career_access(request_data: dict = Body(...), token: Optional[str] = Depends(oauth2_scheme)):
+    try:
+        payload = require_valid_token(token or '')
+        if payload.get('code') != 200:
+            return payload
+        current_uid = str(payload.get('uid', '')).strip()
+        target_uid = str(request_data.get('target_uid', '')).strip()
+        if not target_uid:
+            return build_api_response(400, '缺少目标用户')
+        access = resolve_family_career_access(current_uid, target_uid)
+        return build_api_response(200, 'success', {
+            'mode': str(access.get('mode', 'denied') or 'denied'),
+            'share_id': str(access.get('share_id', '') or ''),
+            'message': str(access.get('message', '') or ''),
+        })
+    except Exception:
+        logger.exception('获取族谱成员生涯访问方式接口执行失败')
+        return build_api_response(500, '内部错误')
+
 @router.post('/send_add_family_member')
 async def send_add_family_member(request_data: dict = Body(...), token: Optional[str] = Depends(oauth2_scheme)):
     try:

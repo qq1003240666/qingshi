@@ -2,7 +2,7 @@ from fastapi import APIRouter, Request, Depends
 from fastapi.concurrency import run_in_threadpool
 from shared.response import build_api_response
 from shared.auth_deps import require_valid_token, ensure_experience_user_action_allowed
-from modules.ai.service import build_realtime_asr_auth, process_ai_chat, process_career_analysis, find_managed_users, process_polish, match_user_by_ai, find_user_by_appellation, build_execute_success_content
+from modules.ai.service import build_realtime_asr_auth, process_ai_chat, process_career_analysis, find_managed_users, process_polish, match_user_by_ai, find_user_by_appellation, build_execute_success_content, process_family_question
 from modules.ai.tools import execute_write_tool, WRITE_TOOLS
 
 router = APIRouter(prefix='/ai', tags=['AI'])
@@ -188,3 +188,21 @@ async def api_get_user_career_access(request: Request, token: dict = Depends(req
         'share_id': str(access.get('share_id', '') or ''),
         'message': str(access.get('message', '') or ''),
     })
+
+
+@router.post('/family_question')
+async def api_family_question(request: Request, token: dict = Depends(require_valid_token)):
+    uid = str(token.get('uid', '')).strip()
+    try:
+        body = await request.json()
+    except Exception:
+        return build_api_response(400, '请求格式错误')
+    target_uid = str(body.get('target_uid', '')).strip()
+    if not target_uid:
+        return build_api_response(400, '缺少目标用户')
+    question = str(body.get('question', '')).strip()
+    nickname = str(body.get('nickname', '')).strip()
+    result = await run_in_threadpool(process_family_question, uid, target_uid, question, nickname)
+    if result.get('success'):
+        return build_api_response(200, 'success', result.get('data'))
+    return build_api_response(400, result.get('message', '家庭关系查询失败'))

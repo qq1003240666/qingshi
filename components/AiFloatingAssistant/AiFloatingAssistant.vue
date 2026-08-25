@@ -977,6 +977,12 @@ function confirmUserSelect(user, action) {
 	const targetUid = user.uid
 	const targetNickname = user.nickname
 
+	// 用户询问的是对方家庭关系问题（如"有几个孩子"），确认后查询并回答，而不是跳转生涯页
+	if (action && action.familyQuestion) {
+		queryFamilyQuestion(targetUid, targetNickname, action.familyQuestion)
+		return
+	}
+
 	// 如果 action 中有 path，则跳转到对应页面并带上 targetUid
 	if (action && action.path) {
 		// 查看他人经历 → careerDetail 页面
@@ -1012,31 +1018,8 @@ function confirmUserSelect(user, action) {
 			return
 		}
 
-		const isCareerPage = action.path === '/pages/career/career'
-		const hasCareerParams = action.targetYear || action.targetMonth || action.viewMode || action.eventTag
-
-		if (isCareerPage && hasCareerParams) {
-			const careerParams = { targetUid }
-			if (action.targetYear) careerParams.targetYear = action.targetYear
-			if (action.targetMonth) careerParams.targetMonth = action.targetMonth
-			if (action.viewMode) careerParams.viewMode = action.viewMode
-			if (action.eventTag) careerParams.eventTag = action.eventTag
-			uni.setStorageSync('aiCareerNavigateParams', careerParams)
-		} else if (isCareerPage) {
-			uni.setStorageSync('aiCareerNavigateParams', { targetUid })
-		}
-
-		closeChat()
-
-		setTimeout(() => {
-			if (action.type === 'navigate') {
-				uni.navigateTo({ url: action.path })
-			} else if (action.type === 'switchTab') {
-				uni.switchTab({ url: action.path })
-			}
-		}, 200)
-
-		addMessage('ai', `好的，已切换至「${targetNickname}」的生涯`)
+		// 其他「查看/切换某人生涯」意图统一跳转到生涯详情页
+		openTargetCareerDetail(targetUid, targetNickname)
 		return
 	}
 
@@ -1047,13 +1030,8 @@ function confirmUserSelect(user, action) {
 		return
 	}
 
-	// 默认跳转到生涯页面（switchTab）
-	uni.setStorageSync('aiCareerNavigateParams', { targetUid })
-	closeChat()
-	setTimeout(() => {
-		uni.switchTab({ url: '/pages/career/career' })
-	}, 200)
-	addMessage('ai', `好的，已切换至「${targetNickname}」的生涯`)
+	// 找人（无具体动作）→ 打开对方生涯详情页
+	openTargetCareerDetail(targetUid, targetNickname)
 }
 
 async function openTargetCareerDetail(targetUid, targetNickname) {
@@ -1093,6 +1071,26 @@ async function openTargetCareerDetail(targetUid, targetNickname) {
 		addMessage('ai', `好的，正在打开「${targetNickname}」的生涯`)
 	} catch (error) {
 		uni.showToast({ title: '网络连接失败，请检查网络', icon: 'none' })
+	}
+}
+
+// 查询并回答对方家庭成员的家庭关系问题（如"有几个孩子"）
+async function queryFamilyQuestion(targetUid, nickname, question) {
+	addMessage('ai', `好的，青灵这就帮「${nickname}」查一下～`)
+	try {
+		const response = await httpRequest('/ai/family_question', {
+			target_uid: targetUid,
+			nickname: nickname,
+			question: question
+		}, { showErrorToast: false })
+
+		if (response.code === 200 && response.data) {
+			addMessage('ai', response.data.content || '已为你查询完成')
+		} else {
+			addMessage('ai', response.message || '家庭关系查询失败，请稍后再试')
+		}
+	} catch (error) {
+		addMessage('ai', '网络连接失败，请检查网络')
 	}
 }
 

@@ -31,6 +31,7 @@ READ_TOOLS = {
     'get_time_capsule_list',
     'get_share_list',
     'get_homepage_list',
+    'get_family_relations',
 }
 
 WRITE_TOOLS = {
@@ -124,6 +125,20 @@ def build_tool_definitions() -> List[Dict[str, Any]]:
                     'type': 'object',
                     'properties': {
                         'status': {'type': 'string', 'description': '按状态筛选，如 published/draft，不填则返回全部（不含已删除）'},
+                    },
+                    'required': [],
+                },
+            },
+        },
+        {
+            'type': 'function',
+            'function': {
+                'name': 'get_family_relations',
+                'description': '查询某位用户（默认自己）的家族关系：父母、配偶、子女、兄弟姐妹及各自昵称、生日、性别和数量。用于回答"有几个孩子/有几个兄弟姐妹/配偶是谁/父母是谁"等家庭关系问题。仅当已明确目标用户 uid 时调用；用户用亲属称谓（爷爷/奶奶/四姨等）表达且拿不到 uid 时不要调用本工具，应走 find_user 流程。',
+                'parameters': {
+                    'type': 'object',
+                    'properties': {
+                        'target_uid': {'type': 'string', 'description': '目标用户uid，不填则查询当前用户自己'},
                     },
                     'required': [],
                 },
@@ -393,6 +408,16 @@ def _read_homepage_list(uid: str, args: Dict[str, Any]) -> Dict[str, Any]:
     return {'success': True, 'data': {'count': len(items), 'homepages': items}}
 
 
+def _read_family_relations(uid: str, args: Dict[str, Any]) -> Dict[str, Any]:
+    from modules.family.service import get_family_relations_summary
+
+    target_uid = (str(args.get('target_uid') or '').strip()) or uid
+    if not target_uid:
+        return {'success': False, 'message': '目标用户为空'}
+    summary = get_family_relations_summary(target_uid)
+    return {'success': True, 'data': summary}
+
+
 _READ_EXECUTORS = {
     'get_career_list': _read_career_list,
     'get_message_list': _read_message_list,
@@ -401,6 +426,7 @@ _READ_EXECUTORS = {
     'get_time_capsule_list': _read_time_capsule_list,
     'get_share_list': _read_share_list,
     'get_homepage_list': _read_homepage_list,
+    'get_family_relations': _read_family_relations,
 }
 
 

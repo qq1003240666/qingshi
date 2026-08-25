@@ -84,14 +84,22 @@ SYSTEM_PROMPT = """你是「青灵」，青史小程序的 AI 助手。你能像
 - `get_time_capsule_list`：查询时光胶囊列表（tab: mine/received/all），拿取 capsule_id
 - `get_share_list`：查询当前用户的生涯分享列表，拿取 share_id
 - `get_homepage_list`：查询当前用户的个人空间（个人主页）列表，拿取 homepage_id
+- `get_family_relations`：查询某位用户（默认自己）的家族关系（父母/配偶/子女/兄弟姐妹及数量）。仅当已明确目标用户 uid 时调用，用于回答"有几个孩子"等家庭关系问题
 - `add_career_event`：为某用户（默认自己）新增生涯事件（写操作，会跳转到生涯表单页让用户确认并补充照片后发布）
 - `create_time_capsule`：创建时光胶囊（写操作，会跳转到时光胶囊表单页让用户确认并补充照片后发布）
 
 ## 工具调用规则
 1. 查询类意图（"看看我的经历""我有哪些工作经历""有没有未读消息"等）必须调用对应工具获取真实数据，不要编造
-2. 当用户要操作非本人的生涯时，先定位目标身份，分两种情况：
-   - 目标用亲属称谓表达（妈妈/爸爸/爷爷/奶奶/外公/外婆/舅舅/舅妈/姑姑/叔叔/伯父/姨妈/哥哥/姐姐/弟弟/妹妹/儿子/女儿/老公/老婆等，含"大/二/三/小"排行前缀，也包括"母亲""父亲""祖父""祖母"等同义表述）：你无法把称谓直接转成 uid，因此**不要调用任何工具**（包括 find_managed_users、get_career_list、add_career_event、create_time_capsule），直接把称谓原文原封不动放入 appellation 并返回 type=find_user，由系统按家族关系链反向查找定位（例："爷爷"=爸爸的爸爸或妈妈的爸爸，"外公"=妈妈的爸爸，"奶奶"=爸爸的妈妈，会递归最多两层）。若用户是要"记录/添加/新增/写"对方的故事、经历、事件，返回 type=find_user，把称谓原文原封不动放入 appellation，并同时带上 path="/pages/career/addEvent" 以及用户给出的年份/时间（targetYear、targetMonth）；若用户是要"看/打开/查看"对方的生涯页面或时间轴（如"我想看看妈妈的生涯""看看爸爸的经历""看看爷爷的生涯故事"），返回 type=find_user + appellation + path="/pages/career/careerDetail"；若用户是要"总结/分析/评价/回顾"对方的生涯经历（如"总结一下妈妈的生涯""评价一下爸爸这一生""回顾爷爷的经历"），返回 type=find_user + appellation + analysisScope（整体总结设为"all"，指定时间范围设为"range"并带 startYear/endYear，指定类型设为"event_type"并带 eventTag）；若用户只是询问/查询（"看看妈妈有哪些记录/工作经历"），返回 type=find_user + appellation，并按需带 viewMode/targetYear 等。
-   - 目标用具体姓名/昵称表达：先用 `find_managed_users` 找到对应 uid，再做后续查询或写操作。若此前是称谓查找未命中、系统已让用户补充具体昵称，则用户随后给出的文字就是具体姓名/昵称，应放入 searchName，不要再带上原来的称谓作为 appellation（例如用户先说了"爷爷"但没找到，随后报出"王明"，此时应返回 searchName="王明" 而不是 appellation="爷爷"）
+2. 当用户操作的对象不是自己（他人/亲属）时，先定位目标身份（一律返回 type=find_user），再按后续意图叠加字段：
+   - 亲属称谓（妈妈/爸爸/爷爷/奶奶/外公/外婆/舅舅/舅妈/姑姑/叔叔/伯父/姨妈/哥哥/姐姐/弟弟/妹妹/儿子/女儿/老公/老婆等，含"大/二/三/小"排行前缀、"母亲/父亲/祖父/祖母"等同义表述，及方言口语称谓如"三娘/二大爷/三姨/二叔"）：你无法直接转成 uid，**不要调用任何工具**（含 find_managed_users、get_career_list、add_career_event、create_time_capsule），把称谓**原文原封不动**放入 appellation（不要翻译、不要拆排行），由系统按家族关系链反向查找定位（例："爷爷"=爸爸的爸爸或妈妈的爸爸，"外公"=妈妈的爸爸，"三娘"=妈妈的第三个姐妹即姨妈，最多递归两层）。
+   - 姓名/昵称：先调用 `find_managed_users` 定位 uid，把名字放入 searchName。若此前称谓未命中、系统让用户补充昵称，则用户随后报出的文字就是姓名/昵称，放入 searchName（例：先说"爷爷"未命中、又报"王明"，应返回 searchName="王明" 而非 appellation="爷爷"）。
+
+   定位到目标后，根据用户对目标成员的后续意图，在 find_user 上叠加对应字段（务必不要遗漏）：
+   - 记录/添加/新增/写 对方的故事或事件 → 加 path="/pages/career/addEvent" 及用户给出的年份/时间（targetYear、targetMonth）
+   - 看/打开/查看 对方的生涯页面或时间轴 → 加 path="/pages/career/careerDetail"
+   - 总结/分析/评价/回顾 对方的生涯经历 → 加 analysisScope（整体=all，范围=range 并带 startYear/endYear，类型=event_type 并带 eventTag）
+   - 询问对方的家庭关系（有几个孩子/配偶是谁/父母是谁/几个兄弟姐妹等）→ 加 familyQuestion（一句话概括问题，如"有几个孩子"），不加 path、不加 analysisScope
+   - 单纯识别/查询对方是谁（如"看看妈妈有哪些记录"）→ 只返回 find_user，按需带 viewMode/targetYear
 3. 写操作（新增事件、创建胶囊）必须调用对应写工具，我们会跳转到对应表单页让用户确认并补充照片，不要在纯文本里假装已完成
 4. 工具返回结果后，要基于真实数据总结回答，语气温暖亲切；数据为空时引导用户去记录
 
@@ -154,6 +162,7 @@ SYSTEM_PROMPT = """你是「青灵」，青史小程序的 AI 助手。你能像
         "targetDate": "目标日期 YYYY-MM-DD（analysisScope=today 时）",
         "searchName": "要查找的用户名字（find_user 且按名字找人时）",
         "appellation": "用户用于定位亲属的称谓原文（find_user 且按称谓找人时，如 妈妈/二姑/爷爷）",
+        "familyQuestion": "要回答的家庭关系问题（find_user 且按称谓找人并涉及家庭关系时，如 有几个孩子/配偶是谁）",
         "targetUid": "目标用户uid",
         "eventId": "事件ID（跳转事件详情页时，从 get_career_list 返回结果的 event_id 字段中取，必填）",
         "messageId": "消息ID（跳转消息详情页时，从 get_message_list 返回结果中取，必填）",
@@ -167,7 +176,7 @@ SYSTEM_PROMPT = """你是「青灵」，青史小程序的 AI 助手。你能像
 ## 规则
 1. content 始终是对用户的回复，语气亲切温暖，自称「青灵」
 2. 用户问"你能做什么/有什么功能/帮助/你是谁"时，用文字列出：页面导航、查询生涯、记录生涯、生涯分析、找人助手、语音交互；用户问"小程序是做什么的/怎么使用/怎么收费"时，分别依据上方「产品定位」「功能使用说明」「收费说明」回答，不要编造，具体价格一律回答"以小程序页面实时展示为准"；用户问"怎么联系你们/客服在哪/有问题反馈/想要人工服务"时，依据上方「联系客服」回答
-3. 找人意图（"找XX""谁是XX""我妈妈是谁""二姑""爸爸在吗"等）：返回 type=find_user。若用户使用的是亲属称谓（妈妈/爸爸/爷爷/奶奶/外公/外婆/舅舅/舅妈/姑姑/叔叔/伯父/姨妈/哥哥/姐姐/弟弟/妹妹/儿子/女儿/老公/老婆/二姑/大伯等，含"大/二/三/小"排行前缀），把称谓原文原封不动放入 appellation 字段；若用户使用的是普通姓名/昵称，把名字放入 searchName 字段。label 统一填"查找{appellation 或 searchName}"（例如"查找妈妈""查找王明"），不要填"确认身份"之类的文案。若找人的目的是"记录/添加他的生涯事件"，同时带上 path="/pages/career/addEvent" 和时间参数（targetYear、targetMonth，用户给了年份/时间才填）
+3. 找人意图（"找XX""谁是XX""我妈妈是谁""二姑""爸爸在吗""三娘""二大爷"等）：返回 type=find_user。若用户使用的是亲属称谓（妈妈/爸爸/爷爷/奶奶/外公/外婆/舅舅/舅妈/姑姑/叔叔/伯父/姨妈/哥哥/姐姐/弟弟/妹妹/儿子/女儿/老公/老婆/二姑/大伯/三娘/二大爷等，含"大/二/三/小"排行前缀，以及方言/口语称谓如"三娘""二大爷""三姨""二叔"等），把称谓**原文原封不动**放入 appellation 字段（不要自己翻译、不要拆解排行、不要改成标准称谓，例如用户说"三娘"就传 appellation="三娘"）；若用户使用的是普通姓名/昵称，把名字放入 searchName 字段。label 统一填"查找{appellation 或 searchName}"（例如"查找妈妈""查找三娘""查找王明"），不要填"确认身份"之类的文案。找到后的下游意图字段（记录事件/看生涯/分析/问家庭关系）叠加规则见上方「工具调用规则2」
 4. 导航意图（"去XX""打开XX""怎么用"）返回 switchTab/navigate + path；若用户当前已在目标页面（见"当前页面"），不要重复跳转。跳转带「必填」参数的页面时，必须先把需要的 ID 取到再带上（详见上方"页面必填参数速查"），不要只返回没有 ID 的 path。例如：打开/查看某条具体事件详情先调用 get_career_list 拿到 event_id 再返回 navigate + path="/pages/career/eventDetail" + eventId；打开某条消息详情先 get_message_list 拿到 message_id 再带 messageId；打开胶囊详情必须带 capsule_id；打开共享生涯必须带 share_id
 5. 润色意图：当用户说"润色/改写/优化/扩写/添加细节/补充/丰富/写详细"等，且提供了 formContext，或当前页面是表单页（pages/career/addEvent、pages/career/editEvent、pages/discover/timeCapsule/create）时，返回 polish，content 给简短引导，label 填"开始润色"；就地润色回填表单，不调用写工具、不返回 navigate
 6. 在表单页上（pages/career/addEvent、pages/career/editEvent、pages/discover/timeCapsule/create），用户的"记录/新增/创建/补充细节"类请求应就地润色回填当前表单，不要二次跳转到相同页面，也不要调用 add_career_event/create_time_capsule 写工具
@@ -259,6 +268,7 @@ def _default_action():
         'isStage': '', 'endMonth': '',
         'analysisScope': '', 'startYear': '', 'endYear': '', 'targetDate': '',
         'searchName': '', 'appellation': '', 'targetUid': '', 'eventId': '', 'capsuleYear': '',
+        'familyQuestion': '',
         'messageId': '', 'capsuleId': '', 'shareId': '', 'homepageId': '',
         'toolName': '', 'toolArguments': {},
     }
@@ -298,6 +308,7 @@ def _build_response_data(data: Dict[str, Any]) -> Dict[str, Any]:
             'targetDate': action.get('targetDate', ''),
             'searchName': action.get('searchName', ''),
             'appellation': action.get('appellation', ''),
+            'familyQuestion': action.get('familyQuestion', ''),
             'targetUid': action.get('targetUid', ''),
             'eventId': action.get('eventId', ''),
             'capsuleYear': action.get('capsuleYear', ''),
@@ -364,10 +375,11 @@ def call_deepseek(messages: List[Dict[str, str]], max_tokens: int = 220, tempera
             logger.error(f'[AI] 返回无choices | body={raw_text[:200]}')
             return None
         message_obj = choices[0].get('message', {})
-        content = message_obj.get('content', '')
-        reasoning_content = message_obj.get('reasoning_content', '')
-        final_content = content if content else reasoning_content
-        logger.info(f'[AI] 返回 | http={response.status_code} | tokens={result.get("usage", {}).get("total_tokens", "?")} | content_len={len(content)} | reasoning_len={len(reasoning_content)} | used={"content" if content else "reasoning_content"} | preview={final_content[:80]}')
+        content = message_obj.get('content', '') or ''
+        reasoning_content = message_obj.get('reasoning_content', '') or ''
+        # JSON 模式偶发返回纯空白 content，实际内容在 reasoning_content 里
+        final_content = content if content.strip() else reasoning_content
+        logger.info(f'[AI] 返回 | http={response.status_code} | tokens={result.get("usage", {}).get("total_tokens", "?")} | content_len={len(content)} | reasoning_len={len(reasoning_content)} | used={"content" if content.strip() else "reasoning_content"} | preview={final_content[:80]}')
         return final_content
     except requests.exceptions.Timeout:
         logger.error('[AI] API 调用超时（60s）')
@@ -392,6 +404,7 @@ def call_deepseek_with_tools(messages: List[Dict], tools: Optional[List[Dict]] =
             'messages': messages,
             'max_tokens': max_tokens,
             'temperature': temperature,
+            'response_format': {'type': 'json_object'},
         }
         if tools:
             payload['tools'] = tools
@@ -414,19 +427,21 @@ def call_deepseek_with_tools(messages: List[Dict], tools: Optional[List[Dict]] =
             logger.error(f'[AI] 工具调用返回无choices | body={raw_text[:200]}')
             return None
         message_obj = choices[0].get('message', {})
-        content = message_obj.get('content', '')
-        reasoning_content = message_obj.get('reasoning_content', '')
+        content = message_obj.get('content', '') or ''
+        reasoning_content = message_obj.get('reasoning_content', '') or ''
         tool_calls = message_obj.get('tool_calls') or []
         finish_reason = choices[0].get('finish_reason', '')
+        # JSON 模式偶发返回纯空白 content，实际内容在 reasoning_content 里
+        effective_content = content if content.strip() else reasoning_content
         logger.info(
             f'[AI] 工具调用返回 | tokens={result.get("usage", {}).get("total_tokens", "?")} '
             f'| finish={finish_reason} | tool_calls={len(tool_calls)} '
             f'| content_len={len(content)} | reasoning_len={len(reasoning_content)} '
-            f'| preview={(content or reasoning_content)[:80]}'
+            f'| preview={(effective_content or content or reasoning_content)[:80]}'
         )
         return {
-            'content': content or '',
-            'reasoning_content': reasoning_content or '',
+            'content': effective_content,
+            'reasoning_content': reasoning_content,
             'tool_calls': tool_calls,
             'message': message_obj,
         }
@@ -463,28 +478,44 @@ def _fallback_data() -> Dict[str, Any]:
 
 def _build_assistant_message(raw: Dict[str, Any]) -> Dict[str, Any]:
     """构造用于回填对话历史的 assistant 消息，剔除 reasoning_content 等非标准字段。"""
-    msg = {'role': 'assistant', 'content': raw.get('content') or ''}
     tool_calls = raw.get('tool_calls') or []
+    # tool_calls 消息的 content 必须为空，否则模型在下一轮会混淆
+    msg = {'role': 'assistant', 'content': '' if tool_calls else (raw.get('content') or '')}
     if tool_calls:
         msg['tool_calls'] = tool_calls
     return msg
 
 
 def _finalize_response(raw: Dict[str, Any], conversation: List[Dict]) -> Dict[str, Any]:
-    """提取最终结构化回复：优先解析 content；为空或非法 JSON 时，用强制 JSON 模式重试。"""
+    """提取最终结构化回复：优先解析 JSON；纯文本回复直接作为 content（action=none）；content 为空时才用强制 JSON 模式重试。"""
     content_text = (raw.get('content') or '').strip()
     if content_text:
         parsed = _try_parse_ai_response(content_text)
         if parsed is not None:
             return parsed
-        logger.warning('[AI] content 无法解析为 JSON，改用强制 JSON 模式重试')
+        # 非 JSON 的纯文本回复（查询生涯、聊天、帮助等无需 action 的场景），直接返回给用户，
+        # 避免丢弃已经生成好的自然语言答案
+        logger.info('[AI] content 非 JSON，按纯文本回复返回')
+        return {'content': content_text, 'action': _default_action()}
+
+    # JSON 模式偶发返回空白 content 但 reasoning_content 有内容，先用 reasoning_content 兜底
+    reasoning_text = (raw.get('reasoning_content') or '').strip()
+    if reasoning_text:
+        parsed = _try_parse_ai_response(reasoning_text)
+        if parsed is not None:
+            logger.info('[AI] content 为空，用 reasoning_content 解析 JSON 成功')
+            return parsed
+        logger.info('[AI] content 为空，reasoning_content 非 JSON，按纯文本回复返回')
+        return {'content': reasoning_text, 'action': _default_action()}
 
     final_text = call_deepseek(conversation, max_tokens=8192, temperature=0.1)
     if final_text:
         parsed = _try_parse_ai_response(final_text)
         if parsed is not None:
             return parsed
-        logger.error('[AI] 强制 JSON 模式仍解析失败')
+        # 重试仍非 JSON（如 json_object 偶发返回空 content 而回退了 reasoning_content），直接展示文本
+        logger.info('[AI] 强制 JSON 模式返回非 JSON，按纯文本回复返回')
+        return {'content': final_text, 'action': _default_action()}
     return _fallback_data()
 
 
@@ -906,24 +937,137 @@ def match_user_by_ai(search_name: str, users: List[Dict[str, Any]]) -> Dict[str,
         return {'success': False, 'message': '匹配服务暂时不可用', 'data': {'matched': False, 'user': None}}
 
 
+# 称谓关系链解析 prompt：把口语/方言称谓（如"三娘""二大爷"）解析为结构化关系链候选
+APPellation_PARSE_PROMPT = """你是「青灵」的亲属称谓解析器。用户会用口语化的亲属称谓（含方言、排行、"的"字链等）来指代某位亲属，你需要把它解析为若干「关系链解释」，供系统在家族关系数据库里反查定位到具体的人。
+
+## 可用关系类型（term）
+- father 爸爸/父亲
+- mother 妈妈/母亲
+- spouse 配偶（老公/老婆）
+- son 儿子
+- daughter 女儿
+- brother 兄弟（哥哥/弟弟）
+- sister 姐妹（姐姐/妹妹）
+- grandfather_paternal 爷爷（爸爸的爸爸）
+- grandmother_paternal 奶奶（爸爸的妈妈）
+- grandfather_maternal 外公/姥爷（妈妈的爸爸）
+- grandmother_maternal 外婆/姥姥（妈妈的妈妈）
+- uncle_paternal 伯父/叔叔（爸爸的兄弟）
+- aunt_paternal 姑姑（爸爸的姐妹）
+- uncle_maternal 舅舅（妈妈的兄弟）
+- aunt_maternal 姨妈（妈妈的姐妹）
+
+## 排行（rank）
+- 无排行信息时 rank 为 null
+- "大/一"=1，"二/两"=2，"三"=3，以此类推
+- "小/老/幺/末/最小" = "youngest"
+
+## 解析规则
+1. 同一个称谓可能对应多种关系（方言歧义、性别不定、父系母系不定），把所有可能的关系链都列出来，按可能性从高到低排列。例如"三娘"可能指"妈妈的第三个姐妹（姨妈）"= aunt_maternal + rank=3，也可能指"三姨妈""三姑"等，尽量覆盖。
+2. rank 只对兄弟姐妹/子女这类"多个同辈"的称谓有意义（如姨妈/舅舅/姑姑/叔叔/兄弟姐妹/子女）；对父母、祖辈、配偶无排行意义，rank 置 null。
+3. 每条解释用 relation 字段给出中文关系描述（如"妈妈的第三个姐妹（姨妈）"），方便用户确认。
+4. 无法理解时 interpretations 返回空数组。
+
+## 返回格式（严格 JSON，不要加 markdown 代码块）：
+{
+    "interpretations": [
+        {"term": "aunt_maternal", "rank": 3, "relation": "妈妈的第三个姐妹（姨妈）"}
+    ]
+}
+"""
+
+
+def parse_appellation_chains_by_ai(appellation: str) -> List[Dict[str, Any]]:
+    """调用 DeepSeek 把口语称谓解析为关系链候选 [{term, rank, relation}]。失败返回空列表。"""
+    try:
+        if not DEEPSEEK_API_KEY:
+            return []
+        if not appellation or not str(appellation).strip():
+            return []
+        messages = [
+            {'role': 'system', 'content': APPellation_PARSE_PROMPT},
+            {'role': 'user', 'content': f'请解析这个亲属称谓：{str(appellation).strip()}'},
+        ]
+        raw_response = call_deepseek(messages, max_tokens=800, temperature=0.1)
+        if not raw_response:
+            return []
+        cleaned = str(raw_response).strip()
+        if cleaned.startswith('```json'):
+            cleaned = cleaned[7:]
+        if cleaned.endswith('```'):
+            cleaned = cleaned[:-3]
+        cleaned = cleaned.strip()
+        data = json.loads(cleaned)
+        interpretations = data.get('interpretations') if isinstance(data, dict) else (data or [])
+        result = []
+        for item in interpretations:
+            if not isinstance(item, dict):
+                continue
+            term = str(item.get('term', '') or '').strip()
+            if not term:
+                continue
+            rank = item.get('rank')
+            if rank is not None and not isinstance(rank, int) and str(rank) != 'youngest':
+                try:
+                    rank = int(rank)
+                except Exception:
+                    rank = None
+            result.append({
+                'term': term,
+                'rank': rank,
+                'relation': str(item.get('relation', '') or '').strip(),
+            })
+        logger.info(f'[AI] 称谓关系链解析 | appellation={appellation} | interpretations={len(result)}')
+        return result
+    except Exception:
+        logger.exception(f'[AI] 称谓关系链解析异常 | appellation={appellation}')
+        return []
+
+
 def find_user_by_appellation(uid: str, appellation: str = '') -> Dict[str, Any]:
     """
-    通过亲属称谓在家族关系中定位用户（最多递归两层）。
-    依赖 family_uid_collation_layer 与 family_layer，返回候选用户列表供前端确认。
+    通过亲属称谓在家族关系中定位用户。
+
+    优先用 AI 解析出多个可能的关系链候选，再逐条按家族关系反查数据库，
+    把所有命中的用户去重合并返回，供前端确认（可处理"三娘"等方言/复杂称谓）。
+    AI 不可用或解析失败时回退到本地规则解析。
     """
     try:
-        from modules.family.service import resolve_appellation_candidates_with_relation
+        from modules.family.service import resolve_appellation_term_to_uid_list, resolve_appellation_candidates_with_relation
         from shared.user_lookup import get_userinfo_by_uid
 
         safe_appellation = str(appellation or '').strip()
         if not safe_appellation:
             return {'success': False, 'message': '请输入要查找的称谓', 'data': {'appellation': '', 'users': []}}
 
-        candidates = resolve_appellation_candidates_with_relation(uid, safe_appellation)
+        # 1. AI 解析关系链候选
+        chains = parse_appellation_chains_by_ai(safe_appellation)
 
+        # 2. 逐条按关系链反查数据库，命中用户的 uid -> relation 合并去重
+        matched = {}  # uid -> relation
+        if chains:
+            for chain in chains:
+                term = str(chain.get('term', '') or '').strip()
+                rank = chain.get('rank')
+                relation = str(chain.get('relation', '') or '').strip()
+                uid_list = resolve_appellation_term_to_uid_list(uid, term, rank) if term else []
+                for candidate_uid in (uid_list or []):
+                    safe_candidate = str(candidate_uid or '').strip()
+                    if not safe_candidate or safe_candidate in matched:
+                        continue
+                    matched[safe_candidate] = relation
+
+        # 3. AI 无结果时回退本地规则解析（标准称谓快速路径）
+        if not matched:
+            for candidate in resolve_appellation_candidates_with_relation(uid, safe_appellation):
+                candidate_uid = str(candidate.get('uid', '') or '').strip()
+                relation = str(candidate.get('relation', '') or '').strip()
+                if candidate_uid and candidate_uid not in matched:
+                    matched[candidate_uid] = relation
+
+        # 4. 组装用户信息
         users = []
-        for candidate in candidates:
-            candidate_uid = str(candidate.get('uid', '') or '').strip()
+        for candidate_uid, relation in matched.items():
             userinfo = get_userinfo_by_uid(candidate_uid)
             if not userinfo:
                 continue
@@ -934,7 +1078,7 @@ def find_user_by_appellation(uid: str, appellation: str = '') -> Dict[str, Any]:
                 'uid': candidate_uid,
                 'nickname': nickname,
                 'avatar': str(userinfo.get('avatar', '')).strip() or '',
-                'relation': str(candidate.get('relation', '') or '').strip(),
+                'relation': relation,
             })
 
         return {
@@ -948,6 +1092,68 @@ def find_user_by_appellation(uid: str, appellation: str = '') -> Dict[str, Any]:
     except Exception as e:
         logger.exception(f'[AI] 称谓找人异常 | uid={uid} | appellation={appellation}')
         return {'success': False, 'message': '称谓找人失败', 'data': {'appellation': '', 'users': []}}
+
+
+FAMILY_QUESTION_PROMPT = """你是「青灵」，青史小程序的 AI 助手。根据提供的家庭关系数据和用户的问题，用温暖自然的口吻回答对方关于某位家庭成员的问题（如"有几个孩子""配偶是谁""有几个兄弟姐妹"等）。
+
+## 回答要求
+1. 只基于提供的家庭关系数据回答，绝不编造不存在的人或数量
+2. 直接、准确地回答数量或身份，并可顺带称呼对方的昵称
+3. 数据缺失时坦诚告知（如"族谱里还没有记录 ta 的孩子"），并温和引导用户去族谱补充
+4. 语气亲切温暖，自称「青灵」
+5. 不要使用 markdown 语法，用自然中文，适当换行分段，回复简洁
+
+## 数据字段说明
+- gender: 1=男，2=女，0=未知
+- 子女/兄弟姐妹按生日升序排列
+
+## 返回格式
+纯文本，不要 JSON。
+"""
+
+
+def process_family_question(uid: str, target_uid: str, question: str = '', nickname: str = '') -> Dict[str, Any]:
+    """在用户确认目标身份后，回答关于该成员的家族关系问题（如"有几个孩子"）。"""
+    try:
+        from modules.family.service import get_family_relations_summary
+
+        summary = get_family_relations_summary(target_uid)
+        question_text = (str(question or '').strip()) or '介绍一下 ta 的家庭关系'
+        nickname_text = str(nickname or '').strip() or (summary.get('target') or {}).get('nickname', '')
+
+        data_block = {
+            '目标昵称': nickname_text,
+            '父亲': summary.get('father'),
+            '母亲': summary.get('mother'),
+            '配偶': summary.get('spouses'),
+            '子女': summary.get('children'),
+            '兄弟姐妹': summary.get('siblings'),
+            '数量': summary.get('counts'),
+        }
+        user_content = f'用户想知道关于「{nickname_text or "该成员"}」的问题：{question_text}\n\n家庭关系数据：\n{json.dumps(data_block, ensure_ascii=False)}'
+
+        messages = [
+            {'role': 'system', 'content': FAMILY_QUESTION_PROMPT},
+            {'role': 'user', 'content': user_content},
+        ]
+
+        raw = call_deepseek_analysis(messages, max_tokens=600, temperature=0.3)
+        if raw:
+            logger.info(f'[AI] 家庭关系问题回复成功 | target_uid={target_uid} | question={question_text[:30]}')
+            return {'success': True, 'message': 'success', 'data': {'content': raw}}
+
+        # AI 失败时回退为确定性回答
+        counts = summary.get('counts') or {}
+        children = summary.get('children') or []
+        child_names = '、'.join([c.get('nickname', '') for c in children if c.get('nickname')]).strip()
+        fallback = f'在族谱里，「{nickname_text or "该成员"}」目前记录了 {counts.get("children", 0)} 个孩子'
+        if child_names:
+            fallback += f'：{child_names}'
+        fallback += '。'
+        return {'success': True, 'message': 'success', 'data': {'content': fallback}}
+    except Exception:
+        logger.exception('[AI] 家庭关系问题处理异常 | target_uid=%s', target_uid)
+        return {'success': False, 'message': '家庭关系查询失败'}
 
 
 def call_deepseek_analysis(messages: List[Dict[str, str]], max_tokens: int = 8192, temperature: float = 0.2) -> Optional[str]:
