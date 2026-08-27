@@ -48,8 +48,8 @@
 
 			<view class="field-block">
 				<text class="field-label">内容</text>
-				<textarea v-model="formData.content" class="field-textarea" maxlength="300" auto-height placeholder="记录这段经历的故事、片段与意义" />
-				<text class="field-counter">{{ contentCount }}/300</text>
+				<textarea v-model="formData.content" class="field-textarea" maxlength="3000" auto-height placeholder="记录这段经历的故事、片段与意义" />
+			<text class="field-counter">{{ contentCount }}/3000</text>
 			</view>
 
 			<view class="field-block">

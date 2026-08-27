@@ -412,7 +412,7 @@ onLoad(async options => {
 
 .page-body {
 	height: 100vh;
-	padding-bottom: 120rpx;
+	padding-bottom: calc(140rpx + env(safe-area-inset-bottom));
 }
 
 .media-area {
@@ -595,12 +595,18 @@ onLoad(async options => {
 	background: rgba(255, 251, 244, 0.96);
 	border: 1rpx solid rgba(138, 109, 59, 0.12);
 	border-radius: 16rpx;
+	overflow: hidden;
+	word-break: break-all;
+	overflow-wrap: break-word;
 }
 
 .body-text {
+	display: block;
 	font-size: 28rpx;
 	line-height: 1.8;
 	color: #7a6358;
+	word-break: break-all;
+	overflow-wrap: break-word;
 }
 
 .location-row {

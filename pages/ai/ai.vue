@@ -10,6 +10,18 @@
 					<text class="hero-ai-label-text">内容由AI生成 仅供参考</text>
 				</view>
 			</view>
+			<!-- 语音回复开关 -->
+			<view
+				class="voice-switch"
+				@click="toggleVoiceEnabled"
+			>
+				<view class="voice-switch-track" :class="{ 'voice-switch-on': voiceEnabled }">
+					<view class="voice-switch-thumb">
+						<text class="voice-switch-icon">{{ voiceEnabled ? '🔊' : '🔇' }}</text>
+					</view>
+				</view>
+				<text class="voice-switch-label">语音</text>
+			</view>
 			<view class="hero-clear-btn" @click="clearChatHistory">
 				<text class="hero-clear-btn-text">清空</text>
 			</view>
@@ -36,6 +48,22 @@
 					</view>
 					<view class="chat-bubble">
 						<text class="chat-text">{{ item.content }}</text>
+						<!-- 每条 AI 消息独立的重听按钮（4 态：未播放/合成中/播放中/暂停） -->
+						<view
+							v-if="item.role === 'ai' && item.audioId"
+							class="tts-replay-btn"
+							:class="{
+								'tts-replay-playing': getTtsState(item.audioId) === 'playing',
+								'tts-replay-paused': getTtsState(item.audioId) === 'paused',
+								'tts-replay-synthesizing': getTtsState(item.audioId) === 'synthesizing',
+								'tts-replay-error': getTtsState(item.audioId) === 'error',
+							}"
+							@click.stop="handleSpeakerClick(item)"
+						>
+							<text v-if="getTtsState(item.audioId) === 'synthesizing'" class="tts-icon tts-icon-spinner">◌</text>
+							<text v-else-if="getTtsState(item.audioId) === 'playing'" class="tts-icon">⏸</text>
+							<text v-else class="tts-icon">🔊</text>
+						</view>
 						<!-- 消息内联按钮（找人确认等） -->
 						<view v-if="item.buttons && item.buttons.length" class="chat-msg-buttons">
 							<view 
@@ -140,15 +168,18 @@
 			<!-- 文字输入 -->
 			<view v-if="!isRecording" class="input-area">
 				<view class="input-wrapper">
-					<input 
-						v-model="inputText" 
-						class="text-input" 
-						type="text" 
-						placeholder="输入文字或按住说话" 
+					<textarea
+						v-model="inputText"
+						class="text-input"
+						placeholder="输入文字或按住说话"
 						confirm-type="send"
+						:auto-height="true"
 						maxlength="200"
 						:disabled="isSending"
 						@confirm="sendText"
+						:cursor-spacing="20"
+						:show-confirm-bar="false"
+						:adjust-position="false"
 					/>
 					<text class="char-count" :class="{ 'char-count-warning': inputText.length >= 180 }">
 						{{ inputText.length }}/200
@@ -189,6 +220,8 @@ import { onLoad, onShow } from '@dcloudio/uni-app'
 import { httpRequest } from '@/utils/request'
 import { APP_CONFIG } from '@/config/app'
 import { useAsrVoice } from '@/composables/useAsrVoice'
+import { useTtsPlayer } from '@/composables/useTtsPlayer'
+import ttsFileCache from '@/utils/ttsFileCache.js'
 
 const instance = getCurrentInstance()
 const aiFormContext = inject('aiFormContext', ref(null))
@@ -203,15 +236,96 @@ const currentUserAvatar = computed(() => {
 	return userInfo.avatar_display_url || userInfo.avatar || userInfo.avatar_url || defaultAvatar
 })
 
-// 聊天状态
-const chatList = ref([
-	{
-		id: 1,
-		role: 'ai',
-		content: '你好！我是青灵助手，可以帮你：\n\n1. 查生涯 - 说"看看我2020年的工作经历"，也能看家人（如"看看我爷爷的故事"）\n2. 记生涯 - 说"帮我记录2025年8月的故事：xxx"，我会帮你打开记录页并填好内容，你只需补全照片即可\n3. 生涯分析 - 说"总结我2024年的经历"即可生成分析\n4. 找人与导航 - 说"打开族谱""去时光胶囊""二姑是谁"即可跳转或找人\n5. 文本润色 - 在编辑生涯事件或时光胶囊时，说"帮我润色一下内容"即可优化文字\n6. 帮助与使用 - 不明白"小程序是做什么的""怎么使用""怎么收费"等问题，也可以直接问我\n\n按住按钮说话或输入文字，我来帮你～',
-		action: null
+// ---------------------------
+// 语音回复（TTS）相关
+// ---------------------------
+const { TTS_STATE, states: ttsStates, synthesize, play, stopCurrent, togglePlay, destroy: destroyTts } = useTtsPlayer()
+
+const VOICE_ENABLED_KEY = 'aiTtsVoiceEnabled'
+const voiceEnabled = ref(false)
+
+function loadVoiceEnabledPref() {
+	try {
+		const v = uni.getStorageSync(VOICE_ENABLED_KEY)
+		if (v === '' || v === null || v === undefined) {
+			voiceEnabled.value = false
+		} else {
+			voiceEnabled.value = !!v
+		}
+	} catch (_) {
+		voiceEnabled.value = false
 	}
-])
+}
+function saveVoiceEnabledPref() {
+	try { uni.setStorageSync(VOICE_ENABLED_KEY, voiceEnabled.value ? 1 : 0) } catch (_) {}
+}
+function toggleVoiceEnabled() {
+	if (!voiceEnabled.value) {
+		uni.showModal({
+			title: '开启语音回复',
+			content: '开启后，每次AI回复将以语音形式念出来。目前语音合成延迟较长，平均每句约需等待30秒，请耐心等待。你也可以在AI回复后，手动点击消息末尾的喇叭按钮获取语音。',
+			confirmText: '开启',
+			cancelText: '暂不',
+			success: (res) => {
+				if (res.confirm) {
+					voiceEnabled.value = true
+					saveVoiceEnabledPref()
+					uni.showToast({ title: '语音回复已开启', icon: 'none', duration: 1200 })
+				}
+			},
+		})
+	} else {
+		voiceEnabled.value = false
+		saveVoiceEnabledPref()
+		try { stopCurrent() } catch (_) {}
+		uni.showToast({ title: '语音回复已关闭', icon: 'none', duration: 1200 })
+	}
+}
+function getTtsState(audioId) {
+	if (!audioId) return TTS_STATE.IDLE
+	const s = ttsStates[audioId]
+	return s ? s.state : TTS_STATE.IDLE
+}
+function handleSpeakerClick(item) {
+	if (!item || !item.audioId) return
+	togglePlay(item.audioId, item.content || '').catch((e) => {
+		console.warn('[TTS] togglePlay 失败', e)
+		uni.showToast({ title: '语音合成失败', icon: 'none' })
+	})
+}
+function generateAudioId() {
+	const ts = Date.now()
+	const rand = Math.floor(Math.random() * 1e9).toString(36)
+	return `aid_${ts}_${rand}`
+}
+function assignAudioIdForMessage(role, msg) {
+	if (role !== 'ai') return ''
+	const content = String(msg || '').trim()
+	if (!content) return ''
+	return generateAudioId()
+}
+function backfillAudioIdsForHistory(list) {
+	if (!Array.isArray(list)) return
+	list.forEach((item) => {
+		if (item && item.role === 'ai' && !item.audioId) {
+			item.audioId = generateAudioId()
+		}
+	})
+}
+function performCacheHousekeeping() {
+	try {
+		const activeIds = chatList.value
+			.filter((m) => m && m.audioId)
+			.map((m) => String(m.audioId))
+		ttsFileCache.purgeOrphanAudios(activeIds)
+		ttsFileCache.evictCapacity(ttsFileCache.CAPACITY_LIMIT_BYTES)
+	} catch (e) {
+		console.warn('[TTS] cache housekeeping 失败', e)
+	}
+}
+
+// 聊天状态
+const chatList = ref([])
 const isListening = ref(false)
 const inputText = ref('')
 const scrollTop = ref(0)
@@ -275,17 +389,27 @@ function scrollToBottom() {
 }
 
 function addMessage(role, content, action = null, buttons = null, extra = {}) {
-	chatList.value.push({
+	const audioId = assignAudioIdForMessage(role, content)
+	const msg = {
 		id: Date.now() + Math.random(),
 		role,
 		content,
 		action,
 		buttons,
+		audioId,
 		_pendingAction: extra._pendingAction || null,
 		_searchName: extra._searchName || ''
-	})
+	}
+	chatList.value.push(msg)
 	scrollToBottom()
 	saveHistory()
+
+	if (voiceEnabled.value && role === 'ai' && audioId && String(content || '').trim()) {
+		play(audioId, content).catch((e) => {
+			console.warn('[TTS] 自动播放失败', e)
+		})
+	}
+	return msg
 }
 
 function loadHistory() {
@@ -294,24 +418,40 @@ function loadHistory() {
 		if (saved) {
 			const parsed = JSON.parse(saved)
 			if (Array.isArray(parsed) && parsed.length > 0) {
-				chatList.value = parsed.slice(-APP_CONFIG.aiHistoryMaxRounds * 2)
+				const list = parsed.slice(-APP_CONFIG.aiHistoryMaxRounds * 2)
+				backfillAudioIdsForHistory(list)
+				chatList.value = list
 				return
 			}
 		}
 	} catch (e) {}
-	chatList.value = [{
+	const welcome = [{
 		id: 1,
 		role: 'ai',
 		content: '你好！我是青灵助手，可以帮你：\n\n1. 查生涯 - 说"看看我2020年的工作经历"，也能看家人（如"看看我爷爷的故事"）\n2. 记生涯 - 说"帮我记录2025年8月的故事：xxx"，我会帮你打开记录页并填好内容，你只需补全照片即可\n3. 生涯分析 - 说"总结我2024年的经历"即可生成分析\n4. 找人与导航 - 说"打开族谱""去时光胶囊""二姑是谁"即可跳转或找人\n5. 文本润色 - 在编辑生涯事件或时光胶囊时，说"帮我润色一下内容"即可优化文字\n6. 帮助与使用 - 不明白"小程序是做什么的""怎么使用""怎么收费"等问题，也可以直接问我\n\n按住按钮说话或输入文字，我来帮你～',
-		action: null
+		action: null,
+		audioId: generateAudioId(),
 	}]
+	chatList.value = welcome
+	performCacheHousekeeping()
 }
 
 function saveHistory() {
 	try {
 		const maxItems = APP_CONFIG.aiHistoryMaxRounds * 2
 		const toSave = chatList.value.slice(-maxItems)
-		uni.setStorageSync('aiChatHistory', JSON.stringify(toSave))
+		performCacheHousekeeping()
+		const serializable = toSave.map((m) => ({
+			id: m.id,
+			role: m.role,
+			content: m.content,
+			action: m.action || null,
+			buttons: m.buttons || null,
+			audioId: m.audioId || '',
+			_pendingAction: m._pendingAction || null,
+			_searchName: m._searchName || '',
+		}))
+		uni.setStorageSync('aiChatHistory', JSON.stringify(serializable))
 	} catch (e) {}
 }
 
@@ -319,11 +459,17 @@ function saveHistory() {
 function clearChatHistory() {
 	uni.showModal({
 		title: '清空聊天记录',
-		content: '确定要清空当前所有聊天记录吗？',
+		content: '确定要清空当前所有聊天记录吗？（对应语音缓存也会一并清理）',
 		confirmText: '清空',
 		cancelText: '取消',
 		success: (res) => {
 			if (!res.confirm) return
+			try {
+				(chatList.value || []).forEach((m) => {
+					if (m && m.audioId) ttsFileCache.removeAudio(m.audioId)
+				})
+			} catch (_) {}
+			try { stopCurrent() } catch (_) {}
 			uni.removeStorageSync('aiChatHistory')
 			loadHistory()
 			pendingNameSearch.value = null
@@ -1054,6 +1200,8 @@ function handleAction(action, item) {
 }
 
 onLoad(() => {
+	loadVoiceEnabledPref()
+	performCacheHousekeeping()
 })
 
 onShow(() => {
@@ -1065,6 +1213,8 @@ onShow(() => {
 
 onUnmounted(() => {
 	destroyAsr()
+	try { destroyTts() } catch (_) {}
+	try { stopCurrent() } catch (_) {}
 })
 </script>
 
@@ -1489,6 +1639,7 @@ onUnmounted(() => {
 
 .input-area {
 	display: flex;
+	align-items: flex-end;
 	gap: 12rpx;
 	margin-bottom: 16rpx;
 }
@@ -1500,12 +1651,14 @@ onUnmounted(() => {
 
 .text-input {
 	width: 100%;
-	height: 72rpx;
-	padding: 0 80rpx 0 20rpx;
+	min-height: 72rpx;
+	max-height: 200rpx;
+	padding: 16rpx 80rpx 16rpx 20rpx;
 	border-radius: 36rpx;
 	background: rgba(255, 255, 255, 0.9);
 	border: 2rpx solid rgba(138, 109, 59, 0.12);
 	font-size: 26rpx;
+	line-height: 40rpx;
 	color: #4a2818;
 	box-sizing: border-box;
 }
@@ -1513,8 +1666,7 @@ onUnmounted(() => {
 .char-count {
 	position: absolute;
 	right: 16rpx;
-	top: 50%;
-	transform: translateY(-50%);
+	bottom: 16rpx;
 	font-size: 20rpx;
 	color: #aaa;
 }
@@ -1627,5 +1779,107 @@ onUnmounted(() => {
 	font-size: 24rpx;
 	color: #5a3e3e;
 	font-weight: 500;
+}
+
+/* ---------------- 语音回复开关 (放在 hero-shell) ---------------- */
+.voice-switch {
+	display: flex;
+	align-items: center;
+	gap: 10rpx;
+	padding: 8rpx 12rpx 8rpx 8rpx;
+	border-radius: 28rpx;
+	background: rgba(138, 75, 42, 0.08);
+	border: 2rpx solid rgba(138, 75, 42, 0.15);
+	margin-left: 4rpx;
+	flex-shrink: 0;
+}
+.voice-switch-track {
+	position: relative;
+	width: 64rpx;
+	height: 36rpx;
+	border-radius: 20rpx;
+	background: #d4c9b8;
+	transition: background 0.2s ease;
+	display: flex;
+	align-items: center;
+	padding: 0 4rpx;
+	box-sizing: border-box;
+}
+.voice-switch-track.voice-switch-on {
+	background: linear-gradient(135deg, #8a6d3b, #6f5647);
+	justify-content: flex-end;
+}
+.voice-switch-thumb {
+	width: 28rpx;
+	height: 28rpx;
+	border-radius: 50%;
+	background: #fff;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	box-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.12);
+}
+.voice-switch-icon {
+	font-size: 18rpx;
+	line-height: 1;
+}
+.voice-switch-label {
+	font-size: 20rpx;
+	color: #8a4b2a;
+	font-weight: 600;
+	letter-spacing: 1rpx;
+}
+
+/* ---------------- 每条 AI 消息喇叭按钮 (4 态) ---------------- */
+.tts-replay-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 44rpx;
+	height: 44rpx;
+	border-radius: 50%;
+	background: rgba(138, 75, 42, 0.12);
+	border: 2rpx solid rgba(138, 75, 42, 0.2);
+	margin-top: 10rpx;
+	flex-shrink: 0;
+}
+.tts-replay-btn:active {
+	transform: scale(0.92);
+}
+.tts-replay-btn.tts-replay-playing {
+	background: linear-gradient(135deg, #8a6d3b, #6f5647);
+	border-color: transparent;
+}
+.tts-replay-btn.tts-replay-playing .tts-icon {
+	color: #fff;
+}
+.tts-replay-btn.tts-replay-paused {
+	background: rgba(82, 196, 26, 0.12);
+	border-color: rgba(82, 196, 26, 0.3);
+}
+.tts-replay-btn.tts-replay-paused .tts-icon {
+	color: #52c41a;
+}
+.tts-replay-btn.tts-replay-synthesizing {
+	background: rgba(102, 126, 234, 0.1);
+	border-color: rgba(102, 126, 234, 0.3);
+}
+.tts-replay-btn.tts-replay-synthesizing .tts-icon {
+	color: #667eea;
+}
+.tts-replay-btn.tts-replay-error {
+	opacity: 0.5;
+}
+.tts-icon {
+	font-size: 24rpx;
+	line-height: 1;
+	color: #8a4b2a;
+}
+.tts-icon-spinner {
+	animation: ttsSpinner 1s linear infinite;
+}
+@keyframes ttsSpinner {
+	from { transform: rotate(0deg); }
+	to { transform: rotate(360deg); }
 }
 </style>

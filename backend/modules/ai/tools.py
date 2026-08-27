@@ -25,6 +25,7 @@ EVENT_TAG_VALUES = [
 
 READ_TOOLS = {
     'get_career_list',
+    'get_career_events_detail',
     'get_message_list',
     'get_unread_message_count',
     'find_managed_users',
@@ -47,7 +48,26 @@ def build_tool_definitions() -> List[Dict[str, Any]]:
             'type': 'function',
             'function': {
                 'name': 'get_career_list',
-                'description': '查询某位用户（默认是当前用户自己）的生涯/经历事件列表。可以按事件类型、年份、月份筛选，也可以按关键词搜索标题和内容。仅当已明确目标用户 uid 时调用；用户用亲属称谓（爷爷/奶奶/外公等）表达目标但拿不到 uid 时不要调用本工具，应返回 find_user 流程按家族关系链定位。',
+                'description': '查询某位用户（默认是当前用户自己）的生涯/经历事件列表。可以按事件类型、年份、月份筛选，也可以按关键词搜索标题和内容。返回摘要信息（content 前120字，不含 location）。仅当已明确目标用户 uid 时调用；用户用亲属称谓（爷爷/奶奶/外公等）表达目标但拿不到 uid 时不要调用本工具，应返回 find_user 流程按家族关系链定位。',
+                'parameters': {
+                    'type': 'object',
+                    'properties': {
+                        'target_uid': {'type': 'string', 'description': '目标用户uid，不填则查询当前用户自己'},
+                        'event_tag': {'type': 'string', 'enum': EVENT_TAG_VALUES, 'description': '事件类型标签，如 work/travel/study 等'},
+                        'year': {'type': 'integer', 'description': '筛选年份，如 2024'},
+                        'month': {'type': 'integer', 'description': '筛选月份，1-12'},
+                        'keyword': {'type': 'string', 'description': '标题或内容的模糊关键词'},
+                        'limit': {'type': 'integer', 'description': '最多返回条数，默认 30'},
+                    },
+                    'required': [],
+                },
+            },
+        },
+        {
+            'type': 'function',
+            'function': {
+                'name': 'get_career_events_detail',
+                'description': '查询生涯事件的完整详情（包含完整 content 正文和 location 位置信息），用于需要阅读事件全部内容的场景，如分析年终总结里的存款数字、回顾旅行去过的具体地点、总结工作经历细节等。参数和 get_career_list 一致，但返回的 content 是完整的、不截断的，且包含 location 对象（name/address/latitude/longitude）。',
                 'parameters': {
                     'type': 'object',
                     'properties': {
@@ -216,7 +236,7 @@ def _read_career_list(uid: str, args: Dict[str, Any]) -> Dict[str, Any]:
         apply_privacy_filter = False
     else:
         link_list = filter_career_event_link_list_by_permission(link_list, uid, target_uid, 'user', target_uid)
-    event_list = build_career_event_list_from_link_items(link_list, uid, target_uid, 'user', target_uid, apply_privacy_filter=apply_privacy_filter)
+    event_list = build_career_event_list_from_link_items(link_list, uid, target_uid, 'user', target_uid, content_preview_limit=5000, apply_privacy_filter=apply_privacy_filter)
 
     # 过滤
     year = args.get('year')
@@ -239,20 +259,104 @@ def _read_career_list(uid: str, args: Dict[str, Any]) -> Dict[str, Any]:
 
     summaries = []
     for it in filtered:
-        location = it.get('location')
-        loc_parts = []
-        if isinstance(location, dict) and location:
-            loc_parts = [str(v).strip() for v in location.values() if v and str(v).strip()]
-        summaries.append({
+        summary = {
             'event_id': str(it.get('event_id', '')).strip(),
             'title': str(it.get('title', '')).strip(),
-            'date': str(it.get('start_date', '')).strip(),
-            'end_date': str(it.get('end_date', '')).strip(),
-            'tag': str(it.get('event_tag', '')).strip(),
-            'content': str(it.get('content', '')).strip()[:120],
-            'location': ' '.join(loc_parts),
-            'stage': bool(it.get('is_Stage', False)),
-        })
+            'start_date': str(it.get('start_date', '')).strip(),
+            'event_tag': str(it.get('event_tag', '')).strip(),
+            'is_Stage': bool(it.get('is_Stage', False)),
+        }
+        end_date = str(it.get('end_date', '')).strip()
+        if end_date:
+            summary['end_date'] = end_date
+        content_text = str(it.get('content', '')).strip()
+        if content_text:
+            summary['content'] = content_text[:120]
+        summaries.append(summary)
+    return {'success': True, 'data': {'count': len(summaries), 'events': summaries}}
+
+
+def _read_career_events_detail(uid: str, args: Dict[str, Any]) -> Dict[str, Any]:
+    """查询生涯事件完整详情（完整 content + location），专供 AI 分析使用。"""
+    from modules.career.service import (
+        ensure_career_timeline_document,
+        filter_career_event_link_list_by_permission,
+        build_career_event_list_from_link_items,
+        resolve_user_career_access,
+        get_shared_career_event_ids,
+    )
+    from shared.user_lookup import ensure_existing_user_uid
+
+    target_uid = (str(args.get('target_uid') or '').strip()) or uid
+    if not ensure_existing_user_uid(target_uid):
+        return {'success': False, 'message': '目标用户不存在'}
+
+    access = resolve_user_career_access(uid, target_uid)
+    if access['mode'] == 'denied':
+        return {'success': False, 'message': access.get('message') or '你没有权限查看该用户的生涯'}
+
+    timeline_document = ensure_career_timeline_document(target_uid)
+    link_list = timeline_document.get('event_list', []) if isinstance(timeline_document.get('event_list'), list) else []
+    apply_privacy_filter = True
+    if access['mode'] == 'shared':
+        allowed_ids = set(get_shared_career_event_ids(access['share_id']))
+        link_list = [item for item in link_list if isinstance(item, dict) and str(item.get('event_id', '')).strip() in allowed_ids]
+        apply_privacy_filter = False
+    else:
+        link_list = filter_career_event_link_list_by_permission(link_list, uid, target_uid, 'user', target_uid)
+    event_list = build_career_event_list_from_link_items(link_list, uid, target_uid, 'user', target_uid, content_preview_limit=5000, apply_privacy_filter=apply_privacy_filter)
+
+    year = args.get('year')
+    month = args.get('month')
+    event_tag = (str(args.get('event_tag') or '').strip())
+    keyword = (str(args.get('keyword') or '').strip())
+    filtered = list(event_list)
+    if isinstance(year, int):
+        filtered = [it for it in filtered if str(it.get('start_date', '')).strip()[:4] == str(year)]
+    if isinstance(month, int):
+        filtered = [it for it in filtered if str(it.get('start_date', '')).strip()[5:7] == f'{int(month):02d}']
+    if event_tag:
+        filtered = [it for it in filtered if str(it.get('event_tag', '')).strip() == event_tag]
+    if keyword:
+        k = keyword.lower()
+        filtered = [it for it in filtered if k in str(it.get('title', '')).lower() or k in str(it.get('content', '')).lower()]
+
+    limit = int(args.get('limit') or 30)
+    filtered = filtered[:limit]
+
+    summaries = []
+    for it in filtered:
+        summary = {
+            'event_id': str(it.get('event_id', '')).strip(),
+            'title': str(it.get('title', '')).strip(),
+            'start_date': str(it.get('start_date', '')).strip(),
+            'event_tag': str(it.get('event_tag', '')).strip(),
+            'is_Stage': bool(it.get('is_Stage', False)),
+        }
+        end_date = str(it.get('end_date', '')).strip()
+        if end_date:
+            summary['end_date'] = end_date
+        content_text = str(it.get('content', '')).strip()
+        if content_text:
+            summary['content'] = content_text
+        location = it.get('location')
+        if isinstance(location, dict) and location:
+            loc_data = {}
+            name = str(location.get('name', '')).strip()
+            address = str(location.get('address', '')).strip()
+            latitude = location.get('latitude')
+            longitude = location.get('longitude')
+            if name:
+                loc_data['name'] = name
+            if address:
+                loc_data['address'] = address
+            if latitude is not None:
+                loc_data['latitude'] = latitude
+            if longitude is not None:
+                loc_data['longitude'] = longitude
+            if loc_data:
+                summary['location'] = loc_data
+        summaries.append(summary)
     return {'success': True, 'data': {'count': len(summaries), 'events': summaries}}
 
 
@@ -420,6 +524,7 @@ def _read_family_relations(uid: str, args: Dict[str, Any]) -> Dict[str, Any]:
 
 _READ_EXECUTORS = {
     'get_career_list': _read_career_list,
+    'get_career_events_detail': _read_career_events_detail,
     'get_message_list': _read_message_list,
     'get_unread_message_count': _read_unread_message_count,
     'find_managed_users': _read_find_managed_users,

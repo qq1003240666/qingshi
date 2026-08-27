@@ -86,6 +86,13 @@ DEEPSEEK_API_KEY = str(os.getenv('DEEPSEEK_API_KEY', '') or '').strip()
 DEEPSEEK_API_BASE_URL = str(os.getenv('DEEPSEEK_API_BASE_URL', 'https://api.siliconflow.cn/v1') or 'https://api.siliconflow.cn/v1').strip()
 DEEPSEEK_MODEL = str(os.getenv('DEEPSEEK_MODEL', 'deepseek-v4-flash') or 'deepseek-v4-flash').strip()
 
+# 阿里云百炼 TTS (DashScope) 配置
+# 文档: https://help.aliyun.com/zh/model-studio/multimodal-timbre-list
+# cosyvoice-v3-flash 为最快的非流式合成模型，龙呼呼(longhuhu_v3)为天真烂漫女童音色
+DASHSCOPE_API_KEY = str(os.getenv('DASHSCOPE_API_KEY', 'sk-ws-H.EXDEDPH.c364.MEQCIGX9mTDGP-Bjw-yf8BDDtlIftU2SbWXyzInrvgR6Cw89AiBejQdfPXpT_b5ddMWZSejW9jZxi1lIl0w9KEMyfEDfZg') or '').strip()
+DASHSCOPE_TTS_MODEL = str(os.getenv('DASHSCOPE_TTS_MODEL', 'cosyvoice-v3-flash') or 'cosyvoice-v3-flash').strip() or 'cosyvoice-v3-flash'
+DASHSCOPE_TTS_VOICE = str(os.getenv('DASHSCOPE_TTS_VOICE', 'longhuhu_v3') or 'longhuhu_v3').strip() or 'longhuhu_v3'
+
 CAREER_EVENT_CONTENT_PREVIEW_LIMIT = 50
 
 IMAGE_EXTENSIONS = {'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'}

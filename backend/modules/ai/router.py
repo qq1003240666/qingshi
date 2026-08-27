@@ -2,7 +2,7 @@ from fastapi import APIRouter, Request, Depends
 from fastapi.concurrency import run_in_threadpool
 from shared.response import build_api_response
 from shared.auth_deps import require_valid_token, ensure_experience_user_action_allowed
-from modules.ai.service import build_realtime_asr_auth, process_ai_chat, process_career_analysis, find_managed_users, process_polish, match_user_by_ai, find_user_by_appellation, build_execute_success_content, process_family_question
+from modules.ai.service import build_realtime_asr_auth, process_ai_chat, process_career_analysis, find_managed_users, process_polish, match_user_by_ai, find_user_by_appellation, build_execute_success_content, process_family_question, synthesize_tts
 from modules.ai.tools import execute_write_tool, WRITE_TOOLS
 
 router = APIRouter(prefix='/ai', tags=['AI'])
@@ -206,3 +206,42 @@ async def api_family_question(request: Request, token: dict = Depends(require_va
     if result.get('success'):
         return build_api_response(200, 'success', result.get('data'))
     return build_api_response(400, result.get('message', '家庭关系查询失败'))
+
+
+@router.post('/tts')
+async def api_ai_tts(request: Request, token: dict = Depends(require_valid_token)):
+    """
+    把一段文本转换为语音（基于阿里云百炼 cosyvoice-v3-flash + 龙呼呼音色）。
+    返回分段 WAV 音频的 base64，前端按顺序拼接播放。
+
+    请求体: { "text": "待合成文本" }
+    响应体: {
+      "code": 200,
+      "message": "success",
+      "data": {
+         "segments": [ { "index": 0, "text": str, "audio": "base64 wav", "size_bytes": int } ],
+         "total_chars": int,
+         "total_segments": int,
+         "voice": str,
+         "model": str
+      }
+    }
+    """
+    if token.get('code') != 200:
+        return build_api_response(401, token.get('message', '登录已失效，请重新登录'))
+    try:
+        body = await request.json()
+    except Exception:
+        return build_api_response(400, '请求格式错误')
+    text = str(body.get('text', '') or '').strip()
+    if not text:
+        return build_api_response(400, '请输入要合成的文本')
+
+    # 总长度保护，避免滥用（超过 3000 字截断，前面会被分句处理）
+    if len(text) > 3000:
+        text = text[:3000]
+
+    result = await run_in_threadpool(synthesize_tts, text)
+    if result.get('success'):
+        return build_api_response(200, 'success', result.get('data'))
+    return build_api_response(500, result.get('message', '语音合成失败'))

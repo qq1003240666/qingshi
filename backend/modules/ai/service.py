@@ -18,6 +18,9 @@ from config import (
     TENCENT_ASR_ENGINE_MODEL_TYPE,
     TENCENT_SECRET_ID,
     TENCENT_SECRET_KEY,
+    DASHSCOPE_API_KEY,
+    DASHSCOPE_TTS_MODEL,
+    DASHSCOPE_TTS_VOICE,
 )
 from modules.ai.tools import (
     build_tool_definitions,
@@ -34,6 +37,14 @@ ASR_AUTH_EXPIRE_SECONDS = 10 * 60
 ASR_WEBSOCKET_HOST = 'asr.cloud.tencent.com'
 
 SYSTEM_PROMPT = """你是「青灵」，青史小程序的 AI 助手。你能像朋友一样和用户自然对话，还能直接调用工具帮用户查询数据、执行操作。
+
+
+## ⚠️ 回复输出格式要求（严格遵守）
+1. 你回复给用户的 content 字段必须是纯口语化中文，绝对不要包含任何 markdown 格式字符（如 # 标题、- 列表、** 加粗、* 斜体、| 表格、` 代码块等）。
+2. 回复内容不要使用 emoji 表情和特殊符号（如 ★、▲、▶ 等）。
+3. 需要列举多个事项时，用"第一""第二""第三"等连接词串联，不要用短横线或星号开头。
+4. 换行用逗号或句号合并成连贯的话，不要用换行符分段。
+5. 内容自然顺口，像和朋友聊天一样，避免书面化标题格式。
 
 ## 小程序功能介绍
 - **生涯**：记录人生各个阶段的重要事件和经历，可添加标题、时间、地点、内容、照片等
@@ -191,6 +202,14 @@ record-记录, birthday-生日, happy-开心, family-家庭, friend-朋友, part
 
 CAREER_ANALYSIS_PROMPT = """你是「青灵」，青史小程序的生涯分析师。根据用户的生涯事件数据和用户的问题，给出有温度的分析和回答。
 
+
+## ⚠️ 回复输出格式要求（严格遵守）
+1. 回复内容必须是纯口语化中文，绝对不要包含任何 markdown 格式字符（如 # 标题、- 列表、** 加粗、* 斜体、| 表格、` 代码块等）。
+2. 回复内容不要使用 emoji 表情和特殊符号。
+3. 需要列举时用"第一""第二"等连接词串联，不要用短横线或星号开头。
+4. 换行用逗号或句号合并成连贯的话，不要用换行符分段。
+5. 内容自然顺口，像和朋友聊天一样。
+
 ## 你的职责
 - 帮用户回顾、梳理、总结他们的生涯经历
 - 回答用户关于自己经历的疑问
@@ -223,7 +242,7 @@ record-记录, birthday-生日, happy-开心, family-家庭, friend-朋友, part
 回答方式：在事件数据中搜索匹配的事件，找到后告诉用户具体时间和详细信息。如果找不到完全匹配的，列出可能相关的供用户参考。如果确实找不到，坦诚告知。
 
 ## 返回格式
-纯文本，用换行分段，不要 JSON 不要 markdown。适当用 emoji 增加亲和力，不要过多。
+纯文本，不要 JSON 不要 markdown，不要 emoji，不要特殊符号。
 事件数据为空时回复"你还没有记录相关的生涯经历，快去生涯页面记录你的故事吧～"
 
 ## 注意事项
@@ -347,25 +366,28 @@ def parse_ai_response(raw_text: str) -> Dict[str, Any]:
     }
 
 
-def call_deepseek(messages: List[Dict[str, str]], max_tokens: int = 220, temperature: float = 0.1) -> Optional[str]:
+def call_deepseek(messages: List[Dict[str, str]], max_tokens: int = 220, temperature: float = 0.1,
+                  use_json: bool = True) -> Optional[str]:
     if not DEEPSEEK_API_KEY:
         logger.warning('[AI] API Key 未配置，请在 .env 中设置 DEEPSEEK_API_KEY')
         return None
 
     try:
+        payload = {
+            'model': DEEPSEEK_MODEL,
+            'messages': messages,
+            'max_tokens': max_tokens,
+            'temperature': temperature,
+        }
+        if use_json:
+            payload['response_format'] = {'type': 'json_object'}
         response = requests.post(
             f'{DEEPSEEK_API_BASE_URL}/chat/completions',
             headers={
                 'Content-Type': 'application/json',
                 'Authorization': f'Bearer {DEEPSEEK_API_KEY}'
             },
-            json={
-                'model': DEEPSEEK_MODEL,
-                'messages': messages,
-                'response_format': {'type': 'json_object'},
-                'max_tokens': max_tokens,
-                'temperature': temperature
-            },
+            json=payload,
             timeout=60
         )
         raw_text = response.text
@@ -377,9 +399,14 @@ def call_deepseek(messages: List[Dict[str, str]], max_tokens: int = 220, tempera
         message_obj = choices[0].get('message', {})
         content = message_obj.get('content', '') or ''
         reasoning_content = message_obj.get('reasoning_content', '') or ''
-        # JSON 模式偶发返回纯空白 content，实际内容在 reasoning_content 里
-        final_content = content if content.strip() else reasoning_content
-        logger.info(f'[AI] 返回 | http={response.status_code} | tokens={result.get("usage", {}).get("total_tokens", "?")} | content_len={len(content)} | reasoning_len={len(reasoning_content)} | used={"content" if content.strip() else "reasoning_content"} | preview={final_content[:80]}')
+        # reasoning_content 是模型内部思考过程，不返回给用户
+        # DSML 格式是内部工具调用泄漏，不可展示
+        if content.strip() and '<||DSML||' in content:
+            logger.warning(f'[AI] call_deepseek 检测到 DSML 泄漏，视为空 | preview={content[:80]}')
+            content = ''
+        # content 为空时返回 None，由调用方决定是否重试
+        final_content = content if content.strip() else None
+        logger.info(f'[AI] 返回 | http={response.status_code} | tokens={result.get("usage", {}).get("total_tokens", "?")} | content_len={len(content)} | reasoning_len={len(reasoning_content)} | used={"content" if content.strip() else "empty"} | preview={(final_content or "")[:80]}')
         return final_content
     except requests.exceptions.Timeout:
         logger.error('[AI] API 调用超时（60s）')
@@ -404,10 +431,12 @@ def call_deepseek_with_tools(messages: List[Dict], tools: Optional[List[Dict]] =
             'messages': messages,
             'max_tokens': max_tokens,
             'temperature': temperature,
-            'response_format': {'type': 'json_object'},
         }
         if tools:
+            # tools 和 response_format 同时设置会导致模型输出 DSML 内部格式泄漏到 content
             payload['tools'] = tools
+        else:
+            payload['response_format'] = {'type': 'json_object'}
         response = requests.post(
             f'{DEEPSEEK_API_BASE_URL}/chat/completions',
             headers={
@@ -431,16 +460,15 @@ def call_deepseek_with_tools(messages: List[Dict], tools: Optional[List[Dict]] =
         reasoning_content = message_obj.get('reasoning_content', '') or ''
         tool_calls = message_obj.get('tool_calls') or []
         finish_reason = choices[0].get('finish_reason', '')
-        # JSON 模式偶发返回纯空白 content，实际内容在 reasoning_content 里
-        effective_content = content if content.strip() else reasoning_content
+        # reasoning_content 是模型内部思考过程，不放入 content 返回给用户
         logger.info(
             f'[AI] 工具调用返回 | tokens={result.get("usage", {}).get("total_tokens", "?")} '
             f'| finish={finish_reason} | tool_calls={len(tool_calls)} '
             f'| content_len={len(content)} | reasoning_len={len(reasoning_content)} '
-            f'| preview={(effective_content or content or reasoning_content)[:80]}'
+            f'| preview={(content or reasoning_content)[:80]}'
         )
         return {
-            'content': effective_content,
+            'content': content,
             'reasoning_content': reasoning_content,
             'tool_calls': tool_calls,
             'message': message_obj,
@@ -487,8 +515,12 @@ def _build_assistant_message(raw: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _finalize_response(raw: Dict[str, Any], conversation: List[Dict]) -> Dict[str, Any]:
-    """提取最终结构化回复：优先解析 JSON；纯文本回复直接作为 content（action=none）；content 为空时才用强制 JSON 模式重试。"""
+    """提取最终结构化回复：优先解析 JSON；纯文本回复直接作为 content（action=none）；content 为空或异常时用非 JSON 模式重试。"""
     content_text = (raw.get('content') or '').strip()
+    # DSML 是 DeepSeek 内部工具调用格式泄漏到 content 的异常输出，不展示给用户
+    if content_text and '<||DSML||' in content_text:
+        logger.warning(f'[AI] 检测到 DSML 格式泄漏，跳过重试 | preview={content_text[:100]}')
+        content_text = ''
     if content_text:
         parsed = _try_parse_ai_response(content_text)
         if parsed is not None:
@@ -498,23 +530,15 @@ def _finalize_response(raw: Dict[str, Any], conversation: List[Dict]) -> Dict[st
         logger.info('[AI] content 非 JSON，按纯文本回复返回')
         return {'content': content_text, 'action': _default_action()}
 
-    # JSON 模式偶发返回空白 content 但 reasoning_content 有内容，先用 reasoning_content 兜底
-    reasoning_text = (raw.get('reasoning_content') or '').strip()
-    if reasoning_text:
-        parsed = _try_parse_ai_response(reasoning_text)
-        if parsed is not None:
-            logger.info('[AI] content 为空，用 reasoning_content 解析 JSON 成功')
-            return parsed
-        logger.info('[AI] content 为空，reasoning_content 非 JSON，按纯文本回复返回')
-        return {'content': reasoning_text, 'action': _default_action()}
-
-    final_text = call_deepseek(conversation, max_tokens=8192, temperature=0.1)
+    # content 为空或 DSML 异常，用非 JSON 模式重试，不使用 reasoning_content（内部思考过程）
+    logger.info('[AI] content 为空，用非 JSON 模式重试')
+    final_text = call_deepseek(conversation, max_tokens=8192, temperature=0.1, use_json=False)
     if final_text:
         parsed = _try_parse_ai_response(final_text)
         if parsed is not None:
             return parsed
-        # 重试仍非 JSON（如 json_object 偶发返回空 content 而回退了 reasoning_content），直接展示文本
-        logger.info('[AI] 强制 JSON 模式返回非 JSON，按纯文本回复返回')
+        # 重试返回非 JSON 纯文本，直接展示给用户
+        logger.info('[AI] 非 JSON 模式重试返回纯文本，直接展示')
         return {'content': final_text, 'action': _default_action()}
     return _fallback_data()
 
@@ -753,19 +777,33 @@ def process_career_analysis(uid: str, message: str, event_list: List[Dict],
         for item in filtered_events:
             summary = {
                 'title': str(item.get('title', '')).strip(),
-                'date': str(item.get('start_date', '')).strip(),
-                'tag': str(item.get('event_tag', '')).strip(),
+                'start_date': str(item.get('start_date', '')).strip(),
+                'event_tag': str(item.get('event_tag', '')).strip(),
+                'is_Stage': bool(item.get('is_Stage', False)),
             }
             content_text = str(item.get('content', '')).strip()
             if content_text:
-                summary['content'] = content_text[:100]
-            if bool(item.get('is_Stage', False)):
-                summary['stage'] = True
+                summary['content'] = content_text
+            end_date = str(item.get('end_date', '')).strip()
+            if end_date:
+                summary['end_date'] = end_date
             location = item.get('location')
             if isinstance(location, dict) and location:
-                loc_parts = [str(v).strip() for v in location.values() if v and str(v).strip()]
-                if loc_parts:
-                    summary['location'] = ' '.join(loc_parts)
+                loc_data = {}
+                name = str(location.get('name', '')).strip()
+                address = str(location.get('address', '')).strip()
+                latitude = location.get('latitude')
+                longitude = location.get('longitude')
+                if name:
+                    loc_data['name'] = name
+                if address:
+                    loc_data['address'] = address
+                if latitude is not None:
+                    loc_data['latitude'] = latitude
+                if longitude is not None:
+                    loc_data['longitude'] = longitude
+                if loc_data:
+                    summary['location'] = loc_data
             event_summaries.append(summary)
 
         analysis_intent = _build_analysis_intent(message, analysis_scope, start_year, end_year, event_tag, target_date)
@@ -1096,12 +1134,19 @@ def find_user_by_appellation(uid: str, appellation: str = '') -> Dict[str, Any]:
 
 FAMILY_QUESTION_PROMPT = """你是「青灵」，青史小程序的 AI 助手。根据提供的家庭关系数据和用户的问题，用温暖自然的口吻回答对方关于某位家庭成员的问题（如"有几个孩子""配偶是谁""有几个兄弟姐妹"等）。
 
+
+## ⚠️ 回复输出格式要求（严格遵守）
+1. 回复内容必须是纯口语化中文，绝对不要包含任何 markdown 格式字符。
+2. 回复内容不要使用 emoji 表情和特殊符号。
+3. 换行用逗号或句号合并成连贯的话，不要用换行符分段。
+4. 内容自然顺口，简洁明了。
+
 ## 回答要求
 1. 只基于提供的家庭关系数据回答，绝不编造不存在的人或数量
 2. 直接、准确地回答数量或身份，并可顺带称呼对方的昵称
 3. 数据缺失时坦诚告知（如"族谱里还没有记录 ta 的孩子"），并温和引导用户去族谱补充
 4. 语气亲切温暖，自称「青灵」
-5. 不要使用 markdown 语法，用自然中文，适当换行分段，回复简洁
+5. 不要使用 markdown 语法，用自然中文口语，回复简洁
 
 ## 数据字段说明
 - gender: 1=男，2=女，0=未知
@@ -1232,3 +1277,257 @@ def build_realtime_asr_auth(uid: str) -> Dict[str, Any]:
             'auth_expire_seconds': ASR_AUTH_EXPIRE_SECONDS,
         }
     }
+
+
+# ---------------------------------------------------------------------------
+# TTS 语音合成（阿里云百炼 DashScope + cosyvoice-v3-flash + longhuhu_v3）
+# ---------------------------------------------------------------------------
+
+# 单句最大字数：百炼 cosyvoice-v3-flash 单次请求建议 ≤ 200 字，
+# 超过即按照「句号/问号/感叹号/分号」断句后逐句合成。
+_TTS_SINGLE_MAX_CHARS = 200
+
+# 最终兜底上限：即便是短句合并后，一次合成请求也不能超过此字符数
+_TTS_SOFT_MAX_CHARS = 180
+
+# 百炼 TTS 非流式请求接口
+# 文档: https://help.aliyun.com/zh/model-studio/cosyvoice-tts-http-api
+_DASHSCOPE_TTS_URL = 'https://dashscope.aliyuncs.com/api/v1/services/audio/tts/SpeechSynthesizer'
+
+
+def _clean_for_tts(text: str) -> str:
+    """清洗供语音合成使用的文本，去除 markdown/特殊符号/emoji/多余空白。"""
+    if not text:
+        return ''
+    s = str(text)
+
+    # 1) Markdown 标题、加粗、斜体、删除线、代码、链接 [text](url) -> text
+    import re as _re
+    s = _re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', s)
+    s = _re.sub(r'!\[[^\]]*\]\([^)]*\)', '', s)  # 图片直接去掉
+    s = _re.sub(r'```[\s\S]*?```', ' ', s)
+    s = _re.sub(r'`+', '', s)
+    s = _re.sub(r'^\s{0,3}#{1,6}\s*', '', s, flags=_re.M)
+    s = _re.sub(r'(\*{1,3}|_{1,3}|~~)', '', s)
+
+    # 2) 常见列表 / 分隔符替换为句号或逗号
+    s = _re.sub(r'^\s*([-*+•·▪])\s*', '，', s, flags=_re.M)
+    s = _re.sub(r'^\s*\d+[\.、\)）]\s*', '，', s, flags=_re.M)
+    s = _re.sub(r'\n{2,}', '。', s)
+    s = _re.sub(r'\n', '，', s)
+
+    # 3) 去掉表格竖线和水平线
+    s = s.replace('|', '，').replace('---', '').replace('___', '').replace('***', '')
+
+    # 4) 去掉 emoji 与常见装饰符号（保留中英文标点、数字、中文、字母）
+    # emoji & 装饰字符大范围去除
+    s = _re.sub(
+        '['
+        '\U0001F300-\U0001FAFF'  # emoji
+        '\u2600-\u27BF'          # 杂项符号
+        '\u2B00-\u2BFF'          # 杂项符号和箭头
+        '\u25A0-\u25FF'          # 几何形状
+        '\u2190-\u21FF'          # 箭头
+        '\u2300-\u23FF'          # 杂项工业符号
+        '\uFE00-\uFE0F'          # 变体选择符
+        ']',
+        '', s, flags=_re.UNICODE
+    )
+
+    # 5) 括号及括号里的补充说明如果很简短可去掉
+    #    但避免误删，这里仅删除【】形式的「小标题」
+    s = _re.sub(r'【[^】]{0,10}】', '，', s)
+    s = _re.sub(r'\[[^\]]{0,10}\]', '，', s)
+
+    # 6) 把连续的逗号/句号/空白合并成正常的标点
+    s = _re.sub(r'[，,\s]{2,}', '，', s)
+    s = _re.sub(r'[。.\s]{2,}', '。', s)
+    s = _re.sub(r'([，。]){2,}', lambda m: m.group(0)[-1], s)
+
+    # 7) 去除首尾标点空白
+    s = s.strip(' 　\t\r\n,，.。;；:：!！?？、')
+
+    # 8) 结尾若没标点则补句号
+    if s and s[-1] not in ('。', '！', '？', '；', '!', '?', ';'):
+        s += '。'
+    return s
+
+
+def _split_sentences(text: str) -> List[str]:
+    """按句号/问号/感叹号/分号断句；过长的再按「逗号、顿号」等短句边界继续分段，保证单段 ≤ _TTS_SOFT_MAX_CHARS。"""
+    import re as _re
+    cleaned = _clean_for_tts(text)
+    if not cleaned:
+        return []
+
+    # 第一次粗切分：按句末标点断（保留标点）
+    raw_parts = _re.split(r'(?<=[。！？；.!?;])', cleaned)
+    parts: List[str] = []
+    for part in raw_parts:
+        p = part.strip()
+        if not p:
+            continue
+        parts.append(p)
+
+    # 超长句二次拆分：按「逗号、顿号、冒号」继续切，再合并回 180 字左右的 chunk
+    final: List[str] = []
+    for part in parts:
+        if len(part) <= _TTS_SOFT_MAX_CHARS:
+            final.append(part)
+            continue
+        sub_parts = _re.split(r'(?<=[，,、:：])', part)
+        buf = ''
+        for sp in sub_parts:
+            sp = sp.strip()
+            if not sp:
+                continue
+            if len(buf) + len(sp) <= _TTS_SOFT_MAX_CHARS:
+                buf += sp
+            else:
+                if buf:
+                    final.append(buf)
+                buf = sp
+        if buf:
+            final.append(buf)
+
+    # 最后把短于 12 字的句子与下一句合并（避免合成时音频过于零碎）
+    merged: List[str] = []
+    for sentence in final:
+        if merged and len(merged[-1]) + len(sentence) <= _TTS_SOFT_MAX_CHARS:
+            merged[-1] = merged[-1] + sentence
+        else:
+            merged.append(sentence)
+    return merged
+
+
+def _call_dashscope_tts_single(text: str) -> Optional[bytes]:
+    """调用百炼 TTS 接口合成单句音频（返回 WAV 二进制）。失败返回 None。"""
+    if not DASHSCOPE_API_KEY:
+        logger.warning('[TTS] DASHSCOPE_API_KEY 未配置，跳过合成')
+        return None
+    text = (text or '').strip()
+    if not text:
+        return None
+
+    # 百炼非流式 TTS：voice/format/sample_rate 等参数全部放在 input 内
+    # 文档: https://help.aliyun.com/zh/model-studio/cosyvoice-tts-http-api
+    payload = {
+        'model': DASHSCOPE_TTS_MODEL,
+        'input': {
+            'text': text,
+            'voice': DASHSCOPE_TTS_VOICE,
+            'format': 'wav',
+            'sample_rate': 22050,
+        }
+    }
+
+    try:
+        start_ts = time.time()
+        resp = requests.post(
+            _DASHSCOPE_TTS_URL,
+            headers={
+                'Authorization': f'Bearer {DASHSCOPE_API_KEY}',
+                'Content-Type': 'application/json',
+            },
+            json=payload,
+            timeout=30,
+        )
+        if resp.status_code != 200:
+            logger.error(f'[TTS] 百炼接口返回 {resp.status_code} | body={resp.text[:500]}')
+            return None
+
+        # 非流式响应为 JSON，音频在 output.audio.url 或 output.audio.data(base64)
+        data = resp.json()
+        output = data.get('output') or {}
+        audio_obj = output.get('audio') or {}
+
+        # 优先取 base64 音频数据（data 字段）
+        audio_b64 = audio_obj.get('data') or ''
+        if audio_b64:
+            audio_bytes = base64.b64decode(audio_b64)
+            cost_ms = int((time.time() - start_ts) * 1000)
+            logger.info(
+                f'[TTS] 单句合成完成(base64) | chars={len(text)} | bytes={len(audio_bytes)} | cost={cost_ms}ms'
+            )
+            return audio_bytes if len(audio_bytes) > 0 else None
+
+        # 从 url 下载音频
+        audio_url = audio_obj.get('url') or output.get('audio_url') or ''
+        if audio_url:
+            r2 = requests.get(audio_url, timeout=30)
+            if r2.status_code == 200:
+                cost_ms = int((time.time() - start_ts) * 1000)
+                logger.info(
+                    f'[TTS] 单句合成完成(url) | chars={len(text)} | bytes={len(r2.content)} | cost={cost_ms}ms'
+                )
+                return r2.content if len(r2.content) > 0 else None
+            else:
+                logger.error(f'[TTS] 二次下载音频失败 {r2.status_code}')
+                return None
+
+        logger.error(f'[TTS] 百炼返回 JSON 但无 audio.data/audio.url | data={str(data)[:500]}')
+        return None
+    except requests.exceptions.Timeout:
+        logger.error('[TTS] 百炼接口调用超时（30s）')
+        return None
+    except requests.exceptions.ConnectionError:
+        logger.error('[TTS] 百炼接口连接失败')
+        return None
+    except Exception as e:
+        logger.exception(f'[TTS] 百炼接口调用异常: {e}')
+        return None
+
+
+def synthesize_tts(text: str) -> Dict[str, Any]:
+    """
+    对外暴露的 TTS 合成入口。
+
+    :param text: 需要合成为语音的原文（可以包含 markdown、换行等）
+    :return:
+      - success: bool
+      - message: str
+      - data: {
+          segments: [
+             {index: 0, text: str, audio: "base64(wav)", size_bytes: int}
+          ],
+          total_chars: int,
+          total_segments: int,
+          voice: str,
+          model: str,
+        }
+    """
+    try:
+        sentences = _split_sentences(text)
+        if not sentences:
+            return {'success': False, 'message': '文本为空，无需合成语音', 'data': None}
+
+        segments = []
+        for idx, sentence in enumerate(sentences):
+            audio_bytes = _call_dashscope_tts_single(sentence)
+            if audio_bytes is None:
+                # 单句失败按方案约定直接返回错误，不降级静默
+                logger.error(f'[TTS] 第 {idx} 句合成失败，整段终止')
+                return {'success': False, 'message': f'语音合成失败，第{idx+1}句未成功', 'data': None}
+            segments.append({
+                'index': idx,
+                'text': sentence,
+                'audio': base64.b64encode(audio_bytes).decode('ascii'),
+                'size_bytes': len(audio_bytes),
+            })
+
+        total_chars = sum(len(s['text']) for s in segments)
+        return {
+            'success': True,
+            'message': 'success',
+            'data': {
+                'segments': segments,
+                'total_chars': total_chars,
+                'total_segments': len(segments),
+                'voice': DASHSCOPE_TTS_VOICE,
+                'model': DASHSCOPE_TTS_MODEL,
+            }
+        }
+    except Exception:
+        logger.exception('[TTS] synthesize_tts 总流程异常')
+        return {'success': False, 'message': '语音合成服务暂时不可用', 'data': None}
+
