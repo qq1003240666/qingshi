@@ -269,6 +269,7 @@ import ttsFileCache from '@/utils/ttsFileCache.js'
 
 const instance = getCurrentInstance()
 const aiFormContext = inject('aiFormContext', ref(null))
+const aiPageContext = inject('aiPageContext', ref(null))
 
 const defaultAvatar = '/static/base/profile.png'
 
@@ -328,6 +329,13 @@ function toggleVoiceEnabled() {
     try { stopCurrent() } catch (_) {}
     uni.showToast({ title: '语音回复已关闭', icon: 'none', duration: 1200 })
   }
+}
+
+// 监听 TTS 额度用尽事件：自动关闭语音开关（useTtsPlayer 已写入 storage）
+function handleTtsQuotaExhausted() {
+  voiceEnabled.value = false
+  try { stopCurrent() } catch (_) {}
+  uni.showToast({ title: '语音合成额度用尽，已关闭语音回复', icon: 'none', duration: 2500 })
 }
 
 /** 给 UI 模板使用：取一条 audioId 当前的合成/播放状态 */
@@ -869,6 +877,10 @@ async function sendText() {
 	if (fc && (fc.title || fc.content)) {
 		params.formContext = { title: fc.title, content: fc.content }
 	}
+	const pc = aiPageContext.value
+	if (pc && (pc.share_id || pc.target_uid)) {
+		params.pageContext = { page: pc.page, share_id: pc.share_id || '', target_uid: pc.target_uid || '', target_nickname: pc.target_nickname || '' }
+	}
 	if (chatList.value.length > 2) {
 		const maxChars = APP_CONFIG.aiContextMaxChars
 		const validItems = chatList.value
@@ -1008,6 +1020,18 @@ async function handleCareerAnalysis(action, targetUidParam = '') {
 	} finally {
 		isCareerAnalyzing.value = false
 	}
+}
+
+function handleScrollToDate(action) {
+	const year = Number(action.year) || 0
+	const month = Number(action.month) || 0
+	if (!year) {
+		addMessage('ai', '请告诉青灵想查看哪一年的事件～')
+		return
+	}
+	closeChat()
+	uni.$emit('ai-scroll-to-date', { year, month })
+	uni.showToast({ title: `已跳转到${year}年${month ? month + '月' : ''}`, icon: 'none' })
 }
 
 async function handleFindUser(action) {
@@ -1371,13 +1395,18 @@ function handleAction(action, item) {
 	}
 
 	if (action.type === 'career_analysis') {
-		handleCareerAnalysis(action)
+		handleCareerAnalysis(action, action.targetUid || (aiPageContext.value?.target_uid || ''))
 		return
 	}
 
 	if (action.type === 'find_user') {
 		item.action = null
 		handleFindUser(action)
+		return
+	}
+
+	if (action.type === 'scrollToDate') {
+		handleScrollToDate(action)
 		return
 	}
 
@@ -1520,12 +1549,14 @@ onMounted(() => {
 	syncUnreadMessageCountToTabBarBadge()
 	loadVoiceEnabledPref()
 	performCacheHousekeeping()
+	uni.$on('tts:quota-exhausted', handleTtsQuotaExhausted)
 })
 
 onUnmounted(() => {
 	destroyAsr()
 	try { destroyTts() } catch (_) {}
 	try { stopCurrent() } catch (_) {}
+	uni.$off('tts:quota-exhausted', handleTtsQuotaExhausted)
 })
 
 defineExpose({ resetToInitial, openChat })

@@ -62,6 +62,7 @@
 			@toggle-display-siblings="handleToggleDisplaySiblings"
 			@view-userinfo="handleViewUserinfo"
 			@view-career="handleViewCareer"
+			@open-ai-avatar="handleOpenAiAvatar"
 			@open-family-view="handleOpenFamilyView"
 			@open-privacy-menu="handleOpenPrivacyMenu"
 			@open-add-menu="handleOpenAddMenu"
@@ -112,6 +113,15 @@
 			@select-card="handleSelectCard"
 		/>
 
+		<AvatarEntryPicker
+			ref="avatarEntryPickerRef"
+			:visible="avatarEntryPickerVisible"
+			:entry="'family_tree'"
+			:target-uid="avatarEntryTargetUid"
+			@close="avatarEntryPickerVisible = false"
+			@select="onSelectAvatarEntry"
+		/>
+
 		<experience-login-banner :visible="showExperienceLoginBanner" />
 		<AiFloatingAssistant ref="aiFabRef" />
 	</view>
@@ -136,6 +146,7 @@ import { useFamilyMember } from './composables/useFamilyMember'
 import { useFamilyPrivacy } from './composables/useFamilyPrivacy'
 import { bindFamilyTreeRefresh, normalizeFamilyTreeRefreshAction, unbindFamilyTreeRefresh } from './composables/useFamilyRefreshBridge'
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
+import AvatarEntryPicker from '@/components/AvatarEntryPicker/AvatarEntryPicker.vue'
 
 const store = useFamilyTreeStore()
 
@@ -367,6 +378,27 @@ function handleSelectCanvas(id) {
 }
 function handleSelectCard(id) {
 	setCardStyle(id)
+}
+
+// ---------------------------
+// AI 分身入口（族谱树菜单触发）
+// ---------------------------
+const avatarEntryPickerVisible = ref(false)
+const avatarEntryTargetUid = ref('')
+const avatarEntryPickerRef = ref(null)
+
+function handleOpenAiAvatar() {
+	const targetUid = String(currentSelectCard.value?.uid || '').trim()
+	avatarEntryTargetUid.value = targetUid
+	avatarEntryPickerVisible.value = true
+}
+
+function onSelectAvatarEntry(item) {
+	avatarEntryPickerVisible.value = false
+	if (!item?.avatar_id) return
+	uni.navigateTo({
+		url: `/pages/aiAvatar/chat?avatar_id=${encodeURIComponent(item.avatar_id)}`,
+	})
 }
 
 /**

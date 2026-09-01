@@ -1,14 +1,16 @@
 """统一的定时任务调度脚本（Cron Worker，纯标准库实现，不引入新依赖）。
 
-包含两条定时规则：
+包含三条定时规则：
 1. 每 10 秒：轮询 homepage_ai_pending 集合，拉取待 AI 审核的个人主页任务并处理
 2. 每月 1 号 00:00（当天首个 1 秒窗口内，天然幂等）：批量重置所有用户的
    免费审核配额（audit_free_used=0，audit_free_month=当月）；充值的永久额度保留
+3. 每月 1 号 00:00（与 Rule 2 同窗口）：批量重置所有用户 TTS 语音合成用量
+   （ai_tts_usage.chars_used=0，month=当月）；接口侧另做月份不一致的懒重置兜底
 
 调度机制说明（避免新依赖，不使用 APScheduler/schedule 等第三方库）：
     - 主循环以 1 秒粒度 tick（保证 SIGINT/SIGTERM 响应及时）
     - Rule 1（间隔型）：tick 计数 % 10 == 0 执行一次 AI 审核轮询
-    - Rule 2（Cron 型）：检测「当前是本月 1 号，且处于 00:00~00:01 窗口，且本月份
+    - Rule 2/3（Cron 型）：检测「当前是本月 1 号，且处于 00:00~00:01 窗口，且本月份
       的重置还未执行过」——通过条件 + 内存 last_executed_month + 数据库幂等
       update_many 三重保证，即使重复触发也不会重复写库
 
@@ -230,6 +232,37 @@ def _task_reset_monthly_audit_quota() -> None:
 
 
 # ============================================================
+# 任务 3：每月 1 号 00:00 —— 批量重置 TTS 语音合成用量
+# ============================================================
+def _task_reset_monthly_tts_usage() -> None:
+    """把 ai_tts_usage 集合里所有记录的 chars_used 重置为 0，month 更新为当月。
+
+    幂等性：直接 update_many 所有文档，重复执行也只是把已经为 0 的值再置一次，
+    不会造成数据错误。接口侧另有月份不一致的懒重置兜底。
+    """
+    import datetime as _dt
+    from utils.mongodb_utils import db_operator
+    import config
+
+    current_month = _dt.datetime.now().strftime('%Y-%m')
+    logger.info('[AI_WORKER] ================ [Cron @monthly] 开始执行月初 TTS 用量重置 ================')
+    try:
+        collection = db_operator.get_collection(config.TTS_USAGE_COLLECTION)
+        if collection is None:
+            logger.warning('[AI_WORKER] [Cron @monthly] TTS 用量集合不可用，跳过重置')
+            return
+        update_result = collection.update_many(
+            {},
+            {'$set': {'chars_used': 0, 'month': current_month, 'reset_at': _dt.datetime.now()}},
+        )
+        logger.info('[AI_WORKER] [Cron @monthly] 月初 TTS 用量重置完成 | month=%s | matched=%s | modified=%s',
+                    current_month, getattr(update_result, 'matched_count', 0),
+                    getattr(update_result, 'modified_count', 0))
+    except Exception as err:
+        logger.exception('[AI_WORKER] [Cron @monthly] 月初 TTS 用量重置异常: %s', err)
+
+
+# ============================================================
 # 主循环：1s tick 驱动所有定时规则
 # ============================================================
 def main() -> None:
@@ -239,11 +272,12 @@ def main() -> None:
     logger.info('[AI_WORKER]   [Rule 0] 每 %s 秒：ZIP 处理（下载/解压/静态扫描/重打包/入AI）', RULE_ZIP_AUDIT_TASK_INTERVAL_SECONDS)
     logger.info('[AI_WORKER]   [Rule 1] 每 %s 秒：AI 审核个人主页任务', RULE_AI_AUDIT_INTERVAL_SECONDS)
     logger.info('[AI_WORKER]   [Rule 2] 每月 1 号 00:00：批量重置所有用户免费审核配额（2次/月）')
+    logger.info('[AI_WORKER]   [Rule 3] 每月 1 号 00:00：批量重置所有用户 TTS 语音合成用量')
     logger.info('[AI_WORKER] ============================================')
 
     tick_counter = 0
 
-    # 规则2 执行去重：内存级 last_reset_month + DB update_many 幂等，双重保险
+    # 规则2/3 执行去重：内存级 last_reset_month + DB update_many 幂等，双重保险
     # 即使 worker 在 00:00 窗口内重启，只要当前月已执行过，也不会重复写库
     last_reset_month = ''  # 初始空字符串，启动时不触发
     try:
@@ -253,6 +287,8 @@ def main() -> None:
         last_reset_month = _current_month_text()
     except Exception:
         pass
+    # TTS 用量重置使用独立的去重标记，避免与审核配额重置互相影响
+    last_tts_reset_month = last_reset_month
 
     logger.info('[AI_WORKER] 初始化 | 当前月标记: %s（本月已过 1号0点窗口则不再执行重置）', last_reset_month)
 
@@ -285,6 +321,16 @@ def main() -> None:
                     last_reset_month = current_month_text
                 except Exception as err:
                     logger.exception('[AI_WORKER] [Rule2] 月初配额重置未捕获异常: %s', err)
+
+        # ---------------- Rule 3: 每月 1 号 00:00 批量重置 TTS 用量 ----------------
+        if _is_first_day_of_month_midnight_window(now_dt):
+            # 与 Rule 2 独立去重，互不阻塞
+            if last_tts_reset_month != current_month_text:
+                try:
+                    _task_reset_monthly_tts_usage()
+                    last_tts_reset_month = current_month_text
+                except Exception as err:
+                    logger.exception('[AI_WORKER] [Rule3] 月初TTS用量重置未捕获异常: %s', err)
 
         # ---------------- 精准休眠到下一秒（可被 shutdown 打断） ----------------
         elapsed = time.time() - tick_start

@@ -12,8 +12,12 @@
 					<text class="header-share-label">生涯分享</text>
 				</view>
 				<view v-if="isOrganizationMode" class="header-org-share-btn" @click="generateOrgShareQrcode">
-					<uni-icons type="redo" size="22" color="#fff"></uni-icons>
-					<text class="header-org-share-label">分享</text>
+				<uni-icons type="redo" size="22" color="#fff"></uni-icons>
+				<text class="header-org-share-label">分享</text>
+			</view>
+				<view class="header-ai-avatar-btn" @click="openAiAvatarEntry">
+					<uni-icons type="chatbubble-filled" size="20" color="#fff"></uni-icons>
+					<text class="header-ai-avatar-label">AI分身</text>
 				</view>
 					<view class="avatar-name-box">
 						<image class="avatar-img" :src="character.avatar_url || defaultAvatar" mode="aspectFill" @tap="previewCharacterAvatar"></image>
@@ -33,6 +37,11 @@
 					<view v-if="isExperienceMode" class="experience-entry" @click="goToLoginFromExperience">
 						<text class="experience-entry-text">当前为体验用户，点击去登录</text>
 					</view>
+				</view>
+
+				<view class="ai-hint-bar" @click="openAiAssistant">
+					<image class="ai-hint-icon" src="/static/base/qingling.png" mode="aspectFit" />
+					<text class="ai-hint-text">青灵可以帮你查询内容、分析生涯，点击试试～</text>
 				</view>
 
 				<view class="selector-container">
@@ -281,12 +290,19 @@
 		</view>
 
 		<user-picker-popup :visible="privacyPickerVisible" title="选择指定可见用户" include-mode="formal" :selected-uids="privacyDesignatedUids" @update:visible="privacyPickerVisible = $event" @confirm="handleConfirmPrivacyUsers" />
-		<AiFloatingAssistant />
-	</view>
+		<AiFloatingAssistant ref="aiAssistantRef" />
+	<AvatarEntryPicker
+		:visible="aiAvatarEntryVisible"
+		entry="career_detail"
+		:target-uid="targetUid"
+		@close="aiAvatarEntryVisible = false"
+		@select="onSelectAiAvatarEntry"
+	/>
+</view>
 </template>
 
 <script setup>
-import { computed, getCurrentInstance, nextTick, ref } from 'vue'
+import { computed, getCurrentInstance, nextTick, provide, ref } from 'vue'
 import { onLoad, onPullDownRefresh, onShow, onUnload } from '@dcloudio/uni-app'
 import { APP_CONFIG } from '@/config/app'
 import { httpRequest } from '@/utils/request'
@@ -298,6 +314,7 @@ import { useCareerPageLoader } from './useCareerPageLoader'
 import { useCareerTimelineScroll2 } from './useCareerTimelineScroll2'
 import UserPickerPopup from '@/components/user-picker-popup/user-picker-popup.vue'
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
+import AvatarEntryPicker from '@/components/AvatarEntryPicker/AvatarEntryPicker.vue'
 
 const CONSTS = {
 	SCROLL_DEBOUNCE_TIME: 5,
@@ -334,6 +351,18 @@ const shareList = ref([])
 const shareListLoading = ref(false)
 const shareDetailVisible = ref(false)
 const shareDetailItem = ref({})
+const aiAssistantRef = ref(null)
+const targetNickname = ref('')
+
+provide('aiPageContext', computed(() => ({
+	page: 'careerDetail',
+	target_uid: targetUid.value,
+	target_nickname: targetNickname.value,
+})))
+
+function openAiAssistant() {
+	aiAssistantRef.value?.openChat('你正在查看生涯详情，可以问我"分析一下他的经历""帮我看看2024年的事件"等～')
+}
 const shareDetailQrcode = ref('')
 const orgQrcodeVisible = ref(false)
 const orgQrcodeBase64 = ref('')
@@ -369,6 +398,22 @@ const {
 		await initTimeline()
 	}
 })
+
+// AI 分身入口（生涯详情页顶部按钮）
+const aiAvatarEntryVisible = ref(false)
+function openAiAvatarEntry() {
+	if (!targetUid.value) {
+		uni.showToast({ title: '当前无可用用户', icon: 'none' })
+		return
+	}
+	aiAvatarEntryVisible.value = true
+}
+function onSelectAiAvatarEntry(item) {
+	aiAvatarEntryVisible.value = false
+	if (!item?.avatar_id) return
+	uni.navigateTo({ url: `/pages/aiAvatar/chat?avatar_id=${encodeURIComponent(item.avatar_id)}` })
+}
+
 const character = ref({
 	username: '',
 	avatar_url: '',
@@ -1069,6 +1114,7 @@ function initCharacterInfo() {
 	const avatarUrl = rawCharacter.value.avatar_url || defaultAvatar
 	const introduction = rawCharacter.value.introduction || ''
 	const labels = Array.isArray(rawCharacter.value.labels) ? rawCharacter.value.labels : []
+	targetNickname.value = username
 
 	character.value = {
 		username,
@@ -1276,6 +1322,7 @@ onLoad(async options => {
 })
 
 onShow(async () => {
+	uni.$on('ai-scroll-to-date', handleAiScrollToDate)
 	if (!pageReady.value) {
 		return
 	}
@@ -1318,7 +1365,13 @@ onPullDownRefresh(async () => {
 
 onUnload(() => {
 	unregisterCareerEventListeners()
+	uni.$off('ai-scroll-to-date', handleAiScrollToDate)
 })
+
+function handleAiScrollToDate(data) {
+	if (!data || !data.year) return
+	scrollToTargetYear(data.year, data.month || 1)
+}
 </script>
 
 <style scoped>
@@ -1357,6 +1410,28 @@ onUnload(() => {
 		align-items: center;
 		text-align: center;
 		position: relative;
+	}
+
+	.ai-hint-bar {
+		display: flex;
+		align-items: center;
+		gap: 12rpx;
+		padding: 16rpx 24rpx;
+		margin-bottom: 22rpx;
+		border-radius: 18rpx;
+		background: linear-gradient(135deg, #f5e6d3 0%, #e8d5b8 100%);
+		border: 1rpx solid rgba(138, 109, 59, 0.2);
+	}
+
+	.ai-hint-icon {
+		width: 36rpx;
+		height: 36rpx;
+		flex-shrink: 0;
+	}
+
+	.ai-hint-text {
+		font-size: 24rpx;
+		color: #8a6d3b;
 	}
 
 	.header-share-btn {
@@ -1416,11 +1491,32 @@ onUnload(() => {
 	}
 
 	.header-org-share-label {
-		font-size: 20rpx;
-		color: #ffffff;
-		font-weight: 600;
-		line-height: 1;
-	}
+	font-size: 20rpx;
+	color: #ffffff;
+	font-weight: 600;
+	line-height: 1;
+}
+
+.header-ai-avatar-btn {
+	position: absolute;
+	top: 22rpx;
+	left: 22rpx;
+	display: inline-flex;
+	align-items: center;
+	gap: 6rpx;
+	padding: 10rpx 20rpx;
+	border-radius: 999rpx;
+	background: linear-gradient(135deg, rgba(91, 64, 138, 0.92) 0%, rgba(56, 40, 96, 0.95) 100%);
+	box-shadow: 0 6rpx 16rpx rgba(56, 40, 96, 0.24);
+	z-index: 2;
+}
+
+.header-ai-avatar-label {
+	font-size: 20rpx;
+	color: #ffffff;
+	font-weight: 600;
+	line-height: 1;
+}
 
 	.avatar-name-box {
 		display: flex;

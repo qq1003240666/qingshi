@@ -1,6 +1,7 @@
 unpackage/
 .DS_Store
 .hbuilderx/
+.trae/
 
 # dependencies
 node_modules/

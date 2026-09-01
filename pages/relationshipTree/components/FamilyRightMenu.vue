@@ -18,8 +18,9 @@
 				@switch-child-family="$emit('switch-child-family')"
 				@toggle-display-siblings="(v) => $emit('toggle-display-siblings', v)"
 				@view-userinfo="$emit('view-userinfo')"
-				@view-career="$emit('view-career')"
-				@open-family-view="$emit('open-family-view')"
+			@view-career="$emit('view-career')"
+			@open-ai-avatar="$emit('open-ai-avatar')"
+			@open-family-view="$emit('open-family-view')"
 				@open-privacy-menu="$emit('open-privacy-menu')"
 				@invite-replace-user="$emit('invite-replace-user')"
 			/>
@@ -112,6 +113,7 @@ defineEmits([
 	'toggle-display-siblings',
 	'view-userinfo',
 	'view-career',
+	'open-ai-avatar',
 	'open-family-view',
 	'open-privacy-menu',
 	'open-add-menu',

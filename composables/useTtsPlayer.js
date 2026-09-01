@@ -37,7 +37,7 @@ export const TTS_STATE = {
   ERROR: 'error',
 }
 
-export function useTtsPlayer() {
+export function useTtsPlayer(options = {}) {
   // --- 每条消息的状态字典 ---
   //   states[audioId] = {
   //      state: idle|synthesizing|playing|paused|error,
@@ -46,6 +46,12 @@ export function useTtsPlayer() {
   //      errorMsg: string,
   //   }
   const states = reactive(Object.create(null))
+
+  // 可选配置：自定义 TTS 接口路径与 payload（供 AI 分身等场景复用）
+  const ttsEndpoint = String(options.ttsEndpoint || '/ai/tts').trim()
+  const buildTtsPayload = typeof options.buildTtsPayload === 'function'
+    ? options.buildTtsPayload
+    : (text) => ({ text })
 
   function _ensure(audioId) {
     if (!states[audioId]) {
@@ -98,7 +104,7 @@ export function useTtsPlayer() {
 
     const promise = (async () => {
       try {
-        const resp = await httpRequest('/ai/tts', { text: String(text || '') }, {
+        const resp = await httpRequest(ttsEndpoint, buildTtsPayload(String(text || '')), {
           timeout: 120000, // 长文本合成可能比较慢，给 120s
           showErrorToast: false,
         })
@@ -106,6 +112,14 @@ export function useTtsPlayer() {
           const msg = (resp && resp.message) ? resp.message : '语音合成失败'
           info.state = TTS_STATE.ERROR
           info.errorMsg = msg
+          // 识别额度用尽：直接持久化关闭语音开关，并通过全局事件通知 UI 刷新
+          const errCode = resp && resp.data && resp.data.error_code
+          if (errCode === 'tts_quota_exhausted' || msg === '语音合成额度用尽') {
+            try {
+              uni.setStorageSync('aiTtsVoiceEnabled', false)
+              uni.$emit('tts:quota-exhausted', { message: msg, data: resp && resp.data })
+            } catch (_) {}
+          }
           throw new Error(msg)
         }
         const data = resp.data || {}

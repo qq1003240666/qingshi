@@ -183,9 +183,27 @@ export function useFamilyMember(store, canvas) {
 			message_id: messageId,
 			action: 'approved',
 			comment: '',
-		})
+		}, { showErrorToast: false })
 		if (actionResponse.code !== 200) {
-			uni.showToast({ title: actionResponse.message || '自动同意添加申请失败', icon: 'none' })
+			uni.showModal({
+				title: '自动同意失败',
+				content: actionResponse.message || '自动同意添加申请失败，请稍后重试',
+				showCancel: false,
+				confirmText: '我知道了'
+			})
+			return
+		}
+		// code===200 但审批全通过后 apply 阶段仍可能报错（如父家庭唯一性冲突），
+		// 这里需要以 execute_success / execute_message 给用户明确提示。
+		const actionData = actionResponse.data || {}
+		if (actionData.execute_success === false) {
+			const errorMessage = String(actionData.execute_message || '审批已记录，但写入家庭关系失败，请稍后重试').trim()
+			uni.showModal({
+				title: '自动同意失败',
+				content: errorMessage,
+				showCancel: false,
+				confirmText: '我知道了'
+			})
 			return
 		}
 		const fromUid = String(payload.from_uid || '').trim()
@@ -237,9 +255,25 @@ export function useFamilyMember(store, canvas) {
 					message_id: messageId,
 					action: 'approved',
 					comment: '',
-				})
+				}, { showErrorToast: false })
 				if (actionResponse.code !== 200) {
-					uni.showToast({ title: actionResponse.message || '自动同意删除申请失败', icon: 'none' })
+					uni.showModal({
+						title: '自动同意失败',
+						content: actionResponse.message || '自动同意删除申请失败，请稍后重试',
+						showCancel: false,
+						confirmText: '我知道了'
+					})
+					return
+				}
+				const actionData = actionResponse.data || {}
+				if (actionData.execute_success === false) {
+					const errorMessage = String(actionData.execute_message || '审批已记录，但删除家庭关系失败，请稍后重试').trim()
+					uni.showModal({
+						title: '自动同意失败',
+						content: errorMessage,
+						showCancel: false,
+						confirmText: '我知道了'
+					})
 					return
 				}
 				await getUserinfo(fromUid, true)

@@ -287,6 +287,13 @@ const profileMenuList = computed(() => [
 		color: '#7d5637',
 		bg: 'linear-gradient(135deg, rgba(235, 231, 213, 0.96) 0%, rgba(252, 249, 238, 1) 100%)'
 	},
+	{
+		key: 'addToDesktop',
+		title: '添加到桌面',
+		icon: 'home-filled',
+		color: '#6b4423',
+		bg: 'linear-gradient(135deg, rgba(243, 225, 200, 0.96) 0%, rgba(255, 246, 233, 1) 100%)'
+	},
 	// {
 	// 	key: 'about',
 	// 	title: '关于我们',
@@ -476,6 +483,20 @@ function handleWechatContact() {
 	// 原生客服会话由 open-type="contact" 直接拉起，这里仅保留回调占位。
 }
 
+function showAddToDesktopGuide() {
+	// #ifdef MP-WEIXIN
+	uni.showModal({
+		title: '添加到桌面',
+		content: '点击右上角「···」菜单，选择「添加到桌面」，即可将青史放到手机桌面，随时快速访问。',
+		showCancel: false,
+		confirmText: '我知道了'
+	})
+	// #endif
+	// #ifndef MP-WEIXIN
+	uni.showToast({ title: '请在微信小程序中使用此功能', icon: 'none' })
+	// #endif
+}
+
 function navigateToAboutUs() {
 	uni.navigateTo({ url: '/pages/profile/miniProgramGuide/miniProgramGuide' })
 }
@@ -511,6 +532,10 @@ function handleProfileMenuClick(menuKey) {
 	}
 	if (menuKey === 'contact') {
 		contactCustomerService()
+		return
+	}
+	if (menuKey === 'addToDesktop') {
+		showAddToDesktopGuide()
 		return
 	}
 	if (menuKey === 'about') {

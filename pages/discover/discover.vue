@@ -6,34 +6,40 @@
 		</view>
 
 		<view class="discover-grid">
-			<view class="qs-panel discover-card primary-card" @click="navigateToTimeCapsule">
+			<view class="qs-panel discover-card amber-card" @click="navigateToTimeCapsule">
 				<text class="card-tag">DISCOVER</text>
 				<text class="card-title">时光胶囊</text>
 				<text class="card-desc">可以帮助您对未来的自己或他人进行留言，设定未来的某一时刻以后对方才可以查看您发布胶囊时的留言内容</text>
 			</view>
 
-			<view class="qs-panel discover-card primary-card" @click="navigateToEngraving">
-				<text class="card-tag">ENGRAVE</text>
-				<text class="card-title">无限画布</text>
-				<text class="card-desc">这是一张没有边界的画布，您可以上传图片并关联自己的生涯经历，让不同时代的人看见您的故事，与所有用户共同绘制历史。</text>
+			<view class="qs-panel discover-card teal-card" @click="navigateToAiAvatar">
+				<text class="card-tag">AI AVATAR</text>
+				<text class="card-title">AI分身</text>
+				<text class="card-desc">录制声音并填写问卷生成你的AI分身，其他用户可与分身对话，让ta的故事以对话的形式延续。</text>
 			</view>
 
-			<view class="qs-panel discover-card muted-card" @click="navigateToOrganization">
+			<view class="qs-panel discover-card beige-card" @click="navigateToOrganization">
 				<text class="card-tag">ORGANIZATION</text>
 				<text class="card-title">组织关系</text>
 				<text class="card-desc">可以创建一个组织，页面和族谱类似，可以帮助您表达非血缘的关系，针对于技艺传承等场景。</text>
 			</view>
 
-			<view class="qs-panel discover-card accent-card" @click="openTmpUserManagerPopup">
-			<text class="card-tag">TMP USER</text>
-			<text class="card-title">虚拟用户管理</text>
-			<text class="card-desc">查看当前账号可管理的虚拟用户，快速区分我创建的对象，并直接进入对应生涯页面。</text>
-		</view>
+			<view class="qs-panel discover-card plum-card" @click="navigateToEngraving">
+				<text class="card-tag">ENGRAVE</text>
+				<text class="card-title">无限画布</text>
+				<text class="card-desc">这是一张没有边界的画布，您可以上传图片并关联自己的生涯经历，让不同时代的人看见您的故事，与所有用户共同绘制历史。</text>
+			</view>
 
-		<view class="qs-panel discover-card primary-card" @click="navigateToMySpace">
+			<view class="qs-panel discover-card sage-card" @click="navigateToMySpace">
 				<text class="card-tag">MY SPACE</text>
 				<text class="card-title">我的空间</text>
 				<text class="card-desc">上传前端代码打造专属个人主页，审核通过后即可分享给他人查看你的故事。</text>
+			</view>
+
+			<view class="qs-panel discover-card sky-card" @click="openTmpUserManagerPopup">
+				<text class="card-tag">TMP USER</text>
+				<text class="card-title">虚拟用户管理</text>
+				<text class="card-desc">查看当前账号可管理的虚拟用户，快速区分我创建的对象，并直接进入对应生涯页面。</text>
 			</view>
 		</view>
 
@@ -244,6 +250,12 @@
 	function navigateToMySpace() {
 		uni.navigateTo({
 			url: '/pages/discover/mySpace/mySpace'
+		})
+	}
+
+	function navigateToAiAvatar() {
+		uni.navigateTo({
+			url: '/pages/aiAvatar/list'
 		})
 	}
 
@@ -632,16 +644,28 @@
 		gap: 14rpx;
 	}
 
-	.primary-card {
-		background: linear-gradient(145deg, rgba(255, 247, 230, 0.96) 0%, rgba(250, 235, 206, 0.96) 100%);
+	.amber-card {
+		background: linear-gradient(145deg, rgba(255, 243, 224, 0.96) 0%, rgba(252, 230, 196, 0.96) 100%);
 	}
 
-	.accent-card {
-		background: linear-gradient(145deg, rgba(240, 249, 255, 0.98) 0%, rgba(224, 242, 254, 0.94) 100%);
+	.teal-card {
+		background: linear-gradient(145deg, rgba(232, 248, 242, 0.96) 0%, rgba(208, 240, 228, 0.96) 100%);
 	}
 
-	.muted-card {
-		background: rgba(255, 250, 242, 0.76);
+	.beige-card {
+		background: linear-gradient(145deg, rgba(255, 248, 238, 0.88) 0%, rgba(248, 238, 218, 0.84) 100%);
+	}
+
+	.plum-card {
+		background: linear-gradient(145deg, rgba(247, 242, 250, 0.96) 0%, rgba(235, 225, 243, 0.96) 100%);
+	}
+
+	.sage-card {
+		background: linear-gradient(145deg, rgba(244, 248, 238, 0.96) 0%, rgba(230, 240, 215, 0.96) 100%);
+	}
+
+	.sky-card {
+		background: linear-gradient(145deg, rgba(238, 244, 252, 0.96) 0%, rgba(220, 234, 250, 0.96) 100%);
 	}
 
 	.card-tag {

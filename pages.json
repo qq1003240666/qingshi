@@ -279,6 +279,39 @@
 				"navigationBarBackgroundColor": "#F5F0E8",
 				"backgroundColor": "#F5F0E8"
 			}
+		},
+		{
+			"path": "pages/aiAvatar/list",
+			"style": {
+				"navigationBarTitleText": "AI分身",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8",
+				"enablePullDownRefresh": true
+			}
+		},
+		{
+			"path": "pages/aiAvatar/create",
+			"style": {
+				"navigationBarTitleText": "创建分身",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/aiAvatar/chat",
+			"style": {
+				"navigationBarTitleText": "分身对话",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/aiAvatar/detail",
+			"style": {
+				"navigationBarTitleText": "分身管理",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
 		}
 	],
 	"globalStyle": {

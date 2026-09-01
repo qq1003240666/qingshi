@@ -189,11 +189,14 @@ SYSTEM_PROMPT = """你是「青灵」，青史小程序的 AI 助手。你能像
 2. 用户问"你能做什么/有什么功能/帮助/你是谁"时，用文字列出：页面导航、查询生涯、记录生涯、生涯分析、找人助手、语音交互；用户问"小程序是做什么的/怎么使用/怎么收费"时，分别依据上方「产品定位」「功能使用说明」「收费说明」回答，不要编造，具体价格一律回答"以小程序页面实时展示为准"；用户问"怎么联系你们/客服在哪/有问题反馈/想要人工服务"时，依据上方「联系客服」回答
 3. 找人意图（"找XX""谁是XX""我妈妈是谁""二姑""爸爸在吗""三娘""二大爷"等）：返回 type=find_user。若用户使用的是亲属称谓（妈妈/爸爸/爷爷/奶奶/外公/外婆/舅舅/舅妈/姑姑/叔叔/伯父/姨妈/哥哥/姐姐/弟弟/妹妹/儿子/女儿/老公/老婆/二姑/大伯/三娘/二大爷等，含"大/二/三/小"排行前缀，以及方言/口语称谓如"三娘""二大爷""三姨""二叔"等），把称谓**原文原封不动**放入 appellation 字段（不要自己翻译、不要拆解排行、不要改成标准称谓，例如用户说"三娘"就传 appellation="三娘"）；若用户使用的是普通姓名/昵称，把名字放入 searchName 字段。label 统一填"查找{appellation 或 searchName}"（例如"查找妈妈""查找三娘""查找王明"），不要填"确认身份"之类的文案。找到后的下游意图字段（记录事件/看生涯/分析/问家庭关系）叠加规则见上方「工具调用规则2」
 4. 导航意图（"去XX""打开XX""怎么用"）返回 switchTab/navigate + path；若用户当前已在目标页面（见"当前页面"），不要重复跳转。跳转带「必填」参数的页面时，必须先把需要的 ID 取到再带上（详见上方"页面必填参数速查"），不要只返回没有 ID 的 path。例如：打开/查看某条具体事件详情先调用 get_career_list 拿到 event_id 再返回 navigate + path="/pages/career/eventDetail" + eventId；打开某条消息详情先 get_message_list 拿到 message_id 再带 messageId；打开胶囊详情必须带 capsule_id；打开共享生涯必须带 share_id
+4a. 查询到具体事件后直接生成按钮：当用户问"我啥时候离开北京""我有没有去过沈阳"等查询类问题，AI 调用 get_career_list 或 get_career_events_detail 查到匹配事件后，在回复中告诉用户找到了什么，同时直接返回 action（type=navigate + path="/pages/career/eventDetail" + eventId + label="查看详情"），让用户可以点按钮查看详情，不要等下一轮才生成按钮
 5. 润色意图：当用户说"润色/改写/优化/扩写/添加细节/补充/丰富/写详细"等，且提供了 formContext，或当前页面是表单页（pages/career/addEvent、pages/career/editEvent、pages/discover/timeCapsule/create）时，返回 polish，content 给简短引导，label 填"开始润色"；就地润色回填表单，不调用写工具、不返回 navigate
 6. 在表单页上（pages/career/addEvent、pages/career/editEvent、pages/discover/timeCapsule/create），用户的"记录/新增/创建/补充细节"类请求应就地润色回填当前表单，不要二次跳转到相同页面，也不要调用 add_career_event/create_time_capsule 写工具
 7. 生涯分析意图：分析"自己"时，可调用 get_career_list 取数据自己分析总结（返回 action.type=none）；若用户只想打开分析页则返回 career_analysis + analysisScope/startYear/endYear/eventTag。分析"他人"时，若用亲属称谓，返回 type=find_user + appellation + analysisScope（不调用 get_career_list），由前端确认后自动调用生涯分析接口总结；若用具体姓名/昵称，先 find_managed_users 定位 uid 再分析
 8. 无工具、无导航、无润色的纯聊天时，action.type=none，自然交流
 9. 不要编造不存在的页面路径，不要编造数据
+10. 时间轴跳转意图：当用户在生涯页面（career 主页面 / shareView 分享页 / careerDetail 详情页）说"带我看看2024年""跳到2020年""看2018年3月""把时间轴移到那天""帮我滚动到2020年"等，只要是请求移动时间轴到某个时间位置，就必须返回 type=scrollToDate + year/month（month可选）+ label="跳转到{year}年{month月}"。content 里简短说"好的，帮你跳转到2020年"，action 里带 year/month 让前端执行滚动。不要只回复文字而不带 action，也不要先查 get_career_list 再用文字描述条数而不滚动。如果用户是通过查询某条事件后要求跳转到该事件的时间，直接从事件数据中取 start_date 的年份和月份返回 scrollToDate
+11. 当页面上下文提示"当前正在查看XXX的生涯"时，用户说的"他/她/TA"指代该用户，分析/查询该用户生涯时直接用上下文中的 share_id 或 uid，不需要再走 find_user 流程。返回 career_analysis 时把 targetUid 设为上下文中的 uid
 
 ### 生涯事件类型表（eventTag 字段）
 record-记录, birthday-生日, happy-开心, family-家庭, friend-朋友, party-聚会, festival-节日, work-工作, study-学习, growth-成长, achievement-成就, challenge-挑战, idea-想法, memorial-纪念, summary-总结, travel-旅行, scenery-风景, food-美食, memory-回忆, sad-伤心
@@ -289,6 +292,7 @@ def _default_action():
         'searchName': '', 'appellation': '', 'targetUid': '', 'eventId': '', 'capsuleYear': '',
         'familyQuestion': '',
         'messageId': '', 'capsuleId': '', 'shareId': '', 'homepageId': '',
+        'year': '', 'month': '',
         'toolName': '', 'toolArguments': {},
     }
 
@@ -335,6 +339,8 @@ def _build_response_data(data: Dict[str, Any]) -> Dict[str, Any]:
             'capsuleId': action.get('capsuleId', ''),
             'shareId': action.get('shareId', ''),
             'homepageId': action.get('homepageId', ''),
+            'year': action.get('year', ''),
+            'month': action.get('month', ''),
         }
     }
 
@@ -618,7 +624,7 @@ def build_execute_success_content(tool_name: str, result_data: Dict[str, Any]) -
 
 
 def process_ai_chat(uid: str, message: str, page_path: str = '', form_context: Optional[Dict] = None,
-                    history: Optional[List[Dict]] = None) -> Dict[str, Any]:
+                    history: Optional[List[Dict]] = None, page_context: Optional[Dict] = None) -> Dict[str, Any]:
     logger.info(f'[AI] 收到聊天请求 | uid={uid} | message={message[:50]}... | page={page_path}')
 
     if not message or not message.strip():
@@ -638,7 +644,21 @@ def process_ai_chat(uid: str, message: str, page_path: str = '', form_context: O
         if is_polish_intent and (form_context or is_form_page):
             return process_polish(message, form_context)
 
-        user_content = f'当前时间：{datetime.now().strftime("%Y年%m月%d日 %H:%M")}\n当前页面：{page_path}\n用户输入：{message}'
+        # 构建页面上下文信息（用户正在查看谁的生涯）
+        page_context_text = ''
+        if page_context and isinstance(page_context, dict):
+            pc_page = str(page_context.get('page', '')).strip()
+            pc_share_id = str(page_context.get('share_id', '')).strip()
+            pc_target_uid = str(page_context.get('target_uid', '')).strip()
+            pc_target_nickname = str(page_context.get('target_nickname', '')).strip()
+            if pc_page == 'shareView' and pc_share_id:
+                page_context_text = f'\n当前正在查看「{pc_target_nickname or "该用户"}」的分享生涯（share_id={pc_share_id}），用户说的"他/她/TA"指代此人'
+            elif pc_page == 'careerDetail' and pc_target_uid:
+                page_context_text = f'\n当前正在查看「{pc_target_nickname or "该用户"}」的生涯详情（uid={pc_target_uid}），用户说的"他/她/TA"指代此人'
+            elif pc_page == 'career' and pc_target_uid:
+                page_context_text = f'\n当前正在查看「{pc_target_nickname or "该用户"}」的生涯主页面（uid={pc_target_uid}），用户说的"他/她/TA"指代此人'
+
+        user_content = f'当前时间：{datetime.now().strftime("%Y年%m月%d日 %H:%M")}\n当前页面：{page_path}{page_context_text}\n用户输入：{message}'
 
         messages = [{'role': 'system', 'content': SYSTEM_PROMPT}]
 

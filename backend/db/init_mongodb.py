@@ -249,6 +249,25 @@ COLLECTION_DEFINITIONS: List[Dict[str, Any]] = [
             IndexModel([('processing_started_at', ASCENDING)], name='processing_started_at'),
         ],
     },
+    # AI TTS 语音合成用量记录集合（每用户每月限额管理）
+    {
+        'name': 'ai_tts_usage',
+        'indexes': [
+            IndexModel([('uid', ASCENDING)], name='uid_unique', unique=True),
+            IndexModel([('month', ASCENDING)], name='month'),
+            IndexModel([('uid', ASCENDING), ('month', ASCENDING)], name='uid_month'),
+        ],
+    },
+    # AI 分身集合（存储每个用户创建的 AI 分身：本人/虚拟用户/被管理用户）
+    # 包含：声音复刻 voice_id、性格 skill、生涯读取权限、可见入口配置等
+    {
+        'name': 'ai_avatar',
+        'indexes': [
+            IndexModel([('owner_uid', ASCENDING), ('status', ASCENDING)], name='owner_uid_status'),
+            IndexModel([('target_uid', ASCENDING), ('status', ASCENDING)], name='target_uid_status'),
+            IndexModel([('voice_task_id', ASCENDING)], name='voice_task_id_unique', unique=True),
+        ],
+    },
 ]
 
 

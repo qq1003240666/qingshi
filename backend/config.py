@@ -46,7 +46,7 @@ OSS_ALLOWED_VIDEO_EXTENSIONS = {item.strip().lower() for item in str(os.getenv('
 OSS_ALLOWED_FILE_EXTENSIONS = {item.strip().lower() for item in str(os.getenv('OSS_ALLOWED_FILE_EXTENSIONS', 'pdf,doc,docx,xls,xlsx,txt,zip,rar,7z,gz,tar')).split(',') if item.strip()}
 # 注意：homepage 是个人主页 ZIP 包上传所需的业务类型，即便环境变量未声明也必须保留
 _BUILT_IN_REQUIRED_BIZ_TYPES = {'homepage'}
-OSS_ALLOWED_BIZ_TYPES = _BUILT_IN_REQUIRED_BIZ_TYPES | {item.strip().lower() for item in str(os.getenv('OSS_ALLOWED_BIZ_TYPES', 'avatar,tmp_avatar,career_media,family_image,attachment,time_capsule,engraving,homepage')).split(',') if item.strip()}
+OSS_ALLOWED_BIZ_TYPES = _BUILT_IN_REQUIRED_BIZ_TYPES | {item.strip().lower() for item in str(os.getenv('OSS_ALLOWED_BIZ_TYPES', 'avatar,tmp_avatar,career_media,family_image,attachment,time_capsule,engraving,homepage,ai_avatar_voice,ai_avatar_icon')).split(',') if item.strip()}
 WX_CONTENT_AUDIT_ENABLE = str(os.getenv('WX_CONTENT_AUDIT_ENABLE', '1') or '1').strip() == '1'
 WX_MEDIA_AUDIT_MAX_FILE_SIZE = int(os.getenv('WX_MEDIA_AUDIT_MAX_FILE_SIZE', str(10 * 1024 * 1024)))
 DY_CONTENT_AUDIT_ENABLE = str(os.getenv('DY_CONTENT_AUDIT_ENABLE', '0') or '0').strip() == '1'
@@ -86,12 +86,46 @@ DEEPSEEK_API_KEY = str(os.getenv('DEEPSEEK_API_KEY', '') or '').strip()
 DEEPSEEK_API_BASE_URL = str(os.getenv('DEEPSEEK_API_BASE_URL', 'https://api.siliconflow.cn/v1') or 'https://api.siliconflow.cn/v1').strip()
 DEEPSEEK_MODEL = str(os.getenv('DEEPSEEK_MODEL', 'deepseek-v4-flash') or 'deepseek-v4-flash').strip()
 
-# 阿里云百炼 TTS (DashScope) 配置
+# 阿里云百炼 TTS / 声音复刻 (DashScope) 配置
 # 文档: https://help.aliyun.com/zh/model-studio/multimodal-timbre-list
 # cosyvoice-v3-flash 为最快的非流式合成模型，龙呼呼(longhuhu_v3)为天真烂漫女童音色
-DASHSCOPE_API_KEY = str(os.getenv('DASHSCOPE_API_KEY', 'sk-ws-H.EXDEDPH.c364.MEQCIGX9mTDGP-Bjw-yf8BDDtlIftU2SbWXyzInrvgR6Cw89AiBejQdfPXpT_b5ddMWZSejW9jZxi1lIl0w9KEMyfEDfZg') or '').strip()
+DASHSCOPE_API_KEY = str(os.getenv('DASHSCOPE_API_KEY', '') or '').strip()
+
+# 百炼业务空间 WorkspaceId（声音复刻必须使用专属域名，包含 WorkspaceId）
+# 文档: https://help.aliyun.com/zh/model-studio/obtain-the-app-id-and-workspace-id
+DASHSCOPE_WORKSPACE_ID = str(os.getenv('DASHSCOPE_WORKSPACE_ID', '') or '').strip()
+DASHSCOPE_WORKSPACE_REGION = str(os.getenv('DASHSCOPE_WORKSPACE_REGION', 'cn-beijing') or 'cn-beijing').strip() or 'cn-beijing'
+# 声音复刻 HTTP 接口（仅华北2可用，需带 WorkspaceId）
+DASHSCOPE_VOICE_ENROLLMENT_URL = (
+    f'https://{DASHSCOPE_WORKSPACE_ID}.{DASHSCOPE_WORKSPACE_REGION}.maas.aliyuncs.com/api/v1/services/audio/tts/customization'
+    if DASHSCOPE_WORKSPACE_ID
+    else ''
+)
+DASHSCOPE_VOICE_CLONE_MODEL = 'voice-enrollment'
+# 音色前缀（限 10 字符内英数字），实际会拼 uuid 后缀避免重复
+DASHSCOPE_AVATAR_VOICE_PREFIX = 'qsvatar'
+DASHSCOPE_AVATAR_VOICE_LANG = ['zh']
+DASHSCOPE_AVATAR_VOICE_MAX_LEN = 10.0  # 秒
+
+# 青灵助手 TTS（旧域名仍可用）
 DASHSCOPE_TTS_MODEL = str(os.getenv('DASHSCOPE_TTS_MODEL', 'cosyvoice-v3-flash') or 'cosyvoice-v3-flash').strip() or 'cosyvoice-v3-flash'
 DASHSCOPE_TTS_VOICE = str(os.getenv('DASHSCOPE_TTS_VOICE', 'longhuhu_v3') or 'longhuhu_v3').strip() or 'longhuhu_v3'
+
+# AI 分身 TTS 模型（声音复刻 target_model 必须与 TTS 模型一致，否则合成失败）
+# 声音复刻 target_model = TTS 时的 model，必须统一
+DASHSCOPE_AVATAR_TTS_MODEL = str(os.getenv('DASHSCOPE_AVATAR_TTS_MODEL', 'cosyvoice-v3.5-flash') or 'cosyvoice-v3.5-flash').strip() or 'cosyvoice-v3.5-flash'
+# 分身 TTS 走 Workspace 专属域名，提升稳定性和性能
+DASHSCOPE_AVATAR_TTS_URL = (
+    f'https://{DASHSCOPE_WORKSPACE_ID}.{DASHSCOPE_WORKSPACE_REGION}.maas.aliyuncs.com/api/v1/services/audio/tts/SpeechSynthesizer'
+    if DASHSCOPE_WORKSPACE_ID
+    else 'https://dashscope.aliyuncs.com/api/v1/services/audio/tts/SpeechSynthesizer'
+)
+
+# TTS 语音合成用量限制（每月每用户限额，每月 1 号由 ai_worker.py 自动重置）
+# 青灵助手和 AI 分身共享同一 TTS 用量集合与限额（按 uid 计费）
+TTS_MONTHLY_CHAR_LIMIT = int(os.getenv('TTS_MONTHLY_CHAR_LIMIT', '5000') or '5000')
+# TTS 用量记录的 MongoDB 集合名
+TTS_USAGE_COLLECTION = 'ai_tts_usage'
 
 CAREER_EVENT_CONTENT_PREVIEW_LIMIT = 50
 

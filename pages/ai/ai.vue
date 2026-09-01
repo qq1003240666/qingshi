@@ -281,6 +281,12 @@ function toggleVoiceEnabled() {
 		uni.showToast({ title: '语音回复已关闭', icon: 'none', duration: 1200 })
 	}
 }
+// 监听 TTS 额度用尽事件：自动关闭语音开关（useTtsPlayer 已写入 storage）
+function handleTtsQuotaExhausted() {
+	voiceEnabled.value = false
+	try { stopCurrent() } catch (_) {}
+	uni.showToast({ title: '语音合成额度用尽，已关闭语音回复', icon: 'none', duration: 2500 })
+}
 function getTtsState(audioId) {
 	if (!audioId) return TTS_STATE.IDLE
 	const s = ttsStates[audioId]
@@ -724,6 +730,17 @@ async function handleCareerAnalysis(action, targetUidParam = '') {
 	}
 }
 
+function handleScrollToDate(action) {
+	const year = Number(action.year) || 0
+	const month = Number(action.month) || 0
+	if (!year) {
+		addMessage('ai', '请告诉青灵想查看哪一年的事件～')
+		return
+	}
+	uni.$emit('ai-scroll-to-date', { year, month })
+	uni.showToast({ title: `已跳转到${year}年${month ? month + '月' : ''}`, icon: 'none' })
+}
+
 async function handleFindUser(action) {
 	// 称谓找人（妈妈/爸爸/二姑/爷爷等），走家族关系定位
 	const appellation = action.appellation || ''
@@ -1076,6 +1093,11 @@ function handleAction(action, item) {
 		return
 	}
 
+	if (action.type === 'scrollToDate') {
+		handleScrollToDate(action)
+		return
+	}
+
 	if (!action.path) return
 
 	const isCapsuleCreate = action.path === '/pages/discover/timeCapsule/create'
@@ -1202,6 +1224,7 @@ function handleAction(action, item) {
 onLoad(() => {
 	loadVoiceEnabledPref()
 	performCacheHousekeeping()
+	uni.$on('tts:quota-exhausted', handleTtsQuotaExhausted)
 })
 
 onShow(() => {
@@ -1215,6 +1238,7 @@ onUnmounted(() => {
 	destroyAsr()
 	try { destroyTts() } catch (_) {}
 	try { stopCurrent() } catch (_) {}
+	uni.$off('tts:quota-exhausted', handleTtsQuotaExhausted)
 })
 </script>
 

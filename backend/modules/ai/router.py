@@ -1,7 +1,12 @@
+import datetime as _dt
+
 from fastapi import APIRouter, Request, Depends
 from fastapi.concurrency import run_in_threadpool
+
+import config
 from shared.response import build_api_response
 from shared.auth_deps import require_valid_token, ensure_experience_user_action_allowed
+from utils.mongodb_utils import db_operator
 from modules.ai.service import build_realtime_asr_auth, process_ai_chat, process_career_analysis, find_managed_users, process_polish, match_user_by_ai, find_user_by_appellation, build_execute_success_content, process_family_question, synthesize_tts
 from modules.ai.tools import execute_write_tool, WRITE_TOOLS
 
@@ -23,8 +28,9 @@ async def api_ai_chat(request: Request, token: dict = Depends(require_valid_toke
     page_path = str(body.get('pagePath', '')).strip()
     form_context = body.get('formContext')
     history = body.get('history')
+    page_context = body.get('pageContext')
     
-    result = await run_in_threadpool(process_ai_chat, uid, message, page_path, form_context, history)
+    result = await run_in_threadpool(process_ai_chat, uid, message, page_path, form_context, history, page_context)
     if result.get('success'):
         return build_api_response(200, 'success', result.get('data'))
     return build_api_response(400, result.get('message', '请求失败'))
@@ -223,12 +229,19 @@ async def api_ai_tts(request: Request, token: dict = Depends(require_valid_token
          "total_chars": int,
          "total_segments": int,
          "voice": str,
-         "model": str
+         "model": str,
+         "usage": { "chars_used": int, "limit": int, "remaining": int, "month": str }
       }
     }
+
+    限额：每用户每月 TTS_MONTHLY_CHAR_LIMIT 字（默认 5000），每月 1 号由 ai_worker.py 自动重置；
+    接口内还做「月份不一致则懒重置」的兜底，避免 worker 没跑时额度卡死。
+    体验用户（未登录）使用固定 EXPERIENCE_USER_UID，因此所有游客共享同一额度，无需特殊适配。
+    超限返回 429，data 中附带本月用量与剩余字数。
     """
     if token.get('code') != 200:
         return build_api_response(401, token.get('message', '登录已失效，请重新登录'))
+    uid = str(token.get('uid', '') or '').strip()
     try:
         body = await request.json()
     except Exception:
@@ -241,7 +254,62 @@ async def api_ai_tts(request: Request, token: dict = Depends(require_valid_token
     if len(text) > 3000:
         text = text[:3000]
 
+    # ---- 限额检查 ----
+    current_month = _dt.datetime.now().strftime('%Y-%m')
+    usage_doc = db_operator.find_one(config.TTS_USAGE_COLLECTION, {'uid': uid}) or {}
+    usage_data = usage_doc.get('data') or {}
+    chars_used = int(usage_data.get('chars_used', 0) or 0)
+    record_month = str(usage_data.get('month', '') or '')
+
+    # 月份不一致：执行懒重置（兜底 ai_worker.py 月初重置未跑的场景）
+    if record_month and record_month != current_month:
+        chars_used = 0
+
+    request_chars = len(text)
+    limit = config.TTS_MONTHLY_CHAR_LIMIT
+    if chars_used + request_chars > limit:
+        remaining = max(0, limit - chars_used)
+        return build_api_response(
+            500,
+            '语音合成额度用尽',
+            {
+                'error_code': 'tts_quota_exhausted',
+                'chars_used': chars_used,
+                'limit': limit,
+                'remaining': remaining,
+                'month': current_month,
+            },
+        )
+
+    # ---- 合成 ----
     result = await run_in_threadpool(synthesize_tts, text)
-    if result.get('success'):
-        return build_api_response(200, 'success', result.get('data'))
-    return build_api_response(500, result.get('message', '语音合成失败'))
+    if not result.get('success'):
+        return build_api_response(500, result.get('message', '语音合成失败'))
+
+    # ---- 记录用量（按实际合成字数累加）----
+    data = result.get('data') or {}
+    actual_chars = int(data.get('total_chars', 0) or 0)
+    new_chars_used = chars_used + actual_chars
+    try:
+        db_operator.update_one(
+            config.TTS_USAGE_COLLECTION,
+            {'uid': uid},
+            {
+                'uid': uid,
+                'month': current_month,
+                'chars_used': new_chars_used,
+                'updated_at': _dt.datetime.now(),
+            },
+            upsert=True,
+        )
+    except Exception:
+        # 用量记录写库失败不影响语音合成结果返回
+        pass
+
+    data['usage'] = {
+        'chars_used': new_chars_used,
+        'limit': limit,
+        'remaining': max(0, limit - new_chars_used),
+        'month': current_month,
+    }
+    return build_api_response(200, 'success', data)

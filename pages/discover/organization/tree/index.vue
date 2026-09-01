@@ -124,8 +124,9 @@
 			@toggle-parent-branch="handleToggleParentBranch"
 			@toggle-child-branch="handleToggleChildBranch"
 			@view-member-userinfo="handleViewUserinfo"
-			@view-career="handleViewCareer"
-			@open-org-privacy-setting="handleOpenOrgPrivacySetting"
+		@view-career="handleViewCareer"
+		@open-ai-avatar="handleOpenAiAvatar"
+		@open-org-privacy-setting="handleOpenOrgPrivacySetting"
 			@submit-org-detail-guest-visible="handleSubmitOrgDetailGuestVisible"
 			@submit-org-detail-member-visible="handleSubmitOrgDetailMemberVisible"
 			@submit-org-career-guest-visible="handleSubmitOrgCareerGuestVisible"
@@ -204,7 +205,16 @@
 			@select-canvas="handleSelectCanvas"
 			@select-card="handleSelectCard"
 		/>
-		<AiFloatingAssistant />
+		<AvatarEntryPicker
+		ref="avatarEntryPickerRef"
+		:visible="avatarEntryPickerVisible"
+		entry="org_tree"
+		:target-uid="avatarEntryTargetUid"
+		:org-id="orgId"
+		@close="avatarEntryPickerVisible = false"
+		@select="onSelectAvatarEntry"
+	/>
+	<AiFloatingAssistant />
 	</view>
 </template>
 
@@ -219,6 +229,7 @@ import { CANVAS_STYLE_PRESETS, CARD_STYLE_PRESETS, DEFAULT_CANVAS_STYLE_ID, DEFA
 import OrganizationInfoDialog from '@/pages/discover/organization/components/OrganizationInfoDialog.vue'
 import OrgCanvasBoard from './components/OrgCanvasBoard.vue'
 import OrgRightMenu from './components/OrgRightMenu.vue'
+import AvatarEntryPicker from '@/components/AvatarEntryPicker/AvatarEntryPicker.vue'
 import UserPickerPopup from '@/components/user-picker-popup/user-picker-popup.vue'
 import { cacheOrgInfo, getOrgInfo } from '@/utils/orgCache'
 import { httpRequest } from '@/utils/request'
@@ -1662,6 +1673,27 @@ function handleViewCareer() {
 	const password = String(currentOrgMemberPrivacySetting.value?.passwd || '').trim()
 	uni.navigateTo({ url: `/pages/career/shareView?share_id=${shareId}&pwd=${password}` })
 	}
+
+// ---------------------------
+// AI 分身入口（组织树菜单触发）
+// ---------------------------
+const avatarEntryPickerVisible = ref(false)
+const avatarEntryTargetUid = ref('')
+const avatarEntryPickerRef = ref(null)
+
+function handleOpenAiAvatar() {
+	const targetUid = getSelectedUid()
+	avatarEntryTargetUid.value = targetUid
+	avatarEntryPickerVisible.value = true
+}
+
+function onSelectAvatarEntry(item) {
+	avatarEntryPickerVisible.value = false
+	if (!item?.avatar_id) return
+	uni.navigateTo({
+		url: `/pages/aiAvatar/chat?avatar_id=${encodeURIComponent(item.avatar_id)}`,
+	})
+}
 
 function handleOpenOrgPrivacySetting() {
 	if (!canManageSelectedNode.value) {

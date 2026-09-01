@@ -15,6 +15,7 @@
 		<button v-if="showSwitchChildFamily" class="menu-button" @click.stop="$emit('switch-child-family')">切换子家庭</button>
 		<button class="menu-button" @click.stop="$emit('view-userinfo')">查看此人信息</button>
 		<button class="menu-button" @click.stop="$emit('view-career')">查看此人生涯</button>
+		<button class="menu-button" @click.stop="$emit('open-ai-avatar')">AI分身</button>
 		<button v-if="canManage" class="menu-button" @click.stop="$emit('open-family-view')">修改关系</button>
 		<button v-if="canManage" class="menu-button" @click.stop="$emit('open-privacy-menu')">族谱隐私设置</button>
 		<button v-if="showInviteReplaceButton" class="menu-button" @click.stop="$emit('invite-replace-user')">邀请新用户替换本用户</button>
@@ -37,6 +38,7 @@ defineEmits([
 	'toggle-display-siblings',
 	'view-userinfo',
 	'view-career',
+	'open-ai-avatar',
 	'open-family-view',
 	'open-privacy-menu',
 	'invite-replace-user',

@@ -21,8 +21,9 @@
 					<button v-if="showExpandChild" class="menu-button" @click.stop="$emit('toggle-child-branch')">展开下级关系</button>
 					<button v-if="showCloseChild" class="menu-button" @click.stop="$emit('toggle-child-branch')">收缩下级关系</button>
 					<button v-if="showViewUserinfoButton" class="menu-button" @click.stop="$emit('view-member-userinfo')">查看此人信息</button>
-					<button v-if="showViewCareerButton" class="menu-button" @click.stop="$emit('view-career')">查看此人生涯</button>
-					<button v-if="canManageSelectedNode" class="menu-button" @click.stop="$emit('open-org-privacy-setting')">隐私设置</button>
+				<button v-if="showViewCareerButton" class="menu-button" @click.stop="$emit('view-career')">查看此人生涯</button>
+				<button class="menu-button" @click.stop="$emit('open-ai-avatar')">AI分身</button>
+				<button v-if="canManageSelectedNode" class="menu-button" @click.stop="$emit('open-org-privacy-setting')">隐私设置</button>
 					<button v-if="orgProfile.is_manager" class="menu-button" @click.stop="$emit('open-org-tag-setting')">标签设置</button>
 					<button v-if="orgProfile.is_manager" class="menu-button" @click.stop="$emit('open-relation-menu')">修改关系</button>
 				</view>
@@ -285,6 +286,7 @@ const emit = defineEmits([
 	'view-member-userinfo',
 	'copy-member-uid',
 	'view-career',
+	'open-ai-avatar',
 	'open-org-privacy-setting',
 	'submit-org-detail-guest-visible',
 	'submit-org-detail-member-visible',

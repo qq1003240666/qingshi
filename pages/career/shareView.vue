@@ -21,6 +21,11 @@
 					<text v-if="!shareHideAge" class="life-span">{{ lifeSpanText }}</text>
 				</view>
 
+				<view class="ai-hint-bar" @click="openAiAssistant">
+					<image class="ai-hint-icon" src="/static/base/qingling.png" mode="aspectFit" />
+					<text class="ai-hint-text">青灵可以帮你查询内容、分析生涯，点击试试～</text>
+				</view>
+
 				<view class="selector-container">
 					<scroll-view class="filter-tag-scroll" scroll-x="true" show-scrollbar="false">
 						<view class="filter-tag-list">
@@ -188,13 +193,13 @@
 				</view>
 			</view>
 		</scroll-view>
-		<AiFloatingAssistant />
+		<AiFloatingAssistant ref="aiAssistantRef" />
 	</view>
 </template>
 
 <script setup>
-import { computed, getCurrentInstance, nextTick, ref } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { computed, getCurrentInstance, nextTick, provide, ref } from 'vue'
+import { onLoad, onShow, onUnload } from '@dcloudio/uni-app'
 import { httpRequest } from '@/utils/request'
 import { previewCachedImageUrls } from '@/utils/previewImageCache'
 import { getCachedUser, getUserinfo } from '@/utils/userCache'
@@ -221,14 +226,28 @@ const scrollEndTimer = ref(null)
 const scrollIntoViewId = ref('')
 const isArrowClicking = ref(false)
 
+const aiAssistantRef = ref(null)
+
+function openAiAssistant() {
+	aiAssistantRef.value?.openChat('你正在查看分享生涯，可以问我"分析一下他的经历""帮我看看他的工作经历"等～')
+}
+
 const shareId = ref('')
 const targetUid = ref('')
+const targetNickname = ref('')
 const shareHideAge = ref(false)
 const shareTimeRange = ref({})
 const loading = ref(true)
 const loadError = ref('')
 const lifeExperiences = ref([])
 const rawCharacter = ref({ username: '', avatar_url: '', introduction: '', birthday: '', deathday: '' })
+
+provide('aiPageContext', computed(() => ({
+	page: 'shareView',
+	share_id: shareId.value,
+	target_uid: targetUid.value,
+	target_nickname: targetNickname.value,
+})))
 
 const character = ref({ username: '', avatar_url: '', introduction: '', labels: [], birthday: '', deathday: '', isDead: false, age: 0, birthYear: 0, birthMonth: 0, deathYear: 0, deathMonth: 0, endYear: 0, endMonth: 0 })
 const currentLeftYear = ref(0)
@@ -561,6 +580,7 @@ onLoad(async options => {
 				introduction: ui.bio || '', labels: Array.isArray(ui.label) ? ui.label : [],
 				birthday: ui.birthday || '', deathday: ui.deathday || ''
 			}
+			targetNickname.value = ui.nickname || ''
 			const events = (res.data.events || []).map(evt => ({
 				id: evt.event_id, date: evt.start_date || evt.date || '', start_date: evt.start_date || '', end_date: evt.end_date || '',
 				is_phase_event: !!(evt.is_phase_event || evt.is_Stage), label: evt.event_tag || evt.label || 'record',
@@ -575,6 +595,19 @@ onLoad(async options => {
 		} else { loadError.value = res?.message || '分享不存在或已删除' }
 	} catch (e) { loadError.value = '加载失败' } finally { loading.value = false }
 })
+
+function handleAiScrollToDate(data) {
+	if (!data || !data.year) return
+	scrollToTargetYear(data.year, data.month || 1)
+}
+
+onShow(() => {
+	uni.$on('ai-scroll-to-date', handleAiScrollToDate)
+})
+
+onUnload(() => {
+	uni.$off('ai-scroll-to-date', handleAiScrollToDate)
+})
 </script>
 
 <style scoped>
@@ -583,6 +616,9 @@ onLoad(async options => {
 .life-inner-wrapper { padding: 24rpx 20rpx 160rpx; box-sizing: border-box; }
 .life-header, .selector-container, .timeline-card, .nearest-event-box { background: rgba(255, 251, 244, 0.96); border: 1rpx solid rgba(138, 109, 59, 0.12); border-radius: 22rpx; box-shadow: 0 8rpx 24rpx rgba(93, 64, 55, 0.08); }
 .life-header { padding: 26rpx; margin-bottom: 22rpx; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.ai-hint-bar { display: flex; align-items: center; gap: 12rpx; padding: 16rpx 24rpx; margin-bottom: 22rpx; border-radius: 18rpx; background: linear-gradient(135deg, #f5e6d3 0%, #e8d5b8 100%); border: 1rpx solid rgba(138, 109, 59, 0.2); }
+.ai-hint-icon { width: 36rpx; height: 36rpx; flex-shrink: 0; }
+.ai-hint-text { font-size: 24rpx; color: #8a6d3b; }
 .avatar-name-box { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18rpx; }
 .avatar-img { width: 116rpx; height: 116rpx; border-radius: 50%; border: 4rpx solid #8a6d3b; background: #ede2d2; flex-shrink: 0; }
 .header-copy { display: flex; flex-direction: column; align-items: center; min-width: 0; }

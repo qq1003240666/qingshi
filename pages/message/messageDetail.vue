@@ -896,9 +896,29 @@ async function handleAction(action) {
 			message_id: messageId.value,
 			action,
 			comment: String(actionComment.value || '').trim()
-		})
+		}, { showErrorToast: false })
 		if (response.code !== 200) {
-			uni.showToast({ title: response.message || '处理失败', icon: 'none' })
+			uni.showModal({
+				title: '操作失败',
+				content: response.message || '处理失败，请稍后重试',
+				showCancel: false,
+				confirmText: '我知道了'
+			})
+			return
+		}
+		// code === 200 但业务执行可能失败（审批全通过后 apply 阶段报错），
+		// 此时 execute_success=false，需要展示后端的 execute_message 而非直接 toast "已同意"。
+		const responseData = response.data || {}
+		if (action === 'approved' && responseData.execute_success === false) {
+			const errorContent = String(responseData.execute_message || '审批已记录，但执行实际写入时失败，请稍后重试').trim()
+			uni.showModal({
+				title: '审批通过但执行失败',
+				content: errorContent,
+				showCancel: false,
+				confirmText: '我知道了'
+			})
+			actionComment.value = ''
+			await loadMessageDetail()
 			return
 		}
 		uni.showToast({ title: action === 'approved' ? '已同意邀请' : '已拒绝邀请', icon: 'success' })

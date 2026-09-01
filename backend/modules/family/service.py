@@ -800,6 +800,41 @@ def build_family_message_frontend_action(target_uid: str, direction: str) -> Dic
 #  FAMILY  ACTION  APPLICATORS
 # ══════════════════════════════════════════════════════════════════════════
 
+def build_parent_family_unique_violation_message(target_uid: str, parent_layer_ids: List[str]) -> str:
+    safe_target = str(target_uid or '').strip()
+    if not parent_layer_ids:
+        return '当前成员已绑定父家庭'
+    preview_layer_id = str(parent_layer_ids[0]).strip()
+    layer_document = get_family_layer_document(preview_layer_id)
+    layer_desc = ''
+    if layer_document:
+        normalized_layer = normalize_family_layer_members(layer_document)
+        parent_slots = [str(item or '').strip() for item in (normalized_layer.get('parent_uids_list') or [])]
+        children = [str(item or '').strip() for item in (normalized_layer.get('child_uids_list') or []) if str(item or '').strip()]
+        other_children = [item for item in children if item and item != safe_target]
+        father_name = ''
+        mother_name = ''
+        if parent_slots[:1] and parent_slots[0]:
+            father_profile = get_userinfo_by_uid(parent_slots[0]) or {}
+            father_name = str(father_profile.get('nickname', '') or father_profile.get('username', '')).strip() or parent_slots[0]
+        if len(parent_slots) >= 2 and parent_slots[1]:
+            mother_profile = get_userinfo_by_uid(parent_slots[1]) or {}
+            mother_name = str(mother_profile.get('nickname', '') or mother_profile.get('username', '')).strip() or parent_slots[1]
+        parts = []
+        if father_name:
+            parts.append(f'父亲：{father_name}')
+        if mother_name:
+            parts.append(f'母亲：{mother_name}')
+        if other_children:
+            parts.append(f'兄弟姐妹 {len(other_children)} 人')
+        if parts:
+            layer_desc = '（' + '；'.join(parts) + '）'
+    return (
+        '你目前不能同意此消息，因为当前成员已存在父家庭' + layer_desc + '。'
+        '请先让管理员从原父家庭中移除该成员，或先同意删除当前父家庭中的其他成员，再重新执行此操作。'
+    )
+
+
 def apply_add_family_member_action(message_document: Dict[str, Any], approved: bool) -> Dict[str, Any]:
     if not approved:
         return {'success': True, 'message': '添加家庭成员申请已拒绝'}
@@ -823,6 +858,50 @@ def apply_add_family_member_action(message_document: Dict[str, Any], approved: b
         add_user_uid = str(create_result['data'].get('uid', '')).strip()
     if not add_user_uid:
         return {'success': False, 'message': '缺少被添加成员 uid', 'data': {}}
+    # 父家庭唯一性校验：若被添加人将以 child 角色登记到父家庭索引（parent_layer_ids），
+    # 需先确认其目前没有绑定任何父家庭，除非其原父家庭除了本人之外已无其他成员
+    # （说明：临时用户刚创建，不会有绑定的父家庭，因此不会误拦）
+    if relationship == 'child':
+        existing_collation = get_family_uid_collation_document(add_user_uid)
+        if existing_collation:
+            existing_parent_layer_ids = [str(item or '').strip() for item in (existing_collation.get('parent_layer_ids') or []) if str(item or '').strip()]
+            if existing_parent_layer_ids:
+                # 如果原目标家庭和已有父家庭是同一个 layer，说明是重复添加/回补，不阻拦
+                target_layer_id = ''
+                if not is_new_family and family_id and family_id != 'new_child_family':
+                    target_layer_id = family_id
+                if target_layer_id and target_layer_id in existing_parent_layer_ids:
+                    pass
+                else:
+                    # 检查"原父家庭除了被添加人之外是否已无其他成员"
+                    only_target_left = True
+                    for old_layer_id in existing_parent_layer_ids:
+                        old_layer = get_family_layer_document(old_layer_id)
+                        if not old_layer:
+                            continue
+                        normalized_old_layer = normalize_family_layer_members(old_layer)
+                        other_member_count = 0
+                        parent_slots = [str(item or '').strip() for item in (normalized_old_layer.get('parent_uids_list') or [])]
+                        for slot_uid in parent_slots:
+                            if slot_uid and slot_uid != add_user_uid:
+                                other_member_count += 1
+                        child_list = [str(item or '').strip() for item in (normalized_old_layer.get('child_uids_list') or [])]
+                        for child_uid in child_list:
+                            if child_uid and child_uid != add_user_uid:
+                                other_member_count += 1
+                        if other_member_count > 0:
+                            only_target_left = False
+                            break
+                    if not only_target_left:
+                        return {
+                            'success': False,
+                            'message': build_parent_family_unique_violation_message(add_user_uid, existing_parent_layer_ids),
+                            'data': {
+                                'block_reason': 'parent_family_not_unique',
+                                'existing_parent_layer_ids': existing_parent_layer_ids,
+                                'add_user_uid': add_user_uid,
+                            }
+                        }
     from_user_role_type = 'child' if from_family_type == 'parent' else 'parent'
     new_member_role_type = 'child' if relationship == 'child' else 'parent'
     if is_new_family or family_id == 'new_child_family' or not family_id:
