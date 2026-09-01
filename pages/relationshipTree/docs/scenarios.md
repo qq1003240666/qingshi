@@ -352,7 +352,7 @@
               │   └─ create_tmp_family_user(sender_uid or from_uid, tmp_user_data)
               │       ├─ uid = generate_uid('2')           -> "2001..."（2 开头）
               │       ├─ avatar = tmp_user_data.avatar || DEFAULT_AVATAR
-              │       │   -> '/static/base/profile.png'
+              │       │   -> '/static/navigationbar/profile.png'
               │       ├─ nickname = tmp_user_data.nickname || tmp_user_data.username
               │       ├─ gender = tmp_user_data.gender || tmp_user_data.gender_index
               │       ├─ manage_uids = [manager_uid]

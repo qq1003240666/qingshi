@@ -116,7 +116,7 @@ function resolveGenderIndex(uid) {
 
 function resolveAvatarUrl(uid) {
 	const userinfo = getCanvasUserinfo(uid)
-	return userinfo.avatar_display_url || userinfo.avatar || userinfo.avatar_url || '/static/base/profile.png '
+	return userinfo.avatar_display_url || userinfo.avatar || userinfo.avatar_url || '/static/navigationbar/profile.png'
 }
 
 function resolveUsername(uid) {

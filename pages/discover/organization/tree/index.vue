@@ -30,7 +30,7 @@
 		</view>
 
 		<view v-if="orgProfile.org_name" class="org-badge" @click.stop="openOrgInfoPopup">
-			<image class="org-badge-avatar" :src="orgProfile.avatar || '/static/base/profile.png'" mode="aspectFill"></image>
+			<image class="org-badge-avatar" :src="orgProfile.avatar || '/static/navigationbar/profile.png'" mode="aspectFill"></image>
 			<text class="org-badge-title">{{ orgProfile.org_name }}</text>
 		</view>
 
@@ -38,7 +38,7 @@
 			:visible="orgInfoPopupVisible"
 			:org-data="orgProfile"
 			:event-count="Number(orgEventCount || 0)"
-			:default-avatar="'/static/base/profile.png'"
+			:default-avatar="'/static/navigationbar/profile.png'"
 			:show-view-tree-button="false"
 			:save-org-info="handleSaveTreeOrgInfo"
 			:view-career="handleOpenOrganizationCareerFromPopup"
@@ -365,10 +365,10 @@ const filteredMemberTagOptionList = computed(() => {
 const memberTagPickerAvatar = computed(() => {
 	const selectedUid = String(memberTagPickerUid.value || '').trim()
 	if (!selectedUid) {
-		return '/static/base/profile.png'
+		return '/static/navigationbar/profile.png'
 	}
 	const userinfo = getCachedUser(selectedUid) || {}
-	return String(userinfo.avatar_display_url || userinfo.avatar || userinfo.avatar_url || '/static/base/profile.png').trim() || '/static/base/profile.png'
+	return String(userinfo.avatar_display_url || userinfo.avatar || userinfo.avatar_url || '/static/navigationbar/profile.png').trim() || '/static/navigationbar/profile.png'
 })
 const canManageSelectedNode = computed(() => Boolean(currentSelectCard.value?.can_manage_member))
 const currentOrgMemberPrivacySetting = computed(() => {

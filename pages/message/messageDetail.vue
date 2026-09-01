@@ -384,7 +384,7 @@ import { getCachedOrgInfo, getOrgInfo } from '@/utils/orgCache'
 import { setUnreadMessageCount, unreadMessageCount } from '@/utils/messageUnread'
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
-const defaultAvatar = '/static/base/profile.png'
+const defaultAvatar = '/static/navigationbar/profile.png'
 const systemAvatar = '/static/base/史.png'
 const loading = ref(true)
 const loadError = ref('')

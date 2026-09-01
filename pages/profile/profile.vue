@@ -112,7 +112,7 @@ import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssi
 const myUid = ref('')
 const aiFabRef = ref(null)
 const invitePopupRef = ref(null)
-const defaultAvatar = '/static/base/profile.png'
+const defaultAvatar = '/static/navigationbar/profile.png'
 const experienceUid = String(APP_CONFIG.experienceUser?.uid || '').trim()
 const supportContactWechat = 'qq1003240666'
 const clientPlatform = ref('web')

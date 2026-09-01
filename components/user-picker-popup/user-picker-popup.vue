@@ -89,7 +89,7 @@ const emit = defineEmits(['update:visible', 'confirm'])
 const keyword = ref('')
 const searchedUser = ref({})
 const selectedUidList = ref([])
-const defaultAvatar = '/static/base/profile.png'
+const defaultAvatar = '/static/navigationbar/profile.png'
 
 function formatUid(uid) {
 	const s = String(uid || '').trim()

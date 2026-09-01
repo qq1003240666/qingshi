@@ -129,7 +129,7 @@ function getOwnerAvatar(ownerInfo) {
 
 const loading = ref(true)
 const fileList = ref([])
-const defaultAvatar = '/static/base/profile.png'
+const defaultAvatar = '/static/navigationbar/profile.png'
 const upgradePopupVisible = ref(false)
 const invitePopupVisible = ref(false)
 const invitePopupRef = ref(null)

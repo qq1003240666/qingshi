@@ -151,7 +151,7 @@ const props = defineProps({
 	visible: { type: Boolean, default: false },
 	orgData: { type: Object, default: () => ({}) },
 	eventCount: { type: Number, default: 0 },
-	defaultAvatar: { type: String, default: '/static/base/profile.png' },
+	defaultAvatar: { type: String, default: '/static/navigationbar/profile.png' },
 	showViewTreeButton: { type: Boolean, default: true },
 	deleteTip: { type: String, default: '只有在组织中没有其他成员，且没有关联经历时，才可以删除该组织。' },
 	saveOrgInfo: { type: Function, default: null },

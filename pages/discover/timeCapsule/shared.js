@@ -2,7 +2,7 @@ import { httpRequest } from '@/utils/request'
 import { deleteUploadedOssFile, uploadFilesWithOss } from '@/utils/upload'
 import { getCachedUser, getUserinfo } from '@/utils/userCache'
 
-export const defaultAvatar = '/static/base/profile.png'
+export const defaultAvatar = '/static/navigationbar/profile.png'
 export const defaultCapsuleCover = '/static/base/capsule.png'
 export const maxImageCount = 9
 

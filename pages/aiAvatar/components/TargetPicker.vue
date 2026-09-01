@@ -32,7 +32,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['close', 'select'])
 
-const defaultAvatar = '/static/base/profile.png'
+const defaultAvatar = '/static/navigationbar/profile.png'
 const loading = ref(false)
 const candidates = ref([])
 

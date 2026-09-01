@@ -20,7 +20,7 @@ import ttsFileCache from '@/utils/ttsFileCache.js'
 
 export function useAvatarChat() {
 	const instance = getCurrentInstance()
-	const defaultAvatar = '/static/base/profile.png'
+	const defaultAvatar = '/static/navigationbar/profile.png'
 
 	// 分身信息（onLoad 拉取）
 	const avatarInfo = ref({

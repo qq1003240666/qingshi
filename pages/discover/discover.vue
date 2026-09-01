@@ -188,7 +188,7 @@
 
 	const experienceUid = APP_CONFIG.experienceUser?.uid || '100000000000'
 	const currentMyUid = ref('')
-	const defaultAvatar = '/static/base/profile.png'
+	const defaultAvatar = '/static/navigationbar/profile.png'
 	const tmpUserManagerPopupRef = ref(null)
 	const tmpUserDetailPopupRef = ref(null)
 	const createTmpUserPopupRef = ref(null)

@@ -328,7 +328,7 @@ const CONSTS = {
 	MAX_PHASE_EVENT_LAYER: 3
 }
 
-const defaultAvatar = '/static/base/profile.png '
+const defaultAvatar = '/static/navigationbar/profile.png'
 const experienceUid = APP_CONFIG.experienceUser?.uid || '100000000000'
 const experienceAccessToken = APP_CONFIG.experienceUser?.accessToken || ''
 const loginPagePath = APP_CONFIG.loginPagePath || '/pages/profile/login/login'

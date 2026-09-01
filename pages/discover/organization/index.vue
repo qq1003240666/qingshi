@@ -298,7 +298,7 @@ import { normalizeOrganizationTagOptions, saveOrganizationInfo } from './service
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
 const experienceUid = APP_CONFIG.experienceUser?.uid || '100000000000'
-const defaultOrgAvatar = '/static/base/profile.png'
+const defaultOrgAvatar = '/static/navigationbar/profile.png'
 const activeDialog = ref('')
 const currentMyUid = ref('')
 const searching = ref(false)

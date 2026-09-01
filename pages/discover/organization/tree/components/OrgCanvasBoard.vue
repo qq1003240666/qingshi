@@ -53,7 +53,7 @@
 				@mouseup.stop="onCardPressEnd && onCardPressEnd(cardInfo, $event)"
 			>
 				<view class="card-avatar" :style="getCardAvatarStyle(cardInfo)">
-					<image class="card-avatar-img" :src="getCanvasUserinfo(cardInfo.member_uid || cardInfo.node_id)?.avatar_display_url || getCanvasUserinfo(cardInfo.member_uid || cardInfo.node_id)?.avatar_url || getCanvasUserinfo(cardInfo.member_uid || cardInfo.node_id)?.avatar || '/static/base/profile.png'" mode="aspectFill" />
+					<image class="card-avatar-img" :src="getCanvasUserinfo(cardInfo.member_uid || cardInfo.node_id)?.avatar_display_url || getCanvasUserinfo(cardInfo.member_uid || cardInfo.node_id)?.avatar_url || getCanvasUserinfo(cardInfo.member_uid || cardInfo.node_id)?.avatar || '/static/navigationbar/profile.png'" mode="aspectFill" />
 				</view>
 				<view class="card-username" :style="getCardTextStyle(cardInfo)">
 					{{ getCanvasUserinfo(cardInfo.member_uid || cardInfo.node_id)?.username || getCanvasUserinfo(cardInfo.member_uid || cardInfo.node_id)?.nickname || '未知成员' }}

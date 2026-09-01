@@ -66,7 +66,7 @@
 ### 基础状态
 
 - `myUid`：当前登录用户 uid，来自本地缓存 `myUid`。
-- `defaultAvatar`：默认头像路径，旧值为 `/static/base/profile.png`。
+- `defaultAvatar`：默认头像路径，旧值为 `/static/navigationbar/profile.png`。
 - `experienceUid`：体验用户 uid，来自 `APP_CONFIG.experienceUser.uid`。
 - `supportContactWechat`：旧代码定义了客服微信号 `qq1003240666`，当前页面逻辑中未实际使用。
 - `clientPlatform`：当前运行平台，默认 `web`。

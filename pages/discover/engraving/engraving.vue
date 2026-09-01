@@ -774,7 +774,7 @@ const zoomStep = 0.1
 const boardPadding = 0
 const boardSizeMultiplier = 11
 const DRAG_THRESHOLD = 180
-const defaultAvatar = '/static/base/profile.png'
+const defaultAvatar = '/static/navigationbar/profile.png'
 const ENGRAVING_VIEWPORT_CACHE_KEY = 'discover_engraving_viewport'
 // 旧独立存储 key（用于做一次性迁移，迁移后不再使用）
 const LEGACY_ENGRAVING_CANVAS_STYLE_KEY = 'discover_engraving_canvas_style'

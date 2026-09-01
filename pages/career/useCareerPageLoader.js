@@ -8,7 +8,7 @@ export function useCareerPageLoader(options = {}) {
 		experienceUid = '',
 		experienceAccessToken = '',
 		getCurrentDateStr,
-		defaultAvatar = '/static/base/profile.png ',
+		defaultAvatar = '/static/navigationbar/profile.png',
 		formatCareerExperience,
 		afterLoad
 	} = options

@@ -15,7 +15,7 @@
 			</view>
 			<view v-for="item in searchResults" :key="item.uid" class="result-item">
 				<view class="result-avatar-wrap">
-					<image class="result-avatar" :src="item.avatar_display_url || item.avatar || item.avatar_url || '/static/base/profile.png '" mode="aspectFill"></image>
+					<image class="result-avatar" :src="item.avatar_display_url || item.avatar || item.avatar_url || '/static/navigationbar/profile.png'" mode="aspectFill"></image>
 				</view>
 				<view class="result-copy">
 					<text class="result-name">{{ item.nickname || item.username || item.uid }}</text>

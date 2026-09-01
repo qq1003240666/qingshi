@@ -298,7 +298,7 @@ const labelEditorVisible = ref(false)
 const labelInputValue = ref('')
 const editingLabelList = ref([])
 const savingLabels = ref(false)
-const defaultAvatar = '/static/base/profile.png'
+const defaultAvatar = '/static/navigationbar/profile.png'
 
 const phoneModalVisible = ref(false)
 const phoneModalMode = ref('bind')

@@ -155,7 +155,7 @@ let previousVideoIndex = -1
 
 const senderDisplay = computed(() => getUserDisplay(capsuleData.value?.sender_uid || ''))
 const navTitle = computed(() => source.value === 'receive' ? `来自 ${senderDisplay.value.name}` : '我的胶囊')
-const navAvatar = computed(() => source.value === 'receive' ? senderDisplay.value.avatar : (getUserDisplay(capsuleData.value?.sender_uid || '').avatar || '/static/base/profile.png'))
+const navAvatar = computed(() => source.value === 'receive' ? senderDisplay.value.avatar : (getUserDisplay(capsuleData.value?.sender_uid || '').avatar || '/static/navigationbar/profile.png'))
 
 const allMediaList = computed(() => {
 	if (!capsuleData.value?.media_list) return []

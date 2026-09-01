@@ -193,7 +193,7 @@ def save_family_layer_document(layer_document):
   "_id": "ObjectId(...)",
   "uid": "2001171234567890123",
   "of_uid": "1001171234567890123",
-  "avatar": "/static/base/profile.png",
+  "avatar": "/static/navigationbar/profile.png",
   "nickname": "张三",
   "birthday": "1990-01-01",
   "gender": 1,
@@ -212,7 +212,7 @@ def save_family_layer_document(layer_document):
 | --- | --- | --- |
 | `uid` | string | 临时用户 uid，2 开头，唯一索引 |
 | `of_uid` | string | 管理者 uid（创建该临时用户的正式用户） |
-| `avatar` | string | 头像路径。默认 `/static/base/profile.png`（来自 `DEFAULT_AVATAR`） |
+| `avatar` | string | 头像路径。默认 `/static/navigationbar/profile.png`（来自 `DEFAULT_AVATAR`） |
 | `nickname` | string | 昵称。取自 `tmp_user_data.nickname || tmp_user_data.username || f'临时成员{uid[-4:]}'` |
 | `birthday` | string | 生日（YYYY-MM-DD） |
 | `gender` | int | 性别（1=男, 2=女, 0=未知） |
@@ -244,10 +244,10 @@ def save_family_layer_document(layer_document):
 
 ```python
 # config.py
-DEFAULT_AVATAR = str(os.getenv('DEFAULT_USER_AVATAR', '/static/base/profile.png') or '/static/base/profile.png').strip()
+DEFAULT_AVATAR = str(os.getenv('DEFAULT_USER_AVATAR', '/static/navigationbar/profile.png') or '/static/navigationbar/profile.png').strip()
 ```
 
-优先级：环境变量 `DEFAULT_USER_AVATAR` > 默认值 `/static/base/profile.png`。
+优先级：环境变量 `DEFAULT_USER_AVATAR` > 默认值 `/static/navigationbar/profile.png`。
 
 ---
 

@@ -350,7 +350,7 @@ function ensureUserinfoLoaded(uid) {
 			username: placeholderCard?.username || placeholderCard?.nickname || '未填入',
 			nickname: placeholderCard?.nickname || placeholderCard?.username || '未填入',
 			gender_index: isMan ? 1 : 2,
-			avatar_url: '/static/base/profile.png ',
+			avatar_url: '/static/navigationbar/profile.png',
 			manage: false,
 		}
 	}

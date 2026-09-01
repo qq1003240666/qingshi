@@ -1036,7 +1036,7 @@ function ensureUserinfoLoaded(uid) {
       username: placeholderCard?.username || (isMan ? '未填入' : '未填入'),
       nickname: placeholderCard?.nickname || (isMan ? '未填入' : '未填入'),
       gender_index: isMan ? 1 : 2,
-      avatar_url: '/static/base/profile.png',
+      avatar_url: '/static/navigationbar/profile.png',
       manage: false,
     }
   }

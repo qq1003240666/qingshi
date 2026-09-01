@@ -43,7 +43,7 @@ import { ref, computed } from 'vue'
 import { httpRequest, getCurrentUid } from '@/utils/request'
 import TargetPicker from './components/TargetPicker.vue'
 
-const defaultAvatar = '/static/base/profile.png'
+const defaultAvatar = '/static/navigationbar/profile.png'
 
 const targetUser = ref({
 	target_uid: '',

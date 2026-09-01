@@ -29,7 +29,7 @@ const props = defineProps({
 
 defineEmits(['back'])
 
-const avatarUrl = computed(() => props.userinfo.avatar_display_url || props.userinfo.avatar || props.userinfo.avatar_url || '/static/base/profile.png ')
+const avatarUrl = computed(() => props.userinfo.avatar_display_url || props.userinfo.avatar || props.userinfo.avatar_url || '/static/navigationbar/profile.png')
 const displayName = computed(() => props.userinfo.nickname || props.userinfo.username || props.uid || '未知成员')
 const isLongName = computed(() => displayName.value.length > 6)
 

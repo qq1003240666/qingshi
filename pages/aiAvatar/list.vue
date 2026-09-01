@@ -71,7 +71,7 @@ import { onLoad, onShow, onPullDownRefresh } from '@dcloudio/uni-app'
 import { httpRequest } from '@/utils/request'
 import { getUserinfo } from '@/utils/userCache'
 
-const defaultAvatar = '/static/base/profile.png'
+const defaultAvatar = '/static/navigationbar/profile.png'
 
 const loading = ref(true)
 const avatarList = ref([])

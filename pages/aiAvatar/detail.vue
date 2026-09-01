@@ -438,7 +438,7 @@ import { getUserinfo } from '@/utils/userCache'
 import UserPickerPopup from '@/components/user-picker-popup/user-picker-popup.vue'
 import { requestGetMyOrganizationList } from '@/pages/discover/organization/adapters/organizationApi'
 
-const defaultAvatar = '/static/base/profile.png'
+const defaultAvatar = '/static/navigationbar/profile.png'
 
 const loading = ref(true)
 const avatar = ref({})

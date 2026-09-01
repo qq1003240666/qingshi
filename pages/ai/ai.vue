@@ -226,7 +226,7 @@ import ttsFileCache from '@/utils/ttsFileCache.js'
 const instance = getCurrentInstance()
 const aiFormContext = inject('aiFormContext', ref(null))
 
-const defaultAvatar = '/static/base/profile.png'
+const defaultAvatar = '/static/navigationbar/profile.png'
 
 const currentUserAvatar = computed(() => {
 	const myUid = String(uni.getStorageSync(APP_CONFIG.storageKeys.myUid) || '').trim()

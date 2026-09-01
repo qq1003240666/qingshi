@@ -213,7 +213,7 @@ const CONSTS = {
 	PHASE_EVENT_HEIGHT: 20, PHASE_EVENT_GAP: 8, PHASE_EVENT_BASE_TOP: 120, MAX_PHASE_EVENT_LAYER: 3
 }
 
-const defaultAvatar = '/static/base/profile.png '
+const defaultAvatar = '/static/navigationbar/profile.png'
 const instance = getCurrentInstance()
 const screenWidth = uni.getSystemInfoSync().windowWidth
 const rpxToPxRatio = screenWidth / 750

@@ -104,7 +104,7 @@ import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssi
 const uid = ref('')
 const currentStepIndex = ref(0)
 const submitting = ref(false)
-const defaultAvatar = '/static/base/profile.png'
+const defaultAvatar = '/static/navigationbar/profile.png'
 const avatarMaxFileSizeBytes = 5 * 1024 * 1024
 const stepList = [
 	{ key: 'avatar', title: '头像' },

@@ -72,7 +72,7 @@ import { getUserinfo, userCache } from '@/utils/userCache'
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
 const PAGE_SIZE = 20
-const DEFAULT_AVATAR = '/static/base/profile.png '
+const DEFAULT_AVATAR = '/static/navigationbar/profile.png'
 const SYSTEM_AVATAR = '/static/base/史.png'
 const experienceUid = APP_CONFIG.experienceUser?.uid || '100000000000'
 const tabList = [

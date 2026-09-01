@@ -224,7 +224,7 @@ function getMemberName(uid) {
 
 function getMemberAvatar(uid) {
 	const user = getMemberUserinfo(uid)
-	return user.avatar_display_url || user.avatar || user.avatar_url || '/static/base/profile.png '
+	return user.avatar_display_url || user.avatar || user.avatar_url || '/static/navigationbar/profile.png'
 }
 
 function isCurrentSelected(uid) {

@@ -11,13 +11,13 @@
 									<view class="parent-item" id="manItem"
 										:class="[{'gender-male': familyData.man_data?.gender_index == 0, 'gender-female': familyData.man_data?.gender_index == 1},{'current-registry-user': familyData.man_data?.uid == registryUserData.uid}]">
 										<!-- <text class="role-tag">父</text> -->
-										<image class="avatar" :src="familyData.man_data?.avatar_url ? familyData.man_data.avatar_url : '/static/base/profile.png'" mode="aspectFill"></image>
+										<image class="avatar" :src="familyData.man_data?.avatar_url ? familyData.man_data.avatar_url : '/static/navigationbar/profile.png'" mode="aspectFill"></image>
 										<text class="name">{{ familyData.man_data?.username ? familyData.man_data.username : "未知" }}</text>
 									</view>
 									<view class="parent-item" id="womanItem"
 										:class="[{'gender-male': familyData.woman_data?.gender_index == 0, 'gender-female': familyData.woman_data?.gender_index == 1},{'current-registry-user': familyData.woman_data?.uid == registryUserData.uid}]">
 										<!-- <text class="role-tag">母</text> -->
-										<image class="avatar" :src="familyData.woman_data?.avatar_url ? familyData.woman_data.avatar_url : '/static/base/profile.png'" mode="aspectFill"></image>
+										<image class="avatar" :src="familyData.woman_data?.avatar_url ? familyData.woman_data.avatar_url : '/static/navigationbar/profile.png'" mode="aspectFill"></image>
 										<text class="name">{{ familyData.woman_data?.username ? familyData.woman_data.username : "未知" }}</text>
 									</view>
 								</view>
@@ -31,7 +31,7 @@
 									<view class="child-item" v-for="(child, index) in familyData.child_data" :key="index"
 										:class="[{'gender-male': child.gender_index == 0, 'gender-female': child.gender_index == 1},{'current-registry-user': child.uid == registryUserData.uid}]">
 										<!-- <text class="role-tag">子</text> -->
-										<image class="avatar" :src="child?.avatar_url ? child.avatar_url : '/static/base/profile.png'" mode="aspectFill"></image>
+										<image class="avatar" :src="child?.avatar_url ? child.avatar_url : '/static/navigationbar/profile.png'" mode="aspectFill"></image>
 										<text class="name">{{ child?.username ? child.username : "未知" }}</text>
 									</view>
 								</view>
@@ -83,7 +83,7 @@
 		return {
 			uid: String(user.uid || '').trim(),
 			username: String(user.nickname || user.username || '').trim() || '未知',
-			avatar_url: String(user.avatar || user.avatar_url || '').trim() || '/static/base/profile.png',
+			avatar_url: String(user.avatar || user.avatar_url || '').trim() || '/static/navigationbar/profile.png',
 			gender_index: Number(user.gender || user.gender_index || 0)
 		}
 	}
