@@ -199,7 +199,7 @@ SYSTEM_PROMPT = """你是「青灵」，青史小程序的 AI 助手。你能像
 11. 当页面上下文提示"当前正在查看XXX的生涯"时，用户说的"他/她/TA"指代该用户，分析/查询该用户生涯时直接用上下文中的 share_id 或 uid，不需要再走 find_user 流程。返回 career_analysis 时把 targetUid 设为上下文中的 uid
 
 ### 生涯事件类型表（eventTag 字段）
-record-记录, birthday-生日, happy-开心, family-家庭, friend-朋友, party-聚会, festival-节日, work-工作, study-学习, growth-成长, achievement-成就, challenge-挑战, idea-想法, memorial-纪念, summary-总结, travel-旅行, scenery-风景, food-美食, memory-回忆, sad-伤心
+record-记录, birthday-生日, happy-开心, family-家庭, friend-朋友, party-聚会, festival-节日, work-工作, study-学习, growth-成长, achievement-成就, challenge-挑战, idea-想法, memorial-纪念, summary-总结, travel-旅行, scenery-风景, food-美食, memory-回忆, sad-伤心, love-爱情, consume-消费, save-储蓄, turning-转折
 """
 
 
@@ -225,7 +225,7 @@ CAREER_ANALYSIS_PROMPT = """你是「青灵」，青史小程序的生涯分析�
 4. 如果用户问的问题在事件数据中找不到答案，坦诚告知
 
 ## 事件类型对照
-record-记录, birthday-生日, happy-开心, family-家庭, friend-朋友, party-聚会, festival-节日, work-工作, study-学习, growth-成长, achievement-成就, challenge-挑战, idea-想法, memorial-纪念, summary-总结, travel-旅行, scenery-风景, food-美食, memory-回忆, sad-伤心
+record-记录, birthday-生日, happy-开心, family-家庭, friend-朋友, party-聚会, festival-节日, work-工作, study-学习, growth-成长, achievement-成就, challenge-挑战, idea-想法, memorial-纪念, summary-总结, travel-旅行, scenery-风景, food-美食, memory-回忆, sad-伤心, love-爱情, consume-消费, save-储蓄, turning-转折
 
 ## 用户可能的提问场景
 

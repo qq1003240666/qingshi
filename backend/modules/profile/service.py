@@ -355,7 +355,7 @@ def normalize_storage_quota_redeem_code(code_value: Any) -> str:
     return safe_code
 
 
-def build_storage_quota_redeem_code_document(code: str, quota_bytes: int, created_by: str = 'system', note: str = '', tag: str = '') -> Dict[str, Any]:
+def build_storage_quota_redeem_code_document(code: str, quota_bytes: int, created_by: str = 'system', note: str = '', reward_prompt: str = '') -> Dict[str, Any]:
     now_text = format_time_text()
     stop_redeem_at_datetime = datetime.datetime.utcnow() + datetime.timedelta(days=7)
     return {
@@ -363,7 +363,7 @@ def build_storage_quota_redeem_code_document(code: str, quota_bytes: int, create
         'code': normalize_storage_quota_redeem_code(code),
         'quota_bytes': max(int(quota_bytes or 0), 0),
         'status': 'active',
-        'tag': str(tag or '').strip(),
+        'reward_prompt': str(reward_prompt or '').strip() or '您的配额已增加',
         'created_at': now_text,
         'updated_at': now_text,
         'stop_redeem_at': stop_redeem_at_datetime,
@@ -1074,13 +1074,15 @@ def redeem_storage_quota_code(uid: str, redeem_code: str) -> Dict[str, Any]:
                     session=session
                 )
         quota_document = get_or_init_user_storage_quota(safe_uid)
+        reward_prompt = str((redeemed_document or {}).get('reward_prompt', '') or '').strip()
         return {
             'success': True,
-            'message': '兑换成功，赠送配额已到账',
+            'message': reward_prompt or '兑换成功，赠送配额已到账',
             'data': {
                 'quota_info': build_storage_quota_quota_response(quota_document, safe_uid) if quota_document else {},
                 'redeem_code': safe_code,
                 'quota_bytes': max(int((redeemed_document or {}).get('quota_bytes', 0) or 0), 0),
+                'reward_prompt': reward_prompt,
             }
         }
     except Exception as error:

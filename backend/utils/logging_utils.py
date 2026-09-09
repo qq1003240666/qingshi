@@ -52,8 +52,15 @@ def get_rotating_file_logger(logger_name: str, file_name: str) -> Logger:
     logger_instance.setLevel(logging.INFO)
     logger_instance.propagate = False
 
-    target_log_file = LOG_DIR / safe_file_name
     formatter = logging.Formatter(LOG_FORMAT, '%Y-%m-%d %H:%M:%S')
+
+    # 控制台输出
+    console_handler = logging.StreamHandler()
+    console_handler.setFormatter(formatter)
+    logger_instance.addHandler(console_handler)
+
+    # 文件输出
+    target_log_file = LOG_DIR / safe_file_name
     has_same_file_handler = False
     for handler in logger_instance.handlers:
         if isinstance(handler, RotatingFileHandler) and Path(getattr(handler, 'baseFilename', '')).name == target_log_file.name:

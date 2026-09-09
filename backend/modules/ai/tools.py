@@ -21,6 +21,7 @@ EVENT_TAG_VALUES = [
     'record', 'birthday', 'happy', 'family', 'friend', 'party', 'festival',
     'work', 'study', 'growth', 'achievement', 'challenge', 'idea', 'memorial',
     'summary', 'travel', 'scenery', 'food', 'memory', 'sad',
+    'love', 'consume', 'save', 'turning',
 ]
 
 READ_TOOLS = {

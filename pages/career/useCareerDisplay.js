@@ -1,24 +1,36 @@
 export const CAREER_EVENT_TAG_OPTIONS = [
+	// 记录类
 	{ value: 'record', label: '记录', icon: '/static/event/记录.png' },
-	{ value: 'birthday', label: '生日', icon: '/static/event/生日.png' },
+	// 情感类
 	{ value: 'happy', label: '开心', icon: '/static/event/开心.png' },
+	{ value: 'sad', label: '伤心', icon: '/static/event/伤心.png' },
+	{ value: 'memory', label: '回忆', icon: '/static/event/回忆.png' },
+	{ value: 'memorial', label: '纪念', icon: '/static/event/纪念.png' },
+	{ value: 'love', label: '爱情', icon: '/static/event/爱情.png' },
+	// 人际类
+	{ value: 'birthday', label: '生日', icon: '/static/event/生日.png' },
 	{ value: 'family', label: '家庭', icon: '/static/event/日常.png' },
 	{ value: 'friend', label: '朋友', icon: '/static/event/朋友.png' },
 	{ value: 'party', label: '聚会', icon: '/static/event/聚会.png' },
 	{ value: 'festival', label: '节日', icon: '/static/event/节日.png' },
+	// 工作/学习/成长/转折类
 	{ value: 'work', label: '工作', icon: '/static/event/工作.png' },
 	{ value: 'study', label: '学习', icon: '/static/event/学习.png' },
 	{ value: 'growth', label: '成长', icon: '/static/event/成长.png' },
 	{ value: 'achievement', label: '成就', icon: '/static/event/成就.png' },
 	{ value: 'challenge', label: '挑战', icon: '/static/event/挑战.png' },
+	{ value: 'turning_point', label: '转折', icon: '/static/event/转折.png' },
+	// 思考/总结类
 	{ value: 'idea', label: '想法', icon: '/static/event/想法.png' },
-	{ value: 'memorial', label: '纪念', icon: '/static/event/纪念.png' },
 	{ value: 'summary', label: '总结', icon: '/static/event/总结.png' },
+	// 生活体验类
 	{ value: 'travel', label: '旅行', icon: '/static/event/旅游.png' },
 	{ value: 'scenery', label: '风景', icon: '/static/event/风景.png' },
 	{ value: 'food', label: '美食', icon: '/static/event/美食.png' },
-	{ value: 'memory', label: '回忆', icon: '/static/event/回忆.png' },
-	{ value: 'sad', label: '伤心', icon: '/static/event/伤心.png' }
+	{ value: 'hobby', label: '爱好', icon: '/static/event/爱好.png' },
+	// 财务类
+	{ value: 'spending', label: '消费', icon: '/static/event/消费.png' },
+	{ value: 'savings', label: '储蓄', icon: '/static/event/储蓄.png' }
 ]
 
 export const CAREER_EVENT_TYPE_OPTIONS = CAREER_EVENT_TAG_OPTIONS
@@ -44,7 +56,12 @@ const TAG_THEME_MAP = {
 	memorial: { primary: '#977457', softBg: 'rgba(151, 116, 87, 0.14)', border: 'rgba(151, 116, 87, 0.24)', text: '#765740', glow: 'rgba(151, 116, 87, 0.24)' },
 	photo: { primary: '#75869b', softBg: 'rgba(117, 134, 155, 0.14)', border: 'rgba(117, 134, 155, 0.24)', text: '#58687c', glow: 'rgba(117, 134, 155, 0.24)' },
 	memory: { primary: '#8f6f52', softBg: 'rgba(143, 111, 82, 0.14)', border: 'rgba(143, 111, 82, 0.24)', text: '#6f543c', glow: 'rgba(143, 111, 82, 0.24)' },
-	sad: { primary: '#667a9f', softBg: 'rgba(102, 122, 159, 0.14)', border: 'rgba(102, 122, 159, 0.24)', text: '#4d607f', glow: 'rgba(102, 122, 159, 0.24)' }
+	sad: { primary: '#667a9f', softBg: 'rgba(102, 122, 159, 0.14)', border: 'rgba(102, 122, 159, 0.24)', text: '#4d607f', glow: 'rgba(102, 122, 159, 0.24)' },
+	love: { primary: '#d4556e', softBg: 'rgba(212, 85, 110, 0.14)', border: 'rgba(212, 85, 110, 0.24)', text: '#b33e55', glow: 'rgba(212, 85, 110, 0.24)' },
+	turning_point: { primary: '#6b5daa', softBg: 'rgba(107, 93, 170, 0.14)', border: 'rgba(107, 93, 170, 0.24)', text: '#4f4288', glow: 'rgba(107, 93, 170, 0.24)' },
+	spending: { primary: '#d4983a', softBg: 'rgba(212, 152, 58, 0.14)', border: 'rgba(212, 152, 58, 0.24)', text: '#aa7327', glow: 'rgba(212, 152, 58, 0.24)' },
+	savings: { primary: '#3a9d7c', softBg: 'rgba(58, 157, 124, 0.14)', border: 'rgba(58, 157, 124, 0.24)', text: '#267a5c', glow: 'rgba(58, 157, 124, 0.24)' },
+	hobby: { primary: '#c47a8a', softBg: 'rgba(196, 122, 138, 0.14)', border: 'rgba(196, 122, 138, 0.24)', text: '#9e5a6a', glow: 'rgba(196, 122, 138, 0.24)' }
 }
 
 export function getCareerTagLabel(tag) {

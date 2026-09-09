@@ -5,6 +5,8 @@ unpackage/
 
 # dependencies
 node_modules/
+uni_modules/
+unpackage/
 
 # generated Python/runtime files
 __pycache__/
@@ -20,3 +22,6 @@ __pycache__/
 **/cert/*.pem
 **/cert/*.p12
 **/apiclient_key.pem
+
+sync*
+待办计划

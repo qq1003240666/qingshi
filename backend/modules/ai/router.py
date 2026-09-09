@@ -234,7 +234,7 @@ async def api_ai_tts(request: Request, token: dict = Depends(require_valid_token
       }
     }
 
-    限额：每用户每月 TTS_MONTHLY_CHAR_LIMIT 字（默认 5000），每月 1 号由 ai_worker.py 自动重置；
+    限额：每用户每月 TTS_MONTHLY_CHAR_LIMIT 字（默认 5000），每月 1 号由 worker.py.py 自动重置；
     接口内还做「月份不一致则懒重置」的兜底，避免 worker 没跑时额度卡死。
     体验用户（未登录）使用固定 EXPERIENCE_USER_UID，因此所有游客共享同一额度，无需特殊适配。
     超限返回 429，data 中附带本月用量与剩余字数。
@@ -261,7 +261,7 @@ async def api_ai_tts(request: Request, token: dict = Depends(require_valid_token
     chars_used = int(usage_data.get('chars_used', 0) or 0)
     record_month = str(usage_data.get('month', '') or '')
 
-    # 月份不一致：执行懒重置（兜底 ai_worker.py 月初重置未跑的场景）
+    # 月份不一致：执行懒重置（兜底 worker.py.py 月初重置未跑的场景）
     if record_month and record_month != current_month:
         chars_used = 0
 

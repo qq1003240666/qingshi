@@ -349,6 +349,32 @@ TTL 注意事项：
 
 - `order_no + created_at` 组合索引
 
+## 10.1 storage_quota_redeem_codes
+
+存储配额兑换码集合。
+
+核心字段：
+
+- `redeem_code_id`：兑换码记录 ID
+- `code`：兑换码（大写字母+数字，唯一索引）
+- `quota_bytes`：兑换码对应的配额字节数
+- `status`：状态（`active` / `redeemed` / `expired`）
+- `reward_prompt`：兑换成功后前端显示的提示语
+- `created_by`：创建人（谁生成的此兑换码）
+- `note`：备注（为什么生成此兑换码）
+- `stop_redeem_at`：过期时间（datetime）
+- `stop_redeem_at_text`：过期时间文本
+- `redeemed_at`：兑换时间
+- `redeemed_uid`：兑换用户 uid
+- `created_at`：创建时间
+- `updated_at`：更新时间
+
+索引：
+
+- `code` 唯一索引
+- `status` 索引
+- `stop_redeem_at` 索引
+
 ## 11. org_profile
 
 组织资料集合。

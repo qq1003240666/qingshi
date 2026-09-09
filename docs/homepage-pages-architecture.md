@@ -36,7 +36,7 @@
 2. 前端 OSS 直传 ZIP
 3. /homepage/upload 创建草稿（校验协议+配额+文件归属）
 4. /homepage/submit_audit -> CAS 抢占 pending_audit -> 入队 homepage_audit_tasks
-5. ai_worker (5s 轮询):
+5. worker.py (5s 轮询):
    下载ZIP -> 解压+校验 -> 静态扫描 -> AI审核
    -> AI 通过: 重打包上传 OSS -> status=active + 消息通知
    -> 不通过: status=rejected + reject_reason + 消息通知 (不消耗 OSS 存储)
@@ -105,7 +105,7 @@ active -> rejected (举报达 3 次自动下线)
 | 配置 | `config/app.js` | `pagesBaseUrl` 等 |
 | 后端 | `backend/modules/homepage/router.py` | API 路由 |
 | 后端 | `backend/modules/homepage/service.py` | 全部业务逻辑 |
-| 后端 | `backend/ai_worker.py` | 定时调度（ZIP 处理 + AI 审核 + 月初重置） |
+| 后端 | `backend/worker.py.py` | 定时调度（ZIP 处理 + AI 审核 + 月初重置） |
 | Viewer | `qingshi-pages/src/Viewer.jsx` | 沙箱预览器 |
 | Viewer | `qingshi-pages/src/style.css` | 样式 |
 | nginx | `docs/nginx/pages.iyouwc.cn.conf` | Viewer 静态托管 |

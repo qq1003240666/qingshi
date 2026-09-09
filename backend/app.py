@@ -66,4 +66,5 @@ set_audit_fn(audit_text_fields_before_save)
 
 if __name__ == '__main__':
     import uvicorn
-    uvicorn.run('app:app', host='0.0.0.0', port=8000, reload=True)
+    logger.info('[APP] 启动 uvicorn 服务 | host=0.0.0.0 | port=8000')
+    uvicorn.run('app:app', host='0.0.0.0', port=8000, reload=True, access_log=False)

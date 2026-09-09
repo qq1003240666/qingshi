@@ -121,7 +121,7 @@ DASHSCOPE_AVATAR_TTS_URL = (
     else 'https://dashscope.aliyuncs.com/api/v1/services/audio/tts/SpeechSynthesizer'
 )
 
-# TTS 语音合成用量限制（每月每用户限额，每月 1 号由 ai_worker.py 自动重置）
+# TTS 语音合成用量限制（每月每用户限额，每月 1 号由 worker.py.py 自动重置）
 # 青灵助手和 AI 分身共享同一 TTS 用量集合与限额（按 uid 计费）
 TTS_MONTHLY_CHAR_LIMIT = int(os.getenv('TTS_MONTHLY_CHAR_LIMIT', '5000') or '5000')
 # TTS 用量记录的 MongoDB 集合名
@@ -134,3 +134,27 @@ VIDEO_EXTENSIONS = {'mp4', 'mov', 'm4v', 'webm'}
 APP_ROOT = Path(__file__).resolve().parent
 AGREEMENT_DIR = APP_ROOT / 'documents'
 POSTER_DIR = APP_ROOT / 'poster'
+
+# MongoDB 连接配置（备份模块需要读取）
+MONGODB_URI = str(os.getenv('MONGODB_URI', '') or '').strip()
+MONGODB_DB_NAME = str(os.getenv('MONGODB_DB_NAME', 'qingshi') or 'qingshi').strip() or 'qingshi'
+
+# ============ MongoDB 定时备份配置 ============
+BACKUP_ENABLED = str(os.getenv('BACKUP_ENABLED', '1') or '1').strip() == '1'
+# 全量备份：每周一 00:00
+BACKUP_FULL_WEEKLY_DAY = int(os.getenv('BACKUP_FULL_WEEKLY_DAY', '0') or '0')  # 0=周一...6=周日
+BACKUP_FULL_HOUR = int(os.getenv('BACKUP_FULL_HOUR', '0') or '0')
+BACKUP_FULL_MINUTE = int(os.getenv('BACKUP_FULL_MINUTE', '0') or '0')
+# 增量备份：是否启用
+BACKUP_INCR_ENABLED = str(os.getenv('BACKUP_INCR_ENABLED', '1') or '1').strip() == '1'
+# 增量备份间隔（分钟），默认 60 分钟（每整点一次）
+BACKUP_INCR_INTERVAL_MINUTES = int(os.getenv('BACKUP_INCR_INTERVAL_MINUTES', '60') or '60')
+# 本地备份保留天数（超过则删除本地 tar.gz）
+BACKUP_LOCAL_RETAIN_DAYS = int(os.getenv('BACKUP_LOCAL_RETAIN_DAYS', '1') or '1')
+# OSS 全量目录保留数（保留最近 N 个周期目录，默认 4 个 = 约 4 周）
+BACKUP_OSS_RETAIN_WEEKS = int(os.getenv('BACKUP_OSS_RETAIN_WEEKS', '4') or '4')
+BACKUP_OSS_BUCKET = str(os.getenv('BACKUP_OSS_BUCKET', '') or '').strip()
+# 备份专用 OSS 凭证，未配置则回退到业务 OSS 凭证
+BACKUP_OSS_ENDPOINT = str(os.getenv('BACKUP_OSS_ENDPOINT', '') or OSS_ENDPOINT or '').strip()
+BACKUP_OSS_ACCESS_KEY_ID = str(os.getenv('BACKUP_OSS_ACCESS_KEY_ID', '') or OSS_ACCESS_KEY_ID or '').strip()
+BACKUP_OSS_ACCESS_KEY_SECRET = str(os.getenv('BACKUP_OSS_ACCESS_KEY_SECRET', '') or OSS_ACCESS_KEY_SECRET or '').strip()

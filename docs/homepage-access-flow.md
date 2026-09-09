@@ -30,7 +30,7 @@
     ──────────────────────────>  入队 homepage_audit_tasks
      <─ 立即返回 pending_audit
 
-                                 ai_worker (5s 轮询)
+                                 worker.py (5s 轮询)
                                  <─── 拉取任务
                                       下载 ZIP
                                       解压 + 校验
@@ -181,7 +181,7 @@ OSS 直连返回 index.html（无 CSP 运行时加固，依赖前端多层防线
 | nginx 托管 Viewer | `docs/nginx/pages.iyouwc.cn.conf` |
 | 后端主页服务 | `backend/modules/homepage/service.py` |
 | 后端路由 | `backend/modules/homepage/router.py` |
-| 审核 Worker | `backend/ai_worker.py` |
+| 审核 Worker | `backend/worker.py.py` |
 | 小程序入口 | `pages/discover/mySpace/mySpaceWebview.vue` |
 | 创建页面（提示词） | `pages/discover/mySpace/mySpaceCreate.vue` |
 | 小程序配置 | `config/app.js` |

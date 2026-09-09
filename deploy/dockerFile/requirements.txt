@@ -1,0 +1,18 @@
+fastapi
+uvicorn
+python-multipart
+python-dotenv
+pymongo
+requests
+pillow
+pyjwt
+python-dateutil
+cryptography
+importlib
+
+# 阿里云 OSS SDK（用于数据库备份上传）
+oss2
+
+alibabacloud_green20220302
+alibabacloud_tea_openapi
+alibabacloud_tea_util

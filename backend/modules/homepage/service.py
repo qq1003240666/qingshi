@@ -1356,7 +1356,7 @@ def create_homepage_draft(uid: str, of_uid: str, upload_file_id: str,
 
 def submit_audit(uid: str, homepage_id: str) -> Dict[str, Any]:
     """提交审核（异步）：前端检测通过后仅做权限/配额校验，入ZIP处理任务队列立即返回。
-    后续 ZIP 下载/解压/静态扫描/重打包/入AI pending 全由 ai_worker 异步处理，避免接口超时。
+    后续 ZIP 下载/解压/静态扫描/重打包/入AI pending 全由 worker.py 异步处理，避免接口超时。
     流程：用户 → submit_audit（仅几ms） → 写 audit_task 集合 → 返回 pending_audit 状态给用户
          → 后台 worker 轮询 audit_task → 处理 ZIP → 流转为 rejected 或 ai_auditing → AI worker 继续审 AI"""
     safe_uid = str(uid or '').strip()
