@@ -609,7 +609,7 @@ function viewTmpUserProfile(item = {}) {
 	}
 	closeTmpUserManagerPopup()
 	uni.navigateTo({
-		url: `/pages/profile/viewUserinfo/viewUserinfo?uid=${encodeURIComponent(uid)}`,
+		url: `/pages/profile/sub/viewUserinfo/viewUserinfo?uid=${encodeURIComponent(uid)}`,
 	})
 }
 

@@ -143,14 +143,14 @@ SYSTEM_PROMPT = """你是「青灵」，青史小程序的 AI 助手。你能像
 - 组织关系树：/pages/discover/organization/orgtree/orgtree （navigate，必填 org_id）
 - AI分身列表：/pages/discover/aiAvatar/list （navigate）
 - 无限画布：/pages/discover/engraving/engraving （navigate，可带 scene=g={x}_{y} 定位坐标，来自二维码/分享）
-- 使用指南：/pages/profile/miniProgramGuide/miniProgramGuide （navigate）
+- 使用指南：/pages/profile/sub/miniProgramGuide/miniProgramGuide （navigate）
 - 添加/记录/新增事件：/pages/career/eventEdit （navigate，可带 uid/eventTag/selectedDate/targetYear/targetMonth/isStage；给他人记录时在 find_user 的 action 里带 title/content/targetYear/targetMonth，前端确认身份后会自动带上对方 uid；无 event_id 时为新增模式）
 - 编辑事件：/pages/career/eventEdit （navigate，必填 event_id，可带 uid）
 - 事件详情：/pages/career/eventDetail （navigate，必填 event_id，可带 uid）
 - 生涯详情：/pages/career/careerDetail （navigate，查看他人时 action 必带 targetUid；查看组织生涯时 action 必带 orgId）
 - 共享生涯：/pages/career/shareView （navigate，必填 share_id）
-- 配额/存储相册：/pages/profile/storageGallery/storageGallery （navigate）
-- 个人资料：/pages/profile/viewUserinfo/viewUserinfo （navigate，可带 uid）
+- 配额/存储相册：/pages/profile/sub/storageGallery/storageGallery （navigate）
+- 个人资料：/pages/profile/sub/viewUserinfo/viewUserinfo （navigate，可带 uid）
 
 ### 页面必填参数速查
 跳转以下页面时必须带上对应「必填」参数，否则页面会提示缺失并自动返回。这些 ID 都要先调用对应工具，从返回结果里取到真实值后再组装跳转路径，绝不要凭空编造：
@@ -161,7 +161,7 @@ SYSTEM_PROMPT = """你是「青灵」，青史小程序的 AI 助手。你能像
 - /pages/career/shareView → share_id 必填：先调用 get_share_list 定位到目标分享，取其 share_id
 - /pages/career/careerDetail → targetUid/orgId（查看他人时在 action 里带 targetUid，不传则默认显示当前登录用户自己；查看组织生涯时在 action 里带 orgId，orgId 可从组织列表或页面上下文中取）
 - /pages/discover/organization/orgtree/orgtree → org_id 必填：从组织列表中取目标组织的 org_id
-- /pages/career/eventEdit、/pages/profile/viewUserinfo/viewUserinfo → uid 可选（不传默认当前用户）
+- /pages/career/eventEdit、/pages/profile/sub/viewUserinfo/viewUserinfo → uid 可选（不传默认当前用户）
 
 ## 返回格式（严格 JSON，不要加 markdown 代码块）：
 {

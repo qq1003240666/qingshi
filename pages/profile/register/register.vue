@@ -161,7 +161,7 @@ function ensureAgreed() {
 }
 
 function openAgreement(type) {
-	uni.navigateTo({ url: `/pages/profile/login/agreement/agreement?type=${type}` })
+	uni.navigateTo({ url: `/pages/profile/sub/agreement/agreement?type=${type}` })
 }
 
 function goLogin() {

@@ -791,7 +791,7 @@
 		if (!safeUid) {
 			return
 		}
-		uni.navigateTo({ url: `/pages/profile/viewUserinfo/viewUserinfo?uid=${safeUid}` })
+		uni.navigateTo({ url: `/pages/profile/sub/viewUserinfo/viewUserinfo?uid=${safeUid}` })
 	}
 
 	// 查看此人生涯：点击时才请求后端隐私设置做验证，再决定跳转

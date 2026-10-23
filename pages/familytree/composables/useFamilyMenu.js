@@ -119,7 +119,7 @@ export function useFamilyMenu(options = {}) {
 		}
 		const cachedUser = getCachedUser(safeUid) || {}
 		if (Boolean(cachedUser?.manage)) {
-			uni.navigateTo({ url: `/pages/profile/viewUserinfo/viewUserinfo?uid=${safeUid}` })
+			uni.navigateTo({ url: `/pages/profile/sub/viewUserinfo/viewUserinfo?uid=${safeUid}` })
 			return
 		}
 		uni.showLoading({ title: '正在验证访问权限', mask: true })
@@ -131,7 +131,7 @@ export function useFamilyMenu(options = {}) {
 			uni.hideLoading()
 		})
 		if (response?.code === 200 && response?.data?.allowed) {
-			uni.navigateTo({ url: `/pages/profile/viewUserinfo/viewUserinfo?uid=${safeUid}` })
+			uni.navigateTo({ url: `/pages/profile/sub/viewUserinfo/viewUserinfo?uid=${safeUid}` })
 			return
 		}
 		uni.showToast({ title: String(response?.data?.message || '').trim() || '该用户隐私设置不允许查看相关内容', icon: 'none' })

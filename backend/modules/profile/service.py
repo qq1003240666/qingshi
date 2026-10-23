@@ -1889,7 +1889,7 @@ def build_login_profile_completion_data(uid: str) -> Dict[str, Any]:
         'need_profile_completion': True,
         'profile_completion_fields': ['birthday', 'nickname'],
         'profile_completion_message': '需要填写出生年月和昵称，才可以完整体验本应用完整内容',
-        'profile_completion_redirect_url': f'/pages/profile/viewUserinfo/viewUserinfo?uid={safe_uid}'
+        'profile_completion_redirect_url': f'/pages/profile/sub/viewUserinfo/viewUserinfo?uid={safe_uid}'
     }
 
 

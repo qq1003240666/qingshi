@@ -389,7 +389,7 @@ function navigateToSetting() {
 		uni.showToast({ title: '请先登录', icon: 'none' })
 		return
 	}
-	uni.navigateTo({ url: '/pages/profile/viewUserinfo/viewUserinfo' })
+	uni.navigateTo({ url: '/pages/profile/sub/viewUserinfo/viewUserinfo' })
 }
 
 function navigateToStorageGallery() {
@@ -397,7 +397,7 @@ function navigateToStorageGallery() {
 		uni.showToast({ title: '请先登录', icon: 'none' })
 		return
 	}
-	uni.navigateTo({ url: '/pages/profile/storageGallery/storageGallery' })
+	uni.navigateTo({ url: '/pages/profile/sub/storageGallery/storageGallery' })
 }
 
 function navigateToRecharge() {
@@ -483,7 +483,7 @@ async function submitRedeemCode() {
 }
 
 function showQuotaHelp() {
-	uni.navigateTo({ url: '/pages/profile/miniProgramGuide/miniProgramGuide' })
+	uni.navigateTo({ url: '/pages/profile/sub/miniProgramGuide/miniProgramGuide' })
 }
 
 function contactCustomerService() {
@@ -523,7 +523,7 @@ function showAddToDesktopGuide() {
 }
 
 function navigateToAboutUs() {
-	uni.navigateTo({ url: '/pages/profile/miniProgramGuide/miniProgramGuide' })
+	uni.navigateTo({ url: '/pages/profile/sub/miniProgramGuide/miniProgramGuide' })
 }
 
 function handleProfileMenuClick(menuKey) {

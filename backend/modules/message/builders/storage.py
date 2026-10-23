@@ -46,7 +46,7 @@ def build_storage_quota_recharge_success_message(order_document: Dict[str, Any],
             'amount_yuan': amount_yuan_text,
             'action_text': '查看存储相册',
             'action_type': 'view_storage_gallery',
-            'action_url': '/pages/profile/storageGallery/storageGallery'
+            'action_url': '/pages/profile/sub/storageGallery/storageGallery'
         }
     }
 

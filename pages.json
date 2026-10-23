@@ -69,6 +69,14 @@
 				"backgroundColor": "#F5F0E8"
 			}
 		},
+		{
+			"path": "pages/profile/inviteAccept/inviteAccept",
+			"style": {
+				"navigationBarTitleText": "邀请",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
 
 		// ============ career 二级页（57 处外部引用，暂留主包） ============
 		{
@@ -166,15 +174,14 @@
 			]
 		},
 
-		// ============ profile 二级页（TabBar profile.vue + 启动链路 3 页继续留在主包顶层 pages[]） ============
+		// ============ profile 二级页（分包根为嵌套子目录 sub，避免与主包同目录页面冲突；inviteAccept 是后端二维码落地页留主包） ============
 		{
-			"root": "pages/profile",
+			"root": "pages/profile/sub",
 			"pages": [
-				{ "path": "inviteAccept/inviteAccept", "style": { "navigationBarTitleText": "邀请", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8" } },
 				{ "path": "viewUserinfo/viewUserinfo", "style": { "navigationBarTitleText": "资料设置", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8" } },
 				{ "path": "storageGallery/storageGallery", "style": { "navigationBarTitleText": "存储相册", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8" } },
 				{ "path": "miniProgramGuide/miniProgramGuide", "style": { "navigationBarTitleText": "使用说明", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8" } },
-				{ "path": "login/agreement/agreement", "style": { "navigationBarTitleText": "协议", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8" } }
+				{ "path": "agreement/agreement", "style": { "navigationBarTitleText": "协议", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8" } }
 			]
 		}
 	],
@@ -187,7 +194,7 @@
 		},
 		"pages/profile/profile": {
 			"network": "all",
-			"packages": ["pages/profile"]
+			"packages": ["pages/profile/sub"]
 		}
 	},
 

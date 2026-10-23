@@ -219,7 +219,7 @@ function ensureAgreed() {
 }
 
 function openAgreement(type) {
-	uni.navigateTo({ url: `/pages/profile/login/agreement/agreement?type=${type}` })
+	uni.navigateTo({ url: `/pages/profile/sub/agreement/agreement?type=${type}` })
 }
 
 function goRegister() {
@@ -295,7 +295,7 @@ async function handleLoginSuccess(authData) {
 	}
 	if (authData?.need_profile_completion) {
 		const completionMessage = String(authData?.profile_completion_message || '需要填写出生年月和昵称，才可以完整体验本应用完整内容').trim()
-		const redirectUrl = String(authData?.profile_completion_redirect_url || `/pages/profile/viewUserinfo/viewUserinfo?uid=${encodeURIComponent(String(authData?.uid || '').trim())}`).trim()
+		const redirectUrl = String(authData?.profile_completion_redirect_url || `/pages/profile/sub/viewUserinfo/viewUserinfo?uid=${encodeURIComponent(String(authData?.uid || '').trim())}`).trim()
 		uni.showModal({
 			title: '完善资料',
 			content: completionMessage,
