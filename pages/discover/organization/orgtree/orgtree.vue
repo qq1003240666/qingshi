@@ -184,7 +184,7 @@
 		requestEditOrgMemberPrivacySetting,
 		requestSendAddOrgMember,
 		requestMessageAction,
-	} from './adapters/orgtreeApi'
+	} from '@/utils/organization/orgtreeApi'
 
 	const defaultAvatar = '/static/navigationbar/profile.png'
 	// 画布缓存 key（按组织 ID 独立存储：卡片列表 / 连线列表 / 视口与样式状态）

@@ -39,7 +39,7 @@
 <script setup>
 	import { ref, computed, watch } from 'vue'
 	import RelationGraph from '@/components/relation-graph/RelationGraph.vue'
-	import { requestGetAllOrgLayerData } from '../adapters/orgtreeApi'
+	import { requestGetAllOrgLayerData } from '@/utils/organization/orgtreeApi'
 	import { getCachedUser, getUserinfo } from '@/utils/userCache'
 	import { logInfo } from '@/utils/logger'
 

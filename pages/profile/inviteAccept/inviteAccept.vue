@@ -84,7 +84,7 @@ import { APP_CONFIG } from '@/config/app'
 import FamilyInvitePreviewPopup from '@/pages/familytree/components/popup/FamilyInvitePreviewPopup.vue'
 import { getUserinfo, getCachedUser } from '@/utils/userCache'
 import { requestGetInviteInfo, requestAcceptFamilyInvite } from '@/pages/familytree/adapters/familyTreeApi'
-import { requestGetOrgInviteInfo, requestAcceptOrgInvite } from '@/pages/discover/organization/orgtree/adapters/orgtreeApi'
+import { requestGetOrgInviteInfo, requestAcceptOrgInvite } from '@/utils/organization/orgtreeApi'
 
 // 邀请类型：family=族谱家庭邀请（scene=fir=xxx）；org=组织邀请（scene=oir=xxx）
 const inviteKind = ref('')

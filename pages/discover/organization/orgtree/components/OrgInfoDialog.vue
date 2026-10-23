@@ -89,7 +89,7 @@
 <script setup>
 	import { computed, ref, watch } from 'vue'
 	import { logInfo } from '@/utils/logger'
-	import { requestGetOrgDetail, requestToggleOrgFavorite, requestDeleteOrg } from '../../adapters/organizationApi'
+	import { requestGetOrgDetail, requestToggleOrgFavorite, requestDeleteOrg } from '@/utils/organization/organizationApi'
 
 	const props = defineProps({
 		visible: { type: Boolean, default: false },

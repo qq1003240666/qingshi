@@ -4,7 +4,7 @@
  */
 import { logInfo } from '@/utils/logger'
 import { uploadFilesWithOss, deleteUploadedOssFile } from '@/utils/upload'
-import { requestCreateOrg, requestEditOrgInfo } from '../adapters/organizationApi'
+import { requestCreateOrg, requestEditOrgInfo } from '@/utils/organization/organizationApi'
 
 /**
  * 上传组织头像到 OSS

@@ -130,7 +130,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { requestGenerateOrgInviteQrcode } from '../adapters/orgtreeApi'
+import { requestGenerateOrgInviteQrcode } from '@/utils/organization/orgtreeApi'
 
 const props = defineProps({
 	visible: { type: Boolean, default: false },
