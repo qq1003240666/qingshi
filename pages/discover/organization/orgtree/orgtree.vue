@@ -802,7 +802,7 @@
 		}
 		// 组织管理员直接查看完整生涯，无需验证
 		if (canEditRelation.value) {
-			uni.navigateTo({ url: `/pages/career/careerDetail?uid=${safeUid}&type=user` })
+			uni.navigateTo({ url: `/pages/career/sub/careerDetail?uid=${safeUid}&type=user` })
 			return
 		}
 		// 拉取该成员最新隐私设置：组织成员看 member_show_career，访客看 guest_show_career
@@ -825,7 +825,7 @@
 			}
 		}
 		// 设置拉取失败（如无权限）时兜底进生涯详情
-		uni.navigateTo({ url: `/pages/career/careerDetail?uid=${safeUid}&type=user` })
+		uni.navigateTo({ url: `/pages/career/sub/careerDetail?uid=${safeUid}&type=user` })
 	}
 
 	function handleOpenAiAvatar() {
@@ -1016,7 +1016,7 @@
 		if (!safeUid) {
 			return
 		}
-		uni.navigateTo({ url: `/pages/career/shareCreate?target_uid=${safeUid}&share_id=${shareId}` })
+		uni.navigateTo({ url: `/pages/career/sub/shareCreate?target_uid=${safeUid}&share_id=${shareId}` })
 	}
 
 	// 新建分享
@@ -1026,7 +1026,7 @@
 		if (!safeUid) {
 			return
 		}
-		uni.navigateTo({ url: `/pages/career/shareCreate?target_uid=${safeUid}` })
+		uni.navigateTo({ url: `/pages/career/sub/shareCreate?target_uid=${safeUid}` })
 	}
 
 	async function handleExpandParent() {

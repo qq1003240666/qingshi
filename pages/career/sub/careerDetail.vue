@@ -207,17 +207,17 @@ import { APP_CONFIG } from '@/config/app'
 import { httpRequest } from '@/utils/request'
 import { previewCachedImageUrls } from '@/utils/previewImageCache'
 import { getCachedUser } from '@/utils/userCache'
-import { useCareerDateTools } from './useCareerDateTools'
-import { CAREER_EVENT_TYPE_OPTIONS, getCareerLabelIcon, getCareerLabelText, getCareerLabelTheme, getCareerLabelOpaqueBg, getCareerPhaseColor, getCareerVisibilityText, formatCareerDate } from './useCareerDisplay'
-import { useCareerPageLoader } from './useCareerPageLoader'
-import { useCareerTimelineScroll2 } from './useCareerTimelineScroll2'
+import { useCareerDateTools } from '../useCareerDateTools'
+import { CAREER_EVENT_TYPE_OPTIONS, getCareerLabelIcon, getCareerLabelText, getCareerLabelTheme, getCareerLabelOpaqueBg, getCareerPhaseColor, getCareerVisibilityText, formatCareerDate } from '../useCareerDisplay'
+import { useCareerPageLoader } from '../useCareerPageLoader'
+import { useCareerTimelineScroll2 } from '../useCareerTimelineScroll2'
 import ExperienceLoginBanner from '@/components/experience-login-banner/experience-login-banner.vue'
 import UserPickerPopup from '@/components/user-picker-popup/user-picker-popup.vue'
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 import AvatarEntryPicker from '@/components/AvatarEntryPicker/AvatarEntryPicker.vue'
-import CareerAvatarBar from './components/CareerAvatarBar.vue'
-import CareerEventSelector from './components/CareerEventSelector.vue'
-import CareerTimeline from './components/CareerTimeline.vue'
+import CareerAvatarBar from '../components/CareerAvatarBar.vue'
+import CareerEventSelector from '../components/CareerEventSelector.vue'
+import CareerTimeline from '../components/CareerTimeline.vue'
 
 const CONSTS = {
 	SCROLL_DEBOUNCE_TIME: 5,
@@ -948,7 +948,7 @@ function previewShare() {
 
 function editShare(shareId) {
 	sharePopupVisible.value = false
-	uni.navigateTo({ url: `/pages/career/shareCreate?target_uid=${shareTargetUid.value}&share_id=${shareId}${shareOrgQuery.value}` })
+	uni.navigateTo({ url: `/pages/career/sub/shareCreate?target_uid=${shareTargetUid.value}&share_id=${shareId}${shareOrgQuery.value}` })
 }
 
 async function deleteShareItem(shareId) {
@@ -966,7 +966,7 @@ async function deleteShareItem(shareId) {
 }
 
 function goToShareCreate() {
-	uni.navigateTo({ url: `/pages/career/shareCreate?target_uid=${shareTargetUid.value}${shareOrgQuery.value}` })
+	uni.navigateTo({ url: `/pages/career/sub/shareCreate?target_uid=${shareTargetUid.value}${shareOrgQuery.value}` })
 }
 
 function openSharePopup() {
@@ -999,7 +999,7 @@ function handleAddEvent() {
 	}
 	const baseQuery = `birthday=${character.value.birthday}&deathday=${character.value.deathday}&selectedDate=${currentDate.value}`
 	uni.navigateTo({
-		url: `/pages/career/eventEdit?${baseQuery}&${targetQuery.value}`
+		url: `/pages/career/sub/eventEdit?${baseQuery}&${targetQuery.value}`
 	})
 }
 
@@ -1007,7 +1007,7 @@ function openExperienceDetail(experience) {
 	const safeExperience = experience || {}
 	uni.setStorageSync('careerCurrentEventData', safeExperience)
 	uni.navigateTo({
-		url: `/pages/career/eventDetail?event_id=${safeExperience.id || safeExperience.event_id || ''}&${targetQuery.value}`
+		url: `/pages/career/sub/eventDetail?event_id=${safeExperience.id || safeExperience.event_id || ''}&${targetQuery.value}`
 	})
 }
 

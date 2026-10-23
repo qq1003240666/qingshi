@@ -30,10 +30,10 @@
 <script setup>
 import { computed, provide, ref, onMounted, onUnmounted } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
-import EventForm from './components/EventForm.vue'
+import EventForm from '../components/EventForm.vue'
 import { httpRequest } from '@/utils/request'
 import { uploadFilesWithOss } from '@/utils/upload'
-import { normalizeCareerMediaList } from './useCareerDisplay'
+import { normalizeCareerMediaList } from '../useCareerDisplay'
 import { getUserinfo } from '@/utils/userCache'
 import { getOrgInfo } from '@/utils/orgCache'
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'

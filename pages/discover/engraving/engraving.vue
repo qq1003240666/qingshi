@@ -2259,7 +2259,7 @@ function viewRelatedCareer() {
 		uni.navigateTo({ url: `/pages/career/shareView?share_id=${encodeURIComponent(shareId)}` })
 		return
 	}
-	uni.navigateTo({ url: `/pages/career/careerDetail?uid=${encodeURIComponent(uid)}` })
+	uni.navigateTo({ url: `/pages/career/sub/careerDetail?uid=${encodeURIComponent(uid)}` })
 }
 
 function viewRelatedEvent() {
@@ -2269,7 +2269,7 @@ function viewRelatedEvent() {
 		return
 	}
 	closeImageActionPanel()
-	uni.navigateTo({ url: `/pages/career/eventDetail?event_id=${encodeURIComponent(eventId)}` })
+	uni.navigateTo({ url: `/pages/career/sub/eventDetail?event_id=${encodeURIComponent(eventId)}` })
 }
 
 function viewRelatedOrgCareer() {
@@ -2284,7 +2284,7 @@ function viewRelatedOrgCareer() {
 		uni.navigateTo({ url: `/pages/career/shareView?share_id=${encodeURIComponent(shareId)}` })
 		return
 	}
-	uni.navigateTo({ url: `/pages/career/careerDetail?type=organization&org_id=${encodeURIComponent(orgId)}` })
+	uni.navigateTo({ url: `/pages/career/sub/careerDetail?type=organization&org_id=${encodeURIComponent(orgId)}` })
 }
 
 function viewRelatedOrgEvent() {
@@ -2294,7 +2294,7 @@ function viewRelatedOrgEvent() {
 		return
 	}
 	closeImageActionPanel()
-	uni.navigateTo({ url: `/pages/career/eventDetail?event_id=${encodeURIComponent(eventId)}` })
+	uni.navigateTo({ url: `/pages/career/sub/eventDetail?event_id=${encodeURIComponent(eventId)}` })
 }
 
 function openReportPopup() {

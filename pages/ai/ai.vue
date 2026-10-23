@@ -904,15 +904,15 @@ function confirmUserSelect(user, action) {
 
 	if (action && action.path) {
 		// 查看他人经历 → careerDetail 页面
-		const isCareerDetail = action.path === '/pages/career/careerDetail'
+		const isCareerDetail = action.path === '/pages/career/sub/careerDetail'
 		if (isCareerDetail) {
 			openTargetCareerDetail(targetUid, targetNickname)
 			return
 		}
 
 		// 给他人添加/编辑事件 → eventEdit 页面（无 event_id 为新增，有 event_id 为编辑）
-		const isAddEvent = action.path === '/pages/career/eventEdit' && !action.eventId
-		const isEditEvent = action.path === '/pages/career/eventEdit' && !!action.eventId
+		const isAddEvent = action.path === '/pages/career/sub/eventEdit' && !action.eventId
+		const isEditEvent = action.path === '/pages/career/sub/eventEdit' && !!action.eventId
 		if (isAddEvent || isEditEvent) {
 			// 给他人新增事件：把 AI 整理好的标题/正文/日期写入 storage，由 eventEdit onLoad 回填
 			if (isAddEvent && (action.title || action.content || action.start_date)) {
@@ -994,7 +994,7 @@ async function openTargetCareerDetail(targetUid, targetNickname) {
 
 		// mode === 'manage' 或 'full'：跳转生涯详情页，正常加载生涯事件
 		setTimeout(() => {
-			uni.navigateTo({ url: `/pages/career/careerDetail?uid=${targetUid}&type=user` })
+			uni.navigateTo({ url: `/pages/career/sub/careerDetail?uid=${targetUid}&type=user` })
 		}, 200)
 		addMessage('ai', `好的，正在打开「${targetNickname}」的生涯`)
 	} catch (error) {
@@ -1135,8 +1135,8 @@ function handleAction(action, item) {
 
 	const isCapsuleCreate = action.path === '/pages/discover/timeCapsule/create'
 	const isCareerPage = action.path === '/pages/career/career'
-	const isEventEdit = action.path === '/pages/career/eventEdit'
-	const isEventDetail = action.path === '/pages/career/eventDetail'
+	const isEventEdit = action.path === '/pages/career/sub/eventEdit'
+	const isEventDetail = action.path === '/pages/career/sub/eventDetail'
 	const hasCareerParams = action.targetYear || action.targetMonth || action.viewMode || action.eventTag
 
 	// 写操作跳转表单页：把标题/内容等预填信息写入 storage，由目标页 onLoad 读取回填
@@ -1228,7 +1228,7 @@ function handleAction(action, item) {
 	}
 
 	// 生涯详情：查看他人带 uid，查看组织生涯带 org_id + type=organization
-	if (action.path === '/pages/career/careerDetail' && (action.targetUid || action.orgId)) {
+	if (action.path === '/pages/career/sub/careerDetail' && (action.targetUid || action.orgId)) {
 		const queryParts = []
 		if (action.orgId) {
 			queryParts.push(`org_id=${encodeURIComponent(action.orgId)}`)

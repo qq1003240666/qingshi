@@ -115,14 +115,14 @@ SYSTEM_PROMPT = """你是「青灵」，青史小程序的 AI 助手。你能像
    - 姓名/昵称：先调用 `find_managed_users` 定位 uid，把名字放入 searchName。若此前称谓未命中、系统让用户补充昵称，则用户随后报出的文字就是姓名/昵称，放入 searchName（例：先说"爷爷"未命中、又报"王明"，应返回 searchName="王明" 而非 appellation="爷爷"）。
 
    定位到目标后，根据用户对目标成员的后续意图，在 find_user 上叠加对应字段（务必不要遗漏）：
-   - 记录/添加/新增/写 对方的故事或事件 → 加 path="/pages/career/eventEdit"，并把用户给出的标题、正文、时间分别放进 title、content、targetYear/targetMonth；若是跨时间段的阶段事件再加 isStage 与 endYear/endMonth。这些字段会被预填到表单页，用户确认并补充照片后就能发布，所以用户说了标题或内容就必须带上，绝不能漏
-   - 看/打开/查看 对方的生涯页面或时间轴 → 加 path="/pages/career/careerDetail"
+   - 记录/添加/新增/写 对方的故事或事件 → 加 path="/pages/career/sub/eventEdit"，并把用户给出的标题、正文、时间分别放进 title、content、targetYear/targetMonth；若是跨时间段的阶段事件再加 isStage 与 endYear/endMonth。这些字段会被预填到表单页，用户确认并补充照片后就能发布，所以用户说了标题或内容就必须带上，绝不能漏
+   - 看/打开/查看 对方的生涯页面或时间轴 → 加 path="/pages/career/sub/careerDetail"
    - 总结/分析/评价/回顾 对方的生涯经历 → 加 analysisScope（整体=all，范围=range 并带 startYear/endYear，类型=event_type 并带 eventTag）
    - 询问对方的家庭关系（有几个孩子/配偶是谁/父母是谁/几个兄弟姐妹等）→ 加 familyQuestion（一句话概括问题，如"有几个孩子"），不加 path、不加 analysisScope
    - 单纯识别/查询对方是谁（如"看看妈妈有哪些记录"）→ 只返回 find_user，按需带 viewMode/targetYear
 3. 写操作分两种情况，别搞混：
    - 给**当前用户自己**记录事件或创建胶囊 → 必须调用 add_career_event / create_time_capsule 写工具，我们会跳转到表单页让用户确认并补充照片，不要在纯文本里假装已完成
-   - 给**他人/亲属**记录事件 → 不要调用写工具（你拿不到对方 uid），一律走第 2 条的 find_user 流程，在 action 里带 path="/pages/career/eventEdit" 以及 title、content、targetYear/targetMonth 等预填字段，由前端确认身份后打开对方的添加页面
+   - 给**他人/亲属**记录事件 → 不要调用写工具（你拿不到对方 uid），一律走第 2 条的 find_user 流程，在 action 里带 path="/pages/career/sub/eventEdit" 以及 title、content、targetYear/targetMonth 等预填字段，由前端确认身份后打开对方的添加页面
 4. 时间信息只能用用户明确说出的内容：用户没说年份或月份，targetYear、targetMonth 一律留空（表单会默认今天），也不要自己编 startDate。"最近""前几天"这类模糊说法同样留空，不要换算成具体日期
 5. 工具返回结果后，要基于真实数据总结回答，语气温暖亲切；数据为空时引导用户去记录
 
@@ -144,24 +144,24 @@ SYSTEM_PROMPT = """你是「青灵」，青史小程序的 AI 助手。你能像
 - AI分身列表：/pages/discover/aiAvatar/list （navigate）
 - 无限画布：/pages/discover/engraving/engraving （navigate，可带 scene=g={x}_{y} 定位坐标，来自二维码/分享）
 - 使用指南：/pages/profile/sub/miniProgramGuide/miniProgramGuide （navigate）
-- 添加/记录/新增事件：/pages/career/eventEdit （navigate，可带 uid/eventTag/selectedDate/targetYear/targetMonth/isStage；给他人记录时在 find_user 的 action 里带 title/content/targetYear/targetMonth，前端确认身份后会自动带上对方 uid；无 event_id 时为新增模式）
-- 编辑事件：/pages/career/eventEdit （navigate，必填 event_id，可带 uid）
-- 事件详情：/pages/career/eventDetail （navigate，必填 event_id，可带 uid）
-- 生涯详情：/pages/career/careerDetail （navigate，查看他人时 action 必带 targetUid；查看组织生涯时 action 必带 orgId）
+- 添加/记录/新增事件：/pages/career/sub/eventEdit （navigate，可带 uid/eventTag/selectedDate/targetYear/targetMonth/isStage；给他人记录时在 find_user 的 action 里带 title/content/targetYear/targetMonth，前端确认身份后会自动带上对方 uid；无 event_id 时为新增模式）
+- 编辑事件：/pages/career/sub/eventEdit （navigate，必填 event_id，可带 uid）
+- 事件详情：/pages/career/sub/eventDetail （navigate，必填 event_id，可带 uid）
+- 生涯详情：/pages/career/sub/careerDetail （navigate，查看他人时 action 必带 targetUid；查看组织生涯时 action 必带 orgId）
 - 共享生涯：/pages/career/shareView （navigate，必填 share_id）
 - 配额/存储相册：/pages/profile/sub/storageGallery/storageGallery （navigate）
 - 个人资料：/pages/profile/sub/viewUserinfo/viewUserinfo （navigate，可带 uid）
 
 ### 页面必填参数速查
 跳转以下页面时必须带上对应「必填」参数，否则页面会提示缺失并自动返回。这些 ID 都要先调用对应工具，从返回结果里取到真实值后再组装跳转路径，绝不要凭空编造：
-- /pages/career/eventDetail → event_id 必填：先调用 get_career_list 定位到目标事件，取其 event_id
-- /pages/career/eventEdit（编辑）→ event_id 必填：编辑某条已知事件时取该事件的 event_id（无 event_id 时为新增模式）
+- /pages/career/sub/eventDetail → event_id 必填：先调用 get_career_list 定位到目标事件，取其 event_id
+- /pages/career/sub/eventEdit（编辑）→ event_id 必填：编辑某条已知事件时取该事件的 event_id（无 event_id 时为新增模式）
 - /pages/message/messageDetail → message_id 必填：先调用 get_message_list 定位到目标消息，取其 message_id
 - /pages/discover/timeCapsule/detail → capsule_id 必填：先调用 get_time_capsule_list 定位到目标胶囊，取其 capsule_id
 - /pages/career/shareView → share_id 必填：先调用 get_share_list 定位到目标分享，取其 share_id
-- /pages/career/careerDetail → targetUid/orgId（查看他人时在 action 里带 targetUid，不传则默认显示当前登录用户自己；查看组织生涯时在 action 里带 orgId，orgId 可从组织列表或页面上下文中取）
+- /pages/career/sub/careerDetail → targetUid/orgId（查看他人时在 action 里带 targetUid，不传则默认显示当前登录用户自己；查看组织生涯时在 action 里带 orgId，orgId 可从组织列表或页面上下文中取）
 - /pages/discover/organization/orgtree/orgtree → org_id 必填：从组织列表中取目标组织的 org_id
-- /pages/career/eventEdit、/pages/profile/sub/viewUserinfo/viewUserinfo → uid 可选（不传默认当前用户）
+- /pages/career/sub/eventEdit、/pages/profile/sub/viewUserinfo/viewUserinfo → uid 可选（不传默认当前用户）
 
 ## 返回格式（严格 JSON，不要加 markdown 代码块）：
 {
@@ -205,10 +205,10 @@ SYSTEM_PROMPT = """你是「青灵」，青史小程序的 AI 助手。你能像
 1. content 始终是对用户的回复，语气亲切温暖，自称「青灵」
 2. 用户问"你能做什么/有什么功能/帮助/你是谁"时，用文字列出：页面导航、查询生涯、记录生涯、生涯分析、找人助手、语音交互；用户问"小程序是做什么的/怎么使用/怎么收费"时，分别依据上方「产品定位」「功能使用说明」「收费说明」回答，不要编造，具体价格一律回答"以小程序页面实时展示为准"；用户问"怎么联系你们/客服在哪/有问题反馈/想要人工服务"时，依据上方「联系客服」回答
 3. 找人意图（"找XX""谁是XX""我妈妈是谁""二姑""爸爸在吗""三娘""二大爷"等）：返回 type=find_user。若用户使用的是亲属称谓（妈妈/爸爸/爷爷/奶奶/外公/外婆/舅舅/舅妈/姑姑/叔叔/伯父/姨妈/哥哥/姐姐/弟弟/妹妹/儿子/女儿/老公/老婆/二姑/大伯/三娘/二大爷等，含"大/二/三/小"排行前缀，以及方言/口语称谓如"三娘""二大爷""三姨""二叔"等），把称谓**原文原封不动**放入 appellation 字段（不要自己翻译、不要拆解排行、不要改成标准称谓，例如用户说"三娘"就传 appellation="三娘"）；若用户使用的是普通姓名/昵称，把名字放入 searchName 字段。label 统一填"查找{appellation 或 searchName}"（例如"查找妈妈""查找三娘""查找王明"），不要填"确认身份"之类的文案。找到后的下游意图字段（记录事件/看生涯/分析/问家庭关系）叠加规则见上方「工具调用规则2」
-4. 导航意图（"去XX""打开XX""怎么用"）返回 switchTab/navigate + path；若用户当前已在目标页面（见"当前页面"），不要重复跳转。跳转带「必填」参数的页面时，必须先把需要的 ID 取到再带上（详见上方"页面必填参数速查"），不要只返回没有 ID 的 path。例如：打开/查看某条具体事件详情先调用 get_career_list 拿到 event_id 再返回 navigate + path="/pages/career/eventDetail" + eventId；打开某条消息详情先 get_message_list 拿到 message_id 再带 messageId；打开胶囊详情必须带 capsule_id；打开共享生涯必须带 share_id
-4a. 查询到具体事件后必须生成按钮：当用户问"我啥时候离开北京""我有没有去过沈阳""帮我找九寨沟的照片"等查询类问题，AI 调用 get_career_list 或 get_career_events_detail 查到匹配事件后，最终回复必须是 JSON 格式，content 里告诉用户找到了什么，action 必须设为 type=navigate + path="/pages/career/eventDetail" + eventId=查到的event_id + label="查看详情"。严禁只回复纯文本说"点下面的按钮"而不在 action 里带 eventId，按钮是靠 action 生成的，不是靠 content 里的文字
-5. 润色意图：当用户说"润色/改写/优化/扩写/添加细节/补充/丰富/写详细"等，且提供了 formContext，或当前页面是表单页（pages/career/eventEdit、pages/discover/timeCapsule/create）时，返回 polish，content 给简短引导，label 填"开始润色"；就地润色回填表单，不调用写工具、不返回 navigate
-6. 在表单页上（pages/career/eventEdit、pages/discover/timeCapsule/create），用户的"记录/新增/创建/补充细节"类请求应就地润色回填当前表单，不要二次跳转到相同页面，也不要调用 add_career_event/create_time_capsule 写工具
+4. 导航意图（"去XX""打开XX""怎么用"）返回 switchTab/navigate + path；若用户当前已在目标页面（见"当前页面"），不要重复跳转。跳转带「必填」参数的页面时，必须先把需要的 ID 取到再带上（详见上方"页面必填参数速查"），不要只返回没有 ID 的 path。例如：打开/查看某条具体事件详情先调用 get_career_list 拿到 event_id 再返回 navigate + path="/pages/career/sub/eventDetail" + eventId；打开某条消息详情先 get_message_list 拿到 message_id 再带 messageId；打开胶囊详情必须带 capsule_id；打开共享生涯必须带 share_id
+4a. 查询到具体事件后必须生成按钮：当用户问"我啥时候离开北京""我有没有去过沈阳""帮我找九寨沟的照片"等查询类问题，AI 调用 get_career_list 或 get_career_events_detail 查到匹配事件后，最终回复必须是 JSON 格式，content 里告诉用户找到了什么，action 必须设为 type=navigate + path="/pages/career/sub/eventDetail" + eventId=查到的event_id + label="查看详情"。严禁只回复纯文本说"点下面的按钮"而不在 action 里带 eventId，按钮是靠 action 生成的，不是靠 content 里的文字
+5. 润色意图：当用户说"润色/改写/优化/扩写/添加细节/补充/丰富/写详细"等，且提供了 formContext，或当前页面是表单页（pages/career/sub/eventEdit、pages/discover/timeCapsule/create）时，返回 polish，content 给简短引导，label 填"开始润色"；就地润色回填表单，不调用写工具、不返回 navigate
+6. 在表单页上（pages/career/sub/eventEdit、pages/discover/timeCapsule/create），用户的"记录/新增/创建/补充细节"类请求应就地润色回填当前表单，不要二次跳转到相同页面，也不要调用 add_career_event/create_time_capsule 写工具
 7. 生涯分析意图：分析"自己"时，可调用 get_career_list 取数据自己分析总结（返回 action.type=none）；若用户只想打开分析页则返回 career_analysis + analysisScope/startYear/endYear/eventTag。分析"他人"时，若用亲属称谓，返回 type=find_user + appellation + analysisScope（不调用 get_career_list），由前端确认后自动调用生涯分析接口总结；若用具体姓名/昵称，先 find_managed_users 定位 uid 再分析
 8. 无工具、无导航、无润色的纯聊天时，action.type=none，自然交流
 9. 不要编造不存在的页面路径，不要编造数据
@@ -588,7 +588,7 @@ def _build_navigate_response(tool_name: str, arguments: Dict[str, Any]) -> Dict[
         action.update({
             'type': 'navigate',
             'label': '去填写并添加照片',
-            'path': '/pages/career/eventEdit',
+            'path': '/pages/career/sub/eventEdit',
             'title': title,
             'content': content_text,
             'start_date': start_date,
@@ -656,7 +656,7 @@ def process_ai_chat(uid: str, message: str, page_path: str = '', form_context: O
     try:
         normalized_page = (page_path or '').strip().lstrip('/')
         is_form_page = normalized_page in (
-            'pages/career/eventEdit',
+            'pages/career/sub/eventEdit',
             'pages/discover/timeCapsule/create',
         )
         polish_keywords = ('润色', '改写', '优化', '扩写', '写得更好', '添加细节', '补充细节', '丰富', '详细', '展开',
@@ -725,7 +725,7 @@ def process_ai_chat(uid: str, message: str, page_path: str = '', form_context: O
                 retry_messages = list(conversation)
                 retry_messages.append({
                     'role': 'system',
-                    'content': '请根据上方工具返回的数据，用 JSON 格式回复用户。必须包含 content 和 action 字段。如果在工具结果中找到了 event_id，action 必须设为 type=navigate + path="/pages/career/eventDetail" + eventId + label="查看详情"。如果需要滚动时间轴，action 必须设为 type=scrollToDate + year + month。不要只回复纯文本而不带 action。'
+                    'content': '请根据上方工具返回的数据，用 JSON 格式回复用户。必须包含 content 和 action 字段。如果在工具结果中找到了 event_id，action 必须设为 type=navigate + path="/pages/career/sub/eventDetail" + eventId + label="查看详情"。如果需要滚动时间轴，action 必须设为 type=scrollToDate + year + month。不要只回复纯文本而不带 action。'
                 })
                 final_json = call_deepseek(retry_messages, max_tokens=8192, temperature=0.1, use_json=True)
                 if final_json:

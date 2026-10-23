@@ -203,14 +203,14 @@ export function useFamilyPrivacy(store) {
 		const safeUid = String(currentSelectCard.value?.uid || '').trim()
 		closeCareerSharePopup()
 		if (!safeUid) return
-		uni.navigateTo({ url: `/pages/career/shareCreate?target_uid=${safeUid}&share_id=${shareId}` })
+		uni.navigateTo({ url: `/pages/career/sub/shareCreate?target_uid=${safeUid}&share_id=${shareId}` })
 	}
 
 	function goToCareerShareCreate() {
 		const safeUid = String(currentSelectCard.value?.uid || '').trim()
 		closeCareerSharePopup()
 		if (!safeUid) return
-		uni.navigateTo({ url: `/pages/career/shareCreate?target_uid=${safeUid}` })
+		uni.navigateTo({ url: `/pages/career/sub/shareCreate?target_uid=${safeUid}` })
 	}
 
 	/**
@@ -227,7 +227,7 @@ export function useFamilyPrivacy(store) {
 		}
 		// 管理者直接查看完整生涯，无需验证
 		if (Boolean(currentCardUserinfo.value?.manage)) {
-			uni.navigateTo({ url: `/pages/career/careerDetail?uid=${safeUid}&type=user` })
+			uni.navigateTo({ url: `/pages/career/sub/careerDetail?uid=${safeUid}&type=user` })
 			return
 		}
 		// 非管理者：查询隐私访问方式
@@ -241,7 +241,7 @@ export function useFamilyPrivacy(store) {
 		})
 		const mode = response?.code === 200 ? String(response?.data?.mode || 'denied') : 'denied'
 		if (mode === 'manage' || mode === 'full') {
-			uni.navigateTo({ url: `/pages/career/careerDetail?uid=${safeUid}&type=user` })
+			uni.navigateTo({ url: `/pages/career/sub/careerDetail?uid=${safeUid}&type=user` })
 			return
 		}
 		if (mode === 'shared') {

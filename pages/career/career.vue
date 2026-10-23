@@ -939,7 +939,7 @@ function previewShare() {
 
 function editShare(shareId) {
 	sharePopupVisible.value = false
-	uni.navigateTo({ url: `/pages/career/shareCreate?target_uid=${targetUid.value}&share_id=${shareId}` })
+	uni.navigateTo({ url: `/pages/career/sub/shareCreate?target_uid=${targetUid.value}&share_id=${shareId}` })
 }
 
 async function deleteShareItem(shareId) {
@@ -957,7 +957,7 @@ async function deleteShareItem(shareId) {
 }
 
 function goToShareCreate() {
-	uni.navigateTo({ url: `/pages/career/shareCreate?target_uid=${targetUid.value}` })
+	uni.navigateTo({ url: `/pages/career/sub/shareCreate?target_uid=${targetUid.value}` })
 }
 
 function openSharePopup() {
@@ -977,7 +977,7 @@ function handleAddEvent() {
 	}
 	const baseQuery = `birthday=${character.value.birthday}&deathday=${character.value.deathday}&selectedDate=${currentDate.value}`
 	uni.navigateTo({
-		url: `/pages/career/eventEdit?${baseQuery}&uid=${targetUid.value}`
+		url: `/pages/career/sub/eventEdit?${baseQuery}&uid=${targetUid.value}`
 	})
 }
 
@@ -985,7 +985,7 @@ function openExperienceDetail(experience) {
 	const safeExperience = experience || {}
 	uni.setStorageSync('careerCurrentEventData', safeExperience)
 	uni.navigateTo({
-		url: `/pages/career/eventDetail?event_id=${safeExperience.id || safeExperience.event_id || ''}&uid=${targetUid.value}`
+		url: `/pages/career/sub/eventDetail?event_id=${safeExperience.id || safeExperience.event_id || ''}&uid=${targetUid.value}`
 	})
 }
 

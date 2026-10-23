@@ -145,7 +145,7 @@ import { httpRequest } from '@/utils/request'
 import { previewCachedImageUrls } from '@/utils/previewImageCache'
 import { getCachedUser, getUserinfo } from '@/utils/userCache'
 import { getOrgInfo } from '@/utils/orgCache'
-import { formatCareerDateRange, getCareerTagColor, getCareerTagIcon, getCareerTagLabel, normalizeCareerMediaList } from './useCareerDisplay'
+import { formatCareerDateRange, getCareerTagColor, getCareerTagIcon, getCareerTagLabel, normalizeCareerMediaList } from '../useCareerDisplay'
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 import { APP_CONFIG } from '@/config/app'
 
@@ -314,7 +314,7 @@ function openLocation() {
 function goToEditEvent() {
 	if (!canManageEvent.value) return
 	const orgQuery = isOrganizationMode.value ? `&type=organization&org_id=${encodeURIComponent(orgId.value)}` : ''
-	uni.navigateTo({ url: `/pages/career/eventEdit?event_id=${eventId.value}&uid=${ownerUid.value}${orgQuery}` })
+	uni.navigateTo({ url: `/pages/career/sub/eventEdit?event_id=${eventId.value}&uid=${ownerUid.value}${orgQuery}` })
 }
 
 function handleDelete() {

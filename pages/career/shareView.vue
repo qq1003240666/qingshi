@@ -499,7 +499,7 @@ function openExperienceDetail(experience) {
 	const targetQuery = isOrganizationMode.value
 		? `org_id=${encodeURIComponent(targetUid.value)}&type=organization`
 		: `uid=${encodeURIComponent(targetUid.value)}`
-	uni.navigateTo({ url: `/pages/career/eventDetail?event_id=${safeExperience.id || safeExperience.event_id || ''}&${targetQuery}` })
+	uni.navigateTo({ url: `/pages/career/sub/eventDetail?event_id=${safeExperience.id || safeExperience.event_id || ''}&${targetQuery}` })
 }
 
 const profileLabelPalette = [

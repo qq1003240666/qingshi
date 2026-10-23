@@ -577,7 +577,7 @@ function viewTmpUserCareer(item = {}) {
 	}
 	closeTmpUserManagerPopup()
 	uni.navigateTo({
-		url: `/pages/career/careerDetail?uid=${encodeURIComponent(uid)}&type=user`,
+		url: `/pages/career/sub/careerDetail?uid=${encodeURIComponent(uid)}&type=user`,
 	})
 }
 

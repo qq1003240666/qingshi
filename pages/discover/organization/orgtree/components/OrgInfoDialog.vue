@@ -202,7 +202,7 @@
 		if (!orgId) return
 		handleClose()
 		uni.navigateTo({
-			url: `/pages/career/careerDetail?org_id=${encodeURIComponent(orgId)}&type=organization`
+			url: `/pages/career/sub/careerDetail?org_id=${encodeURIComponent(orgId)}&type=organization`
 		})
 	}
 </script>

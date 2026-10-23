@@ -78,56 +78,13 @@
 			}
 		},
 
-		// ============ career 二级页（57 处外部引用，暂留主包） ============
-		{
-			"path": "pages/career/eventEdit",
-			"style": {
-				"navigationBarTitleText": "生涯事件",
-				"navigationBarBackgroundColor": "#F5F0E8",
-				"backgroundColor": "#F5F0E8"
-			}
-		},
-		{
-			"path": "pages/career/careerView",
-			"style": {
-				"navigationBarTitleText": "生涯",
-				"navigationBarBackgroundColor": "#F5F0E8",
-				"backgroundColor": "#F5F0E8",
-				"enablePullDownRefresh": true
-			}
-		},
-		{
-			"path": "pages/career/eventDetail",
-			"style": {
-				"navigationBarTitleText": "事件详情",
-				"navigationBarBackgroundColor": "#F5F0E8",
-				"backgroundColor": "#F5F0E8",
-				"navigationStyle": "custom"
-			}
-		},
-		{
-			"path": "pages/career/shareCreate",
-			"style": {
-				"navigationBarTitleText": "新建分享",
-				"navigationBarBackgroundColor": "#F5F0E8",
-				"backgroundColor": "#F5F0E8"
-			}
-		},
+		// ============ career 二级页（shareView 是后端分享二维码硬编码落地页留主包；其余 5 页移入 pages/career/sub 分包） ============
 		{
 			"path": "pages/career/shareView",
 			"style": {
 				"navigationBarTitleText": "分享查看",
 				"navigationBarBackgroundColor": "#F5F0E8",
 				"backgroundColor": "#F5F0E8"
-			}
-		},
-		{
-			"path": "pages/career/careerDetail",
-			"style": {
-				"navigationBarTitleText": "生涯详情",
-				"navigationBarBackgroundColor": "#F5F0E8",
-				"backgroundColor": "#F5F0E8",
-				"enablePullDownRefresh": true
 			}
 		}
 	],
@@ -183,6 +140,18 @@
 				{ "path": "miniProgramGuide/miniProgramGuide", "style": { "navigationBarTitleText": "使用说明", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8" } },
 				{ "path": "agreement/agreement", "style": { "navigationBarTitleText": "协议", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8" } }
 			]
+		},
+
+		// ============ career 二级页 5 页（shareView 留主包） ============
+		{
+			"root": "pages/career/sub",
+			"pages": [
+				{ "path": "eventEdit", "style": { "navigationBarTitleText": "生涯事件", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8" } },
+				{ "path": "careerView", "style": { "navigationBarTitleText": "生涯", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8", "enablePullDownRefresh": true } },
+				{ "path": "eventDetail", "style": { "navigationBarTitleText": "事件详情", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8", "navigationStyle": "custom" } },
+				{ "path": "shareCreate", "style": { "navigationBarTitleText": "新建分享", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8" } },
+				{ "path": "careerDetail", "style": { "navigationBarTitleText": "生涯详情", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8", "enablePullDownRefresh": true } }
+			]
 		}
 	],
 
@@ -195,6 +164,10 @@
 		"pages/profile/profile": {
 			"network": "all",
 			"packages": ["pages/profile/sub"]
+		},
+		"pages/career/career": {
+			"network": "all",
+			"packages": ["pages/career/sub"]
 		}
 	},
 

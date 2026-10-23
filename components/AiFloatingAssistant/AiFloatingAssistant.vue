@@ -1210,14 +1210,14 @@ function confirmUserSelect(user, action) {
 	// 如果 action 中有 path，则跳转到对应页面并带上 targetUid
 	if (action && action.path) {
 		// 查看他人经历 → careerView 页面
-		const isCareerDetail = action.path === '/pages/career/careerView'
+		const isCareerDetail = action.path === '/pages/career/sub/careerView'
 		if (isCareerDetail) {
 			openTargetCareerDetail(targetUid, targetNickname)
 			return
 		}
 
 		// 给他人添加/编辑事件 → eventEdit 页面（无 event_id 为新增，有 event_id 为编辑）
-		const isEventEdit = action.path === '/pages/career/eventEdit'
+		const isEventEdit = action.path === '/pages/career/sub/eventEdit'
 		if (isEventEdit) {
 			// 给他人新增事件：把 AI 整理好的标题/正文/日期写入 storage，由 eventEdit onLoad 回填
 			if (!action.eventId && (action.title || action.content || action.start_date)) {
@@ -1245,7 +1245,7 @@ function confirmUserSelect(user, action) {
 					queryParts.push(`endDate=${action.endYear}-${endMonth}-01`)
 				}
 			}
-			const eventPath = `/pages/career/eventEdit?${queryParts.join('&')}`
+			const eventPath = `/pages/career/sub/eventEdit?${queryParts.join('&')}`
 			closeChat()
 			setTimeout(() => {
 				uni.navigateTo({ url: eventPath })
@@ -1302,7 +1302,7 @@ async function openTargetCareerDetail(targetUid, targetNickname) {
 		// mode === 'manage' 或 'full'：跳转生涯详情页，正常加载生涯事件
 		closeChat()
 		setTimeout(() => {
-			uni.navigateTo({ url: `/pages/career/careerView?uid=${targetUid}&type=user` })
+			uni.navigateTo({ url: `/pages/career/sub/careerView?uid=${targetUid}&type=user` })
 		}, 200)
 		addMessage('ai', `好的，正在打开「${targetNickname}」的生涯`)
 	} catch (error) {
@@ -1443,8 +1443,8 @@ function handleAction(action, item) {
 
 	const isCapsuleCreate = action.path === '/pages/discover/timeCapsule/create'
 	const isCareerPage = action.path === '/pages/career/career'
-	const isEventEdit = action.path === '/pages/career/eventEdit'
-	const isEventDetail = action.path === '/pages/career/eventDetail'
+	const isEventEdit = action.path === '/pages/career/sub/eventEdit'
+	const isEventDetail = action.path === '/pages/career/sub/eventDetail'
 	const hasCareerParams = action.targetYear || action.targetMonth || action.viewMode || action.eventTag
 
 	// 写操作跳转表单页：把标题/内容等预填信息写入 storage，由目标页 onLoad 读取回填
@@ -1462,7 +1462,7 @@ function handleAction(action, item) {
 		})
 		closeChat()
 		setTimeout(() => {
-			uni.navigateTo({ url: isEventEdit ? '/pages/career/eventEdit' : action.path })
+			uni.navigateTo({ url: isEventEdit ? '/pages/career/sub/eventEdit' : action.path })
 		}, 200)
 		return
 	}
@@ -1491,7 +1491,7 @@ function handleAction(action, item) {
 				queryParts.push(`endDate=${action.endYear}-${endMonth}-01`)
 			}
 		}
-		const eventPath = queryParts.length ? `/pages/career/eventEdit?${queryParts.join('&')}` : '/pages/career/eventEdit'
+		const eventPath = queryParts.length ? `/pages/career/sub/eventEdit?${queryParts.join('&')}` : '/pages/career/sub/eventEdit'
 		closeChat()
 		setTimeout(() => {
 			uni.navigateTo({ url: eventPath })
@@ -1544,7 +1544,7 @@ function handleAction(action, item) {
 	}
 
 	// 生涯详情：查看他人带 uid，查看组织生涯带 org_id + type=organization
-	if (action.path === '/pages/career/careerDetail' && (action.targetUid || action.orgId)) {
+	if (action.path === '/pages/career/sub/careerDetail' && (action.targetUid || action.orgId)) {
 		const queryParts = []
 		if (action.orgId) {
 			queryParts.push(`org_id=${encodeURIComponent(action.orgId)}`)

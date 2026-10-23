@@ -151,11 +151,11 @@ import { onLoad } from '@dcloudio/uni-app'
 import { httpRequest } from '@/utils/request'
 import { getUserinfo } from '@/utils/userCache'
 import { getOrgInfo } from '@/utils/orgCache'
-import { useCareerDateTools } from './useCareerDateTools.js'
-import { CAREER_EVENT_TYPE_OPTIONS, getCareerLabelIcon, getCareerLabelText, getCareerLabelTheme, getCareerLabelOpaqueBg, getCareerPhaseColor } from './useCareerDisplay.js'
-import { useCareerTimelineScroll2 } from './useCareerTimelineScroll2.js'
+import { useCareerDateTools } from '../useCareerDateTools.js'
+import { CAREER_EVENT_TYPE_OPTIONS, getCareerLabelIcon, getCareerLabelText, getCareerLabelTheme, getCareerLabelOpaqueBg, getCareerPhaseColor } from '../useCareerDisplay.js'
+import { useCareerTimelineScroll2 } from '../useCareerTimelineScroll2.js'
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
-import CareerTimeline from './components/CareerTimeline.vue'
+import CareerTimeline from '../components/CareerTimeline.vue'
 
 const CONSTS = {
 	SCROLL_DEBOUNCE_TIME: 5,
