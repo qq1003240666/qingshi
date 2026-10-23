@@ -130,10 +130,9 @@
 			]
 		},
 
-		// ============ 分包 2：无限画布（独立分包） ============
+		// ============ 分包 2：无限画布 ============
 		{
 			"root": "subEngraving",
-			"independent": true,
 			"pages": [
 				{
 					"path": "../pages/discover/engraving/engraving",
