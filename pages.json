@@ -70,7 +70,7 @@
 			}
 		},
 
-		// ============ career 二级页（与 career.vue 同目录，放主包避免文件移动） ============
+		// ============ career 二级页（57 处外部引用，暂留主包） ============
 		{
 			"path": "pages/career/eventEdit",
 			"style": {
@@ -121,66 +121,6 @@
 				"backgroundColor": "#F5F0E8",
 				"enablePullDownRefresh": true
 			}
-		},
-
-		// ============ message 二级页 ============
-		{
-			"path": "pages/message/message",
-			"style": {
-				"navigationBarTitleText": "消息中心",
-				"navigationBarBackgroundColor": "#F5F0E8",
-				"backgroundColor": "#F5F0E8"
-			}
-		},
-		{
-			"path": "pages/message/messageDetail",
-			"style": {
-				"navigationBarTitleText": "消息详情",
-				"navigationBarBackgroundColor": "#F5F0E8",
-				"backgroundColor": "#F5F0E8"
-			}
-		},
-
-		// ============ profile 二级页 ============
-		{
-			"path": "pages/profile/inviteAccept/inviteAccept",
-			"style": {
-				"navigationBarTitleText": "邀请",
-				"navigationBarBackgroundColor": "#F5F0E8",
-				"backgroundColor": "#F5F0E8"
-			}
-		},
-		{
-			"path": "pages/profile/viewUserinfo/viewUserinfo",
-			"style": {
-				"navigationBarTitleText": "资料设置",
-				"navigationBarBackgroundColor": "#F5F0E8",
-				"backgroundColor": "#F5F0E8"
-			}
-		},
-		{
-			"path": "pages/profile/storageGallery/storageGallery",
-			"style": {
-				"navigationBarTitleText": "存储相册",
-				"navigationBarBackgroundColor": "#F5F0E8",
-				"backgroundColor": "#F5F0E8"
-			}
-		},
-		{
-			"path": "pages/profile/miniProgramGuide/miniProgramGuide",
-			"style": {
-				"navigationBarTitleText": "使用说明",
-				"navigationBarBackgroundColor": "#F5F0E8",
-				"backgroundColor": "#F5F0E8"
-			}
-		},
-		{
-			"path": "pages/profile/login/agreement/agreement",
-			"style": {
-				"navigationBarTitleText": "协议",
-				"navigationBarBackgroundColor": "#F5F0E8",
-				"backgroundColor": "#F5F0E8"
-			}
 		}
 	],
 
@@ -189,105 +129,52 @@
 		{
 			"root": "pages/discover/engraving",
 			"pages": [
-				{
-					"path": "engraving",
-					"style": {
-						"navigationBarTitleText": "无限画布",
-						"navigationBarBackgroundColor": "#F5F0E8",
-						"backgroundColor": "#F5F0E8"
-					}
-				}
+				{ "path": "engraving", "style": { "navigationBarTitleText": "无限画布", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8" } }
 			]
 		},
 		{
 			"root": "pages/discover/organization",
 			"pages": [
-				{
-					"path": "list",
-					"style": {
-						"navigationBarTitleText": "我的组织",
-						"navigationBarBackgroundColor": "#F5F0E8",
-						"backgroundColor": "#F5F0E8",
-						"enablePullDownRefresh": true
-					}
-				},
-				{
-					"path": "orgtree/orgtree",
-					"style": {
-						"navigationBarTitleText": "组织关系树",
-						"navigationBarBackgroundColor": "#F5F0E8",
-						"backgroundColor": "#F5F0E8"
-					}
-				}
+				{ "path": "list", "style": { "navigationBarTitleText": "我的组织", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8", "enablePullDownRefresh": true } },
+				{ "path": "orgtree/orgtree", "style": { "navigationBarTitleText": "组织关系树", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8" } }
 			]
 		},
 		{
 			"root": "pages/discover/aiAvatar",
 			"pages": [
-				{
-					"path": "create",
-					"style": {
-						"navigationBarTitleText": "创建分身",
-						"navigationBarBackgroundColor": "#F5F0E8",
-						"backgroundColor": "#F5F0E8"
-					}
-				},
-				{
-					"path": "list",
-					"style": {
-						"navigationBarTitleText": "AI分身",
-						"navigationBarBackgroundColor": "#F5F0E8",
-						"backgroundColor": "#F5F0E8",
-						"enablePullDownRefresh": true
-					}
-				},
-				{
-					"path": "detail",
-					"style": {
-						"navigationBarTitleText": "分身配置",
-						"navigationBarBackgroundColor": "#F5F0E8",
-						"backgroundColor": "#F5F0E8"
-					}
-				}
+				{ "path": "create", "style": { "navigationBarTitleText": "创建分身", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8" } },
+				{ "path": "list", "style": { "navigationBarTitleText": "AI分身", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8", "enablePullDownRefresh": true } },
+				{ "path": "detail", "style": { "navigationBarTitleText": "分身配置", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8" } }
 			]
 		},
 		{
 			"root": "pages/discover/timeCapsule",
 			"pages": [
-				{
-					"path": "index",
-					"style": {
-						"navigationBarTitleText": "时光胶囊",
-						"navigationBarBackgroundColor": "#F5F0E8",
-						"backgroundColor": "#F5F0E8"
-					}
-				},
-				{
-					"path": "list",
-					"style": {
-						"navigationBarTitleText": "我的胶囊",
-						"navigationBarBackgroundColor": "#F5F0E8",
-						"backgroundColor": "#F5F0E8",
-						"enablePullDownRefresh": true
-					}
-				},
-				{
-					"path": "create",
-					"style": {
-						"navigationBarTitleText": "新增胶囊",
-						"navigationBarBackgroundColor": "#F5F0E8",
-						"backgroundColor": "#F5F0E8"
-					}
-				},
-				{
-					"path": "detail",
-					"style": {
-						"navigationBarTitleText": "胶囊详情",
-						"navigationBarBackgroundColor": "#F5F0E8",
-						"backgroundColor": "#F5F0E8",
-						"navigationStyle": "custom"
-					}
-				}
+				{ "path": "index", "style": { "navigationBarTitleText": "时光胶囊", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8" } },
+				{ "path": "list", "style": { "navigationBarTitleText": "我的胶囊", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8", "enablePullDownRefresh": true } },
+				{ "path": "create", "style": { "navigationBarTitleText": "新增胶囊", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8" } },
+				{ "path": "detail", "style": { "navigationBarTitleText": "胶囊详情", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8", "navigationStyle": "custom" } }
+			]
+		},
+
+		// ============ message 全目录 ============
+		{
+			"root": "pages/message",
+			"pages": [
+				{ "path": "message", "style": { "navigationBarTitleText": "消息中心", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8" } },
+				{ "path": "messageDetail", "style": { "navigationBarTitleText": "消息详情", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8" } }
+			]
+		},
+
+		// ============ profile 二级页（TabBar profile.vue + 启动链路 3 页继续留在主包顶层 pages[]） ============
+		{
+			"root": "pages/profile",
+			"pages": [
+				{ "path": "inviteAccept/inviteAccept", "style": { "navigationBarTitleText": "邀请", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8" } },
+				{ "path": "viewUserinfo/viewUserinfo", "style": { "navigationBarTitleText": "资料设置", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8" } },
+				{ "path": "storageGallery/storageGallery", "style": { "navigationBarTitleText": "存储相册", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8" } },
+				{ "path": "miniProgramGuide/miniProgramGuide", "style": { "navigationBarTitleText": "使用说明", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8" } },
+				{ "path": "login/agreement/agreement", "style": { "navigationBarTitleText": "协议", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8" } }
 			]
 		}
 	],
@@ -297,6 +184,10 @@
 		"pages/discover/discover": {
 			"network": "all",
 			"packages": ["pages/discover/engraving", "pages/discover/organization", "pages/discover/aiAvatar", "pages/discover/timeCapsule"]
+		},
+		"pages/profile/profile": {
+			"network": "all",
+			"packages": ["pages/profile"]
 		}
 	},
 
