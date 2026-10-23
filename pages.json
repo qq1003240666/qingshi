@@ -1,0 +1,312 @@
+{
+	"pages": [
+		{
+			"path": "pages/career/career",
+			"style": {
+				"navigationBarTitleText": "生涯",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8",
+				"enablePullDownRefresh": true
+			}
+		},
+		{
+			"path": "pages/career/eventEdit",
+			"style": {
+				"navigationBarTitleText": "生涯事件",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/career/careerView",
+			"style": {
+				"navigationBarTitleText": "生涯",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8",
+				"enablePullDownRefresh": true
+			}
+		},
+		{
+			"path": "pages/career/eventDetail",
+			"style": {
+				"navigationBarTitleText": "事件详情",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/career/shareCreate",
+			"style": {
+				"navigationBarTitleText": "新建分享",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/career/shareView",
+			"style": {
+				"navigationBarTitleText": "分享查看",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/career/careerDetail",
+			"style": {
+				"navigationBarTitleText": "生涯详情",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8",
+				"enablePullDownRefresh": true
+			}
+		},
+		{
+			"path": "pages/familytree/familytree",
+			"style": {
+				"navigationBarTitleText": "族谱",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/profile/inviteAccept/inviteAccept",
+			"style": {
+				"navigationBarTitleText": "邀请",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/ai/ai",
+			"style": {
+				"navigationBarTitleText": "AI助手",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/discover/discover",
+			"style": {
+				"navigationBarTitleText": "发现",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/profile/profile",
+			"style": {
+				"navigationBarTitleText": "个人中心",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8",
+				"enablePullDownRefresh": true
+			}
+		},
+		{
+			"path": "pages/profile/login/login",
+			"style": {
+				"navigationStyle": "custom",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/profile/register/register",
+			"style": {
+				"navigationStyle": "custom",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/profile/login/agreement/agreement",
+			"style": {
+				"navigationBarTitleText": "协议",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/profile/completeProfile/completeProfile",
+			"style": {
+				"navigationBarTitleText": "完善资料",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/profile/viewUserinfo/viewUserinfo",
+			"style": {
+				"navigationBarTitleText": "资料设置",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/profile/storageGallery/storageGallery",
+			"style": {
+				"navigationBarTitleText": "存储相册",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/profile/miniProgramGuide/miniProgramGuide",
+			"style": {
+				"navigationBarTitleText": "使用说明",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/message/message",
+			"style": {
+				"navigationBarTitleText": "消息中心",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/message/messageDetail",
+			"style": {
+				"navigationBarTitleText": "消息详情",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/discover/aiAvatar/create",
+			"style": {
+				"navigationBarTitleText": "创建分身",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/discover/aiAvatar/list",
+			"style": {
+				"navigationBarTitleText": "AI分身",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8",
+				"enablePullDownRefresh": true
+			}
+		},
+		{
+			"path": "pages/discover/aiAvatar/detail",
+			"style": {
+				"navigationBarTitleText": "分身配置",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/discover/timeCapsule/index",
+			"style": {
+				"navigationBarTitleText": "时光胶囊",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/discover/timeCapsule/create",
+			"style": {
+				"navigationBarTitleText": "新增胶囊",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/discover/timeCapsule/list",
+			"style": {
+				"navigationBarTitleText": "我的胶囊",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8",
+				"enablePullDownRefresh": true
+			}
+		},
+		{
+			"path": "pages/discover/timeCapsule/detail",
+			"style": {
+				"navigationBarTitleText": "胶囊详情",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/discover/organization/list",
+			"style": {
+				"navigationBarTitleText": "我的组织",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8",
+				"enablePullDownRefresh": true
+			}
+		},
+		{
+			"path": "pages/discover/organization/orgtree/orgtree",
+			"style": {
+				"navigationBarTitleText": "组织关系树",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		},
+		{
+			"path": "pages/discover/engraving/engraving",
+			"style": {
+				"navigationBarTitleText": "无限画布",
+				"navigationBarBackgroundColor": "#F5F0E8",
+				"backgroundColor": "#F5F0E8"
+			}
+		}
+	],
+	"globalStyle": {
+		"navigationBarTextStyle": "black",
+		"navigationBarTitleText": "青史",
+		"navigationBarBackgroundColor": "#F5F0E8",
+		"backgroundColor": "#F5F0E8"
+	},
+	"tabBar": {
+		"color": "#9C8B78",
+		"selectedColor": "#A67C52",
+		"backgroundColor": "#FAF6F0",
+		"borderStyle": "white",
+		"list": [
+			{
+				"pagePath": "pages/career/career",
+				"text": "生涯",
+				"iconPath": "static/navigationbar/career.png",
+				"selectedIconPath": "static/navigationbar/career-avtive.png"
+			},
+			{
+				"pagePath": "pages/familytree/familytree",
+				"text": "族谱",
+				"iconPath": "static/navigationbar/book.png",
+				"selectedIconPath": "static/navigationbar/book-active.png"
+			},
+			{
+				"pagePath": "pages/ai/ai",
+				"text": " ",
+				"iconPath": "static/navigationbar/ai.png",
+				"selectedIconPath": "static/navigationbar/ai-active.png"
+			},
+			{
+				"pagePath": "pages/discover/discover",
+				"text": "发现",
+				"iconPath": "static/navigationbar/discover.png",
+				"selectedIconPath": "static/navigationbar/discover-active.png"
+			},
+			{
+				"pagePath": "pages/profile/profile",
+				"text": "个人中心",
+				"iconPath": "static/navigationbar/profile.png",
+				"selectedIconPath": "static/navigationbar/profile-active.png"
+			}
+		]
+	},
+	"easycom": {
+		"autoscan": true,
+		"custom": {
+			"^uni-(.*)": "@/node_modules/@dcloudio/uni-ui/lib/uni-$1/uni-$1.vue"
+		}
+	},
+	"uniIdRouter": {}
+}

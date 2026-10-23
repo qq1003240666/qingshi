@@ -1,0 +1,41 @@
+# Node.js 依赖
+node_modules/
+
+# uni-app / 微信小程序构建产物
+unpackage/
+.DS_Store
+.hbuilderx/
+
+# 老项目副本（234MB，不纳入仓库）
+青史/
+
+# Python 编译缓存
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# 后端运行日志与本地数据
+backend/logs/
+*.log
+
+# 后端敏感配置
+.env
+.env.*
+!.env.example
+
+# 后端证书文件（精准忽略，保留 cert/README.txt）
+**/cert/*.pem
+**/cert/*.p12
+**/apiclient_key.pem
+
+# 临时同步脚本 / 待办
+sync*
+待办计划
+待办.md
+AI任务说明.md
+
+# IDE / 编辑器
+.idea/
+.vscode/
+*.swp

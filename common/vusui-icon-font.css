@@ -1,0 +1,2236 @@
+@font-face {
+  font-family: "vusuiIcon"; /* Project id 2572125 | 精简版：仅保留 ttf，去除 base64 woff2 与 woff，主包瘦身约187KB */
+  src: url('../../node_modules/@vusui/icon/font/iconfont.ttf') format('truetype');
+}
+
+.vusuiIcon {
+  font-family: "vusuiIcon" !important;
+  font-style: normal;
+  font-weight: 100;
+  font-variant: normal;
+  text-transform: none;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+[class*=" vi-"],
+[class^="vi-"] {
+  font-family: "vusuiIcon" !important;
+  font-style: normal;
+  font-weight: 100;
+  font-variant: normal;
+  text-transform: none;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.vi-aftersales:before {
+  content: "\ef44";
+}
+
+.vi-evaluate:before {
+  content: "\ef45";
+}
+
+.vi-diamond:before {
+  content: "\edbd";
+}
+
+.vi-return:before {
+  content: "\eebd";
+}
+
+.vi-diamond-line:before {
+  content: "\edbe";
+}
+
+.vi-red-envelope2:before {
+  content: "\eebe";
+}
+
+.vi-displayer-o:before {
+  content: "\edbf";
+}
+
+.vi-recycled-o:before {
+  content: "\eebf";
+}
+
+.vi-doctor:before {
+  content: "\edc0";
+}
+
+.vi-rocket:before {
+  content: "\eec0";
+}
+
+.vi-doctor-o:before {
+  content: "\edc1";
+}
+
+.vi-red-envelope:before {
+  content: "\eec1";
+}
+
+.vi-diving:before {
+  content: "\edc2";
+}
+
+.vi-send:before {
+  content: "\eec2";
+}
+
+.vi-dog:before {
+  content: "\edc3";
+}
+
+.vi-rotate-right:before {
+  content: "\eec3";
+}
+
+.vi-diamond-o:before {
+  content: "\edc4";
+}
+
+.vi-script:before {
+  content: "\eec4";
+}
+
+.vi-edu-cap:before {
+  content: "\edc5";
+}
+
+.vi-restore:before {
+  content: "\eec5";
+}
+
+.vi-download2:before {
+  content: "\edc6";
+}
+
+.vi-medal:before {
+  content: "\eec6";
+}
+
+.vi-drinks:before {
+  content: "\edc7";
+}
+
+.vi-map:before {
+  content: "\eec7";
+}
+
+.vi-doc-set:before {
+  content: "\edc8";
+}
+
+.vi-scan:before {
+  content: "\eec8";
+}
+
+.vi-dossier:before {
+  content: "\edc9";
+}
+
+.vi-rotate-left:before {
+  content: "\eec9";
+}
+
+.vi-error:before {
+  content: "\edca";
+}
+
+.vi-save:before {
+  content: "\eeca";
+}
+
+.vi-ecg:before {
+  content: "\edcb";
+}
+
+.vi-send-o:before {
+  content: "\eecb";
+}
+
+.vi-drinks2:before {
+  content: "\edcc";
+}
+
+.vi-server:before {
+  content: "\eecc";
+}
+
+.vi-exit:before {
+  content: "\edcd";
+}
+
+.vi-write:before {
+  content: "\eecd";
+}
+
+.vi-edit:before {
+  content: "\edce";
+}
+
+.vi-stop-circle:before {
+  content: "\eece";
+}
+
+.vi-excel:before {
+  content: "\edcf";
+}
+
+.vi-time-o:before {
+  content: "\eecf";
+}
+
+.vi-entrance:before {
+  content: "\edd0";
+}
+
+.vi-trophy-o:before {
+  content: "\eed0";
+}
+
+.vi-error-o:before {
+  content: "\edd1";
+}
+
+.vi-sun-o:before {
+  content: "\eed1";
+}
+
+.vi-edit-circle:before {
+  content: "\edd2";
+}
+
+.vi-tool:before {
+  content: "\eed2";
+}
+
+.vi-eye-o:before {
+  content: "\edd3";
+}
+
+.vi-umbrella:before {
+  content: "\eed3";
+}
+
+.vi-express:before {
+  content: "\edd4";
+}
+
+.vi-unlock-o:before {
+  content: "\eed4";
+}
+
+.vi-eye:before {
+  content: "\edd5";
+}
+
+.vi-trophy2:before {
+  content: "\eed5";
+}
+
+.vi-eye-close:before {
+  content: "\edd6";
+}
+
+.vi-unlike-o:before {
+  content: "\eed6";
+}
+
+.vi-eye-ban-o:before {
+  content: "\edd7";
+}
+
+.vi-usd:before {
+  content: "\eed7";
+}
+
+.vi-edit-circle-o:before {
+  content: "\edd8";
+}
+
+.vi-umbrella-o:before {
+  content: "\eed8";
+}
+
+.vi-feedback:before {
+  content: "\edd9";
+}
+
+.vi-usd-circle-o:before {
+  content: "\eed9";
+}
+
+.vi-female:before {
+  content: "\edda";
+}
+
+.vi-truck:before {
+  content: "\eeda";
+}
+
+.vi-eye-ban:before {
+  content: "\eddb";
+}
+
+.vi-user:before {
+  content: "\eedb";
+}
+
+.vi-download:before {
+  content: "\eddc";
+}
+
+.vi-unlike:before {
+  content: "\eedc";
+}
+
+.vi-file-o:before {
+  content: "\eddd";
+}
+
+.vi-usd-circle:before {
+  content: "\eedd";
+}
+
+.vi-feedback-o:before {
+  content: "\edde";
+}
+
+.vi-upload:before {
+  content: "\eede";
+}
+
+.vi-file:before {
+  content: "\eddf";
+}
+
+.vi-user-id:before {
+  content: "\eedf";
+}
+
+.vi-facebook:before {
+  content: "\ede0";
+}
+
+.vi-user-circle:before {
+  content: "\eee0";
+}
+
+.vi-film:before {
+  content: "\ede1";
+}
+
+.vi-user-circle-o:before {
+  content: "\eee1";
+}
+
+.vi-filter:before {
+  content: "\ede2";
+}
+
+.vi-user-id-o:before {
+  content: "\eee2";
+}
+
+.vi-fax:before {
+  content: "\ede3";
+}
+
+.vi-step-right:before {
+  content: "\eee3";
+}
+
+.vi-find-o:before {
+  content: "\ede4";
+}
+
+.vi-user-driver:before {
+  content: "\eee4";
+}
+
+.vi-flexible:before {
+  content: "\ede5";
+}
+
+.vi-step-bottom:before {
+  content: "\eee5";
+}
+
+.vi-fire:before {
+  content: "\ede6";
+}
+
+.vi-star-o:before {
+  content: "\eee6";
+}
+
+.vi-fire-o:before {
+  content: "\ede7";
+}
+
+.vi-step-top:before {
+  content: "\eee7";
+}
+
+.vi-flash:before {
+  content: "\ede8";
+}
+
+.vi-stop:before {
+  content: "\eee8";
+}
+
+.vi-flexbox-o:before {
+  content: "\ede9";
+}
+
+.vi-music:before {
+  content: "\eee9";
+}
+
+.vi-flag:before {
+  content: "\edea";
+}
+
+.vi-mouse:before {
+  content: "\eeea";
+}
+
+.vi-gavel:before {
+  content: "\edeb";
+}
+
+.vi-team:before {
+  content: "\eeeb";
+}
+
+.vi-flower:before {
+  content: "\edec";
+}
+
+.vi-teacher:before {
+  content: "\eeec";
+}
+
+.vi-find:before {
+  content: "\eded";
+}
+
+.vi-tel-circle:before {
+  content: "\eeed";
+}
+
+.vi-flag2:before {
+  content: "\edee";
+}
+
+.vi-user-o:before {
+  content: "\eeee";
+}
+
+.vi-firefox:before {
+  content: "\edef";
+}
+
+.vi-user-role:before {
+  content: "\eeef";
+}
+
+.vi-folder-o:before {
+  content: "\edf0";
+}
+
+.vi-telephone:before {
+  content: "\eef0";
+}
+
+.vi-football:before {
+  content: "\edf1";
+}
+
+.vi-rose:before {
+  content: "\eef1";
+}
+
+.vi-folder-open:before {
+  content: "\edf2";
+}
+
+.vi-user-role-o:before {
+  content: "\eef2";
+}
+
+.vi-folder:before {
+  content: "\edf3";
+}
+
+.vi-user-list-o:before {
+  content: "\eef3";
+}
+
+.vi-gift:before {
+  content: "\edf4";
+}
+
+.vi-user-new:before {
+  content: "\eef4";
+}
+
+.vi-food:before {
+  content: "\edf5";
+}
+
+.vi-value-card:before {
+  content: "\eef5";
+}
+
+.vi-flower-o:before {
+  content: "\edf6";
+}
+
+.vi-recycle:before {
+  content: "\eef6";
+}
+
+.vi-gift-o:before {
+  content: "\edf7";
+}
+
+.vi-version:before {
+  content: "\eef7";
+}
+
+.vi-folder-open-o:before {
+  content: "\edf8";
+}
+
+.vi-recycled:before {
+  content: "\eef8";
+}
+
+.vi-flexbox:before {
+  content: "\edf9";
+}
+
+.vi-reply-o:before {
+  content: "\eef9";
+}
+
+.vi-github:before {
+  content: "\edfa";
+}
+
+.vi-user-transfer:before {
+  content: "\eefa";
+}
+
+.vi-folder-up:before {
+  content: "\edfb";
+}
+
+.vi-voice-ban:before {
+  content: "\eefb";
+}
+
+.vi-github2:before {
+  content: "\edfc";
+}
+
+.vi-voltage:before {
+  content: "\eefc";
+}
+
+.vi-goes-up:before {
+  content: "\edfd";
+}
+
+.vi-value-card-o:before {
+  content: "\eefd";
+}
+
+.vi-goes-down:before {
+  content: "\edfe";
+}
+
+.vi-volume-ban:before {
+  content: "\eefe";
+}
+
+.vi-flash-o:before {
+  content: "\edff";
+}
+
+.vi-volume:before {
+  content: "\eeff";
+}
+
+.vi-fingerprint:before {
+  content: "\ee00";
+}
+
+.vi-wallet-o:before {
+  content: "\ef00";
+}
+
+.vi-grid:before {
+  content: "\ee01";
+}
+
+.vi-vscode:before {
+  content: "\ef01";
+}
+
+.vi-history:before {
+  content: "\ee02";
+}
+
+.vi-volume-o:before {
+  content: "\ef02";
+}
+
+.vi-grid-o:before {
+  content: "\ee03";
+}
+
+.vi-warning-triangle:before {
+  content: "\ef03";
+}
+
+.vi-gold-cny:before {
+  content: "\ee04";
+}
+
+.vi-yarn:before {
+  content: "\ef04";
+}
+
+.vi-gold:before {
+  content: "\ee05";
+}
+
+.vi-warning:before {
+  content: "\ef05";
+}
+
+.vi-gitee:before {
+  content: "\ee06";
+}
+
+.vi-mysql:before {
+  content: "\ef06";
+}
+
+.vi-gold2:before {
+  content: "\ee07";
+}
+
+.vi-wallet:before {
+  content: "\ef07";
+}
+
+.vi-hammer:before {
+  content: "\ee08";
+}
+
+.vi-volume-ban-o:before {
+  content: "\ef08";
+}
+
+.vi-hdd-o:before {
+  content: "\ee09";
+}
+
+.vi-warning-o:before {
+  content: "\ef09";
+}
+
+.vi-heartbreak:before {
+  content: "\ee0a";
+}
+
+.vi-male:before {
+  content: "\ef0a";
+}
+
+.vi-hdd:before {
+  content: "\ee0b";
+}
+
+.vi-zoom-minus:before {
+  content: "\ef0b";
+}
+
+.vi-heart-o:before {
+  content: "\ee0c";
+}
+
+.vi-trophy:before {
+  content: "\ef0c";
+}
+
+.vi-heartbeat:before {
+  content: "\ee0d";
+}
+
+.vi-upload2:before {
+  content: "\ef0d";
+}
+
+.vi-hiking:before {
+  content: "\ee0e";
+}
+
+.vi-zoom-plus:before {
+  content: "\ef0e";
+}
+
+.vi-help:before {
+  content: "\ee0f";
+}
+
+.vi-zip:before {
+  content: "\ef0f";
+}
+
+.vi-heart:before {
+  content: "\ee10";
+}
+
+.vi-step-left:before {
+  content: "\ef10";
+}
+
+.vi-gold-usd:before {
+  content: "\ee11";
+}
+
+.vi-unlock:before {
+  content: "\ef11";
+}
+
+.vi-google:before {
+  content: "\ee12";
+}
+
+.vi-video:before {
+  content: "\ef12";
+}
+
+.vi-keys:before {
+  content: "\ee13";
+}
+
+.vi-star:before {
+  content: "\ef13";
+}
+
+.vi-hash:before {
+  content: "\ee14";
+}
+
+.vi-staple:before {
+  content: "\ef14";
+}
+
+.vi-give-gift:before {
+  content: "\ee15";
+}
+
+.vi-user-info:before {
+  content: "\ef15";
+}
+
+.vi-home-o:before {
+  content: "\ee16";
+}
+
+.vi-staff-service:before {
+  content: "\ef16";
+}
+
+.vi-headphone:before {
+  content: "\ee17";
+}
+
+.vi-voice:before {
+  content: "\ef17";
+}
+
+.vi-like:before {
+  content: "\ee18";
+}
+
+.vi-video-o:before {
+  content: "\ef18";
+}
+
+.vi-handshake:before {
+  content: "\ee19";
+}
+
+.vi-vip:before {
+  content: "\ef19";
+}
+
+.vi-home:before {
+  content: "\ee1a";
+}
+
+.vi-stack:before {
+  content: "\ef1a";
+}
+
+.vi-hourglass:before {
+  content: "\ee1b";
+}
+
+.vi-rss:before {
+  content: "\ef1b";
+}
+
+.vi-info:before {
+  content: "\ee1c";
+}
+
+.vi-warning-triangle-o:before {
+  content: "\ef1c";
+}
+
+.vi-keyboard:before {
+  content: "\ee1d";
+}
+
+.vi-vip-o:before {
+  content: "\ef1d";
+}
+
+.vi-activity:before {
+  content: "\ed1e";
+}
+
+.vi-mac:before {
+  content: "\ee1e";
+}
+
+.vi-wc:before {
+  content: "\ef1e";
+}
+
+.vi-address-book:before {
+  content: "\ed1f";
+}
+
+.vi-keyboard-o:before {
+  content: "\ee1f";
+}
+
+.vi-webcam:before {
+  content: "\ef1f";
+}
+
+.vi-bell-ban-o:before {
+  content: "\ed20";
+}
+
+.vi-key-o:before {
+  content: "\ee20";
+}
+
+.vi-word:before {
+  content: "\ef20";
+}
+
+.vi-arrow-left:before {
+  content: "\ed21";
+}
+
+.vi-java:before {
+  content: "\ee21";
+}
+
+.vi-worker:before {
+  content: "\ef21";
+}
+
+.vi-arrow-long-left:before {
+  content: "\ed22";
+}
+
+.vi-laptop:before {
+  content: "\ee22";
+}
+
+.vi-woman:before {
+  content: "\ef22";
+}
+
+.vi-arrow-long-right:before {
+  content: "\ed23";
+}
+
+.vi-heart-help:before {
+  content: "\ee23";
+}
+
+.vi-template:before {
+  content: "\ef23";
+}
+
+.vi-anchor:before {
+  content: "\ed24";
+}
+
+.vi-ie:before {
+  content: "\ee24";
+}
+
+.vi-tennis:before {
+  content: "\ef24";
+}
+
+.vi-app-category-o:before {
+  content: "\ed25";
+}
+
+.vi-map-nav-o:before {
+  content: "\ee25";
+}
+
+.vi-running:before {
+  content: "\ef25";
+}
+
+.vi-arrow-long-bottom:before {
+  content: "\ed26";
+}
+
+.vi-html5:before {
+  content: "\ee26";
+}
+
+.vi-users-o:before {
+  content: "\ef26";
+}
+
+.vi-ampere:before {
+  content: "\ed27";
+}
+
+.vi-help-o:before {
+  content: "\ee27";
+}
+
+.vi-users:before {
+  content: "\ef27";
+}
+
+.vi-apple:before {
+  content: "\ed28";
+}
+
+.vi-lecture:before {
+  content: "\ee28";
+}
+
+.vi-time:before {
+  content: "\ef28";
+}
+
+.vi-app-category:before {
+  content: "\ed29";
+}
+
+.vi-i:before {
+  content: "\ee29";
+}
+
+.vi-user-set-o:before {
+  content: "\ef29";
+}
+
+.vi-alipay:before {
+  content: "\ed2a";
+}
+
+.vi-list:before {
+  content: "\ee2a";
+}
+
+.vi-template-o:before {
+  content: "\ef2a";
+}
+
+.vi-ai-service:before {
+  content: "\ed2b";
+}
+
+.vi-minus-circle-o:before {
+  content: "\ee2b";
+}
+
+.vi-user-new-o:before {
+  content: "\ef2b";
+}
+
+.vi-arrow-caret:before {
+  content: "\ed2c";
+}
+
+.vi-hsr:before {
+  content: "\ee2c";
+}
+
+.vi-quit:before {
+  content: "\ef2c";
+}
+
+.vi-arrow-right:before {
+  content: "\ed2d";
+}
+
+.vi-lock:before {
+  content: "\ee2d";
+}
+
+.vi-sad-o:before {
+  content: "\ef2d";
+}
+
+.vi-arrow-exchange:before {
+  content: "\ed2e";
+}
+
+.vi-list-mode-o:before {
+  content: "\ee2e";
+}
+
+.vi-sad:before {
+  content: "\ef2e";
+}
+
+.vi-baby:before {
+  content: "\ed2f";
+}
+
+.vi-lock-o:before {
+  content: "\ee2f";
+}
+
+.vi-version-o:before {
+  content: "\ef2f";
+}
+
+.vi-ai:before {
+  content: "\ed30";
+}
+
+.vi-interface:before {
+  content: "\ee30";
+}
+
+.vi-weixin:before {
+  content: "\ef30";
+}
+
+.vi-arrow-long-top:before {
+  content: "\ed31";
+}
+
+.vi-loading:before {
+  content: "\ee31";
+}
+
+.vi-wine:before {
+  content: "\ef31";
+}
+
+.vi-battery-low:before {
+  content: "\ed32";
+}
+
+.vi-lock-set:before {
+  content: "\ee32";
+}
+
+.vi-weixin-moments:before {
+  content: "\ef32";
+}
+
+.vi-app:before {
+  content: "\ed33";
+}
+
+.vi-no-smoking:before {
+  content: "\ee33";
+}
+
+.vi-success:before {
+  content: "\ef33";
+}
+
+.vi-address-book-o:before {
+  content: "\ed34";
+}
+
+.vi-interface-o:before {
+  content: "\ee34";
+}
+
+.vi-windows:before {
+  content: "\ef34";
+}
+
+.vi-arrow-bottom:before {
+  content: "\ed35";
+}
+
+.vi-map-marker2:before {
+  content: "\ee35";
+}
+
+.vi-weixin-mp:before {
+  content: "\ef35";
+}
+
+.vi-back-o:before {
+  content: "\ed36";
+}
+
+.vi-love:before {
+  content: "\ee36";
+}
+
+.vi-sale:before {
+  content: "\ef36";
+}
+
+.vi-android:before {
+  content: "\ed37";
+}
+
+.vi-mail:before {
+  content: "\ee37";
+}
+
+.vi-weixin-pay:before {
+  content: "\ef37";
+}
+
+.vi-app-o:before {
+  content: "\ed38";
+}
+
+.vi-map-nav:before {
+  content: "\ee38";
+}
+
+.vi-zoom:before {
+  content: "\ef38";
+}
+
+.vi-arrows-bottom:before {
+  content: "\ed39";
+}
+
+.vi-like-o:before {
+  content: "\ee39";
+}
+
+.vi-seal:before {
+  content: "\ef39";
+}
+
+.vi-basketball:before {
+  content: "\ed3a";
+}
+
+.vi-map-marker-o:before {
+  content: "\ee3a";
+}
+
+.vi-window-restore:before {
+  content: "\ef3a";
+}
+
+.vi-bell:before {
+  content: "\ed3b";
+}
+
+.vi-gears:before {
+  content: "\ee3b";
+}
+
+.vi-train:before {
+  content: "\ef3b";
+}
+
+.vi-archery:before {
+  content: "\ed3c";
+}
+
+.vi-key:before {
+  content: "\ee3c";
+}
+
+.vi-plug-in-o:before {
+  content: "\ef3c";
+}
+
+.vi-battery-charge:before {
+  content: "\ed3d";
+}
+
+.vi-map-marker2-o:before {
+  content: "\ee3d";
+}
+
+.vi-wifi:before {
+  content: "\ef3d";
+}
+
+.vi-attachment:before {
+  content: "\ed3e";
+}
+
+.vi-menu:before {
+  content: "\ee3e";
+}
+
+.vi-world:before {
+  content: "\ef3e";
+}
+
+.vi-battery-full:before {
+  content: "\ed3f";
+}
+
+.vi-mind:before {
+  content: "\ee3f";
+}
+
+.vi-window-minimize:before {
+  content: "\ef3f";
+}
+
+.vi-bell-ban:before {
+  content: "\ed40";
+}
+
+.vi-pc-mobile:before {
+  content: "\ee40";
+}
+
+.vi-window-maximize:before {
+  content: "\ef40";
+}
+
+.vi-back:before {
+  content: "\ed41";
+}
+
+.vi-linux:before {
+  content: "\ee41";
+}
+
+.vi-translate:before {
+  content: "\ef41";
+}
+
+.vi-at:before {
+  content: "\ed42";
+}
+
+.vi-medical:before {
+  content: "\ee42";
+}
+
+.vi-user-list:before {
+  content: "\ef42";
+}
+
+.vi-arrow-top:before {
+  content: "\ed43";
+}
+
+.vi-monitor:before {
+  content: "\ee43";
+}
+
+.vi-weibo:before {
+  content: "\ef43";
+}
+
+.vi-bag:before {
+  content: "\ed44";
+}
+
+.vi-mortar-board:before {
+  content: "\ee44";
+}
+
+.vi-approve:before {
+  content: "\ed45";
+}
+
+.vi-monitor-o:before {
+  content: "\ee45";
+}
+
+.vi-arrows-top:before {
+  content: "\ed46";
+}
+
+.vi-more-o:before {
+  content: "\ee46";
+}
+
+.vi-arrows-right:before {
+  content: "\ed47";
+}
+
+.vi-more:before {
+  content: "\ee47";
+}
+
+.vi-bag-o:before {
+  content: "\ed48";
+}
+
+.vi-list-mode:before {
+  content: "\ee48";
+}
+
+.vi-arrow-stripe:before {
+  content: "\ed49";
+}
+
+.vi-minus-circle:before {
+  content: "\ee49";
+}
+
+.vi-ban:before {
+  content: "\ed4a";
+}
+
+.vi-moon:before {
+  content: "\ee4a";
+}
+
+.vi-balloon:before {
+  content: "\ed4b";
+}
+
+.vi-lock-set-o:before {
+  content: "\ee4b";
+}
+
+.vi-ban-o:before {
+  content: "\ed4c";
+}
+
+.vi-info-o:before {
+  content: "\ee4c";
+}
+
+.vi-arrows-left:before {
+  content: "\ed4d";
+}
+
+.vi-nodejs:before {
+  content: "\ee4d";
+}
+
+.vi-baidu:before {
+  content: "\ed4e";
+}
+
+.vi-no-network:before {
+  content: "\ee4e";
+}
+
+.vi-badminton:before {
+  content: "\ed4f";
+}
+
+.vi-mail-o:before {
+  content: "\ee4f";
+}
+
+.vi-bolt:before {
+  content: "\ed50";
+}
+
+.vi-pay-usd:before {
+  content: "\ee50";
+}
+
+.vi-bank-card:before {
+  content: "\ed51";
+}
+
+.vi-mails:before {
+  content: "\ee51";
+}
+
+.vi-book-open2:before {
+  content: "\ed52";
+}
+
+.vi-mail-open:before {
+  content: "\ee52";
+}
+
+.vi-balance-scale:before {
+  content: "\ed53";
+}
+
+.vi-logistics:before {
+  content: "\ee53";
+}
+
+.vi-bomb:before {
+  content: "\ed54";
+}
+
+.vi-mail-open-o:before {
+  content: "\ee54";
+}
+
+.vi-book:before {
+  content: "\ed55";
+}
+
+.vi-mails-o:before {
+  content: "\ee55";
+}
+
+.vi-bomb-o:before {
+  content: "\ed56";
+}
+
+.vi-map-marker:before {
+  content: "\ee56";
+}
+
+.vi-book-open-o:before {
+  content: "\ed57";
+}
+
+.vi-map-location-o:before {
+  content: "\ee57";
+}
+
+.vi-bell-o:before {
+  content: "\ed58";
+}
+
+.vi-network:before {
+  content: "\ee58";
+}
+
+.vi-bolt-o:before {
+  content: "\ed59";
+}
+
+.vi-npm:before {
+  content: "\ee59";
+}
+
+.vi-bookmark:before {
+  content: "\ed5a";
+}
+
+.vi-off:before {
+  content: "\ee5a";
+}
+
+.vi-bullhorn:before {
+  content: "\ed5b";
+}
+
+.vi-palette:before {
+  content: "\ee5b";
+}
+
+.vi-bulb-o:before {
+  content: "\ed5c";
+}
+
+.vi-nurse:before {
+  content: "\ee5c";
+}
+
+.vi-book-open:before {
+  content: "\ed5d";
+}
+
+.vi-obligation:before {
+  content: "\ee5d";
+}
+
+.vi-bulb:before {
+  content: "\ed5e";
+}
+
+.vi-purse-cny-o:before {
+  content: "\ee5e";
+}
+
+.vi-bookmark-o:before {
+  content: "\ed5f";
+}
+
+.vi-park:before {
+  content: "\ee5f";
+}
+
+.vi-bug:before {
+  content: "\ed60";
+}
+
+.vi-order:before {
+  content: "\ee60";
+}
+
+.vi-btc:before {
+  content: "\ed61";
+}
+
+.vi-pad:before {
+  content: "\ee61";
+}
+
+.vi-cake:before {
+  content: "\ed62";
+}
+
+.vi-poker:before {
+  content: "\ee62";
+}
+
+.vi-bug-o:before {
+  content: "\ed63";
+}
+
+.vi-print:before {
+  content: "\ee63";
+}
+
+.vi-book-read:before {
+  content: "\ed64";
+}
+
+.vi-pong:before {
+  content: "\ee64";
+}
+
+.vi-call:before {
+  content: "\ed65";
+}
+
+.vi-ppt:before {
+  content: "\ee65";
+}
+
+.vi-camera:before {
+  content: "\ed66";
+}
+
+.vi-print-o:before {
+  content: "\ee66";
+}
+
+.vi-cake3:before {
+  content: "\ed67";
+}
+
+.vi-map-location:before {
+  content: "\ee67";
+}
+
+.vi-bus:before {
+  content: "\ed68";
+}
+
+.vi-purse-cny:before {
+  content: "\ee68";
+}
+
+.vi-calculator:before {
+  content: "\ed69";
+}
+
+.vi-purse-usd:before {
+  content: "\ee69";
+}
+
+.vi-camera-o:before {
+  content: "\ed6a";
+}
+
+.vi-piggy-bank-o:before {
+  content: "\ee6a";
+}
+
+.vi-cart:before {
+  content: "\ed6b";
+}
+
+.vi-pregnant:before {
+  content: "\ee6b";
+}
+
+.vi-call-o:before {
+  content: "\ed6c";
+}
+
+.vi-qq:before {
+  content: "\ee6c";
+}
+
+.vi-cake2:before {
+  content: "\ed6d";
+}
+
+.vi-quote-left:before {
+  content: "\ee6d";
+}
+
+.vi-category:before {
+  content: "\ed6e";
+}
+
+.vi-park-set:before {
+  content: "\ee6e";
+}
+
+.vi-car:before {
+  content: "\ed6f";
+}
+
+.vi-paste:before {
+  content: "\ee6f";
+}
+
+.vi-chain-broken:before {
+  content: "\ed70";
+}
+
+.vi-purse-usd-o:before {
+  content: "\ee70";
+}
+
+.vi-chain:before {
+  content: "\ed71";
+}
+
+.vi-qrcode:before {
+  content: "\ee71";
+}
+
+.vi-cart-o:before {
+  content: "\ed72";
+}
+
+.vi-python:before {
+  content: "\ee72";
+}
+
+.vi-charge-list:before {
+  content: "\ed73";
+}
+
+.vi-payment:before {
+  content: "\ee73";
+}
+
+.vi-chart:before {
+  content: "\ed74";
+}
+
+.vi-petrol:before {
+  content: "\ee74";
+}
+
+.vi-cart-line:before {
+  content: "\ed75";
+}
+
+.vi-phone:before {
+  content: "\ee75";
+}
+
+.vi-charger:before {
+  content: "\ed76";
+}
+
+.vi-pause:before {
+  content: "\ee76";
+}
+
+.vi-charger-o:before {
+  content: "\ed77";
+}
+
+.vi-phone-book-o:before {
+  content: "\ee77";
+}
+
+.vi-chart-zoom:before {
+  content: "\ed78";
+}
+
+.vi-pause-circle:before {
+  content: "\ee78";
+}
+
+.vi-chat:before {
+  content: "\ed79";
+}
+
+.vi-pencil:before {
+  content: "\ee79";
+}
+
+.vi-chart-bar:before {
+  content: "\ed7a";
+}
+
+.vi-photo:before {
+  content: "\ee7a";
+}
+
+.vi-chart-pie:before {
+  content: "\ed7b";
+}
+
+.vi-photos:before {
+  content: "\ee7b";
+}
+
+.vi-chart-pie-o:before {
+  content: "\ed7c";
+}
+
+.vi-photo-o:before {
+  content: "\ee7c";
+}
+
+.vi-check:before {
+  content: "\ed7d";
+}
+
+.vi-mongodb:before {
+  content: "\ee7d";
+}
+
+.vi-charge-list-o:before {
+  content: "\ed7e";
+}
+
+.vi-moon-o:before {
+  content: "\ee7e";
+}
+
+.vi-chats:before {
+  content: "\ed7f";
+}
+
+.vi-play:before {
+  content: "\ee7f";
+}
+
+.vi-chat-o:before {
+  content: "\ed80";
+}
+
+.vi-plugin-o:before {
+  content: "\ee80";
+}
+
+.vi-chart-line:before {
+  content: "\ed81";
+}
+
+.vi-plug-in:before {
+  content: "\ee81";
+}
+
+.vi-chrome:before {
+  content: "\ed82";
+}
+
+.vi-plane:before {
+  content: "\ee82";
+}
+
+.vi-charging-pile-set:before {
+  content: "\ed83";
+}
+
+.vi-plane-o:before {
+  content: "\ee83";
+}
+
+.vi-clear:before {
+  content: "\ed84";
+}
+
+.vi-plugin:before {
+  content: "\ee84";
+}
+
+.vi-chef:before {
+  content: "\ed85";
+}
+
+.vi-minus:before {
+  content: "\ee85";
+}
+
+.vi-chats-o:before {
+  content: "\ed86";
+}
+
+.vi-map-o:before {
+  content: "\ee86";
+}
+
+.vi-city2:before {
+  content: "\ed87";
+}
+
+.vi-pay-cny:before {
+  content: "\ee87";
+}
+
+.vi-chinese-food:before {
+  content: "\ed88";
+}
+
+.vi-play-circle:before {
+  content: "\ee88";
+}
+
+.vi-cinema:before {
+  content: "\ed89";
+}
+
+.vi-set:before {
+  content: "\ee89";
+}
+
+.vi-city:before {
+  content: "\ed8a";
+}
+
+.vi-photos-o:before {
+  content: "\ee8a";
+}
+
+.vi-cloud-upload:before {
+  content: "\ed8b";
+}
+
+.vi-phone-book:before {
+  content: "\ee8b";
+}
+
+.vi-cloud-download-o:before {
+  content: "\ed8c";
+}
+
+.vi-set-o:before {
+  content: "\ee8c";
+}
+
+.vi-cloud-o:before {
+  content: "\ed8d";
+}
+
+.vi-php:before {
+  content: "\ee8d";
+}
+
+.vi-close:before {
+  content: "\ed8e";
+}
+
+.vi-plus-circle-o:before {
+  content: "\ee8e";
+}
+
+.vi-click:before {
+  content: "\ed8f";
+}
+
+.vi-plus-circle:before {
+  content: "\ee8f";
+}
+
+.vi-cloud:before {
+  content: "\ed90";
+}
+
+.vi-share-o:before {
+  content: "\ee90";
+}
+
+.vi-cny-circle:before {
+  content: "\ed91";
+}
+
+.vi-qzone:before {
+  content: "\ee91";
+}
+
+.vi-cloud-download:before {
+  content: "\ed92";
+}
+
+.vi-piggy-bank:before {
+  content: "\ee92";
+}
+
+.vi-click-o:before {
+  content: "\ed93";
+}
+
+.vi-share-up:before {
+  content: "\ee93";
+}
+
+.vi-cmd:before {
+  content: "\ed94";
+}
+
+.vi-rain:before {
+  content: "\ee94";
+}
+
+.vi-codepen:before {
+  content: "\ed95";
+}
+
+.vi-plus:before {
+  content: "\ee95";
+}
+
+.vi-cny-serial:before {
+  content: "\ed96";
+}
+
+.vi-share:before {
+  content: "\ee96";
+}
+
+.vi-cny:before {
+  content: "\ed97";
+}
+
+.vi-quote-right:before {
+  content: "\ee97";
+}
+
+.vi-code:before {
+  content: "\ed98";
+}
+
+.vi-receiving:before {
+  content: "\ee98";
+}
+
+.vi-cloud-upload-o:before {
+  content: "\ed99";
+}
+
+.vi-sun:before {
+  content: "\ee99";
+}
+
+.vi-cny-circle-o:before {
+  content: "\ed9a";
+}
+
+.vi-success-o:before {
+  content: "\ee9a";
+}
+
+.vi-coffee-o:before {
+  content: "\ed9b";
+}
+
+.vi-surfing:before {
+  content: "\ee9b";
+}
+
+.vi-coffee2:before {
+  content: "\ed9c";
+}
+
+.vi-tag:before {
+  content: "\ee9c";
+}
+
+.vi-coffee:before {
+  content: "\ed9d";
+}
+
+.vi-table:before {
+  content: "\ee9d";
+}
+
+.vi-cny-count:before {
+  content: "\ed9e";
+}
+
+.vi-rain-o:before {
+  content: "\ee9e";
+}
+
+.vi-complain-o:before {
+  content: "\ed9f";
+}
+
+.vi-ranking:before {
+  content: "\ee9f";
+}
+
+.vi-component:before {
+  content: "\eda0";
+}
+
+.vi-shield:before {
+  content: "\eea0";
+}
+
+.vi-complain:before {
+  content: "\eda1";
+}
+
+.vi-tag-o:before {
+  content: "\eea1";
+}
+
+.vi-comment:before {
+  content: "\eda2";
+}
+
+.vi-taxi:before {
+  content: "\eea2";
+}
+
+.vi-comment-o:before {
+  content: "\eda3";
+}
+
+.vi-shield-check-o:before {
+  content: "\eea3";
+}
+
+.vi-copy:before {
+  content: "\eda4";
+}
+
+.vi-shield-o:before {
+  content: "\eea4";
+}
+
+.vi-component-o:before {
+  content: "\eda5";
+}
+
+.vi-shield-safe:before {
+  content: "\eea5";
+}
+
+.vi-css3:before {
+  content: "\eda6";
+}
+
+.vi-shield-check:before {
+  content: "\eea6";
+}
+
+.vi-date:before {
+  content: "\eda7";
+}
+
+.vi-tags-o:before {
+  content: "\eea7";
+}
+
+.vi-compute:before {
+  content: "\eda8";
+}
+
+.vi-tasks:before {
+  content: "\eea8";
+}
+
+.vi-cut:before {
+  content: "\eda9";
+}
+
+.vi-tags:before {
+  content: "\eea9";
+}
+
+.vi-cutlery:before {
+  content: "\edaa";
+}
+
+.vi-shield-safe-o:before {
+  content: "\eeaa";
+}
+
+.vi-cycling:before {
+  content: "\edab";
+}
+
+.vi-ship:before {
+  content: "\eeab";
+}
+
+.vi-credit-card:before {
+  content: "\edac";
+}
+
+.vi-shipped:before {
+  content: "\eeac";
+}
+
+.vi-database:before {
+  content: "\edad";
+}
+
+.vi-smile:before {
+  content: "\eead";
+}
+
+.vi-dance:before {
+  content: "\edae";
+}
+
+.vi-theme-o:before {
+  content: "\eeae";
+}
+
+.vi-date-time:before {
+  content: "\edaf";
+}
+
+.vi-text-o:before {
+  content: "\eeaf";
+}
+
+.vi-crown:before {
+  content: "\edb0";
+}
+
+.vi-text:before {
+  content: "\eeb0";
+}
+
+.vi-date-month:before {
+  content: "\edb1";
+}
+
+.vi-smile-o:before {
+  content: "\eeb1";
+}
+
+.vi-date-done:before {
+  content: "\edb2";
+}
+
+.vi-spinner:before {
+  content: "\eeb2";
+}
+
+.vi-date-week:before {
+  content: "\edb3";
+}
+
+.vi-sleep:before {
+  content: "\eeb3";
+}
+
+.vi-delete:before {
+  content: "\edb4";
+}
+
+.vi-sliders:before {
+  content: "\eeb4";
+}
+
+.vi-database-o:before {
+  content: "\edb5";
+}
+
+.vi-theme:before {
+  content: "\eeb5";
+}
+
+.vi-delivered:before {
+  content: "\edb6";
+}
+
+.vi-snow:before {
+  content: "\eeb6";
+}
+
+.vi-demo-board:before {
+  content: "\edb7";
+}
+
+.vi-riding:before {
+  content: "\eeb7";
+}
+
+.vi-delete-o:before {
+  content: "\edb8";
+}
+
+.vi-man:before {
+  content: "\eeb8";
+}
+
+.vi-demo-board-o:before {
+  content: "\edb9";
+}
+
+.vi-reply:before {
+  content: "\eeb9";
+}
+
+.vi-desktop:before {
+  content: "\edba";
+}
+
+.vi-refresh:before {
+  content: "\eeba";
+}
+
+.vi-dancing:before {
+  content: "\edbb";
+}
+
+.vi-tie-o:before {
+  content: "\eebb";
+}
+
+.vi-displayer:before {
+  content: "\edbc";
+}
+
+.vi-tie:before {
+  content: "\eebc";
+}
+

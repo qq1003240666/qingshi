@@ -1,0 +1,389 @@
+<script>
+	import { APP_CONFIG } from '@/config/app'
+	import { clearAuthStorage, refreshToken, getRefreshToken } from '@/utils/request'
+
+	function safeGetStorage(key) {
+		try {
+			return uni.getStorageSync(key) || ''
+		} catch (error) {
+			return ''
+		}
+	}
+
+	function safeSetStorage(key, value) {
+		try {
+			uni.setStorageSync(key, value)
+		} catch (error) {}
+	}
+
+	// 解码 JWT payload，返回解析后的对象（解析失败返回 null）
+	function decodeJwtPayload(token) {
+		try {
+			const parts = String(token || '').split('.')
+			if (parts.length !== 3) {
+				return null
+			}
+			const base64Url = parts[1]
+			const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/')
+			const jsonStr = decodeURIComponent(
+				atob(base64)
+					.split('')
+					.map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+					.join('')
+			)
+			return JSON.parse(jsonStr || '{}')
+		} catch (error) {
+			return null
+		}
+	}
+
+	// 检测 accessToken 是否存在且未过期
+	function isAccessTokenValid() {
+		const accessToken = String(safeGetStorage(APP_CONFIG.storageKeys.accessToken) || '').trim()
+		if (!accessToken) {
+			return false
+		}
+		const payload = decodeJwtPayload(accessToken)
+		if (!payload || typeof payload.exp !== 'number') {
+			// 无法解析 exp，认为有效（交给后端 401 处理）
+			return true
+		}
+		const nowSeconds = Math.floor(Date.now() / 1000)
+		return payload.exp > nowSeconds
+	}
+
+	// 预载体验用户的鉴权信息（未登录时默认使用体验账号）
+	function preloadExperienceAuth() {
+		const storageKeys = APP_CONFIG.storageKeys || {}
+		const experienceUser = APP_CONFIG.experienceUser || {}
+		const currentAccessToken = String(safeGetStorage(storageKeys.accessToken) || '').trim()
+		const currentUid = String(safeGetStorage(storageKeys.myUid) || '').trim()
+
+		if (currentAccessToken && currentUid) {
+			return
+		}
+
+		if (!currentAccessToken && experienceUser.accessToken) {
+			safeSetStorage(storageKeys.accessToken, experienceUser.accessToken)
+		}
+		if (!currentUid && experienceUser.uid) {
+			safeSetStorage(storageKeys.myUid, experienceUser.uid)
+		}
+	}
+
+	// 检查登录态：无 token 或已过期则尝试刷新，刷新失败再跳转登录页
+	async function checkAuthAndRedirect() {
+		if (isAccessTokenValid()) {
+			return
+		}
+		// 已在登录页则不重复跳转，避免循环
+		const pages = getCurrentPages()
+		const currentPage = pages[pages.length - 1]
+		const currentRoute = currentPage ? String(currentPage.route || '') : ''
+		const loginRoute = APP_CONFIG.loginPagePath.replace(/^\//, '')
+		if (currentRoute === loginRoute) {
+			return
+		}
+		// access_token 过期，但 refresh_token 还在，先尝试刷新
+		const rt = String(getRefreshToken?.() || safeGetStorage(APP_CONFIG.storageKeys.refreshToken) || '').trim()
+		if (rt) {
+			try {
+				const refreshResult = await refreshToken()
+				if (refreshResult.code === 200) {
+					return // 刷新成功，不跳转
+				}
+			} catch (e) {
+				// 刷新失败，继续走登录跳转
+			}
+		}
+		// 无 refresh_token 或刷新失败，清理后跳转登录页
+		clearAuthStorage()
+		uni.reLaunch({
+			url: `${APP_CONFIG.loginPagePath}?message=${encodeURIComponent('登录已过期，请重新登录')}`
+		})
+	}
+
+	export default {
+		onLaunch: function() {
+			preloadExperienceAuth()
+			checkAuthAndRedirect()
+		},
+		onShow: function() {
+			preloadExperienceAuth()
+			checkAuthAndRedirect()
+		},
+		onHide: function() {
+		}
+	}
+</script>
+
+<style>
+	@import '@/common/vusui-uni.css';
+        /* 精简版图标字体：仅保留 ttf，去除 base64 woff2 + woff，主包瘦身约187KB（生成自 @vusui/icon/font/index.css） */
+        @import '@/common/vusui-icon-font.css';
+
+	/*每个页面公共css */
+
+	/* 青史主题色系 - 覆盖 Vusui-CSS 棕色为家谱暖棕 */
+	page {
+		/* CSS 变量（供 scoped style 中 var(--vus-*) 使用） */
+		--vus-primary: #8a6d3b;
+		--vus-primary-dark: #6f5647;
+		--vus-primary-light: #b8965a;
+		--vus-accent: #8a4b2a;
+		--vus-text-title: #3e2317;
+		--vus-text-body: #4b2f1d;
+		--vus-text-secondary: #7d6a58;
+		--vus-text-muted: #a08870;
+		--vus-text-placeholder: #c4b5a5;
+		--vus-text-light: #b8a48e;
+		--vus-text-inverse: #fffaf3;
+		--vus-bg-page: #fdf8f0;
+		--vus-bg-card: #fffaf4;
+		--vus-bg-panel: #f8f0e5;
+		--vus-bg-deep: #f2e8d9;
+		--vus-bg-hover: #f7efe7;
+		--vus-border-light: rgba(138, 109, 59, 0.06);
+		--vus-border-base: rgba(138, 109, 59, 0.12);
+		--vus-border-active: rgba(138, 109, 59, 0.28);
+		--vus-shadow-sm: 0 4rpx 16rpx rgba(103, 65, 35, 0.04);
+		--vus-shadow-base: 0 8rpx 32rpx rgba(103, 65, 35, 0.06);
+		--vus-shadow-lg: 0 12rpx 40rpx rgba(103, 65, 35, 0.08);
+		--vus-shadow-btn: 0 12rpx 28rpx rgba(111, 86, 71, 0.2);
+		--vus-gradient-primary: linear-gradient(135deg, #8a6d3b 0%, #6f5647 100%);
+		--vus-gradient-light: linear-gradient(135deg, #b8965a 0%, #8a6d3b 100%);
+		--vus-gradient-page: linear-gradient(180deg, #fdf8f0 0%, #f8f0e5 40%, #f2e8d9 100%);
+		--vus-gradient-accent: linear-gradient(135deg, #8a4b2a 0%, #6f5647 100%);
+		--vus-gradient-gold: linear-gradient(90deg, #d79a42 0%, #b66234 45%, #8a4b2a 100%);
+		--vus-radius-sm: 16rpx;
+		--vus-radius-base: 24rpx;
+		--vus-radius-lg: 32rpx;
+		--vus-radius-round: 999rpx;
+		--vus-space-xs: 8rpx;
+		--vus-space-sm: 16rpx;
+		--vus-space-base: 24rpx;
+		--vus-space-lg: 32rpx;
+		--vus-space-xl: 48rpx;
+
+		--qs-bg: #f3efe5;
+		--qs-panel: #fffaf2;
+		--qs-ink: #1f1a17;
+		--qs-subtle: #6f6255;
+		--qs-line: #d8ccb9;
+		--qs-brand: #8a4b2a;
+		--qs-brand-deep: #5f2e18;
+		--qs-accent: #d9a441;
+		background: radial-gradient(circle at top, #fbf6ea 0%, #efe5d4 48%, #eadcc8 100%);
+		color: var(--qs-ink);
+		font-family: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Source Han Sans SC', sans-serif;
+	}
+
+	/* 覆盖 Vusui-CSS 棕色 → 家谱暖棕色系 */
+	.vus-color--brown { color: #3e2317 !important; }       /* 标题深棕 */
+	.vus-color--brown2 { color: #8a6d3b !important; }     /* 主色暖棕 */
+	.vus-color--brown3 { color: #a08870 !important; }     /* 辅助浅棕 */
+	.vus-bg--brown { background: #8a6d3b !important; }    /* 主色背景 */
+	.vus-bg--brown2 { background: #6f5647 !important; }    /* 深棕背景 */
+	.vus-bg--brown3 { background: rgba(138, 109, 59, 0.12) !important; } /* 浅棕背景 */
+	.vus-border-brown { border-color: #8a6d3b !important; }
+	.vus-border-brown2 { border-color: #6f5647 !important; }
+
+	/* Vusui-CSS 补充：家谱主题独有工具类（库中不提供） */
+
+	/* 文字大小 */
+	.vus-text-xs { font-size: 22rpx; }
+	.vus-text-sm { font-size: 25rpx; }
+	.vus-text-base { font-size: 28rpx; }
+	.vus-text-lg { font-size: 32rpx; }
+	.vus-text-xl { font-size: 36rpx; }
+	.vus-text-2xl { font-size: 42rpx; }
+	.vus-font-bold { font-weight: 700; }
+	.vus-font-semibold { font-weight: 600; }
+	.vus-font-normal { font-weight: 400; }
+
+	/* Flex 补充（Vusui-CSS 用 vus-box 体系，这里提供简写） */
+	/* 覆盖库定义：vus-flex 库中原为 flex-grow:1（子元素），此处改为 display:flex（容器），符合通用预期 */
+	.vus-flex { display: flex; }
+	.vus-flex-center { display: flex; align-items: center; justify-content: center; }
+	.vus-flex-col { display: flex; flex-direction: column; }
+	.vus-flex-between { display: flex; align-items: center; justify-content: space-between; }
+	.vus-flex-around { display: flex; align-items: center; justify-content: space-around; }
+	.vus-flex-wrap { flex-wrap: wrap; }
+	/* 覆盖库定义：vus-flex-1 库中原为 flex:0 0 100%（占满整行），此处改为 flex:1（占满剩余空间），符合通用预期 */
+	.vus-flex-1 { flex: 1 1 0%; max-width: 100%; min-width: 0; }
+	.vus-justify-end { justify-content: flex-end; }
+	.vus-justify-center { justify-content: center; }
+	.vus-gap-xs { gap: 8rpx; }
+	.vus-gap-sm { gap: 16rpx; }
+	.vus-gap-base { gap: 24rpx; }
+	.vus-gap-lg { gap: 32rpx; }
+
+	/* 宽度/溢出/文本 */
+	.vus-w-full { width: 100%; }
+	.vus-overflow-hidden { overflow: hidden; }
+	.vus-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+	/* 圆角语义化别名（Vusui-CSS 原生为 vus-radius-N，N*2rpx） */
+	.vus-radius-sm { border-radius: 16rpx; }
+	.vus-radius-base { border-radius: 24rpx; }
+	.vus-radius-lg { border-radius: 32rpx; }
+	.vus-radius-round { border-radius: 999rpx; }
+
+	/* 单方向 padding（Vusui-CSS 仅提供 vus-pa-*） */
+	.vus-px-8 { padding-left: 8rpx; padding-right: 8rpx; }
+	.vus-px-12 { padding-left: 12rpx; padding-right: 12rpx; }
+	.vus-px-16 { padding-left: 16rpx; padding-right: 16rpx; }
+	.vus-px-20 { padding-left: 20rpx; padding-right: 20rpx; }
+	.vus-px-24 { padding-left: 24rpx; padding-right: 24rpx; }
+	.vus-py-8 { padding-top: 8rpx; padding-bottom: 8rpx; }
+	.vus-py-12 { padding-top: 12rpx; padding-bottom: 12rpx; }
+	.vus-py-16 { padding-top: 16rpx; padding-bottom: 16rpx; }
+	.vus-py-18 { padding-top: 18rpx; padding-bottom: 18rpx; }
+	.vus-py-24 { padding-top: 24rpx; padding-bottom: 24rpx; }
+
+	/* 阴影 */
+	.vus-shadow-sm { box-shadow: 0 4rpx 16rpx rgba(103, 65, 35, 0.04); }
+	.vus-shadow-base { box-shadow: 0 8rpx 32rpx rgba(103, 65, 35, 0.06); }
+	.vus-shadow-lg { box-shadow: 0 12rpx 40rpx rgba(103, 65, 35, 0.08); }
+	.vus-shadow-btn { box-shadow: 0 12rpx 28rpx rgba(111, 86, 71, 0.2); }
+
+	/* 卡片面板 */
+	.vus-card {
+		background: rgba(255, 255, 255, 0.84);
+		border-radius: 32rpx;
+		border: 2rpx solid rgba(138, 109, 59, 0.12);
+		box-shadow: 0 8rpx 32rpx rgba(103, 65, 35, 0.06);
+	}
+	.vus-panel {
+		background: rgba(255, 255, 255, 0.72);
+		border-radius: 32rpx;
+		border: 2rpx solid rgba(138, 109, 59, 0.06);
+		box-shadow: 0 4rpx 16rpx rgba(103, 65, 35, 0.04);
+	}
+
+	/* 按钮 */
+	.vus-btn {
+		height: 96rpx;
+		line-height: 96rpx;
+		border-radius: 999rpx;
+		font-size: 30rpx;
+		font-weight: 600;
+		border: none;
+		padding: 0;
+		text-align: center;
+	}
+	.vus-btn-primary {
+		background: linear-gradient(135deg, #8a6d3b 0%, #6f5647 100%);
+		color: #fffaf3;
+		box-shadow: 0 12rpx 28rpx rgba(111, 86, 71, 0.2);
+	}
+	.vus-btn-accent {
+		background: linear-gradient(135deg, #8a4b2a 0%, #6f5647 100%);
+		color: #fffaf3;
+	}
+	.vus-btn-light {
+		background: rgba(255, 255, 255, 0.88);
+		color: #6f5647;
+		border: 2rpx solid rgba(138, 109, 59, 0.12);
+	}
+	.vus-btn-ghost {
+		background: transparent;
+		color: #8a6d3b;
+		border: 2rpx solid rgba(138, 109, 59, 0.28);
+	}
+	.vus-btn:active { opacity: 0.85; }
+
+	/* 输入框 */
+	.vus-input {
+		background: rgba(253, 248, 240, 0.9);
+		border-radius: 24rpx;
+		border: 2rpx solid rgba(138, 109, 59, 0.12);
+		height: 100rpx;
+		font-size: 30rpx;
+		color: #4b2f1d;
+	}
+
+	/* 渐变 */
+	.vus-gradient-primary { background: linear-gradient(135deg, #8a6d3b 0%, #6f5647 100%); }
+	.vus-gradient-light { background: linear-gradient(135deg, #b8965a 0%, #8a6d3b 100%); }
+	.vus-gradient-page { background: linear-gradient(180deg, #fdf8f0 0%, #f8f0e5 40%, #f2e8d9 100%); }
+	.vus-gradient-accent { background: linear-gradient(135deg, #8a4b2a 0%, #6f5647 100%); }
+	.vus-gradient-gold { background: linear-gradient(90deg, #d79a42 0%, #b66234 45%, #8a4b2a 100%); }
+
+	/* 页面容器 */
+	.vus-page {
+		min-height: 100vh;
+		box-sizing: border-box;
+		background: linear-gradient(180deg, #fdf8f0 0%, #f8f0e5 40%, #f2e8d9 100%);
+	}
+
+	/* 安全区 */
+	.vus-safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+	.vus-safe-top { padding-top: env(safe-area-inset-top); }
+
+	view,
+	text,
+	image,
+	button,
+	scroll-view,
+	swiper,
+	swiper-item,
+	navigator {
+		box-sizing: border-box;
+	}
+
+	.qs-page {
+		min-height: 100vh;
+		padding: 28rpx;
+	}
+
+	.qs-panel {
+		background: rgba(255, 250, 242, 0.92);
+		border: 2rpx solid rgba(138, 75, 42, 0.14);
+		border-radius: 28rpx;
+		box-shadow: 0 20rpx 60rpx rgba(95, 46, 24, 0.08);
+		backdrop-filter: blur(6px);
+	}
+
+	.qs-title {
+		font-size: 42rpx;
+		font-weight: 700;
+		letter-spacing: 4rpx;
+		color: var(--qs-brand-deep);
+	}
+
+	.qs-subtitle {
+		font-size: 26rpx;
+		line-height: 1.7;
+		color: var(--qs-subtle);
+	}
+
+	.qs-button {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		height: 88rpx;
+		border-radius: 999rpx;
+		border: none;
+		background: linear-gradient(135deg, var(--qs-brand) 0%, #a86432 100%);
+		color: #fff8ef;
+		font-size: 30rpx;
+		font-weight: 600;
+		box-shadow: 0 12rpx 30rpx rgba(95, 46, 24, 0.18);
+	}
+
+	.qs-button-light {
+		background: transparent;
+		border: 2rpx solid rgba(138, 75, 42, 0.18);
+		color: var(--qs-brand-deep);
+		box-shadow: none;
+		padding: 0rpx 10rpx;
+	}
+
+	.qs-empty {
+		padding: 56rpx 36rpx;
+		text-align: center;
+		color: var(--qs-subtle);
+		line-height: 1.8;
+	}
+</style>

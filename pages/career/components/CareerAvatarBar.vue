@@ -1,0 +1,224 @@
+<template>
+	<view class="life-header">
+		<view v-if="aiAvatarVisible || shareVisible" class="header-more-btn" @click.stop="toggleMoreMenu">
+			<uni-icons type="bars" size="24" color="#fff"></uni-icons>
+		</view>
+		<view v-if="moreMenuVisible" class="more-menu-overlay" @click="closeMoreMenu">
+			<view class="more-menu-dropdown" @click.stop>
+				<view v-if="aiAvatarVisible" class="more-menu-item" @click="handleSelect('aiAvatar')">
+					<uni-icons type="chatbubble-filled" size="20" color="#8a6d3b"></uni-icons>
+					<text class="more-menu-text">AI分身</text>
+				</view>
+				<view v-if="shareVisible" class="more-menu-item" @click="handleSelect('share')">
+					<uni-icons type="paperplane-filled" size="20" color="#8a6d3b"></uni-icons>
+					<text class="more-menu-text">分享</text>
+				</view>
+			</view>
+		</view>
+		<view class="avatar-name-box">
+			<image class="avatar-img" :src="character.avatar_url || defaultAvatar" mode="aspectFill" @tap="$emit('previewAvatar')"></image>
+			<view class="header-copy">
+				<view class="name-row">
+					<text class="name">{{ character.username || '未命名档案' }}</text>
+					<text class="identity-badge">{{ currentIdentityText }}</text>
+				</view>
+				<text v-if="character.introduction" class="intro-text" user-select>{{ character.introduction }}</text>
+				<view v-if="character.labels && character.labels.length" class="profile-label-list">
+					<view v-for="(item, index) in character.labels" :key="`${item}-${index}`" class="profile-label-chip" :style="getProfileLabelStyle(index)">
+						<text class="profile-label-text">{{ item }}</text>
+					</view>
+				</view>
+			</view>
+		</view>
+		<text class="life-span">{{ lifeSpanText }}</text>
+	</view>
+</template>
+
+<script setup>
+import { ref } from 'vue'
+
+defineProps({
+	character: { type: Object, default: () => ({}) },
+	currentIdentityText: { type: String, default: '' },
+	lifeSpanText: { type: String, default: '' },
+	defaultAvatar: { type: String, default: '' },
+	aiAvatarVisible: { type: Boolean, default: true },
+	shareVisible: { type: Boolean, default: true },
+	getProfileLabelStyle: { type: Function, default: () => ({}) }
+})
+
+const emit = defineEmits(['openSharePopup', 'openAiAvatarEntry', 'previewAvatar'])
+
+const moreMenuVisible = ref(false)
+
+function toggleMoreMenu() {
+	moreMenuVisible.value = !moreMenuVisible.value
+}
+
+function closeMoreMenu() {
+	moreMenuVisible.value = false
+}
+
+function handleSelect(type) {
+	closeMoreMenu()
+	if (type === 'share') {
+		emit('openSharePopup')
+	} else if (type === 'aiAvatar') {
+		emit('openAiAvatarEntry')
+	}
+}
+</script>
+
+<style scoped>
+.life-header {
+	padding: 26rpx;
+	margin-bottom: 22rpx;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	text-align: center;
+	position: relative;
+	background: rgba(255, 251, 244, 0.96);
+	border: 1rpx solid rgba(138, 109, 59, 0.12);
+	border-radius: 22rpx;
+	box-shadow: 0 8rpx 24rpx rgba(93, 64, 55, 0.08);
+}
+
+.header-more-btn {
+	position: absolute;
+	top: 20rpx;
+	right: 20rpx;
+	width: 64rpx;
+	height: 64rpx;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 50%;
+	background: linear-gradient(135deg, #8a6d3b 0%, #6f5647 100%);
+	box-shadow: 0 4rpx 12rpx rgba(138, 109, 59, 0.18);
+	z-index: 2;
+}
+
+.more-menu-overlay {
+	position: fixed;
+	inset: 0;
+	z-index: 60;
+}
+
+.more-menu-dropdown {
+	position: absolute;
+	top: 100rpx;
+	right: 20rpx;
+	min-width: 220rpx;
+	background: #fffaf4;
+	border-radius: 16rpx;
+	box-shadow: 0 12rpx 40rpx rgba(93, 64, 55, 0.18);
+	border: 1rpx solid rgba(138, 109, 59, 0.12);
+	overflow: hidden;
+}
+
+.more-menu-item {
+	display: flex;
+	align-items: center;
+	gap: 14rpx;
+	padding: 22rpx 28rpx;
+}
+
+.more-menu-item:active {
+	background: rgba(138, 109, 59, 0.08);
+}
+
+.more-menu-item + .more-menu-item {
+	border-top: 1rpx solid rgba(138, 109, 59, 0.08);
+}
+
+.more-menu-text {
+	font-size: 26rpx;
+	color: #5d4037;
+}
+
+.avatar-name-box {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 18rpx;
+}
+
+.avatar-img {
+	width: 116rpx;
+	height: 116rpx;
+	border-radius: 50%;
+	border: 4rpx solid #8a6d3b;
+	background: #ede2d2;
+	flex-shrink: 0;
+}
+
+.header-copy {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	min-width: 0;
+}
+
+.name-row {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 12rpx;
+	flex-wrap: wrap;
+}
+
+.name {
+	font-size: 42rpx;
+	font-weight: 700;
+	color: #5d4037;
+}
+
+.identity-badge {
+	font-size: 22rpx;
+	line-height: 1;
+	padding: 8rpx 14rpx;
+	border-radius: 999rpx;
+	background: #f1e6d4;
+	color: #8a6d3b;
+}
+
+.intro-text {
+	display: block;
+	margin-top: 10rpx;
+	font-size: 24rpx;
+	line-height: 1.6;
+	text-align: center;
+	color: #7a6358;
+}
+
+.profile-label-list {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 10rpx;
+	margin-top: 10rpx;
+}
+
+.profile-label-chip {
+	padding: 8rpx 18rpx;
+	border-radius: 999rpx;
+	box-sizing: border-box;
+	box-shadow: 0 6rpx 14rpx rgba(104, 78, 56, 0.08);
+}
+
+.profile-label-text {
+	font-size: 22rpx;
+	font-weight: 600;
+	line-height: 1.3;
+}
+
+.life-span {
+	display: block;
+	margin-top: 18rpx;
+	font-size: 24rpx;
+	text-align: center;
+	color: #7a6358;
+}
+</style>

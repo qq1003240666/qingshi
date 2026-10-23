@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "@vusui/css": "^7.3.0",
+    "@vusui/icon": "^5.0.1"
+  }
+}

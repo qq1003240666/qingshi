@@ -1,0 +1,2010 @@
+<template>
+	<view class="life-container">
+		<scroll-view class="page-scroll" scroll-y="true" :show-scrollbar="false">
+			<view class="life-inner-wrapper">
+				<CareerAvatarBar
+					:character="character"
+					:current-identity-text="currentIdentityText"
+					:life-span-text="lifeSpanText"
+					:default-avatar="defaultAvatar"
+					:ai-avatar-visible="!isOrganizationMode"
+					:get-profile-label-style="getProfileLabelStyle"
+					@open-share-popup="openSharePopup"
+					@open-ai-avatar-entry="openAiAvatarEntry"
+					@preview-avatar="previewCharacterAvatar"
+				/>
+
+				<view class="ai-hint-bar" @click="openAiAssistant">
+					<image class="ai-hint-icon" src="/static/base/qingling.png" mode="aspectFit" />
+					<text class="ai-hint-text">青灵可以帮你查询内容、分析生涯，点击试试～</text>
+				</view>
+
+				<CareerEventSelector
+					:available-event-type-options="availableEventTypeOptions"
+					:active-filter-label="activeFilterLabel"
+					:get-filter-tag-style="getFilterTagStyle"
+					@select="setFilterLabel"
+				/>
+
+				<CareerTimeline
+				ref="careerTimelineRef"
+				:current-date="currentDate"
+				:start-date="startDate"
+				:end-date="endDate"
+				:current-left-year="currentLeftYear"
+				:current-left-month="currentLeftMonth"
+				:current-age-label="currentAgeLabel"
+				:is-calendar-mode="isCalendarMode"
+				:granularity-index="granularityIndex"
+				:is-birthday-missing-for-edit="isBirthdayMissingForEdit"
+				:loading="loading"
+				:load-error="loadError"
+				:filtered-life-experiences="filteredLifeExperiences"
+				:processed-phase-experiences="processedPhaseExperiences"
+				:ruler-years="rulerYears"
+				:month-ruler-list="monthRulerList"
+				:grouped-experiences="groupedExperiences"
+				:current-granularity="currentGranularity"
+				:nearest5-year-scale="nearest5YearScale"
+				:timeline-outer-width="timelineOuterWidth"
+				:timeline-width="timelineWidth"
+				:blank-space="blankSpace"
+				:scroll-into-view-id="scrollIntoViewId"
+				:scroll-left-value="scrollLeftValue"
+				:get-phase-color="getPhaseColor"
+				:get-year-ruler-left="getYearRulerLeft"
+				:is-active-year-mark="isActiveYearMark"
+				:is-active-month-mark="isActiveMonthMark"
+				:get-experience-node-left="getExperienceNodeLeft"
+				:is-active-event-node="isActiveEventNode"
+				:get-node-icon-style="getNodeIconStyle"
+				:get-label-icon="getLabelIcon"
+				@date-change="onDateChange"
+				@change-year="changeYear"
+				@toggle-calendar-mode="toggleCalendarMode"
+				@switch-granularity="switchGranularity"
+				@timeline-scroll="handleTimelineScroll"
+				@scroll-touch-start="onScrollTouchStart"
+				@scroll-touch-end="onScrollTouchEnd"
+				@open-experience-detail="openExperienceDetail"
+			/>
+
+				<view class="calendar-container" v-show="isCalendarMode">
+					<view class="calendar-header">
+						<view class="calendar-nav" @click="changeCalendarMonth(-1)"><uni-icons type="left" size="18" color="#8a6d3b"></uni-icons></view>
+						<text class="calendar-title vus-fw-700">{{ calendarYear }}年{{ calendarMonth }}月</text>
+					<view class="calendar-nav" @click="changeCalendarMonth(1)"><uni-icons type="right" size="18" color="#8a6d3b"></uni-icons></view>
+				</view>
+				<view class="calendar-weekday-row"><text v-for="wd in weekDays" :key="wd" class="calendar-weekday vus-text-center vus-fw-600">{{ wd }}</text></view>
+					<view class="calendar-grid">
+						<view v-for="(day, idx) in calendarDays" :key="idx" class="calendar-day-cell" :class="{ 'other-month': !day.isCurrentMonth, 'has-events': day.events.length > 0, 'is-today': day.isToday }">
+							<text class="calendar-day-num" :class="{ 'today-badge': day.isToday, 'vus-text-center': day.isToday, 'vus-fw-700': day.isToday }">{{ day.dayNum }}</text>
+							<view v-if="day.phaseEvents && day.phaseEvents.length > 0" class="calendar-phase-bars"><view v-for="pe in day.phaseEvents" :key="pe.id" class="calendar-phase-bar" :style="{ background: getPhaseColor(pe) }"></view></view>
+							<view class="calendar-day-events"><view v-for="evt in day.events" :key="evt.id" class="calendar-event-dot" :style="{ background: getEventDotColor(evt.label) }" @click="openExperienceDetail(evt)"><image class="calendar-event-icon" :src="getLabelIcon(evt.label)" mode="aspectFit"></image></view></view>
+						</view>
+					</view>
+				</view>
+
+				<view class="nearest-event-box">
+					<text class="box-title vus-fw-700">
+						{{ isCalendarMode ? `【${calendarYear}年${calendarMonth}月】事件列表` : (currentGranularity === 1 ? `【${currentLeftYear}年${currentLeftMonth}月】事件列表` : `【${nearest5YearScale}年】事件列表`) }}
+					</text>
+					<view v-if="nearestExperiences.length" class="event-list">
+						<template v-for="(experience, index) in nearestExperiences" :key="experience.id">
+							<view v-if="index === firstPhaseEventIndex && firstPhaseEventIndex > 0" class="event-group-divider">
+								<text class="event-group-divider-text vus-fw-600">阶段事件</text>
+							</view>
+							<view class="event-item" @click="openExperienceDetail(experience)">
+								<view class="event-top-row">
+									<view class="event-title-row">
+										<text class="event-title vus-fw-700" user-select>{{ experience.title }}</text>
+										<view class="event-label-row compact" :style="getCompactLabelStyle(experience.label)">
+											<image class="event-label-icon" :src="getLabelIcon(experience.label)" mode="aspectFit"></image>
+											<text class="event-label-name">{{ getLabelText(experience.label) }}</text>
+										</view>
+									</view>
+									<text
+										class="event-visibility small"
+										:class="{ 'visibility-clickable': isCurrentUserManager }"
+										@click.stop="isCurrentUserManager ? openPrivacyActionSheet(experience.id, experience.visibility) : null"
+									>{{ getVisibilityText(experience.visibility) }}</text>
+								</view>
+								<text class="event-date vus-lh-1-7" user-select>{{ getExperienceDateDesc(experience) }}</text>
+							<view class="event-content-wrap">
+								<text class="event-content vus-lh-1-7" user-select>{{ experience.content || '暂无内容' }}</text>
+									<view v-if="experience.content" class="event-content-fade"></view>
+								</view>
+							</view>
+						</template>
+					</view>
+					<view v-else class="empty-event-tip vus-text-center vus-fw-600">
+						<text>{{ isCalendarMode ? `暂无${calendarYear}年${calendarMonth}月的事件` : (currentGranularity === 1 ? `暂无${currentLeftYear}年${currentLeftMonth}月的事件` : `暂无${nearest5YearScale}年的事件`) }}</text>
+					</view>
+				</view>
+			</view>
+		</scroll-view>
+
+		<view class="floating-btns">
+			<view class="fab-item" @click="handleAddEvent">
+				<view class="add-career-btn">
+					<uni-icons type="plus-filled" size="56" color="#8a6d3b"></uni-icons>
+				</view>
+				<text class="fab-label vus-fw-600 vus-text-center">添加</text>
+			</view>
+		</view>
+
+		<view v-if="sharePopupVisible" class="share-popup-overlay" @click="closeSharePopup">
+			<view class="share-popup-dialog" @click.stop>
+				<view class="share-popup-header">
+					<text class="share-popup-title vus-fw-700">生涯分享</text>
+					<view class="share-popup-close" @click="closeSharePopup">×</view>
+				</view>
+				<view class="share-popup-tabs">
+					<view class="share-popup-tab vus-text-center" :class="{ active: sharePopupTab === 0 }" @click="sharePopupTab = 0">已有分享</view>
+					<view class="share-popup-tab vus-text-center" :class="{ active: sharePopupTab === 1 }" @click="sharePopupTab = 1">新建分享</view>
+				</view>
+				<view v-if="sharePopupTab === 0" class="share-list-container">
+					<view v-if="shareListLoading" class="share-list-status vus-text-center">加载中...</view>
+					<view v-else-if="shareList.length === 0" class="share-list-status vus-text-center">暂无分享</view>
+					<view v-else class="share-list">
+						<view v-for="item in shareList" :key="item.share_id" class="share-card vus-radius-16">
+							<view class="share-card-info">
+								<text class="share-card-title vus-fw-600">{{ item.title || '未命名分享' }}</text>
+								<text class="share-card-meta">{{ (item.event_ids && item.event_ids.length) || 0 }} 个事件</text>
+							</view>
+							<view class="share-card-actions">
+								<view class="share-card-btn view" @click="viewShareDetail(item)">查看</view>
+								<view class="share-card-btn edit" @click="editShare(item.share_id)">修改</view>
+								<view class="share-card-btn del" @click="deleteShareItem(item.share_id)">删除</view>
+							</view>
+						</view>
+					</view>
+				</view>
+				<view v-if="sharePopupTab === 1" class="share-create-entry">
+					<text class="share-create-desc vus-text-center">创建一个分享链接，他人可通过二维码查看你筛选的生涯事件。</text>
+					<view class="share-create-btn vus-fw-600" @click="goToShareCreate">新建生涯分享</view>
+				</view>
+			</view>
+		</view>
+
+		<view v-if="shareDetailVisible" class="share-detail-overlay" @click="shareDetailVisible = false">
+			<view class="share-detail-dialog" @click.stop>
+				<view class="share-detail-header">
+					<text class="share-detail-title vus-fw-700">{{ shareDetailItem.title || '未命名分享' }}</text>
+					<view class="share-detail-close" @click="shareDetailVisible = false">×</view>
+				</view>
+				<image v-if="shareDetailQrcode" class="share-detail-qrcode" :src="shareDetailQrcode" mode="aspectFit"></image>
+				<view v-else class="share-detail-loading vus-text-center">二维码加载中...</view>
+				<view class="share-detail-btn vus-fw-600" @click="previewShare()">预览分享</view>
+			</view>
+		</view>
+
+		<experience-login-banner :visible="isExperienceMode" />
+
+		<user-picker-popup
+			:visible="privacyPickerVisible"
+			title="选择指定可见用户"
+			include-mode="formal"
+			:selected-uids="privacyDesignatedUids"
+			@update:visible="privacyPickerVisible = $event"
+			@confirm="handleConfirmPrivacyUsers"
+		/>
+		<AiFloatingAssistant ref="aiFabRef" />
+		<AvatarEntryPicker
+			:visible="aiAvatarEntryVisible"
+			entry="career"
+			:target-uid="targetUid"
+			@close="aiAvatarEntryVisible = false"
+			@select="onSelectAiAvatarEntry"
+		/>
+</view>
+</template>
+
+<script setup>
+import { computed, getCurrentInstance, nextTick, provide, ref, watch } from 'vue'
+import { onLoad, onPullDownRefresh, onShow, onUnload } from '@dcloudio/uni-app'
+import { APP_CONFIG } from '@/config/app'
+import { httpRequest } from '@/utils/request'
+import { previewCachedImageUrls } from '@/utils/previewImageCache'
+import { getCachedUser } from '@/utils/userCache'
+import { useCareerDateTools } from './useCareerDateTools'
+import { CAREER_EVENT_TYPE_OPTIONS, getCareerLabelIcon, getCareerLabelText, getCareerLabelTheme, getCareerLabelOpaqueBg, getCareerPhaseColor, getCareerVisibilityText, formatCareerDate } from './useCareerDisplay'
+import { useCareerPageLoader } from './useCareerPageLoader'
+import { useCareerTimelineScroll2 } from './useCareerTimelineScroll2'
+import ExperienceLoginBanner from '@/components/experience-login-banner/experience-login-banner.vue'
+import UserPickerPopup from '@/components/user-picker-popup/user-picker-popup.vue'
+import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
+import AvatarEntryPicker from '@/components/AvatarEntryPicker/AvatarEntryPicker.vue'
+import CareerAvatarBar from './components/CareerAvatarBar.vue'
+import CareerEventSelector from './components/CareerEventSelector.vue'
+import CareerTimeline from './components/CareerTimeline.vue'
+
+const CONSTS = {
+	SCROLL_DEBOUNCE_TIME: 5,
+	SCROLL_TIMEOUT_DELAY: 50,
+	MAX_AGE: 120,
+	PHASE_EVENT_HEIGHT: 20,
+	PHASE_EVENT_GAP: 8,
+	PHASE_EVENT_BASE_TOP: 120,
+	MAX_PHASE_EVENT_LAYER: 3
+}
+
+const defaultAvatar = '/static/navigationbar/profile.png'
+const experienceUid = APP_CONFIG.experienceUser?.uid || '100000000000'
+const experienceAccessToken = APP_CONFIG.experienceUser?.accessToken || ''
+const loginPagePath = APP_CONFIG.loginPagePath || '/pages/profile/login/login'
+const instance = getCurrentInstance()
+const aiFabRef = ref(null)
+const targetNickname = ref('')
+
+provide('aiPageContext', computed(() => ({
+	page: 'career',
+	target_uid: targetUid.value,
+	target_nickname: targetNickname.value,
+})))
+
+function openAiAssistant() {
+	aiFabRef.value?.openChat('你正在查看生涯时间轴，可以问我"分析一下我的经历""帮我看看2020年的事件"等～')
+}
+const screenWidth = uni.getSystemInfoSync().windowWidth
+
+onShow(() => {
+	aiFabRef.value?.resetToInitial()
+	uni.$on('ai-scroll-to-date', handleAiScrollToDate)
+})
+
+function handleAiScrollToDate(data) {
+	if (!data || !data.year) return
+	scrollToTargetYear(data.year, data.month || 1)
+}
+
+const pageHorizontalPaddingRpx = 40
+const timelineCardHorizontalPaddingRpx = 40
+const rpxToPxRatio = screenWidth / 750
+const defaultTimelineViewportWidth = Math.max(screenWidth - (pageHorizontalPaddingRpx + timelineCardHorizontalPaddingRpx) * rpxToPxRatio, 0)
+
+const timelineViewportWidth = ref(defaultTimelineViewportWidth)
+const scrollViewRef = ref(null)
+const careerTimelineRef = ref(null)
+const isDragging = ref(false)
+const scrollEndTimer = ref(null)
+const scrollIntoViewId = ref('')
+const isArrowClicking = ref(false)
+const loadOptions = ref({})
+const isInitializing = ref(false)
+
+const {
+	loading,
+	loadError,
+	rawCharacter,
+	lifeExperiences,
+	targetUid,
+	targetType,
+	targetOrgId,
+	currentMyUid,
+	isExperienceMode,
+	pageReady,
+	manageUids,
+	resolveTargetInfo,
+	loadCareerPage,
+	registerCareerEventListeners,
+	unregisterCareerEventListeners
+} = useCareerPageLoader({
+	experienceUid,
+	experienceAccessToken,
+	getCurrentDateStr: () => getCurrentDateStr(),
+	defaultAvatar,
+	formatCareerExperience,
+	afterLoad: async () => {
+		processedPhaseExperiences.value = []
+		nearestExperiences.value = []
+		await initTimeline()
+	}
+})
+
+const aiAvatarEntryVisible = ref(false)
+function openAiAvatarEntry() {
+	if (!targetUid.value) {
+		uni.showToast({ title: '当前无可用用户', icon: 'none' })
+		return
+	}
+	aiAvatarEntryVisible.value = true
+}
+function onSelectAiAvatarEntry(item) {
+	aiAvatarEntryVisible.value = false
+	if (!item?.avatar_id) return
+	uni.navigateTo({ url: `/pages/aiAvatar/chat?avatar_id=${encodeURIComponent(item.avatar_id)}` })
+}
+
+const character = ref({
+	username: '',
+	avatar_url: '',
+	introduction: '',
+	labels: [],
+	birthday: '',
+	deathday: '',
+	isDead: false,
+	age: 0,
+	birthYear: 0,
+	birthMonth: 0,
+	deathYear: 0,
+	deathMonth: 0,
+	endYear: 0,
+	endMonth: 0
+})
+const currentLeftYear = ref(0)
+const currentLeftMonth = ref(0)
+const startDate = ref('')
+const endDate = ref('')
+const currentDate = ref('')
+const nearest5YearScale = ref(0)
+const nearestExperiences = ref([])
+const scrollLeftValue = ref(0)
+// 时间轴实际滚动位置：用户拖动时实时更新，用于判定离中心光标最近的事件节点
+const timelineScrollLeft = ref(0)
+const processedPhaseExperiences = ref([])
+const granularityOptions = ref([
+	{ label: '5年/屏幕宽度', value: 5 },
+	{ label: '1年/屏幕宽度', value: 1 }
+])
+const granularityIndex = ref(1)
+const activeFilterLabel = ref('')
+const isCalendarMode = ref(false)
+const calendarYear = ref(new Date().getFullYear())
+const calendarMonth = ref(new Date().getMonth() + 1)
+const sharePopupVisible = ref(false)
+const sharePopupTab = ref(0)
+const shareList = ref([])
+const shareListLoading = ref(false)
+const shareDetailVisible = ref(false)
+const shareDetailItem = ref({})
+const shareDetailQrcode = ref('')
+const privacyPickerVisible = ref(false)
+const privacyDesignatedUids = ref([])
+const privacyEventId = ref('')
+const pendingPrivacySetting = ref('all')
+
+const eventTypeOptions = CAREER_EVENT_TYPE_OPTIONS
+const weekDays = ['一', '二', '三', '四', '五', '六', '日']
+
+const currentGranularity = computed(() => granularityOptions.value[granularityIndex.value].value)
+const isOrganizationMode = computed(() => targetType.value === 'organization')
+const currentIdentityText = computed(() => {
+	if (isOrganizationMode.value) {
+		return '组织生涯'
+	}
+	if (isExperienceMode.value) {
+		return '体验用户'
+	}
+	return '人物生涯'
+})
+const isBirthdayMissingForEdit = computed(() => !isOrganizationMode.value && !String(rawCharacter.value.birthday || '').trim())
+const isCurrentUserManager = computed(() => {
+	const myUid = String(currentMyUid.value || '').trim()
+	if (!myUid) return false
+	return manageUids.value.includes(myUid)
+})
+const availableEventTypeOptions = computed(() => {
+	const labelSet = new Set(lifeExperiences.value.map(item => item.label || 'record'))
+	return eventTypeOptions.filter(item => labelSet.has(item.value))
+})
+const filteredLifeExperiences = computed(() => {
+	return lifeExperiences.value.filter(experience => {
+		if (!activeFilterLabel.value) {
+			return true
+		}
+		return (experience.label || 'record') === activeFilterLabel.value
+	})
+})
+const calendarMonthEvents = computed(() => {
+	const year = calendarYear.value
+	const month = calendarMonth.value
+	return filteredLifeExperiences.value.filter(experience => {
+		if (experience.is_phase_event) return false
+		return getYearFromDate(experience.date) === year && getMonthFromDate(experience.date) === month
+	})
+})
+const calendarMonthPhaseEvents = computed(() => {
+	const year = calendarYear.value
+	const month = calendarMonth.value
+	const monthStart = new Date(year, month - 1, 1)
+	const monthEnd = new Date(year, month, 0, 23, 59, 59)
+	return filteredLifeExperiences.value.filter(experience => {
+		if (!experience.is_phase_event || !experience.start_date) return false
+		const phaseStart = new Date(experience.start_date)
+		const phaseEnd = new Date(experience.end_date || experience.start_date)
+		return phaseStart <= monthEnd && phaseEnd >= monthStart
+	})
+})
+const calendarDays = computed(() => {
+	const year = calendarYear.value
+	const month = calendarMonth.value
+	const firstDay = new Date(year, month - 1, 1)
+	const daysInMonth = new Date(year, month, 0).getDate()
+	let startDow = firstDay.getDay()
+	if (startDow === 0) startDow = 7
+	startDow -= 1
+	const today = new Date()
+	const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+	const days = []
+	const prevLast = new Date(year, month - 1, 0).getDate()
+	for (let index = startDow - 1; index >= 0; index -= 1) {
+		days.push({ dayNum: prevLast - index, isCurrentMonth: false, isToday: false, events: [], dateKey: '', phaseEvents: [] })
+	}
+	for (let day = 1; day <= daysInMonth; day += 1) {
+		const dateKey = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+		const dayEvents = calendarMonthEvents.value.filter(evt => String(evt.date || '').trim() === dateKey)
+		const dayDate = new Date(year, month - 1, day)
+		const dayPhase = calendarMonthPhaseEvents.value.filter(phaseEvent => {
+			const phaseStart = new Date(phaseEvent.start_date)
+			const phaseEnd = new Date(phaseEvent.end_date || phaseEvent.start_date)
+			return dayDate >= phaseStart && dayDate <= phaseEnd
+		})
+		days.push({ dayNum: day, isCurrentMonth: true, isToday: dateKey === todayKey, events: dayEvents, dateKey, phaseEvents: dayPhase })
+	}
+	while (days.length < 42) {
+		const pad = days.length - startDow - daysInMonth + 1
+		days.push({ dayNum: pad, isCurrentMonth: false, isToday: false, events: [], dateKey: '', phaseEvents: [] })
+	}
+	return days
+})
+const lifeSpanText = computed(() => {
+	if (isOrganizationMode.value) {
+		if (!character.value.birthday) {
+			return '暂无组织成立时间'
+		}
+		return `组织成立：${formatCareerDate(character.value.birthday)}`
+	}
+	if (!character.value.birthday) {
+		return '暂无时间信息'
+	}
+	return `${formatCareerDate(character.value.birthday)} - ${character.value.isDead ? formatCareerDate(character.value.deathday) : '至今'}（${character.value.isDead ? '享年' : '年龄'}${character.value.age}岁）`
+})
+const firstPhaseEventIndex = computed(() => nearestExperiences.value.findIndex(item => !!item?.is_phase_event))
+
+const {
+	parseDate,
+	getTotalMonthsBetweenDates,
+	addMonthsToDate,
+	calculateAge,
+	addYearsToDate,
+	getCurrentDateStr
+} = useCareerDateTools()
+
+const monthUnitWidth = computed(() => timelineViewportWidth.value / (currentGranularity.value * 12))
+const timelineStartDate = computed(() => {
+	const birthdayText = String(character.value.birthday || '').trim()
+	if (!birthdayText) {
+		return ''
+	}
+	const birthDate = parseDate(birthdayText)
+	if (!birthDate.year || !birthDate.month) {
+		return ''
+	}
+	return `${birthDate.year}-${String(birthDate.month).padStart(2, '0')}-01`
+})
+const timelineEndDate = computed(() => {
+	if (!character.value.endYear || !character.value.endMonth) {
+		return ''
+	}
+	return `${character.value.endYear}-${String(character.value.endMonth).padStart(2, '0')}-01`
+})
+const totalTimelineMonths = computed(() => {
+	if (!timelineStartDate.value || !timelineEndDate.value) {
+		return 0
+	}
+	return getTotalMonthsBetweenDates(timelineStartDate.value, timelineEndDate.value)
+})
+const timelineWidth = computed(() => totalTimelineMonths.value * monthUnitWidth.value)
+const blankSpace = computed(() => timelineViewportWidth.value / 2)
+const timelineOuterWidth = computed(() => timelineWidth.value + 2 * blankSpace.value)
+const rulerYears = computed(() => {
+	const years = []
+	if (!timelineStartDate.value) {
+		return years
+	}
+	for (let monthOffset = 0; monthOffset <= totalTimelineMonths.value; monthOffset += 1) {
+		const targetDate = addMonthsToDate(timelineStartDate.value, monthOffset)
+		if (!targetDate.year || !targetDate.month) {
+			continue
+		}
+		if (monthOffset === 0 || Number(targetDate.month) === 1) {
+			years.push(Number(targetDate.year))
+		}
+	}
+	return [...new Set(years)]
+})
+const monthRulerList = computed(() => {
+	if (!timelineStartDate.value) {
+		return []
+	}
+	const list = []
+	for (let monthOffset = 0; monthOffset <= totalTimelineMonths.value; monthOffset += 1) {
+		const targetDate = addMonthsToDate(timelineStartDate.value, monthOffset)
+		if (!targetDate.year || !targetDate.month) {
+			continue
+		}
+		list.push({
+			key: `${targetDate.year}-${targetDate.month}`,
+			year: Number(targetDate.year),
+			month: Number(targetDate.month),
+			monthOffset,
+			left: monthOffset * monthUnitWidth.value
+		})
+	}
+	return currentGranularity.value === 1 ? list : []
+})
+const groupedExperiences = computed(() => {
+	const groupMap = {}
+	filteredLifeExperiences.value.filter(experience => !experience.is_phase_event).forEach(experience => {
+		const dateKey = getDateGroupKey(experience.date)
+		if (!groupMap[dateKey]) {
+			groupMap[dateKey] = { dateKey, experiences: [] }
+		}
+		groupMap[dateKey].experiences.push(experience)
+	})
+	return Object.values(groupMap).sort((firstItem, secondItem) => firstItem.dateKey.localeCompare(secondItem.dateKey))
+})
+// 中心光标最近的事件节点：随滚动实时变化，只放大距离中心最近的那一个
+const nearestEventDateKey = computed(() => {
+	const groupList = groupedExperiences.value
+	if (groupList.length === 0 || monthUnitWidth.value <= 0) {
+		return ''
+	}
+	const centerOffset = Number(timelineScrollLeft.value || 0) / monthUnitWidth.value
+	let nearestKey = ''
+	let nearestDistance = Number.POSITIVE_INFINITY
+	groupList.forEach((group) => {
+		const nodeOffset = getExperienceNodeLeft(group.dateKey) / monthUnitWidth.value
+		const distance = Math.abs(nodeOffset - centerOffset)
+		if (distance < nearestDistance) {
+			nearestDistance = distance
+			nearestKey = group.dateKey
+		}
+	})
+	return nearestKey
+})
+const currentAge = computed(() => {
+	if (!currentLeftYear.value || !character.value.birthYear) {
+		return 0
+	}
+	return currentLeftYear.value - character.value.birthYear
+})
+const currentAgeLabel = computed(() => `${Math.max(currentAge.value, 0)}岁`)
+
+const {
+	onTimelineScroll,
+	onScrollTouchStart,
+	onScrollTouchEnd,
+	scrollToTargetYear,
+	changeYear,
+	onDateChange,
+	cleanup: cleanupTimeline
+} = useCareerTimelineScroll2({
+	instance,
+	scrollViewRef,
+	queryScrollLeft: () => careerTimelineRef.value?.queryScrollLeft?.(),
+	isDragging,
+	scrollEndTimer,
+	scrollIntoViewId,
+	isArrowClicking,
+	currentLeftYear,
+	currentLeftMonth,
+	currentDate,
+	nearest5YearScale,
+	scrollLeftValue,
+	monthUnitWidth,
+	blankSpace,
+	timelineOuterWidth,
+	currentGranularity,
+	viewportWidth: timelineViewportWidth,
+	CONSTS,
+	calculateNearestExperiences,
+	getTimelineStartDate: () => timelineStartDate.value,
+	getTimelineEndDate: () => timelineEndDate.value,
+	getTotalMonthsBetweenDates,
+	addMonthsToDate
+})
+
+// 程序化滚动（日期选择、箭头切换、定位）时同步滚动位置，保证“最近事件节点”判定一致
+watch(scrollLeftValue, (value) => {
+	timelineScrollLeft.value = Number(value || 0)
+})
+
+// 用户拖动时间轴时实时记录滚动位置，供最近节点判定使用
+function handleTimelineScroll(event) {
+	timelineScrollLeft.value = Number(event?.detail?.scrollLeft || 0)
+	onTimelineScroll(event)
+}
+
+function getYearFromDate(dateStr) {
+	const year = parseInt(String(dateStr || '').split('-')[0] || 0, 10)
+	return Number.isNaN(year) ? 0 : year
+}
+
+function getMonthFromDate(dateStr) {
+	const month = parseInt(String(dateStr || '').split('-')[1] || 0, 10)
+	return Number.isNaN(month) ? 0 : month
+}
+
+function getDateGroupKey(dateStr) {
+	const [year, month, day] = String(dateStr || '').split('-')
+	// 按月视图按“日”分组，让同月不同日期的事件在月份宽度内按日期分散显示；按年视图仍按月聚合
+	if (currentGranularity.value === 1 && day) {
+		return `${year}-${month}-${day}`
+	}
+	return `${year}-${month}`
+}
+
+function getLabelText(label) {
+	return getCareerLabelText(label)
+}
+
+function getLabelIcon(label) {
+	return getCareerLabelIcon(label)
+}
+
+function getPhaseColor(phaseExperience) {
+	return getCareerPhaseColor(phaseExperience)
+}
+
+function getFilterTagStyle(label, isActive = false) {
+	const theme = getCareerLabelTheme(label)
+	return isActive ? {
+		background: theme.softBg,
+		borderColor: theme.border
+	} : {}
+}
+
+function getNodeIconStyle(label) {
+	const theme = getCareerLabelTheme(label)
+	return {
+		// 节点图标框使用不透明底色，避免时间轴横线/其他节点透出
+		background: getCareerLabelOpaqueBg(label),
+		borderColor: theme.primary,
+		boxShadow: `0 4rpx 10rpx ${theme.glow}`
+	}
+}
+
+function getCompactLabelStyle(label) {
+	const theme = getCareerLabelTheme(label)
+	return {
+		background: theme.softBg,
+		border: `1rpx solid ${theme.border}`
+	}
+}
+
+const profileLabelPalette = [
+	{ background: 'rgba(143, 107, 66, 0.16)', color: '#6d4d36', border: 'rgba(143, 107, 66, 0.28)' },
+	{ background: 'rgba(74, 108, 140, 0.16)', color: '#35536f', border: 'rgba(74, 108, 140, 0.28)' },
+	{ background: 'rgba(132, 84, 118, 0.16)', color: '#6a415f', border: 'rgba(132, 84, 118, 0.28)' },
+	{ background: 'rgba(80, 124, 98, 0.16)', color: '#3f6b52', border: 'rgba(80, 124, 98, 0.28)' },
+	{ background: 'rgba(168, 96, 60, 0.16)', color: '#8a5133', border: 'rgba(168, 96, 60, 0.28)' },
+	{ background: 'rgba(98, 110, 160, 0.16)', color: '#3e4978', border: 'rgba(98, 110, 160, 0.28)' },
+	{ background: 'rgba(156, 78, 98, 0.16)', color: '#7a3e50', border: 'rgba(156, 78, 98, 0.28)' },
+	{ background: 'rgba(56, 128, 96, 0.16)', color: '#2d684e', border: 'rgba(56, 128, 96, 0.28)' },
+]
+
+function getProfileLabelStyle(index = 0) {
+	const paletteIndex = index % profileLabelPalette.length
+	const palette = profileLabelPalette[paletteIndex]
+	return {
+		background: palette.background,
+		color: palette.color,
+		border: `1rpx solid ${palette.border}`,
+	}
+}
+
+function getVisibilityText(visibility) {
+	if (isOrganizationMode.value && String(visibility || '').trim() === 'private') {
+		return '仅组织内成员可见'
+	}
+	return getCareerVisibilityText(visibility)
+}
+
+function isActiveYearMark(year) {
+	if (!year) {
+		return false
+	}
+	const focusYear = currentGranularity.value === 1 ? currentLeftYear.value : nearest5YearScale.value
+	return Number(year) === Number(focusYear)
+}
+
+function isActiveMonthMark(monthItem) {
+	if (!monthItem || currentGranularity.value !== 1) {
+		return false
+	}
+	return Number(monthItem.year) === Number(currentLeftYear.value) && Number(monthItem.month) === Number(currentLeftMonth.value)
+}
+
+function isActiveEventNode(group) {
+	if (!group?.dateKey) {
+		return false
+	}
+	return group.dateKey === nearestEventDateKey.value
+}
+
+function normalizeVisibilityValue(careerItem = {}) {
+	const visibility = String(careerItem.privacy_setting || careerItem.visibility || careerItem.visible_scope || '').trim()
+	if (visibility) {
+		return visibility
+	}
+	if (typeof careerItem.make_public === 'boolean') {
+		return careerItem.make_public ? 'all' : 'private'
+	}
+	return 'all'
+}
+
+function setFilterLabel(label) {
+	activeFilterLabel.value = label
+	processPhaseExperiences()
+	calculateNearestExperiences()
+}
+
+function processPhaseExperiences() {
+	if (!character.value.birthday || filteredLifeExperiences.value.length === 0) {
+		processedPhaseExperiences.value = []
+		return
+	}
+	const phaseExperiences = filteredLifeExperiences.value
+		.filter(experience => experience.is_phase_event && experience.start_date && experience.end_date)
+		.sort((firstItem, secondItem) => new Date(firstItem.start_date) - new Date(secondItem.start_date))
+
+	const phaseEventHeightPx = CONSTS.PHASE_EVENT_HEIGHT * rpxToPxRatio
+	const phaseEventGapPx = CONSTS.PHASE_EVENT_GAP * rpxToPxRatio
+	const baseTopPx = CONSTS.PHASE_EVENT_BASE_TOP * rpxToPxRatio
+	const occupiedIntervals = []
+	const timelineStartDateText = String(timelineStartDate.value || '').trim()
+	if (!timelineStartDateText) {
+		processedPhaseExperiences.value = []
+		return
+	}
+	processedPhaseExperiences.value = phaseExperiences.map(experience => {
+		const startMonths = getTotalMonthsBetweenDates(timelineStartDateText, experience.start_date)
+		const endMonths = getTotalMonthsBetweenDates(timelineStartDateText, experience.end_date)
+		const left = startMonths * monthUnitWidth.value
+		const width = Math.max((endMonths - startMonths) * monthUnitWidth.value, monthUnitWidth.value)
+		let top = baseTopPx
+		let zIndex = 1
+		let overlapCount = 0
+
+		for (const occupied of occupiedIntervals) {
+			const isOverlap = !(endMonths <= occupied.startMonths || startMonths >= occupied.endMonths)
+			if (isOverlap) {
+				overlapCount += 1
+				if (overlapCount < CONSTS.MAX_PHASE_EVENT_LAYER) {
+					top = baseTopPx - (overlapCount * (phaseEventHeightPx + phaseEventGapPx))
+					zIndex = overlapCount + 1
+				}
+			}
+		}
+
+		// 同一时间超过 MAX_PHASE_EVENT_LAYER 个阶段事件，多余的不显示
+		if (overlapCount >= CONSTS.MAX_PHASE_EVENT_LAYER) {
+			return null
+		}
+
+		occupiedIntervals.push({ startMonths, endMonths, top, height: phaseEventHeightPx })
+
+		return {
+			...experience,
+			left,
+			width,
+			top,
+			zIndex,
+			label: experience.label || 'record'
+		}
+	}).filter(Boolean)
+}
+
+function isExperienceInCurrentRange(experience) {
+	if (isCalendarMode.value) {
+		if (experience.is_phase_event) {
+			const experienceStart = new Date(experience.start_date)
+			experienceStart.setHours(0, 0, 0, 0)
+			const experienceEnd = new Date(experience.end_date)
+			experienceEnd.setHours(23, 59, 59, 999)
+			const currentMonthStart = new Date(calendarYear.value, calendarMonth.value - 1, 1, 0, 0, 0)
+			const currentMonthEnd = new Date(calendarYear.value, calendarMonth.value, 0, 23, 59, 59, 999)
+			return !(currentMonthEnd < experienceStart || currentMonthStart > experienceEnd)
+		}
+		return getYearFromDate(experience.date) === calendarYear.value && getMonthFromDate(experience.date) === calendarMonth.value
+	}
+
+	if (experience.is_phase_event) {
+		const experienceStart = new Date(experience.start_date)
+		experienceStart.setHours(0, 0, 0, 0)
+		const experienceEnd = new Date(experience.end_date)
+		experienceEnd.setHours(23, 59, 59, 999)
+		const currentMonthStart = new Date(currentLeftYear.value, currentLeftMonth.value - 1, 1, 0, 0, 0)
+		const currentMonthEnd = new Date(currentLeftYear.value, currentLeftMonth.value, 0, 23, 59, 59, 999)
+		return !(currentMonthEnd < experienceStart || currentMonthStart > experienceEnd)
+	}
+
+	const experienceYear = getYearFromDate(experience.date)
+	const experienceMonth = getMonthFromDate(experience.date)
+	if (currentGranularity.value === 1) {
+		return experienceYear === currentLeftYear.value && experienceMonth === currentLeftMonth.value
+	}
+	return experienceYear === nearest5YearScale.value
+}
+
+function calculateNearestExperiences() {
+	if (filteredLifeExperiences.value.length === 0) {
+		nearestExperiences.value = []
+		return
+	}
+	nearestExperiences.value = filteredLifeExperiences.value
+		.filter(isExperienceInCurrentRange)
+		.sort((firstItem, secondItem) => {
+			const firstIsPhase = !!firstItem?.is_phase_event
+			const secondIsPhase = !!secondItem?.is_phase_event
+			if (firstIsPhase !== secondIsPhase) {
+				return firstIsPhase ? 1 : -1
+			}
+			const firstStart = String(firstItem?.start_date || firstItem?.date || '').trim()
+			const secondStart = String(secondItem?.start_date || secondItem?.date || '').trim()
+			return firstStart.localeCompare(secondStart)
+		})
+}
+
+function getYearRulerLeft(year) {
+	if (!timelineStartDate.value || !year) {
+		return 0
+	}
+	for (let monthOffset = 0; monthOffset < totalTimelineMonths.value; monthOffset += 1) {
+		const targetDate = addMonthsToDate(timelineStartDate.value, monthOffset)
+		if (Number(targetDate.year) === Number(year) && (monthOffset === 0 || Number(targetDate.month) === 1)) {
+			return monthOffset * monthUnitWidth.value
+		}
+	}
+	return 0
+}
+
+function getExperienceNodeLeft(dateKey) {
+	if (!timelineStartDate.value || !dateKey) {
+		return 0
+	}
+	const [yearText, monthText, dayText] = String(dateKey).split('-')
+	const monthOffset = getTotalMonthsBetweenDates(timelineStartDate.value, `${yearText}-${monthText}-01`)
+	const day = Number(dayText || 0)
+	if (!day) {
+		return monthOffset * monthUnitWidth.value
+	}
+	// 同一月内按日期在月份宽度内偏移，避免所有事件都堆在月份起点
+	const daysInMonth = new Date(Number(yearText), Number(monthText), 0).getDate()
+	const dayRatio = daysInMonth > 1 ? (day - 1) / daysInMonth : 0
+	return (monthOffset + dayRatio) * monthUnitWidth.value
+}
+
+function getExperienceDateDesc(experience) {
+	if (!experience) {
+		return '暂无日期信息'
+	}
+	if (experience.is_phase_event) {
+		return `${formatCareerDate(experience.start_date)} - ${formatCareerDate(experience.end_date)}`
+	}
+	return formatCareerDate(experience.date)
+}
+
+async function previewCharacterAvatar() {
+	const avatarUrl = character.value.avatar_url || defaultAvatar
+	await previewCachedImageUrls({ current: avatarUrl, urls: [avatarUrl] })
+}
+
+function closeSharePopup() {
+	sharePopupVisible.value = false
+}
+
+// 分享归属 uid：组织维度用组织 ID，个人维度用用户 uid
+const shareTargetUid = computed(() => isOrganizationMode.value ? targetOrgId.value : targetUid.value)
+const shareOrgQuery = computed(() => isOrganizationMode.value
+	? `&type=organization&org_id=${encodeURIComponent(targetOrgId.value)}`
+	: '')
+
+async function loadShareList() {
+	shareListLoading.value = true
+	try {
+		const res = await httpRequest('/get_share_list', { target_uid: shareTargetUid.value }, { method: 'POST', needToken: true, showErrorToast: false })
+		if (res?.code === 200) {
+			shareList.value = res?.data?.share_list || []
+		}
+	} catch (error) {
+		shareList.value = []
+	}
+	shareListLoading.value = false
+}
+
+function getClientPlatform() {
+	// #ifdef MP-WEIXIN
+	return 'mp-weixin'
+	// #endif
+	// #ifdef MP-TOUTIAO
+	return 'mp-toutiao'
+	// #endif
+	return 'mp-weixin'
+}
+
+function viewShareDetail(item) {
+	shareDetailItem.value = item
+	shareDetailVisible.value = true
+	uni.showLoading({ title: '正在加载二维码...' })
+	httpRequest('/get_share_qrcode', { share_id: item.share_id, client_platform: getClientPlatform() }, { method: 'POST', needToken: true, showErrorToast: false })
+		.then(res => {
+			uni.hideLoading()
+			shareDetailQrcode.value = (res?.code === 200 && res?.data?.qrcode_base64) ? res.data.qrcode_base64 : ''
+		})
+		.catch(() => {
+			uni.hideLoading()
+		})
+}
+
+function previewShare() {
+	const item = shareDetailItem.value
+	if (!item?.share_id) return
+	shareDetailVisible.value = false
+	uni.navigateTo({ url: `/pages/career/shareView?share_id=${item.share_id}` })
+}
+
+function editShare(shareId) {
+	sharePopupVisible.value = false
+	uni.navigateTo({ url: `/pages/career/shareCreate?target_uid=${shareTargetUid.value}&share_id=${shareId}${shareOrgQuery.value}` })
+}
+
+async function deleteShareItem(shareId) {
+	const ok = await new Promise(resolve => uni.showModal({
+		title: '确认删除',
+		content: '删除后将移除这条生涯分享，已分享出去的链接也会失效。',
+		success: res => resolve(res.confirm)
+	}))
+	if (!ok) return
+	try {
+		await httpRequest('/delete_share', { share_id: shareId }, { method: 'POST', needToken: true })
+		uni.showToast({ title: '删除成功', icon: 'success' })
+		loadShareList()
+	} catch (error) {}
+}
+
+function goToShareCreate() {
+	uni.navigateTo({ url: `/pages/career/shareCreate?target_uid=${shareTargetUid.value}${shareOrgQuery.value}` })
+}
+
+function openSharePopup() {
+	sharePopupVisible.value = true
+	sharePopupTab.value = 0
+	loadShareList()
+}
+
+// 跳转事件页时的归属参数：组织维度携带 org_id，个人维度携带 uid
+const targetQuery = computed(() => targetType.value === 'organization'
+	? `org_id=${encodeURIComponent(targetOrgId.value)}&type=organization`
+	: `uid=${encodeURIComponent(targetUid.value)}`)
+
+// 事件变更广播负载：组织维度附带 org_id 与 of_type，供生涯页按组织刷新
+function buildEventChangePayload(eventIdVal = '') {
+	if (isOrganizationMode.value) {
+		return { target_uid: targetOrgId.value, uid: targetOrgId.value, org_id: targetOrgId.value, of_type: 'organization', event_id: eventIdVal }
+	}
+	return { target_uid: targetUid.value, uid: targetUid.value, event_id: eventIdVal }
+}
+
+function handleAddEvent() {
+	if (isExperienceMode.value || !currentMyUid.value) {
+		goToLoginFromExperience()
+		return
+	}
+	if (isBirthdayMissingForEdit.value) {
+		uni.showToast({ title: '请先设置生日后再编辑生涯经历', icon: 'none' })
+		return
+	}
+	const baseQuery = `birthday=${character.value.birthday}&deathday=${character.value.deathday}&selectedDate=${currentDate.value}`
+	uni.navigateTo({
+		url: `/pages/career/eventEdit?${baseQuery}&${targetQuery.value}`
+	})
+}
+
+function openExperienceDetail(experience) {
+	const safeExperience = experience || {}
+	uni.setStorageSync('careerCurrentEventData', safeExperience)
+	uni.navigateTo({
+		url: `/pages/career/eventDetail?event_id=${safeExperience.id || safeExperience.event_id || ''}&${targetQuery.value}`
+	})
+}
+
+function goToLoginFromExperience() {
+	uni.reLaunch({ url: loginPagePath })
+}
+
+function applyAiNavigateParams() {
+	try {
+		const params = uni.getStorageSync('aiCareerNavigateParams')
+		if (!params || typeof params !== 'object') return
+		uni.removeStorageSync('aiCareerNavigateParams')
+
+		const targetYear = parseInt(params.targetYear, 10)
+		const targetMonth = parseInt(params.targetMonth, 10)
+		const viewMode = String(params.viewMode || '').trim()
+		const eventTag = String(params.eventTag || '').trim()
+
+		const validYear = Number.isInteger(targetYear) && targetYear > 1900 && targetYear < 2200
+		const validMonth = Number.isInteger(targetMonth) && targetMonth >= 1 && targetMonth <= 12
+
+		const validEventTags = ['record', 'birthday', 'happy', 'family', 'friend', 'party', 'festival', 'work', 'study', 'growth', 'achievement', 'challenge', 'idea', 'memorial', 'summary', 'travel', 'scenery', 'food', 'memory', 'sad']
+		const validEventTag = validEventTags.includes(eventTag)
+		if (validEventTag) {
+			setFilterLabel(eventTag)
+		}
+
+		if (viewMode === 'calendar') {
+			if (validYear) {
+				calendarYear.value = targetYear
+			}
+			if (validMonth) {
+				calendarMonth.value = targetMonth
+			}
+			if (!isCalendarMode.value) {
+				toggleCalendarMode()
+			}
+			if (validYear) {
+				currentLeftYear.value = targetYear
+				if (validMonth) {
+					currentLeftMonth.value = targetMonth
+					currentDate.value = `${targetYear}-${String(targetMonth).padStart(2, '0')}-01`
+				}
+			}
+			calculateNearestExperiences()
+			return
+		}
+
+		if (viewMode === 'month' || viewMode === 'year') {
+			const targetIndex = viewMode === 'month' ? 1 : 0
+			if (granularityIndex.value !== targetIndex) {
+				granularityIndex.value = targetIndex
+			}
+		}
+
+		if (isCalendarMode.value) {
+			toggleCalendarMode()
+		}
+
+		if (validYear) {
+			const month = validMonth ? targetMonth : 1
+			currentLeftYear.value = targetYear
+			currentLeftMonth.value = month
+			currentDate.value = `${targetYear}-${String(month).padStart(2, '0')}-01`
+			nextTick(() => {
+				scrollToTargetYear(targetYear, month)
+				calculateNearestExperiences()
+			})
+		} else if (validEventTag) {
+			nextTick(() => {
+				calculateNearestExperiences()
+			})
+		}
+	} catch (e) {
+		console.error('[career] 应用AI跳转参数失败', e)
+	}
+}
+
+function openPrivacyActionSheet(eventId, currentVisibility) {
+	if (!isCurrentUserManager.value) return
+	privacyEventId.value = eventId
+	pendingPrivacySetting.value = currentVisibility
+	uni.showActionSheet({
+		itemList: isOrganizationMode.value
+			? ['所有人可见', '仅组织内成员可见', '指定人可见']
+			: ['所有人可见', '仅自己可见', '指定人可见'],
+		success(res) {
+			if (res.tapIndex === 0) changePrivacySetting('all')
+			else if (res.tapIndex === 1) changePrivacySetting('private')
+			else if (res.tapIndex === 2) openPrivacyUserPicker()
+		}
+	})
+}
+
+async function changePrivacySetting(nextSetting) {
+	const eventIdVal = privacyEventId.value
+	if (!eventIdVal) return
+	const designatedUids = nextSetting === 'selected' ? privacyDesignatedUids.value : []
+	const response = await httpRequest('/edit_career_event_privacy_setting', {
+		event_id: eventIdVal,
+		privacy_setting: nextSetting,
+		designated_uid: designatedUids
+	})
+	if (response.code !== 200) {
+		uni.showToast({ title: response.message || '设置失败', icon: 'none' })
+		return
+	}
+	uni.showToast({ title: '可见范围已更新', icon: 'success' })
+	uni.$emit('career-event-updated', buildEventChangePayload(eventIdVal))
+}
+
+function openPrivacyUserPicker() {
+	privacyPickerVisible.value = true
+}
+
+async function handleConfirmPrivacyUsers(uidList) {
+	const nextUidList = (Array.isArray(uidList) ? uidList : [])
+		.map(item => String(item || '').trim())
+		.filter(uid => uid && uid.startsWith('1'))
+	if (!nextUidList.length) {
+		uni.showToast({ title: '请至少选择一位用户', icon: 'none' })
+		return
+	}
+	privacyDesignatedUids.value = nextUidList
+	await changePrivacySetting('selected')
+}
+
+function buildFallbackBirthday() {
+	const eventStartDates = lifeExperiences.value.map(item => item.start_date).filter(Boolean).sort()
+	return eventStartDates[0] || getCurrentDateStr()
+}
+
+function syncRawCharacterFromUserCache() {
+	if (!targetUid.value) {
+		return false
+	}
+	const cachedUserinfo = getCachedUser(targetUid.value)
+	if (!cachedUserinfo?.uid) {
+		return false
+	}
+	const hasBirthdayField = Object.prototype.hasOwnProperty.call(cachedUserinfo, 'birthday')
+	const hasDeathdayField = Object.prototype.hasOwnProperty.call(cachedUserinfo, 'deathday')
+	const hasBioField = Object.prototype.hasOwnProperty.call(cachedUserinfo, 'bio')
+	const hasNicknameField = Object.prototype.hasOwnProperty.call(cachedUserinfo, 'nickname')
+	const hasAvatarField = Object.prototype.hasOwnProperty.call(cachedUserinfo, 'avatar')
+	const hasAvatarUrlField = Object.prototype.hasOwnProperty.call(cachedUserinfo, 'avatar_url')
+		rawCharacter.value = {
+		...rawCharacter.value,
+		username: hasNicknameField ? String(cachedUserinfo.nickname || '').trim() || rawCharacter.value.username || '未命名档案' : (cachedUserinfo.username || rawCharacter.value.username || '未命名档案'),
+		avatar_url: cachedUserinfo.avatar_display_url || (hasAvatarField ? String(cachedUserinfo.avatar || '').trim() : '') || (hasAvatarUrlField ? String(cachedUserinfo.avatar_url || '').trim() : '') || rawCharacter.value.avatar_url || defaultAvatar,
+		introduction: hasBioField ? String(cachedUserinfo.bio || '').trim() : (cachedUserinfo.introduction || ''),
+		labels: Array.isArray(cachedUserinfo.label) ? cachedUserinfo.label.map(item => String(item || '').trim()).filter(Boolean) : [],
+			birthday: hasBirthdayField ? String(cachedUserinfo.birthday || '').trim() : String(rawCharacter.value.birthday || '').trim(),
+			deathday: hasDeathdayField ? String(cachedUserinfo.deathday || '').trim() : String(rawCharacter.value.deathday || '').trim()
+		}
+		return true
+}
+
+function initCharacterInfo() {
+	const preservedLeftYear = currentLeftYear.value
+	const preservedLeftMonth = currentLeftMonth.value
+	const preservedCurrentDate = currentDate.value
+	const preservedNearest5YearScale = nearest5YearScale.value
+	const preservedScrollLeftValue = scrollLeftValue.value
+	const birthday = rawCharacter.value.birthday || buildFallbackBirthday()
+	const originalDeathday = rawCharacter.value.deathday || ''
+	const username = rawCharacter.value.username || '未命名档案'
+	const avatarUrl = rawCharacter.value.avatar_url || defaultAvatar
+	targetNickname.value = username
+	const introduction = rawCharacter.value.introduction || ''
+	const labels = Array.isArray(rawCharacter.value.labels) ? rawCharacter.value.labels : []
+
+	character.value = {
+		username,
+		avatar_url: avatarUrl,
+		introduction,
+		labels,
+		birthday,
+		deathday: originalDeathday,
+		isDead: false,
+		age: 0,
+		birthYear: 0,
+		birthMonth: 0,
+		deathYear: 0,
+		deathMonth: 0,
+		endYear: 0,
+		endMonth: 0
+	}
+
+	const birthDate = parseDate(birthday)
+	character.value.birthYear = birthDate.year
+	character.value.birthMonth = birthDate.month || 1
+
+	if (originalDeathday) {
+		character.value.isDead = true
+		character.value.age = calculateAge(birthday, originalDeathday)
+		const deathDate = parseDate(originalDeathday)
+		character.value.deathYear = deathDate.year
+		character.value.deathMonth = deathDate.month || 1
+		const computedEndDate = addMonthsToDate(originalDeathday, 1)
+		character.value.endYear = computedEndDate.year
+		character.value.endMonth = computedEndDate.month
+	} else {
+		const today = getCurrentDateStr()
+		const currentAgeValue = calculateAge(birthday, today)
+		if (currentAgeValue <= CONSTS.MAX_AGE) {
+			character.value.isDead = false
+			character.value.age = currentAgeValue
+			character.value.deathday = today
+			const deathDate = parseDate(today)
+			character.value.deathYear = deathDate.year
+			character.value.deathMonth = deathDate.month || 1
+			const computedEndDate = addMonthsToDate(today, 1)
+			character.value.endYear = computedEndDate.year
+			character.value.endMonth = computedEndDate.month
+		} else {
+			character.value.isDead = true
+			character.value.age = CONSTS.MAX_AGE
+			const autoDeathDay = addYearsToDate(birthday, CONSTS.MAX_AGE)
+			character.value.deathday = autoDeathDay
+			const deathDate = parseDate(autoDeathDay)
+			character.value.deathYear = deathDate.year
+			character.value.deathMonth = deathDate.month || 1
+			const computedEndDate = addMonthsToDate(autoDeathDay, 1)
+			character.value.endYear = computedEndDate.year
+			character.value.endMonth = computedEndDate.month
+		}
+	}
+
+	startDate.value = character.value.birthday
+	endDate.value = `${character.value.endYear}-${String(character.value.endMonth).padStart(2, '0')}-01`
+
+	const hasPreservedPosition = Number(preservedLeftYear) > 0 && Number(preservedLeftMonth) > 0
+	if (hasPreservedPosition) {
+		currentLeftYear.value = preservedLeftYear
+		currentLeftMonth.value = preservedLeftMonth
+		currentDate.value = preservedCurrentDate || `${preservedLeftYear}-${String(preservedLeftMonth).padStart(2, '0')}-01`
+		nearest5YearScale.value = preservedNearest5YearScale || preservedLeftYear
+		scrollLeftValue.value = preservedScrollLeftValue
+	} else {
+		currentLeftYear.value = character.value.endYear
+		currentLeftMonth.value = character.value.endMonth
+		currentDate.value = `${character.value.endYear}-${String(character.value.endMonth).padStart(2, '0')}-01`
+		nearest5YearScale.value = character.value.endYear
+		scrollLeftValue.value = 0
+	}
+	processPhaseExperiences()
+	calculateNearestExperiences()
+}
+
+function formatCareerExperience(eventData, careerData = {}) {
+	const startDateValue = eventData.start_date || eventData.date || ''
+	const endDateValue = eventData.end_date || startDateValue
+	const isStageEvent = !!(eventData.is_Stage ?? eventData.is_phase_event)
+	const eventLabel = String(eventData.event_tag || eventData.label || 'record').trim() || 'record'
+	return {
+		id: eventData.event_id,
+		date: startDateValue,
+		start_date: startDateValue,
+		end_date: endDateValue,
+		is_phase_event: isStageEvent,
+		label: eventLabel,
+		title: eventData.title || '无标题',
+		content: eventData.content || '',
+		visibility: normalizeVisibilityValue(careerData),
+		fullEventData: eventData
+	}
+}
+
+async function initTimeline() {
+	const preservedLeftYear = currentLeftYear.value
+	const preservedLeftMonth = currentLeftMonth.value
+	initCharacterInfo()
+	await nextTick()
+	await syncTimelineViewportWidth()
+	if ((preservedLeftYear && preservedLeftMonth) || currentLeftYear.value) {
+		await scrollToTargetYear(currentLeftYear.value, currentLeftMonth.value)
+	}
+	calculateNearestExperiences()
+}
+
+async function syncTimelineViewportWidth() {
+	timelineViewportWidth.value = defaultTimelineViewportWidth
+}
+
+function toggleCalendarMode() {
+	if (!isCalendarMode.value) {
+		calendarYear.value = currentLeftYear.value || new Date().getFullYear()
+		calendarMonth.value = currentLeftMonth.value || (new Date().getMonth() + 1)
+	}
+	isCalendarMode.value = !isCalendarMode.value
+	calculateNearestExperiences()
+}
+
+function changeCalendarMonth(step) {
+	let month = calendarMonth.value + step
+	let year = calendarYear.value
+	if (month > 12) {
+		month = 1
+		year += 1
+	}
+	if (month < 1) {
+		month = 12
+		year -= 1
+	}
+	calendarYear.value = year
+	calendarMonth.value = month
+	currentLeftYear.value = year
+	currentLeftMonth.value = month
+	currentDate.value = `${year}-${String(month).padStart(2, '0')}-01`
+	calculateNearestExperiences()
+}
+
+function getEventDotColor(label) {
+	return getCareerLabelTheme(label).primary
+}
+
+function switchGranularity(index) {
+	if (granularityIndex.value === index) {
+		return
+	}
+	granularityIndex.value = index
+	nextTick(() => {
+		processPhaseExperiences()
+		scrollToTargetYear(currentLeftYear.value, currentLeftMonth.value)
+		calculateNearestExperiences()
+	})
+}
+
+async function initializeCareerPage(options = {}) {
+	if (isInitializing.value) {
+		return
+	}
+	isInitializing.value = true
+	try {
+		// 保留传入的 options（含 uid/type/org_id 等），用于 resolveTargetInfo 定位目标人物
+		loadOptions.value = options || {}
+		await resolveTargetInfo(loadOptions.value)
+		pageReady.value = true
+		await loadCareerPage()
+	} finally {
+		isInitializing.value = false
+	}
+}
+
+onLoad(async options => {
+	const safeOptions = { ...(options || {}) }
+	registerCareerEventListeners()
+	await initializeCareerPage(safeOptions)
+})
+
+onShow(async () => {
+	if (!pageReady.value || isInitializing.value) {
+		return
+	}
+
+	const hasAiParams = !!uni.getStorageSync('aiCareerNavigateParams')
+	if (hasAiParams) {
+		applyAiNavigateParams()
+		return
+	}
+
+	const previousMyUid = String(currentMyUid.value || '').trim()
+	const latestMyUid = String(uni.getStorageSync(APP_CONFIG.storageKeys.myUid) || '').trim()
+	if (latestMyUid !== previousMyUid) {
+		await initializeCareerPage(loadOptions.value)
+		return
+	}
+	if (!syncRawCharacterFromUserCache()) {
+		return
+	}
+	const preservedLeftYear = currentLeftYear.value
+	const preservedLeftMonth = currentLeftMonth.value
+	const preservedCurrentDate = currentDate.value
+	const preservedNearest5YearScale = nearest5YearScale.value
+	const preservedScrollLeftValue = scrollLeftValue.value
+	initCharacterInfo()
+	currentLeftYear.value = preservedLeftYear
+	currentLeftMonth.value = preservedLeftMonth
+	currentDate.value = preservedCurrentDate
+	nearest5YearScale.value = preservedNearest5YearScale
+	scrollLeftValue.value = preservedScrollLeftValue
+	await nextTick()
+	await syncTimelineViewportWidth()
+	if (preservedLeftYear && preservedLeftMonth) {
+		await scrollToTargetYear(preservedLeftYear, preservedLeftMonth)
+	}
+	processPhaseExperiences()
+	calculateNearestExperiences()
+})
+
+onPullDownRefresh(async () => {
+	try {
+		await initializeCareerPage(loadOptions.value)
+	} finally {
+		uni.stopPullDownRefresh()
+	}
+})
+
+onUnload(() => {
+	unregisterCareerEventListeners()
+	cleanupTimeline()
+	uni.$off('ai-scroll-to-date', handleAiScrollToDate)
+})
+</script>
+
+<style scoped>
+.life-container {
+	width: 100vw;
+	min-height: 100vh;
+	background: linear-gradient(180deg, #f8f3ea 0%, #efe4d1 100%);
+	position: relative;
+}
+
+.page-scroll {
+	height: 100vh;
+}
+
+.life-inner-wrapper {
+	padding: 24rpx 20rpx 160rpx;
+	box-sizing: border-box;
+}
+
+.ai-hint-bar {
+	display: flex;
+	align-items: center;
+	gap: 12rpx;
+	padding: 16rpx 24rpx;
+	margin-bottom: 22rpx;
+	border-radius: 18rpx;
+	background: linear-gradient(135deg, #f5e6d3 0%, #e8d5b8 100%);
+	border: 1rpx solid rgba(138, 109, 59, 0.2);
+}
+
+.ai-hint-icon {
+	width: 36rpx;
+	height: 36rpx;
+	flex-shrink: 0;
+}
+
+.ai-hint-text {
+	font-size: 24rpx;
+	color: #8a6d3b;
+}
+
+.nearest-event-box {
+	padding: 22rpx;
+	background: rgba(255, 251, 244, 0.96);
+	border: 1rpx solid rgba(138, 109, 59, 0.12);
+	border-radius: 22rpx;
+	box-shadow: 0 8rpx 24rpx rgba(93, 64, 55, 0.08);
+}
+
+.box-title {
+	display: block;
+	font-size: 28rpx;
+	margin-bottom: 16rpx;
+	color: #5d4037;
+}
+
+.event-list {
+	display: flex;
+	flex-direction: column;
+	gap: 14rpx;
+}
+
+.event-group-divider {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 10rpx 0 4rpx;
+}
+
+.event-group-divider::before {
+	content: '';
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 50%;
+	height: 1rpx;
+	background: linear-gradient(90deg, rgba(138, 109, 59, 0), rgba(138, 109, 59, 0.32), rgba(138, 109, 59, 0));
+}
+
+.event-group-divider-text {
+	position: relative;
+	padding: 0 18rpx;
+	font-size: 22rpx;
+	color: #8a6d3b;
+	background: rgba(255, 251, 244, 0.96);
+}
+
+.event-item {
+	padding: 22rpx;
+	border-radius: 18rpx;
+	background: linear-gradient(180deg, #fffdf9 0%, #f6ecdf 100%);
+	border: 1rpx solid rgba(138, 109, 59, 0.1);
+}
+
+.event-top-row,
+.event-label-row,
+.detail-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12rpx;
+}
+
+.event-label-row {
+	justify-content: flex-start;
+}
+
+.event-label-row.compact {
+	padding: 6rpx 12rpx;
+	border-radius: 999rpx;
+	background: #f3eadc;
+	flex-shrink: 0;
+}
+
+.event-title-row {
+	display: flex;
+	align-items: center;
+	gap: 12rpx;
+	flex: 1;
+	min-width: 0;
+	flex-wrap: wrap;
+}
+
+.event-label-icon {
+	width: 28rpx;
+	height: 28rpx;
+}
+
+.event-label-name {
+	font-size: 22rpx;
+	color: #7a6358;
+}
+
+.event-title {
+	font-size: 30rpx;
+	color: #5d4037;
+	display: block;
+	margin-top: 0;
+	line-height: 1.5;
+}
+
+.detail-title {
+	font-size: 30rpx;
+	font-weight: 700;
+	color: #5d4037;
+}
+
+.event-visibility.small {
+	font-size: 20rpx;
+	padding: 6rpx 10rpx;
+	border-radius: 999rpx;
+	background: #f6efe4;
+	line-height: 1.2;
+	flex-shrink: 0;
+	color: #7a6358;
+}
+
+.event-visibility.visibility-clickable {
+	background: rgba(138, 109, 59, 0.1);
+	color: #8a6d3b;
+}
+
+.event-date,
+.detail-date,
+.detail-visibility,
+.detail-content {
+	display: block;
+	margin-top: 10rpx;
+	font-size: 24rpx;
+	color: #7a6358;
+}
+
+.detail-date,
+.detail-visibility,
+.detail-content {
+	line-height: 1.7;
+}
+
+.event-content {
+	display: block;
+	font-size: 24rpx;
+	max-height: 164rpx;
+	overflow: hidden;
+	color: #7a6358;
+}
+
+.event-content-wrap {
+	position: relative;
+	margin-top: 10rpx;
+}
+
+.event-content-fade {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 56rpx;
+	background: linear-gradient(180deg, rgba(246, 236, 223, 0) 0%, rgba(246, 236, 223, 0.92) 72%, #f6ecdf 100%);
+	pointer-events: none;
+}
+
+.empty-event-tip {
+	min-height: 100rpx;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 32rpx 24rpx;
+	font-size: 26rpx;
+	color: #766252;
+	line-height: 1.7;
+	background: linear-gradient(180deg, rgba(250, 244, 233, 0.98) 0%, rgba(241, 231, 214, 0.94) 100%);
+	border: 1rpx dashed rgba(138, 109, 59, 0.18);
+	border-radius: 18rpx;
+}
+
+.calendar-container {
+	padding: 16rpx 8rpx;
+	background: rgba(255, 251, 244, 0.96);
+	border-radius: 18rpx;
+	margin-bottom: 22rpx;
+}
+
+.calendar-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 10rpx 12rpx 16rpx;
+}
+
+.calendar-nav {
+	width: 56rpx;
+	height: 56rpx;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 50%;
+	background: #f5ecde;
+}
+
+.calendar-title {
+	font-size: 30rpx;
+	color: #5d4037;
+}
+
+.calendar-weekday-row {
+	display: flex;
+	padding: 0 4rpx 8rpx;
+}
+
+.calendar-weekday {
+	flex: 1;
+	font-size: 22rpx;
+	color: #9a7d63;
+}
+
+.calendar-grid {
+	display: flex;
+	flex-wrap: wrap;
+}
+
+.calendar-day-cell {
+	width: calc(100% / 7);
+	min-height: 80rpx;
+	padding: 4rpx 2rpx 6rpx;
+	box-sizing: border-box;
+	border: 1rpx solid rgba(138, 109, 59, 0.06);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	position: relative;
+}
+
+.calendar-day-cell.other-month {
+	opacity: 0.3;
+}
+
+.calendar-day-cell.is-today {
+	background: rgba(138, 109, 59, 0.06);
+}
+
+.calendar-day-num {
+	font-size: 22rpx;
+	color: #5d4037;
+	margin-bottom: 4rpx;
+}
+
+.calendar-day-num.today-badge {
+	background: #8a6d3b;
+	color: #fff;
+	width: 36rpx;
+	height: 36rpx;
+	line-height: 36rpx;
+	border-radius: 50%;
+	font-size: 20rpx;
+}
+
+.calendar-day-events {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 2rpx;
+}
+
+.calendar-event-dot {
+	width: 42rpx;
+	height: 42rpx;
+	border-radius: 50%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 5rpx;
+}
+
+.calendar-event-icon {
+	width: 100%;
+	height: 100%;
+}
+
+.calendar-phase-bars {
+	position: absolute;
+	bottom: 1rpx;
+	left: 0;
+	right: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 1rpx;
+	padding: 0 4rpx;
+	box-sizing: border-box;
+}
+
+.calendar-phase-bar {
+	height: 3rpx;
+	width: 100%;
+	border-radius: 2rpx;
+	opacity: 0.7;
+}
+
+.floating-btns {
+	position: fixed;
+	right: 40rpx;
+	bottom: 36rpx;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: flex-end;
+	height: 120rpx;
+	z-index: 20;
+	padding-bottom: env(safe-area-inset-bottom);
+}
+
+.fab-item {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 4rpx;
+}
+
+.fab-label {
+	font-size: 20rpx;
+	color: #8a6d3b;
+	line-height: 1;
+}
+
+.add-career-btn {
+	width: 100rpx;
+	height: 100rpx;
+	border-radius: 50%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: #ffffff;
+	box-shadow: 0 8rpx 24rpx rgba(93, 64, 55, 0.14);
+}
+
+.share-popup-overlay {
+	position: fixed;
+	inset: 0;
+	background: rgba(31, 26, 23, 0.48);
+	display: flex;
+	align-items: flex-end;
+	z-index: 50;
+}
+
+.share-popup-dialog {
+	width: 100%;
+	max-height: 70vh;
+	background: #faf8f3;
+	border-radius: 28rpx 28rpx 0 0;
+	padding: 28rpx 24rpx calc(28rpx + env(safe-area-inset-bottom));
+	display: flex;
+	flex-direction: column;
+}
+
+.share-popup-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 20rpx;
+}
+
+.share-popup-title {
+	font-size: 32rpx;
+	color: #5d4037;
+}
+
+.share-popup-close {
+	width: 52rpx;
+	height: 52rpx;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 40rpx;
+	color: #9a7d63;
+}
+
+.share-popup-tabs {
+	display: flex;
+	margin-bottom: 20rpx;
+	background: #efe4d1;
+	border-radius: 999rpx;
+	padding: 6rpx;
+}
+
+.share-popup-tab {
+	flex: 1;
+	padding: 14rpx;
+	font-size: 24rpx;
+	color: #7a6358;
+	border-radius: 999rpx;
+}
+
+.share-popup-tab.active {
+	background: linear-gradient(135deg, #8a6d3b 0%, #6f5647 100%);
+	color: #fff;
+}
+
+.share-list-container {
+	flex: 1;
+	overflow-y: auto;
+	min-height: 200rpx;
+}
+
+.share-list-status {
+	padding: 60rpx 0;
+	font-size: 26rpx;
+	color: #9a7d63;
+}
+
+.share-list {
+	display: flex;
+	flex-direction: column;
+	gap: 16rpx;
+}
+
+.share-card {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 20rpx;
+	background: #fdf8f0;
+	border: 1rpx solid rgba(138, 109, 59, 0.12);
+}
+
+.share-card-info {
+	flex: 1;
+	min-width: 0;
+}
+
+.share-card-title {
+	font-size: 26rpx;
+	color: #5d4037;
+	display: block;
+}
+
+.share-card-meta {
+	font-size: 22rpx;
+	color: #9a7d63;
+	margin-top: 6rpx;
+	display: block;
+}
+
+.share-card-actions {
+	flex-shrink: 0;
+	display: flex;
+	gap: 8rpx;
+}
+
+.share-card-btn {
+	padding: 10rpx 20rpx;
+	border-radius: 999rpx;
+	font-size: 22rpx;
+	border: 1rpx solid rgba(138, 109, 59, 0.15);
+	background: rgba(255, 253, 249, 0.9);
+	color: #8a6d3b;
+}
+
+.share-card-btn.del {
+	color: #c0392b;
+	border-color: rgba(192, 57, 43, 0.2);
+}
+
+.share-card-btn.view,
+.share-card-btn.edit {
+	border-color: rgba(138, 109, 59, 0.2);
+}
+
+.share-create-entry {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 28rpx;
+	padding: 40rpx 0;
+}
+
+.share-create-desc {
+	font-size: 26rpx;
+	color: #9a7d63;
+}
+
+.share-create-btn {
+	padding: 20rpx 48rpx;
+	border-radius: 999rpx;
+	background: linear-gradient(135deg, #8a6d3b 0%, #6f5647 100%);
+	color: #fff;
+	font-size: 28rpx;
+	box-shadow: 0 8rpx 20rpx rgba(138, 109, 59, 0.2);
+}
+
+.share-detail-overlay {
+	position: fixed;
+	inset: 0;
+	background: rgba(31, 26, 23, 0.48);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	z-index: 60;
+}
+
+.share-detail-dialog {
+	width: 540rpx;
+	background: #faf8f3;
+	border-radius: 22rpx;
+	padding: 28rpx 24rpx;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+}
+
+.share-detail-header {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 20rpx;
+}
+
+.share-detail-title {
+	font-size: 28rpx;
+	color: #5d4037;
+}
+
+.share-detail-close {
+	width: 52rpx;
+	height: 52rpx;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 40rpx;
+	color: #9a7d63;
+}
+
+.share-detail-qrcode {
+	width: 400rpx;
+	height: 400rpx;
+	margin: 20rpx 0;
+}
+
+.share-detail-loading {
+	width: 400rpx;
+	height: 400rpx;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: #9a7d63;
+}
+
+.share-detail-btn {
+	margin-top: 16rpx;
+	padding: 18rpx 48rpx;
+	border-radius: 999rpx;
+	background: linear-gradient(135deg, #8a6d3b 0%, #6f5647 100%);
+	color: #fff;
+	font-size: 28rpx;
+}
+</style>

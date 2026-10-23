@@ -1,0 +1,937 @@
+<template>
+	<view v-if="visible" class="org-form-mask" @click="handleClose">
+		<view class="org-form-dialog" @click.stop>
+			<view class="org-form-head">
+				<text class="org-form-title vus-fs-14 vus-fw-700">{{ mode === 'edit' ? '编辑组织信息' : '新建组织' }}</text>
+				<text class="org-form-close" @click="handleClose">×</text>
+			</view>
+
+			<scroll-view scroll-y class="org-form-body" show-scrollbar="false" enhanced>
+				<view v-if="loadingDetail" class="org-form-status">
+					<text class="vus-fs-12">正在加载组织信息...</text>
+				</view>
+				<view v-else>
+					<!-- 组织头像 -->
+					<view class="org-form-section">
+						<view class="org-form-section-head">
+							<text class="vus-fs-12 vus-fw-600">组织头像</text>
+						</view>
+						<view class="org-form-avatar-row" @click="chooseAvatar">
+							<image class="org-form-avatar" :src="avatarDisplay" mode="aspectFill"></image>
+							<view class="org-form-avatar-action">
+								<text class="vus-fs-12 vus-fw-600">{{ form.avatar || avatarLocalPath ? '更换头像' : '上传头像' }}</text>
+								<text class="org-form-desc vus-fs-10">可不上传，使用默认头像</text>
+							</view>
+						</view>
+					</view>
+
+					<!-- 组织名称 -->
+					<view class="org-form-section">
+						<view class="org-form-section-head">
+							<text class="vus-fs-12 vus-fw-600">组织名称</text>
+							<text class="org-form-count vus-fs-10">{{ form.org_name.length }}/30</text>
+						</view>
+						<input
+							class="org-form-input"
+							maxlength="30"
+							placeholder="给组织起个名字"
+							placeholder-class="org-form-placeholder"
+							:value="form.org_name"
+							@input="onOrgNameInput"
+						/>
+					</view>
+
+					<!-- 组织简介 -->
+					<view class="org-form-section">
+						<view class="org-form-section-head">
+							<text class="vus-fs-12 vus-fw-600">组织简介</text>
+							<text class="org-form-count vus-fs-10">{{ form.introduction.length }}/200</text>
+						</view>
+						<textarea
+							class="org-form-textarea"
+							maxlength="200"
+							placeholder="一句话描述这个组织是做什么的"
+							placeholder-class="org-form-placeholder"
+							:value="form.introduction"
+							@input="onIntroductionInput"
+						/>
+					</view>
+
+					<!-- 组织标签 -->
+					<view class="org-form-section">
+						<view class="org-form-section-head">
+							<text class="vus-fs-12 vus-fw-600">组织标签</text>
+							<text class="org-form-count vus-fs-10">{{ form.label.length }}/5</text>
+						</view>
+						<view class="org-form-chip-grid">
+							<view v-for="(label, index) in form.label" :key="index" class="org-form-chip">
+								<text class="vus-fs-10">{{ label }}</text>
+								<text class="org-form-chip-remove" @click="removeLabel(index)">×</text>
+							</view>
+							<view v-if="form.label.length < 5" class="org-form-chip-add" @click="addLabel">
+								<text class="vus-fs-10">+ 添加</text>
+							</view>
+						</view>
+						<input
+							v-if="labelInputVisible"
+							class="org-form-input"
+							placeholder="输入标签后回车确认"
+							placeholder-class="org-form-placeholder"
+							:value="labelDraft"
+							:adjust-position="false"
+							:focus="labelInputVisible"
+							@confirm="confirmLabelInput"
+							@blur="cancelLabelInput"
+						/>
+					</view>
+
+					<!-- 成立日期 -->
+					<view class="org-form-section">
+						<view class="org-form-section-head">
+							<text class="vus-fs-12 vus-fw-600">成立日期</text>
+						</view>
+						<picker mode="date" :value="form.establishday" :end="maxDate" fields="day" @change="onEstablishdayChange">
+							<view class="org-form-selector">
+								<view>
+									<text class="vus-fs-12 vus-fw-600">{{ form.establishday || '请选择成立日期' }}</text>
+									<text class="org-form-desc vus-fs-10" style="margin-top: 4rpx; display: block;">留空时使用创建当天</text>
+								</view>
+								<text class="org-form-arrow">›</text>
+							</view>
+						</picker>
+					</view>
+
+					<!-- 成员角色选项 -->
+					<view class="org-form-section">
+						<view class="org-form-section-head">
+							<text class="vus-fs-12 vus-fw-600">成员角色选项</text>
+							<text class="org-form-count vus-fs-10">{{ form.tag_options.length }}/10</text>
+						</view>
+						<text class="org-form-desc vus-fs-10" style="margin-bottom: 12rpx; display: block;">作为成员的角色标签供下拉选择</text>
+						<view class="org-form-chip-grid">
+							<view v-for="(option, index) in form.tag_options" :key="index" class="org-form-chip">
+								<text class="vus-fs-10">{{ option }}</text>
+								<text class="org-form-chip-remove" @click="removeTagOption(index)">×</text>
+							</view>
+							<view v-if="form.tag_options.length < 10" class="org-form-chip-add" @click="addTagOption">
+								<text class="vus-fs-10">+ 添加</text>
+							</view>
+						</view>
+						<input
+							v-if="tagOptionInputVisible"
+							class="org-form-input"
+							placeholder="输入角色选项后回车确认"
+							placeholder-class="org-form-placeholder"
+							:value="tagOptionDraft"
+							:adjust-position="false"
+							:focus="tagOptionInputVisible"
+							@confirm="confirmTagOptionInput"
+							@blur="cancelTagOptionInput"
+						/>
+					</view>
+
+					<!-- 组织关系树起点（仅创建时显示，创建后不可更改） -->
+					<view v-if="mode === 'create'" class="org-form-section">
+						<view class="org-form-section-head">
+							<text class="vus-fs-12 vus-fw-600">组织关系树起点</text>
+							<text class="org-form-lock vus-fs-10">创建后不可更改</text>
+						</view>
+						<text class="org-form-desc vus-fs-10" style="margin-bottom: 12rpx; display: block;">选择自己、已有用户，或创建一个临时节点作为关系树根节点。</text>
+						<view class="org-form-founder-grid">
+							<view class="org-form-founder-card" :class="{ active: form.initial_user_mode === 'self' }" @click="setInitialUserMode('self')">
+								<text class="vus-fs-12 vus-fw-700">我自己</text>
+								<text class="org-form-desc vus-fs-10">当前用户作为根节点</text>
+							</view>
+							<view class="org-form-founder-card" :class="{ active: form.initial_user_mode === 'existing' }" @click="setInitialUserMode('existing')">
+								<text class="vus-fs-12 vus-fw-700">已有用户</text>
+								<text class="org-form-desc vus-fs-10">指定已有用户</text>
+							</view>
+							<view class="org-form-founder-card" :class="{ active: form.initial_user_mode === 'tmp' }" @click="setInitialUserMode('tmp')">
+								<text class="vus-fs-12 vus-fw-700">临时节点</text>
+								<text class="org-form-desc vus-fs-10">创建虚拟用户</text>
+							</view>
+						</view>
+
+						<view v-if="form.initial_user_mode === 'existing'" class="org-form-founder-extra">
+							<view class="org-form-subhead">
+								<text class="vus-fs-12 vus-fw-600">已选用户</text>
+								<text class="org-form-count vus-fs-10">仅限你可管理的用户</text>
+							</view>
+							<view v-if="founderUserInfo.uid" class="org-form-user-picked" @click="openFounderPicker">
+								<image class="org-form-user-avatar" :src="founderUserInfo.avatar" mode="aspectFill"></image>
+								<view class="org-form-user-meta">
+									<text class="org-form-user-name vus-fs-12 vus-fw-700">{{ founderUserInfo.nickname }}</text>
+									<text class="org-form-user-uid vus-fs-10">uid：{{ founderUserInfo.uid }}</text>
+								</view>
+								<text class="org-form-user-swap vus-fs-12">{{ founderPickerLoading ? '加载中...' : '重新选择' }}</text>
+							</view>
+							<view v-else class="org-form-user-pick" @click="openFounderPicker">
+								<uni-icons type="plusempty" size="16" color="#7a5032"></uni-icons>
+								<text class="vus-fs-12 vus-fw-600">{{ founderPickerLoading ? '加载中...' : '选择已有用户' }}</text>
+							</view>
+						</view>
+
+						<view v-if="form.initial_user_mode === 'tmp'" class="org-form-founder-extra">
+							<view class="org-form-subhead">
+								<text class="vus-fs-12 vus-fw-600">临时节点信息</text>
+								<text class="org-form-count vus-fs-10">将创建虚拟用户</text>
+							</view>
+							<view class="org-form-field">
+								<text class="org-form-field-label vus-fs-12">姓名</text>
+								<input
+									class="org-form-input"
+									placeholder="临时节点姓名"
+									placeholder-class="org-form-placeholder"
+									:value="form.tmp_user_data.username"
+									@input="onTmpUsernameInput"
+								/>
+							</view>
+							<view class="org-form-field">
+								<text class="org-form-field-label vus-fs-12">性别</text>
+								<view class="org-form-gender-switch">
+									<view class="org-form-gender-chip" :class="{ active: form.tmp_user_data.gender_index === 1 }" @click="setTmpGender(1)">
+										<text class="vus-fs-10">男</text>
+									</view>
+									<view class="org-form-gender-chip" :class="{ active: form.tmp_user_data.gender_index === 2 }" @click="setTmpGender(2)">
+										<text class="vus-fs-10">女</text>
+									</view>
+								</view>
+							</view>
+							<view class="org-form-field">
+								<text class="org-form-field-label vus-fs-12">生日</text>
+								<picker mode="date" :end="maxDate" fields="day" @change="onTmpBirthdayChange">
+									<view class="org-form-selector">
+										<text class="vus-fs-12">{{ form.tmp_user_data.birthday || '请选择生日（可选）' }}</text>
+										<text class="org-form-arrow">›</text>
+									</view>
+								</picker>
+							</view>
+						</view>
+					</view>
+				</view>
+			</scroll-view>
+
+			<view class="org-form-footer">
+				<view class="org-form-footer-btn" @click="handleClose">
+					<text class="vus-fs-12 vus-fw-700">取消</text>
+				</view>
+				<view class="org-form-footer-btn primary" :class="{ disabled: submitting }" @click="handleSubmit">
+					<text class="vus-fs-12 vus-fw-700">{{ submitButtonText }}</text>
+				</view>
+			</view>
+		</view>
+
+		<view v-if="founderPickerVisible" @click.stop>
+			<user-picker-popup
+				:visible="founderPickerVisible"
+				title="选择已有用户"
+				description="仅可选择你有管理权限的用户（正式用户或你创建的虚拟用户）"
+				include-mode="all"
+				:single-select="true"
+				:selected-uids="founderPickerSelectedUids"
+				:whitelist-uids="manageableUids"
+				@update:visible="onFounderPickerVisibleChange"
+				@confirm="onFounderUserConfirm"
+			/>
+		</view>
+
+		<view v-if="avatarUploading" class="org-form-uploading" @click.stop>
+			<view class="org-form-uploading-dialog">
+				<text class="vus-fs-12 vus-fw-700">正在上传头像</text>
+				<text class="org-form-desc vus-fs-10">请稍候...</text>
+				<view class="org-form-progress-track">
+					<view class="org-form-progress-fill" :style="{ width: `${avatarUploadProgress}%` }"></view>
+				</view>
+				<text class="org-form-desc vus-fs-10">{{ avatarUploadProgress }}%</text>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup>
+	import { computed, ref, watch } from 'vue'
+	import { logInfo } from '@/utils/logger'
+	import { APP_CONFIG } from '@/config/app'
+	import { httpRequest } from '@/utils/request'
+	import { getCachedUser, getUserinfo } from '@/utils/userCache'
+	import UserPickerPopup from '@/components/user-picker-popup/user-picker-popup.vue'
+	import { requestGetOrgDetail } from '../adapters/organizationApi'
+	import { submitCreateOrg, submitEditOrgInfo } from '../services/orgProfileEditor'
+
+	const props = defineProps({
+		visible: { type: Boolean, default: false },
+		// create 新建组织 / edit 编辑组织信息
+		mode: { type: String, default: 'create' },
+		orgId: { type: String, default: '' }
+	})
+	const emit = defineEmits(['update:visible', 'success'])
+
+	const defaultAvatar = '/static/navigationbar/profile.png'
+	const maxDate = new Date().toISOString().slice(0, 10)
+
+	const loadingDetail = ref(false)
+	const submitting = ref(false)
+	const avatarLocalPath = ref('')
+	const avatarUploading = ref(false)
+	const avatarUploadProgress = ref(0)
+	const oldAvatarUrl = ref('')
+	const labelInputVisible = ref(false)
+	const labelDraft = ref('')
+	const tagOptionInputVisible = ref(false)
+	const tagOptionDraft = ref('')
+	const founderPickerVisible = ref(false)
+	const founderPickerLoading = ref(false)
+	// 关系树起点「已有用户」仅可从当前用户可管理的用户中挑选
+	const manageableUids = ref([])
+
+	function emptyForm() {
+		return {
+			org_name: '',
+			avatar: '',
+			introduction: '',
+			label: [],
+			establishday: '',
+			tag_options: [],
+			initial_user_mode: 'self',
+			initial_user_uid: '',
+			tmp_user_data: { username: '', gender_index: 1, birthday: '' }
+		}
+	}
+
+	const form = ref(emptyForm())
+
+	const avatarDisplay = computed(() => {
+		const safeUrl = String(form.value.avatar || '').trim()
+		return safeUrl ? safeUrl : (avatarLocalPath.value || defaultAvatar)
+	})
+
+	const submitButtonText = computed(() => {
+		if (submitting.value) return props.mode === 'edit' ? '保存中...' : '创建中...'
+		return props.mode === 'edit' ? '保存修改' : '创建组织'
+	})
+
+	const founderUserInfo = computed(() => {
+		const uid = String(form.value.initial_user_uid || '').trim()
+		if (!uid) {
+			return { uid: '', nickname: '', avatar: '' }
+		}
+		const cachedUser = getCachedUser(uid)
+		return {
+			uid,
+			nickname: String(cachedUser.nickname || `用户${uid.slice(-6)}`).trim(),
+			avatar: String(cachedUser.avatar_display_url || cachedUser.avatar || cachedUser.avatar_url || defaultAvatar).trim()
+		}
+	})
+
+	const founderPickerSelectedUids = computed(() => {
+		const uid = String(form.value.initial_user_uid || '').trim()
+		return uid ? [uid] : []
+	})
+
+	watch(() => [props.visible, props.mode, props.orgId], () => {
+		if (!props.visible) {
+			avatarLocalPath.value = ''
+			avatarUploading.value = false
+			oldAvatarUrl.value = ''
+			labelInputVisible.value = false
+			tagOptionInputVisible.value = false
+			founderPickerVisible.value = false
+			return
+		}
+		if (props.mode === 'edit') {
+			loadOrgDetailForEdit()
+		} else {
+			form.value = emptyForm()
+		}
+	})
+
+	async function loadOrgDetailForEdit() {
+		const orgId = String(props.orgId || '').trim()
+		if (!orgId) {
+			form.value = emptyForm()
+			return
+		}
+		loadingDetail.value = true
+		try {
+			const response = await requestGetOrgDetail({ org_id: orgId })
+			if (response?.code === 200) {
+				const detail = response?.data?.org_profile || response?.data || {}
+				oldAvatarUrl.value = String(detail.avatar || '')
+				form.value = {
+					org_name: String(detail.org_name || ''),
+					avatar: String(detail.avatar || ''),
+					introduction: String(detail.introduction || ''),
+					label: Array.isArray(detail.label) ? [...detail.label] : [],
+					establishday: String(detail.establishday || ''),
+					tag_options: Array.isArray(detail.tag_options) ? [...detail.tag_options] : []
+				}
+			} else {
+				form.value = emptyForm()
+				uni.showToast({ title: response?.message || '加载组织信息失败', icon: 'none' })
+			}
+		} catch (error) {
+			form.value = emptyForm()
+			uni.showToast({ title: '加载组织信息失败', icon: 'none' })
+		} finally {
+			loadingDetail.value = false
+		}
+	}
+
+	function handleClose() {
+		if (submitting.value || avatarUploading.value) return
+		emit('update:visible', false)
+	}
+
+	function onOrgNameInput(event) {
+		form.value.org_name = String(event?.detail?.value || '').slice(0, 30)
+	}
+	function onIntroductionInput(event) {
+		form.value.introduction = String(event?.detail?.value || '').slice(0, 200)
+	}
+
+	function addLabel() {
+		if (form.value.label.length >= 5) return
+		labelInputVisible.value = true
+		labelDraft.value = ''
+	}
+	function confirmLabelInput(event) {
+		const value = String(event?.detail?.value || '').trim()
+		if (value && !form.value.label.includes(value)) {
+			form.value.label = [...form.value.label, value]
+		}
+		labelInputVisible.value = false
+		labelDraft.value = ''
+	}
+	function cancelLabelInput() {
+		labelInputVisible.value = false
+		labelDraft.value = ''
+	}
+	function removeLabel(index) {
+		form.value.label = form.value.label.filter((_, idx) => idx !== index)
+	}
+
+	function addTagOption() {
+		if (form.value.tag_options.length >= 10) return
+		tagOptionInputVisible.value = true
+		tagOptionDraft.value = ''
+	}
+	function confirmTagOptionInput(event) {
+		const value = String(event?.detail?.value || '').trim()
+		if (value && !form.value.tag_options.includes(value)) {
+			form.value.tag_options = [...form.value.tag_options, value]
+		}
+		tagOptionInputVisible.value = false
+		tagOptionDraft.value = ''
+	}
+	function cancelTagOptionInput() {
+		tagOptionInputVisible.value = false
+		tagOptionDraft.value = ''
+	}
+	function removeTagOption(index) {
+		form.value.tag_options = form.value.tag_options.filter((_, idx) => idx !== index)
+	}
+
+	function onEstablishdayChange(event) {
+		form.value.establishday = String(event?.detail?.value || '').slice(0, 10)
+	}
+
+	function setInitialUserMode(type) {
+		form.value.initial_user_mode = String(type || 'self').trim()
+	}
+	async function openFounderPicker() {
+		if (founderPickerLoading.value) return
+		founderPickerLoading.value = true
+		try {
+			const response = await httpRequest('/get_manageable_tmp_user_list')
+			if (response?.code !== 200) {
+				uni.showToast({ title: response?.message || '获取可管理用户失败', icon: 'none' })
+				return
+			}
+			const uidList = Array.isArray(response?.data?.list)
+				? response.data.list.map(uid => String(uid || '').trim()).filter(Boolean)
+				: []
+			await Promise.all(uidList.map(uid => getUserinfo(uid).catch(() => ({}))))
+			manageableUids.value = uidList
+			if (form.value.initial_user_uid && !uidList.includes(form.value.initial_user_uid)) {
+				form.value.initial_user_uid = ''
+			}
+			founderPickerVisible.value = true
+		} catch (error) {
+			uni.showToast({ title: '获取可管理用户失败', icon: 'none' })
+		} finally {
+			founderPickerLoading.value = false
+		}
+	}
+	function onFounderPickerVisibleChange(visible) {
+		founderPickerVisible.value = !!visible
+	}
+	function onFounderUserConfirm(uidList) {
+		const pickedUid = Array.isArray(uidList) ? String(uidList[0] || '').trim() : ''
+		if (!pickedUid) {
+			uni.showToast({ title: '请选择一个用户', icon: 'none' })
+			return
+		}
+		form.value.initial_user_uid = pickedUid
+		founderPickerVisible.value = false
+	}
+	function onTmpUsernameInput(event) {
+		form.value.tmp_user_data = {
+			...form.value.tmp_user_data,
+			username: String(event?.detail?.value || '').trim()
+		}
+	}
+	function setTmpGender(index) {
+		form.value.tmp_user_data = {
+			...form.value.tmp_user_data,
+			gender_index: Number(index) === 2 ? 2 : 1
+		}
+	}
+	function onTmpBirthdayChange(event) {
+		form.value.tmp_user_data = {
+			...form.value.tmp_user_data,
+			birthday: String(event?.detail?.value || '').slice(0, 10)
+		}
+	}
+
+	function chooseAvatar() {
+		uni.chooseImage({
+			count: 1,
+			sizeType: ['compressed'],
+			sourceType: ['album', 'camera'],
+			success: (res) => {
+				const tempPath = Array.isArray(res?.tempFilePaths) ? res.tempFilePaths[0] : ''
+				if (!tempPath) return
+				avatarLocalPath.value = tempPath
+				form.value.avatar = ''
+			}
+		})
+	}
+
+	async function handleSubmit() {
+		if (submitting.value || loadingDetail.value) return
+		const orgName = String(form.value.org_name || '').trim()
+		if (!orgName) {
+			uni.showToast({ title: '请填写组织名称', icon: 'none' })
+			return
+		}
+		if (props.mode === 'create' && form.value.initial_user_mode === 'existing' && !String(form.value.initial_user_uid || '').trim()) {
+			uni.showToast({ title: '请选择已有用户', icon: 'none' })
+			return
+		}
+		if (props.mode === 'create' && form.value.initial_user_mode === 'tmp' && !String(form.value.tmp_user_data?.username || '').trim()) {
+			uni.showToast({ title: '请输入临时节点姓名', icon: 'none' })
+			return
+		}
+		submitting.value = true
+		if (props.mode === 'create' && avatarLocalPath.value && !form.value.avatar) {
+			avatarUploading.value = true
+		}
+		try {
+			const myUid = String(uni.getStorageSync(APP_CONFIG.storageKeys.myUid) || '').trim()
+			if (props.mode === 'edit') {
+				const response = await submitEditOrgInfo({
+					orgId: String(props.orgId || ''),
+					form: form.value,
+					avatarLocalPath: avatarLocalPath.value,
+					oldAvatarUrl: oldAvatarUrl.value,
+					ofUid: myUid
+				})
+				if (response?.code === 200) {
+					logInfo('OrgFormDialog', 'submitEditOrgInfo success', { org_id: props.orgId })
+					uni.showToast({ title: '保存成功', icon: 'success' })
+					emit('success')
+					emit('update:visible', false)
+				} else {
+					uni.showToast({ title: response?.message || '保存失败', icon: 'none' })
+				}
+			} else {
+				const response = await submitCreateOrg({
+					form: form.value,
+					avatarLocalPath: avatarLocalPath.value,
+					ofUid: myUid,
+					onAvatarProgress: (progress) => {
+						avatarUploadProgress.value = Math.max(0, Math.min(100, Number(progress || 0)))
+					}
+				})
+				avatarUploading.value = false
+				if (response?.code === 200) {
+					logInfo('OrgFormDialog', 'submitCreateOrg success', { org_id: response?.data?.org_id })
+					uni.showToast({ title: '组织创建成功', icon: 'success' })
+					emit('success', response?.data?.org_id || '')
+					emit('update:visible', false)
+				} else {
+					uni.showToast({ title: response?.message || '创建失败', icon: 'none' })
+				}
+			}
+		} catch (error) {
+			avatarUploading.value = false
+			uni.showToast({ title: props.mode === 'edit' ? '保存失败' : '创建失败', icon: 'none' })
+		} finally {
+			submitting.value = false
+		}
+	}
+</script>
+
+<style scoped>
+.org-form-mask {
+	position: fixed;
+	inset: 0;
+	background: rgba(40, 28, 22, 0.55);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	z-index: 210;
+}
+
+.org-form-dialog {
+	width: 640rpx;
+	max-height: 84vh;
+	border-radius: 28rpx;
+	background: linear-gradient(180deg, #fff9f0 0%, #fbf3ea 100%);
+	box-shadow: 0 24rpx 56rpx rgba(63, 47, 31, 0.18);
+	border: 2rpx solid rgba(208, 184, 156, 0.32);
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+
+.org-form-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 22rpx 28rpx;
+	border-bottom: 2rpx solid rgba(208, 184, 156, 0.24);
+}
+
+.org-form-title {
+	color: #4f3528;
+}
+
+.org-form-close {
+	color: #b8a596;
+	font-size: 40rpx;
+	line-height: 1;
+	padding: 0 8rpx;
+}
+
+.org-form-body {
+	flex: 1;
+	padding: 4rpx 28rpx;
+	box-sizing: border-box;
+	max-height: 60vh;
+	overflow: hidden;
+}
+
+.org-form-status {
+	text-align: center;
+	padding: 40rpx 0;
+	color: #8a7a70;
+}
+
+.org-form-section {
+	padding: 20rpx 0;
+	border-bottom: 1rpx solid rgba(208, 184, 156, 0.2);
+}
+
+.org-form-section-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 14rpx;
+}
+
+.org-form-count {
+	color: #b8a596;
+}
+
+.org-form-desc {
+	color: #8a7a70;
+	line-height: 1.6;
+}
+
+.org-form-lock {
+	color: #b8604e;
+	background: #fbede7;
+	padding: 4rpx 12rpx;
+	border-radius: 999rpx;
+}
+
+.org-form-avatar-row {
+	display: flex;
+	align-items: center;
+	gap: 20rpx;
+}
+
+.org-form-avatar {
+	width: 100rpx;
+	height: 100rpx;
+	border-radius: 20rpx;
+	background: #efe4d9;
+	border: 2rpx solid #e5cfbe;
+	flex-shrink: 0;
+}
+
+.org-form-avatar-action {
+	display: flex;
+	flex-direction: column;
+	gap: 6rpx;
+}
+
+.org-form-input,
+.org-form-textarea {
+	width: 100%;
+	box-sizing: border-box;
+	padding: 16rpx 20rpx;
+	border-radius: 16rpx;
+	background: #fbf6f0;
+	border: 2rpx solid #e5cfbe;
+	color: #4f3528;
+}
+
+.org-form-input {
+	height: 80rpx;
+}
+
+.org-form-textarea {
+	min-height: 140rpx;
+}
+
+.org-form-placeholder {
+	color: #b8a596;
+}
+
+.org-form-chip-grid {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10rpx;
+}
+
+.org-form-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 8rpx;
+	padding: 8rpx 16rpx;
+	border-radius: 999rpx;
+	background: #f2e3d7;
+	color: #8a5c3a;
+}
+
+.org-form-chip-remove {
+	color: #b8604e;
+	padding: 0 4rpx;
+	font-size: 26rpx;
+	line-height: 1;
+}
+
+.org-form-chip-add {
+	display: inline-flex;
+	align-items: center;
+	padding: 8rpx 16rpx;
+	border-radius: 999rpx;
+	background: #f7eee3;
+	color: #7a5032;
+	border: 2rpx dashed #e5cfbe;
+}
+
+.org-form-selector {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16rpx;
+	padding: 16rpx 20rpx;
+	border-radius: 16rpx;
+	background: #fbf6f0;
+	border: 2rpx solid #e5cfbe;
+}
+
+.org-form-arrow {
+	color: #b8a596;
+	font-size: 32rpx;
+	line-height: 1;
+}
+
+.org-form-founder-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 12rpx;
+}
+
+.org-form-founder-card {
+	padding: 14rpx 10rpx;
+	border-radius: 16rpx;
+	background: #fbf7f2;
+	text-align: center;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 4rpx;
+	transition: all 0.2s ease;
+	border: 2rpx solid transparent;
+	box-sizing: border-box;
+}
+
+.org-form-founder-card.active {
+	background: linear-gradient(135deg, #fff3e6 0%, #f0dfcb 100%);
+	border: 2rpx solid rgba(138, 93, 58, 0.38);
+	box-shadow: inset 0 0 0 2rpx rgba(138, 93, 58, 0.12);
+}
+
+.org-form-founder-extra {
+	margin-top: 14rpx;
+	display: flex;
+	flex-direction: column;
+	gap: 14rpx;
+}
+
+.org-form-subhead {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 14rpx;
+	padding-bottom: 8rpx;
+}
+
+.org-form-field {
+	display: flex;
+	flex-direction: column;
+	gap: 8rpx;
+}
+
+.org-form-field-label {
+	color: #6f5647;
+}
+
+.org-form-user-pick {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10rpx;
+	padding: 18rpx 20rpx;
+	border-radius: 16rpx;
+	background: #fbf6f0;
+	border: 2rpx dashed #e5cfbe;
+	color: #7a5032;
+}
+
+.org-form-user-picked {
+	display: flex;
+	align-items: center;
+	gap: 16rpx;
+	padding: 14rpx 20rpx;
+	border-radius: 16rpx;
+	background: #fbf6f0;
+	border: 2rpx solid #e5cfbe;
+}
+
+.org-form-user-avatar {
+	width: 72rpx;
+	height: 72rpx;
+	border-radius: 50%;
+	background: #efe4d9;
+	flex-shrink: 0;
+}
+
+.org-form-user-meta {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 4rpx;
+}
+
+.org-form-user-name {
+	color: #4f3528;
+}
+
+.org-form-user-uid {
+	color: #8a7a70;
+}
+
+.org-form-user-swap {
+	color: #8a5c3a;
+	flex-shrink: 0;
+}
+
+.org-form-gender-switch {
+	display: inline-flex;
+	align-items: center;
+	align-self: flex-start;
+	gap: 8rpx;
+	padding: 6rpx;
+	border-radius: 999rpx;
+	background: #f6ede4;
+}
+
+.org-form-gender-chip {
+	padding: 8rpx 18rpx;
+	border-radius: 999rpx;
+	color: #8a786e;
+}
+
+.org-form-gender-chip.active {
+	background: linear-gradient(135deg, #7e5234 0%, #a96b3e 100%);
+	color: #fff8f2;
+}
+
+.org-form-footer {
+	display: flex;
+	gap: 14rpx;
+	padding: 18rpx 28rpx;
+	border-top: 2rpx solid rgba(208, 184, 156, 0.24);
+}
+
+.org-form-footer-btn {
+	flex: 1;
+	text-align: center;
+	padding: 16rpx 0;
+	border-radius: 999rpx;
+	background: #f7eee3;
+	color: #7a5032;
+	border: 2rpx solid #e5cfbe;
+}
+
+.org-form-footer-btn.primary {
+	background: linear-gradient(135deg, #7e5234 0%, #a96b3e 100%);
+	color: #fff8f2;
+	border-color: transparent;
+}
+
+.org-form-footer-btn.disabled {
+	opacity: 0.6;
+}
+
+.org-form-uploading {
+	position: fixed;
+	inset: 0;
+	background: rgba(40, 28, 22, 0.55);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	z-index: 220;
+}
+
+.org-form-uploading-dialog {
+	width: 560rpx;
+	padding: 36rpx 28rpx;
+	border-radius: 28rpx;
+	background: rgba(255, 250, 243, 0.98);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 12rpx;
+}
+
+.org-form-progress-track {
+	width: 100%;
+	height: 12rpx;
+	border-radius: 999rpx;
+	background: #f0e1d3;
+	overflow: hidden;
+}
+
+.org-form-progress-fill {
+	height: 100%;
+	background: linear-gradient(90deg, #7e5234 0%, #a96b3e 100%);
+	transition: width 0.2s ease;
+}
+</style>

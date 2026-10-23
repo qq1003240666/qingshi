@@ -1,0 +1,79 @@
+<template>
+	<view>
+		<view class="detail-content">{{ content }}</view>
+		<view class="payload-box">
+			<view class="meta-row">
+				<text class="meta-label">主页编号</text>
+				<text class="meta-value">{{ homepageId }}</text>
+			</view>
+			<view class="action-hint-row">
+				<text class="action-hint-text">{{ hintText }}</text>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup>
+import { computed } from 'vue'
+
+const props = defineProps({
+	messageData: { type: Object, default: () => ({}) }
+})
+
+const payload = computed(() => props.messageData.payload || {})
+const messageType = computed(() => String(props.messageData.message_type || '').trim())
+const content = computed(() => String(payload.value.content || '').trim())
+const homepageId = computed(() => String(payload.value.homepage_id || '').trim())
+const hintText = computed(() => {
+	if (messageType.value === 'homepage_audit_pass') return '可以分享给他人查看，或在小程序中预览'
+	if (messageType.value === 'homepage_audit_reject') return '可修改代码后重新上传提交审核'
+	return '个人主页审核异常，可重新上传提交'
+})
+</script>
+
+<style scoped>
+.detail-content {
+	font-size: 24rpx;
+	line-height: 1.7;
+	color: #7d6a58;
+}
+.payload-box {
+	margin-top: 18rpx;
+	padding: 22rpx;
+	border-radius: 18rpx;
+	background: rgba(255, 250, 242, 0.9);
+	border: 2rpx solid rgba(138, 75, 42, 0.08);
+}
+.meta-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 20rpx;
+	padding: 14rpx 0;
+	border-bottom: 2rpx solid rgba(138, 75, 42, 0.08);
+}
+.meta-row:last-child {
+	border-bottom: none;
+	padding-bottom: 0;
+}
+.meta-label {
+	font-size: 22rpx;
+	color: #a07f57;
+	flex-shrink: 0;
+}
+.meta-value {
+	font-size: 24rpx;
+	line-height: 1.6;
+	color: #4a2818;
+	text-align: right;
+}
+.action-hint-row {
+	margin-top: 18rpx;
+}
+.action-hint-text {
+	font-size: 22rpx;
+	line-height: 1.6;
+	color: #7d6a58;
+	word-break: break-all;
+}
+</style>
