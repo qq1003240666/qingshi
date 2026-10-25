@@ -2,6 +2,8 @@ export const APP_CONFIG = {
 	appName: '青史永存',
 	// 后端API地址
 	apiBaseUrl: 'https://api.iyouwc.cn',
+	// 个人主页静态托管地址
+	pagesBaseUrl: 'https://pages.iyouwc.cn',
 	// 登录页路径（403 登录态失效时跳转）
 	loginPagePath: '/pages/profile/login/login',
 	// 请求超时

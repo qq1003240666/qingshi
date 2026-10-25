@@ -52,6 +52,7 @@
     "mp-weixin" : {
         "appid" : "wx38c2fb257ff4db18",
         "libVersion" : "3.0.0",
+        "lazyCodeLoading" : "requiredComponents",
         "setting" : {
             "urlCheck" : true,
             "minified" : true,

@@ -7,9 +7,11 @@
 					:current-identity-text="currentIdentityText"
 					:life-span-text="lifeSpanText"
 					:default-avatar="defaultAvatar"
+					:homepage-visible="true"
 					:get-profile-label-style="getProfileLabelStyle"
 					@open-share-popup="openSharePopup"
 					@open-ai-avatar-entry="openAiAvatarEntry"
+					@open-homepage-popup="openHomepagePopup"
 					@preview-avatar="previewCharacterAvatar"
 				/>
 
@@ -178,6 +180,13 @@
 			</view>
 		</view>
 
+		<CareerHomepagePopup
+			:visible="homepagePopupVisible"
+			:target-uid="targetUid"
+			@update:visible="homepagePopupVisible = $event"
+			@create="goHomepageCreate"
+		/>
+
 		<experience-login-banner :visible="isExperienceMode" />
 
 		<user-picker-popup
@@ -223,6 +232,7 @@ import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssi
 import AvatarEntryPicker from '@/components/AvatarEntryPicker/AvatarEntryPicker.vue'
 import AiAvatarFloatingAssistant from '@/components/AiAvatarFloatingAssistant/AiAvatarFloatingAssistant.vue'
 import CareerAvatarBar from './components/CareerAvatarBar.vue'
+import CareerHomepagePopup from './components/CareerHomepagePopup.vue'
 import CareerEventSelector from './components/CareerEventSelector.vue'
 import CareerTimeline from './components/CareerTimeline.vue'
 
@@ -369,6 +379,7 @@ const shareListLoading = ref(false)
 const shareDetailVisible = ref(false)
 const shareDetailItem = ref({})
 const shareDetailQrcode = ref('')
+const homepagePopupVisible = ref(false)
 const privacyPickerVisible = ref(false)
 const privacyDesignatedUids = ref([])
 const privacyEventId = ref('')
@@ -964,6 +975,19 @@ function openSharePopup() {
 	sharePopupVisible.value = true
 	sharePopupTab.value = 0
 	loadShareList()
+}
+
+function openHomepagePopup() {
+	if (!targetUid.value) {
+		uni.showToast({ title: '当前无可用用户', icon: 'none' })
+		return
+	}
+	homepagePopupVisible.value = true
+}
+
+function goHomepageCreate() {
+	homepagePopupVisible.value = false
+	uni.navigateTo({ url: `/pages/discover/mySpace/create?of_uid=${encodeURIComponent(targetUid.value)}` })
 }
 
 function handleAddEvent() {

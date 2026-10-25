@@ -24,7 +24,7 @@ MODULE_ROUTER_NAMES: tuple = (
     'organization',
     'engraving',
     # 'web',
-    # 'homepage',
+    'homepage',
 )
 
 

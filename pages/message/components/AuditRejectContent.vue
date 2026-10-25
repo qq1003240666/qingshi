@@ -12,7 +12,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { getAuditBizTypeLabel } from '@/composables/useMessageTypes'
+import { getAuditBizTypeLabel } from '../composables/useMessageTypes'
 
 const props = defineProps({
 	messageData: { type: Object, default: () => ({}) }

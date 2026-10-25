@@ -1,9 +1,10 @@
 """定时任务调度脚本（精简版：数据库备份 + OSS 上传 + 过期清理，纯标准库实现）。
 
-包含两条定时规则：
+包含三条定时规则：
 1. 每周 BACKUP_FULL_WEEKLY_DAY 的 BACKUP_FULL_HOUR:BACKUP_FULL_MINUTE：
    MongoDB 全量备份（mongodump --oplog → tar.gz → 上传 OSS）
 2. 每小时整点（避开全量时段）：MongoDB 增量备份（导出近 1 小时 oplog.rs 变更 → 上传 OSS）
+3. 每 10 秒：个人主页 ZIP 异步解压轮询（homepage_unpack_tasks 任务表 → 解压 + 静态安全扫描 → 改写上传 OSS）
 
 每次备份流程内部已包含（shared/backup_utils.py）：
 - OSS 上传：mongodb/{周一日期}/full|incr/mongo-*.tar.gz
@@ -11,8 +12,8 @@
 - OSS 轮转清理：仅保留最近 BACKUP_OSS_RETAIN_WEEKS 个周一周期目录
 
 与老版 worker.py 的差异（迁移说明）：
-- 移除 homepage 模块相关任务（ZIP 处理轮询 / AI 审核轮询 / 月初审核配额重置），
-  homepage 模块尚未迁移，待该模块迁移时一并补回
+- homepage ZIP 处理改为任务表轮询（homepage_unpack_tasks），由 modules/homepage/service.py 执行，
+  不再依赖 OSS 函数计算与 AI 审核轮询
 - 移除月初 TTS 用量重置（modules/ai/router.py 接口侧已有月份懒重置兜底）
 
 调度机制（不引入 APScheduler 等新依赖）：
@@ -56,6 +57,7 @@ os.chdir(BACKEND_ROOT)
 from utils.logging_utils import setup_logging, get_rotating_file_logger  # noqa: E402
 from shared.backup_utils import run_full_backup, run_incremental_backup  # noqa: E402
 import config  # noqa: E402
+from modules.homepage.service import process_pending_unpack_tasks  # noqa: E402
 
 # ---- 初始化 ----
 setup_logging()
@@ -167,6 +169,33 @@ def _task_hourly_incremental_backup() -> None:
 
 
 # ============================================================
+# 任务：每 10 秒个人主页 ZIP 异步解压轮询（独立线程 + 运行锁防并发）
+# ============================================================
+_homepage_unpack_running = threading.Lock()
+
+
+def _task_homepage_unpack_poll() -> None:
+    """轮询 homepage_unpack_tasks 任务表，逐个执行解压+静态扫描+改写上传。"""
+    acquired = _homepage_unpack_running.acquire(blocking=False)
+    if not acquired:
+        logger.warning('[WORKER] [Rule3] 上一次主页解压轮询仍在进行中，跳过本次触发')
+        return
+
+    def _run():
+        try:
+            processed = process_pending_unpack_tasks(max_count=1)
+            if processed > 0:
+                logger.info('[WORKER] [Rule3] 主页解压任务处理完成 | processed=%s', processed)
+        except Exception as err:
+            logger.exception('[WORKER] [Rule3] 主页解压轮询未捕获异常: %s', err)
+        finally:
+            _homepage_unpack_running.release()
+
+    t = threading.Thread(target=_run, name='homepage-unpack-worker', daemon=True)
+    t.start()
+
+
+# ============================================================
 # 任务执行日志包装器：统一记录 任务名 + 开始/结束 + 耗时
 # ============================================================
 def run_task_with_log(task_name: str, task_func, *args, **kwargs):
@@ -234,6 +263,7 @@ def main() -> None:
                     config.BACKUP_INCR_INTERVAL_MINUTES)
     else:
         logger.info('[WORKER]   [Rule2] 增量备份已禁用（BACKUP_ENABLED/BACKUP_INCR_ENABLED=False）')
+    logger.info('[WORKER]   [Rule3] 每 10 秒：个人主页 ZIP 异步解压轮询（homepage_unpack_tasks）')
     logger.info('[WORKER] ============================================')
 
     tick_counter = 0
@@ -265,6 +295,13 @@ def main() -> None:
                     last_incr_backup_hour = current_hour_text
                 except Exception as err:
                     logger.exception('[WORKER] [Rule2] 增量备份触发未捕获异常: %s', err)
+
+        # ---------------- Rule3: 每 10 秒个人主页 ZIP 解压轮询 ----------------
+        if tick_counter % 10 == 0:
+            try:
+                _task_homepage_unpack_poll()
+            except Exception as err:
+                logger.exception('[WORKER] [Rule3] 主页解压轮询触发未捕获异常: %s', err)
 
         # ---------------- 精准休眠到下一秒（可被 shutdown 打断） ----------------
         elapsed = time.time() - tick_start

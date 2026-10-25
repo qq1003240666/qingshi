@@ -36,6 +36,11 @@
 					<text class="card-title">无限画布</text>
 					<text class="card-desc">在一张无边界的画布上摆放照片、绘制连线、关联生涯与事迹，用坐标把回忆连成一片。</text>
 				</view>
+				<view class="discover-card card-myspace" @click="goToMySpace">
+					<text class="card-tag">PERSONAL HOMEPAGE</text>
+					<text class="card-title">个人主页</text>
+					<text class="card-desc">上传个人主页压缩包，审核通过后拥有专属的个人展示页面，扫码即可分享。</text>
+				</view>
 			</view>
 
 		<!-- 用户列表弹窗 -->
@@ -601,6 +606,10 @@ function goToEngraving() {
 	uni.navigateTo({ url: '/pages/discover/engraving/engraving' })
 }
 
+function goToMySpace() {
+	uni.navigateTo({ url: '/pages/discover/mySpace/index' })
+}
+
 function viewTmpUserProfile(item = {}) {
 	const uid = String(item.uid || '').trim()
 	if (!uid) {
@@ -842,6 +851,29 @@ onShow(() => {
 }
 .card-engraving .card-tag {
 	color: #3f6a78;
+}
+
+/* 个人主页 —— 赭石 */
+.card-myspace {
+	background: linear-gradient(150deg, #fbf5ef 0%, #f1e2d4 100%);
+	border-color: rgba(149, 81, 51, 0.18);
+}
+.card-myspace::before {
+	background-color: #955133;
+}
+/* 个人主页造型：卷轴圆角矩形 + 内描边（一方个人天地） */
+.card-myspace::after {
+	right: -36rpx;
+	top: -36rpx;
+	width: 200rpx;
+	height: 200rpx;
+	border-radius: 40rpx;
+	border: 2rpx solid rgba(149, 81, 51, 0.34);
+	background: rgba(149, 81, 51, 0.08);
+	box-shadow: inset 0 0 0 16rpx rgba(149, 81, 51, 0.12);
+}
+.card-myspace .card-tag {
+	color: #955133;
 }
 
 /* 用户列表弹窗 */

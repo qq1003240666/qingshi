@@ -9,7 +9,7 @@
 >
 > 四份不一致时以 `collections.json` 为准，并回写本文件与 `项目模块说明.md`。
 >
-> **当前状态**：共 28 个集合（common + profile + career + family + time_capsule + organization + ai_avatar + engraving 模块已使用）。
+> **当前状态**：共 31 个集合（common + profile + career + family + time_capsule + organization + ai_avatar + engraving + homepage 模块已使用）。
 > 后续迁移其他模块时，按「追加集合」流程同步更新。
 
 ---
@@ -56,6 +56,9 @@
 | `ai_avatar` | 4 | avatar_id | - | AI 分身 |
 | `engrave` | 6 | image_id(sparse) | is_report(部分索引 {is_report:true}) | 无限画布雕刻图片（四平级字典 display/background/line/related + 举报列表 report） |
 | `engraving_home_coords` | 1 | uid | - | 无限画布用户家坐标 |
+| `homepages` | 7 | homepage_id | is_report(部分索引 {is_report:true}) | 个人主页主表（人工审核状态机 + 举报 report + 审核留痕 audit_logs 并入主表；支持重新发布的线上/待审双版本） |
+| `user_homepage_quota` | 1 | uid | - | 个人主页空间数量配额（默认 3 个；协议不落库，由后端接口下发前端强制确认） |
+| `homepage_unpack_tasks` | 3 | task_id | - | 个人主页 ZIP 异步解压任务（worker 轮询执行，成功即删，失败重试超限后主页置 failed） |
 
 ---
 
@@ -970,7 +973,7 @@
 | `display` | `style` | 显示样式：circle / rounded / none |
 | `background` | `is_background`, `group_id`, `row`, `col`, `rows`, `cols`, `source_width`, `source_height`, `width`, `height` | 背景图（分片拼图）信息 |
 | `line` | `list`: array&lt;{`target_image_id`, `line_type`, `target_x`, `target_y`, `target_width`, `target_height`}&gt;；兼容单目标 legacy `target_image_id` / `target_type` / `target_x` / `target_y` / `target_width` / `target_height` | 连线信息 |
-| `related` | `type`, `person`, `event`, `person_career`, `person_event`, `share_id`, `share_password`, `share_title`, `link_homepage_id`, `link_homepage_title`（保留登记、迁移后不写入）, `org_career`, `org_event`, `org_event_id`, `org_event_title`, `org_name`, `org_career_share_id`, `org_career_share_title` | 关联内容（人/事迹/分享/组织） |
+| `related` | `type`, `person`, `event`, `person_career`, `person_event`, `share_id`, `share_password`, `share_title`, `homepage_id`, `homepage_title`, `homepage_uid`, `org_career`, `org_event`, `org_event_id`, `org_event_title`, `org_name`, `org_career_share_id`, `org_career_share_title` | 关联内容（人/事迹/分享/个人主页/组织） |
 
 **举报相关字段（并入主表，替代独立 engraving_reports 集合）**
 
@@ -1039,6 +1042,171 @@
 
 ---
 
+## 29. homepages — 个人主页主表
+
+**用途**：一条记录对应一个用户上传的静态站点。前端调 `/homepage/get_zip_upload_signature` 获取专用 bucket（`qingshichangcun-homepages`）直传凭证 → ZIP 直传 `{uid}/{homepage_id}/v{n}/source.zip`（不经字节配额预占/确认）→ `submit_audit`/`resubmit_audit` HEAD 校验后写入 `homepage_unpack_tasks` 任务 → worker 定时轮询异步解压+静态扫描/改写 → 人工审核通过后才允许发布与生成分享二维码。旧数据 `homepage_unpacked/` 前缀仍在通用 bucket，按 object_key 前缀自动分流。举报与审核留痕均并入主表（对齐 `engrave` 规范），替代老项目独立 `homepage_reports` / `homepage_audit_logs` 集合。
+
+### 字段
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `homepage_id` | string | 是 | 主页唯一 ID（`homepage_` 前缀） |
+| `uid` | string | 是 | 上传者 uid |
+| `of_uid` | string | 是 | 归属用户 uid（本人或代管的虚拟用户，需过 can_manage_target_user 校验） |
+| `title` | string | 否 | 主页标题 |
+| `description` | string | 否 | 主页简介 |
+| `status` | string | 否 | 状态机：draft 上传完毕待解压 / unpacking 解压中 / pending_review 待人工审核 / active 已发布 / rejected 审核拒绝 / failed 处理失败 / offline 已下架 |
+| `version` | int | 否 | 当前线上版本号（存量缺失按 1 处理，重新发布通过后递增） |
+| `release_status` | string | 否 | 待发布版本状态：空串=无待发布版本 / draft 新版本待解压 / unpacking 新版本解压中 / pending_review 新版本待审核；不影响 status，审核期间线上版本继续可访问 |
+| `pending_version` | int | 否 | 待发布版本号（重新发布时为 version+1） |
+| `pending_source_upload_file_id` | string | 否 | 待发布版本来源 ZIP 的 upload_file_id（旧链路字段，新链路恒空） |
+| `pending_oss_prefix` | string | 否 | 待发布版本解压产物 OSS 目录前缀（新链路 `{uid}/{homepage_id}/v{n}/` 独立 bucket；旧数据 `homepage_unpacked/{uid}/{homepage_id}/v{n}/`） |
+| `pending_entry_path` | string | 否 | 待发布版本入口 HTML 相对路径 |
+| `pending_file_count` | int | 否 | 待发布版本解压后文件总数 |
+| `pending_total_size` | int | 否 | 待发布版本解压后总大小（字节；旧链路用于审核拒绝时退还配额，新链路不再占用字节配额） |
+| `pending_upload_file_id` | string | 否 | 待发布版本汇总 upload_files 记录 ID（旧链路字段，新链路恒空） |
+| `pending_submit_at` | string | 否 | 待发布版本提交时间 |
+| `pending_reject_reason` | string | 否 | 待发布版本最近一次解压失败/审核拒绝原因（通过后清空，线上版本不受影响） |
+| `reject_reason` | string | 否 | 审核拒绝/处理失败原因 |
+| `source_upload_file_id` | string | 否 | 来源 ZIP 的 upload_file_id（旧链路字段，新链路恒空；引用 upload_files，ZIP 延迟删除后该记录随之清理） |
+| `entry_path` | string | 否 | 入口 HTML 相对路径（默认 index.html，取解压产物中最浅层 html） |
+| `oss_prefix` | string | 否 | 解压产物 OSS 目录前缀（新链路 `{uid}/{homepage_id}/v{n}/` 独立 bucket，v1 也带后缀；旧数据 `homepage_unpacked/{uid}/{homepage_id}/` 通用 bucket） |
+| `file_count` | int | 否 | 解压后文件总数 |
+| `total_size` | int | 否 | 解压后总大小（字节；旧链路在 upload_files 登记一条目录汇总记录，新链路不再登记） |
+| `cover_url` | string | 否 | 封面图 URL |
+| `bind_share_id` | string | 否 | 绑定的生涯分享 ID（share_career.share_id，空=未绑定） |
+| `view_count` | int | 否 | 累计访问次数（proxy_entry 统计） |
+| `last_view_at` | string | 否 | 最近访问时间 |
+| `report` | array | 否 | 举报列表（无举报时 `[]`），元素：`{report_id, reporter_uid(可选), reporter_fingerprint(浏览器指纹，必填), report_type, report_content, report_created_at, report_reviewed_at(空=审核中), review_result(known=已知晓)}`；同一指纹审核中上限 10 条 |
+| `is_report` | bool | 否 | 是否有待处理举报：true=有举报待后台查看，处理后置 false；默认不写入（等同 false） |
+| `audit_logs` | array | 否 | 审核留痕（并入主表），元素：`{action(submit/resubmit/review_pass/review_reject/offline), operator_uid, remark, created_at, version(可选)}` |
+| `published_at` | string | 否 | 发布时间（审核通过时间） |
+| `reviewed_at` | string | 否 | 最近一次人工审核时间 |
+| `reviewer_uid` | string | 否 | 最近一次人工审核的管理员 uid |
+| `created_at` | string | 否 | 创建时间 |
+| `updated_at` | string | 否 | 更新时间 |
+
+### 索引
+
+| 索引名 | 字段 | unique | sparse |
+|--------|------|--------|--------|
+| `homepage_id_unique` | homepage_id ASC | ✓ | - |
+| `uid_status_idx` | uid ASC, status ASC | - | - |
+| `of_uid_idx` | of_uid ASC | - | - |
+| `status_idx` | status ASC | - | - |
+| `bind_share_id_sparse` | bind_share_id ASC | - | ✓ |
+| `is_report_idx` | is_report ASC（部分索引 `{"is_report": true}`） | - | - |
+| `report_fingerprint_idx` | report.reporter_fingerprint ASC | - | ✓ |
+| `release_status_idx` | release_status ASC | - | ✓ |
+
+### 示例文档
+
+```json
+{
+  "homepage_id": "homepage_1701234567890abcd",
+  "uid": "u_1234567890",
+  "of_uid": "u_1234567890",
+  "title": "我的个人主页",
+  "description": "记录我的一生",
+  "status": "active",
+  "version": 2,
+  "release_status": "",
+  "pending_version": 0,
+  "pending_reject_reason": "",
+  "reject_reason": "",
+  "source_upload_file_id": "upload_1701234567890abcd",
+  "entry_path": "index.html",
+  "oss_prefix": "homepage_unpacked/u_1234567890/homepage_1701234567890abcd",
+  "file_count": 12,
+  "total_size": 345678,
+  "cover_url": "",
+  "bind_share_id": "share_1701234567890abcd",
+  "view_count": 36,
+  "last_view_at": "2026-10-24T10:00:00+08:00",
+  "report": [],
+  "is_report": false,
+  "published_at": "2026-10-24T09:00:00+08:00",
+  "reviewed_at": "2026-10-24T09:00:00+08:00",
+  "reviewer_uid": "u_admin",
+  "created_at": "2026-10-23T10:00:00+08:00",
+  "updated_at": "2026-10-24T10:00:00+08:00"
+}
+```
+
+---
+
+## 30. user_homepage_quota — 个人主页配额表
+
+**用途**：每用户一条，仅记录可上传的空间数量配额（默认 3 个，即最多同时持有 3 个主页，删除主页后释放）。本期无充值体系：审核免费不限次。协议文案由后端接口下发，前端上传前强制确认，不落库（替代老项目独立 `homepage_agreements` 集合）。
+
+### 字段
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `uid` | string | 是 | 用户 uid |
+| `space_total` | int | 否 | 空间配额总数（默认 3） |
+| `space_used` | int | 否 | 已使用空间配额（已占用主页数，删除主页后释放） |
+| `created_at` | string | 否 | 创建时间 |
+| `updated_at` | string | 否 | 更新时间 |
+
+### 索引
+
+| 索引名 | 字段 | unique |
+|--------|------|--------|
+| `uid_unique` | uid ASC | ✓ |
+
+---
+
+## 31. homepage_unpack_tasks — 个人主页 ZIP 异步解压任务表
+
+**用途**：上传提交后写入任务，`worker.py` 定时轮询执行解压+静态扫描。任务成功后删除记录；失败保留记录并重试，超过重试上限后任务删除、主页置 `failed`。任务挂在 worker 进程执行，避免解压大文件阻塞 FastAPI 主程序。
+
+### 字段
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `task_id` | string | 是 | 任务唯一 ID（`hputask_` 前缀） |
+| `homepage_id` | string | 是 | 关联主页 ID（引用 homepages.homepage_id） |
+| `uid` | string | 是 | 上传者 uid |
+| `source_upload_file_id` | string | 否 | 来源 ZIP 的 upload_file_id（旧链路任务字段，新链路为空；引用 upload_files） |
+| `source_object_key` | string | 是 | 来源 ZIP 的 OSS object key（worker 下载依据） |
+| `status` | string | 否 | 任务状态：pending 待执行 / processing 执行中 / failed 执行失败待重试 |
+| `task_type` | string | 否 | 任务类型：create 首次创建 / republish 重新发布（存量缺失按 create 处理） |
+| `target_version` | int | 否 | 本次解压产物的目标版本号（首次创建为 1，重新发布为 version+1） |
+| `retry_count` | int | 否 | 已重试次数（超过上限后任务删除，主页置 failed） |
+| `error` | string | 否 | 最近一次执行失败原因 |
+| `created_at` | string | 否 | 创建时间 |
+| `updated_at` | string | 否 | 更新时间 |
+
+### 索引
+
+| 索引名 | 字段 | unique |
+|--------|------|--------|
+| `task_id_unique` | task_id ASC | ✓ |
+| `status_created_idx` | status ASC, created_at ASC | - |
+| `homepage_id_idx` | homepage_id ASC | - |
+
+### 示例文档
+
+```json
+{
+  "task_id": "hputask_1701234567890abcd",
+  "homepage_id": "homepage_1701234567890abcd",
+  "uid": "u_1234567890",
+  "source_upload_file_id": "upload_1701234567890abcd",
+  "source_object_key": "homepage/u_1234567890/1701234567890abcd.zip",
+  "status": "pending",
+  "task_type": "republish",
+  "target_version": 2,
+  "retry_count": 0,
+  "error": "",
+  "created_at": "2026-10-24T10:00:00+08:00",
+  "updated_at": "2026-10-24T10:00:00+08:00"
+}
+```
+
+---
+
 ## 待迁移集合（后续追加）
 
 以下集合在 `项目模块说明.md` 中已登记，但对应业务模块尚未迁移，暂不在 `init_mongodb.py` 中创建：
@@ -1046,9 +1214,11 @@
 | 集合名 | 所属模块 | 说明 |
 |--------|---------|------|
 | `ai_tts_usage` | ai | AI TTS 用量 |
-| `homepage_quota` | homepage | 个人主页配额 |
-| `homepage_agreements` | homepage | 主页协议 |
-| `homepage_pay_orders` | homepage | 主页支付订单 |
-| `homepage_reports` | homepage | 主页举报 |
-| `homepage_audit_logs` | homepage | 主页审核日志 |
-| `homepage_ai_pending` | homepage | 主页 AI 审核队列 |
+
+> homepage 模块迁移时集合调整说明（2026-10-24 二版定稿）：
+> - `homepage_reports` 不单独建集合，举报并入 `homepages.report` + `is_report`（对齐 engrave 规范）；
+> - `homepage_audit_logs` 不单独建集合，审核留痕并入 `homepages.audit_logs`；
+> - `homepage_unpack_tasks` 新建：ZIP 走通用上传，解压由 worker 定时轮询任务表异步执行（初版方案 OSS 函数计算自动解压因固定目录限制废弃），成功即删，失败重试超限后主页置 failed；
+> - `homepage_agreements` 不建集合、协议确认字段不落库（协议文案由后端接口下发，前端上传前强制确认）；
+> - `homepage_pay_orders` 本期不建（充值体系未做，空间默认 3 个免费、审核免费不限次）；
+> - `homepage_ai_pending` 不建（AI 审核砍除，改为纯人工审核）。

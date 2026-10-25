@@ -499,6 +499,43 @@ export async function uploadFilesWithOss(options = {}) {
 }
 
 
+// 使用后端签发的专用直传凭证上传单个文件（如主页 ZIP 链路）。
+// 与 uploadFilesWithOss 的区别：不走通用配额预占/confirm 确认流程，
+// signature 由业务专用接口（如 /homepage/get_zip_upload_signature）返回，
+// 结构为 { host, object_key, form_data }，直传成功即完成。
+export async function uploadFileWithSignature({ filePath = '', fileName = '', signature = {}, onProgress } = {}) {
+	const safeFilePath = String(filePath || '').trim()
+	const host = String(signature.host || '').trim()
+	const objectKey = String(signature.object_key || '').trim()
+	const formData = signature.form_data || {}
+	if (!safeFilePath || !host || !objectKey) {
+		return { code: 400, message: '上传参数不完整', data: {} }
+	}
+
+	logInfo('开始专用凭证直传 OSS', { filePath: safeFilePath, fileName, object_key: objectKey, host })
+	try {
+		const uploadResponse = await uploadFilePromise({
+			url: host,
+			filePath: safeFilePath,
+			name: 'file',
+			formData
+		}, progress => {
+			if (typeof onProgress === 'function') {
+				onProgress(progress)
+			}
+		})
+		logInfo('专用凭证直传返回结果', { object_key: objectKey, statusCode: uploadResponse?.statusCode, data: uploadResponse?.data || '' })
+		if (Number(uploadResponse.statusCode) !== 200) {
+			return { code: Number(uploadResponse.statusCode) || 500, message: `OSS 上传失败，状态码 ${uploadResponse.statusCode}`, data: {} }
+		}
+		return { code: 200, message: '上传成功', data: { object_key: objectKey } }
+	} catch (error) {
+		logInfo('专用凭证直传失败', { error: error?.message || error?.errMsg || error, object_key: objectKey })
+		return { code: 500, message: error?.message || '上传失败', data: {} }
+	}
+}
+
+
 export async function chooseAndUploadImagesWithOss(options = {}) {
 	const {
 		count = 1,

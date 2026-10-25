@@ -133,7 +133,7 @@
 	import { logInfo } from '@/utils/logger'
 	import { getCachedUser } from '@/utils/userCache'
 	import { APP_CONFIG } from '@/config/app'
-	import { requestGetMyOrgList, requestGetMyFavoriteOrgList, requestSearchOrgList, requestToggleOrgFavorite } from '@/utils/organization/organizationApi'
+	import { requestGetMyOrgList, requestGetMyFavoriteOrgList, requestSearchOrgList, requestToggleOrgFavorite } from '@/pages/discover/organization/services/organizationApi'
 	import OrgFormDialog from './components/OrgFormDialog.vue'
 
 	const defaultAvatar = '/static/navigationbar/profile.png'

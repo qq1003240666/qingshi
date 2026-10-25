@@ -83,3 +83,44 @@ def build_homepage_audit_failed_message(uid: str, homepage_id: str, reason: str 
         content=f'您的个人主页审核过程中出现异常：{safe_reason}。请稍后重新提交审核。',
         payload={'homepage_id': str(homepage_id or '').strip(), 'reason': safe_reason}
     )
+
+
+def build_homepage_release_pass_message(uid: str, homepage_id: str, version: int) -> Dict[str, Any]:
+    """构建主页重新发布新版本审核通过消息（biz_key 带版本号避免与首次发布冲突）"""
+    safe_version = max(1, int(version or 1))
+    return _build_homepage_system_message(
+        uid=uid,
+        message_type='homepage_release_pass',
+        biz_key=f'homepage_release_pass:{homepage_id}:v{safe_version}',
+        title='个人主页新版本已上线',
+        content=f'您提交的个人主页新版本 v{safe_version} 已审核通过并替换线上版本，旧版本文件已清理。',
+        payload={'homepage_id': str(homepage_id or '').strip(), 'version': safe_version}
+    )
+
+
+def build_homepage_release_reject_message(uid: str, homepage_id: str, version: int, reason: str) -> Dict[str, Any]:
+    """构建主页重新发布新版本审核拒绝消息"""
+    safe_version = max(1, int(version or 1))
+    safe_reason = str(reason or '').strip()
+    return _build_homepage_system_message(
+        uid=uid,
+        message_type='homepage_release_reject',
+        biz_key=f'homepage_release_reject:{homepage_id}:v{safe_version}',
+        title='个人主页新版本未通过审核',
+        content=f'您提交的个人主页新版本 v{safe_version} 未通过审核，原因：{safe_reason}。线上版本不受影响，可修改后重新发布。',
+        payload={'homepage_id': str(homepage_id or '').strip(), 'version': safe_version, 'reason': safe_reason}
+    )
+
+
+def build_homepage_release_failed_message(uid: str, homepage_id: str, version: int, reason: str = '') -> Dict[str, Any]:
+    """构建主页重新发布新版本解压/扫描失败消息"""
+    safe_version = max(1, int(version or 1))
+    safe_reason = str(reason or '').strip() or '处理异常，请稍后重试'
+    return _build_homepage_system_message(
+        uid=uid,
+        message_type='homepage_release_failed',
+        biz_key=f'homepage_release_failed:{homepage_id}:v{safe_version}',
+        title='个人主页新版本处理失败',
+        content=f'您提交的个人主页新版本 v{safe_version} 处理失败：{safe_reason}。线上版本不受影响，可修改后重新发布。',
+        payload={'homepage_id': str(homepage_id or '').strip(), 'version': safe_version, 'reason': safe_reason}
+    )

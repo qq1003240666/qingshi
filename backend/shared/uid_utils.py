@@ -98,6 +98,18 @@ def generate_engraving_report_id() -> str:
     return f"engraving_report_{format_ymdhms_for_id()}_{secrets.token_hex(3)}"
 
 
+def generate_homepage_id() -> str:
+    return f"homepage_{format_ymdhms_for_id()}_{secrets.token_hex(3)}"
+
+
+def generate_homepage_unpack_task_id() -> str:
+    return f"hputask_{format_ymdhms_for_id()}_{secrets.token_hex(3)}"
+
+
+def generate_homepage_report_id() -> str:
+    return f"homepage_report_{format_ymdhms_for_id()}_{secrets.token_hex(3)}"
+
+
 def generate_invite_code() -> str:
     """生成 8 位邀请码（剔除易混淆字符）"""
     chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'

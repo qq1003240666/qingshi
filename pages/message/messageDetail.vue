@@ -49,7 +49,7 @@
 				<StorageRechargeContent v-else-if="messageType === 'system_storage_quota_recharge_success'" :message-data="messageData" />
 				<StorageSyncContent v-else-if="messageType === 'system_storage_sync'" :message-data="messageData" />
 				<HomepageRechargeContent v-else-if="messageType === 'homepage_recharge_success'" :message-data="messageData" />
-				<HomepageAuditContent v-else-if="messageType === 'homepage_audit_pass' || messageType === 'homepage_audit_reject' || messageType === 'homepage_audit_failed'" :message-data="messageData" />
+				<HomepageAuditContent v-else-if="messageType === 'homepage_audit_pass' || messageType === 'homepage_audit_reject' || messageType === 'homepage_audit_failed' || messageType === 'homepage_release_pass' || messageType === 'homepage_release_reject' || messageType === 'homepage_release_failed'" :message-data="messageData" />
 				<InviteQuotaRewardContent v-else-if="messageType === 'system_invite_quota_reward'" :message-data="messageData" />
 				<FamilyMemberAddedContent v-else-if="messageType === 'qrcode_family_member_added_notify'" :message-data="messageData" />
 				<GenericMessageContent v-else :message-data="messageData" />
@@ -133,7 +133,7 @@ import {
 	getMessageStatusType,
 	getSenderName,
 	getSenderAvatar
-} from '@/composables/useMessageTypes'
+} from './composables/useMessageTypes'
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
 // 消息内容组件（按 message_type 拆分，放在 pages/message/components 下）

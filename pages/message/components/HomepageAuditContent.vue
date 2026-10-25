@@ -6,6 +6,10 @@
 				<text class="meta-label">主页编号</text>
 				<text class="meta-value">{{ homepageId }}</text>
 			</view>
+			<view v-if="versionText" class="meta-row">
+				<text class="meta-label">版本</text>
+				<text class="meta-value">{{ versionText }}</text>
+			</view>
 			<view class="action-hint-row">
 				<text class="action-hint-text">{{ hintText }}</text>
 			</view>
@@ -24,9 +28,16 @@ const payload = computed(() => props.messageData.payload || {})
 const messageType = computed(() => String(props.messageData.message_type || '').trim())
 const content = computed(() => String(payload.value.content || '').trim())
 const homepageId = computed(() => String(payload.value.homepage_id || '').trim())
+const versionText = computed(() => {
+	const version = Number(payload.value.version || 0)
+	return version > 0 ? `v${version}` : ''
+})
 const hintText = computed(() => {
 	if (messageType.value === 'homepage_audit_pass') return '可以分享给他人查看，或在小程序中预览'
 	if (messageType.value === 'homepage_audit_reject') return '可修改代码后重新上传提交审核'
+	if (messageType.value === 'homepage_release_pass') return '新版本已替换线上版本，旧版本文件已清理'
+	if (messageType.value === 'homepage_release_reject') return '线上版本不受影响，可修改后重新发布'
+	if (messageType.value === 'homepage_release_failed') return '线上版本不受影响，可重新发布'
 	return '个人主页审核异常，可重新上传提交'
 })
 </script>

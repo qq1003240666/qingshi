@@ -121,6 +121,17 @@
 				{ "path": "detail", "style": { "navigationBarTitleText": "胶囊详情", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8", "navigationStyle": "custom" } }
 			]
 		},
+		{
+			"root": "pages/discover/mySpace",
+			"pages": [
+				{ "path": "index", "style": { "navigationBarTitleText": "个人主页", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8" } },
+				{ "path": "create", "style": { "navigationBarTitleText": "新建主页", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8" } },
+				{ "path": "detail", "style": { "navigationBarTitleText": "主页详情", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8" } },
+				{ "path": "webview", "style": { "navigationBarTitleText": "个人主页", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8" } },
+				{ "path": "admin", "style": { "navigationBarTitleText": "主页审核", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8" } },
+				{ "path": "adminDetail", "style": { "navigationBarTitleText": "审核详情", "navigationBarBackgroundColor": "#F5F0E8", "backgroundColor": "#F5F0E8" } }
+			]
+		},
 
 		// ============ message 全目录 ============
 		{
@@ -159,7 +170,7 @@
 	"preloadRule": {
 		"pages/discover/discover": {
 			"network": "all",
-			"packages": ["pages/discover/engraving", "pages/discover/organization", "pages/discover/aiAvatar", "pages/discover/timeCapsule"]
+			"packages": ["pages/discover/engraving", "pages/discover/organization", "pages/discover/aiAvatar", "pages/discover/timeCapsule", "pages/discover/mySpace"]
 		},
 		"pages/profile/profile": {
 			"network": "all",

@@ -6,6 +6,9 @@ unpackage/
 .DS_Store
 .hbuilderx/
 
+# 独立前端子项目构建产物
+qingshi-pages/dist/
+
 # 老项目副本（234MB，不纳入仓库）
 青史/
 

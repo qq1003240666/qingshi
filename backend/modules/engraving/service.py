@@ -258,6 +258,9 @@ RELATED_GROUP_FIELD_MAP = (
     ('share_id', 'related_share_id'),
     ('share_password', 'related_share_password'),
     ('share_title', 'related_share_title'),
+    ('homepage_id', 'link_homepage_id'),
+    ('homepage_title', 'link_homepage_title'),
+    ('homepage_uid', 'link_homepage_uid'),
     ('org_career', 'related_org_career'),
     ('org_event', 'related_org_event'),
     ('org_event_id', 'related_org_event_id'),
@@ -298,6 +301,7 @@ def build_engraving_relation_fields(request_data: Dict[str, Any]) -> Dict[str, A
     related_share_title = str(request_data.get('related_share_title', '')).strip()
     link_homepage_id = str(request_data.get('link_homepage_id', '')).strip()
     link_homepage_title = str(request_data.get('link_homepage_title', '')).strip()
+    link_homepage_uid = str(request_data.get('link_homepage_uid', '')).strip()
     related_org_career = str(request_data.get('related_org_career', '')).strip()
     related_org_event = str(request_data.get('related_org_event', '')).strip()
     related_org_event_id = str(request_data.get('related_org_event_id', '')).strip()
@@ -342,6 +346,9 @@ def build_engraving_relation_fields(request_data: Dict[str, Any]) -> Dict[str, A
             related_org_event_title = ''
 
     related_type = 'org_event' if related_org_event else ('org_career' if related_org_career else ('event' if related_event else ('career' if related_person_career or related_person else '')))
+    # 仅关联个人主页时标记 homepage，主页关联可与生涯/事件/组织关联并存
+    if link_homepage_id and not related_type:
+        related_type = 'homepage'
 
     return {
         'related_type': related_type,
@@ -354,6 +361,7 @@ def build_engraving_relation_fields(request_data: Dict[str, Any]) -> Dict[str, A
         'related_share_title': related_share_title,
         'link_homepage_id': link_homepage_id,
         'link_homepage_title': link_homepage_title,
+        'link_homepage_uid': link_homepage_uid,
         'related_org_career': related_org_career,
         'related_org_event': related_org_event,
         'related_org_event_id': related_org_event_id,
@@ -431,8 +439,9 @@ def build_engraving_item_response(document: Dict[str, Any]) -> Dict[str, Any]:
         'related_share_id': related_fields.get('related_share_id', ''),
         'related_share_password': related_fields.get('related_share_password', ''),
         'related_share_title': related_fields.get('related_share_title', ''),
-        'link_homepage_id': '',
-        'link_homepage_title': '',
+        'link_homepage_id': related_fields.get('link_homepage_id', ''),
+        'link_homepage_title': related_fields.get('link_homepage_title', ''),
+        'link_homepage_uid': related_fields.get('link_homepage_uid', ''),
         'related_org_career': related_fields.get('related_org_career', ''),
         'related_org_event': related_fields.get('related_org_event', ''),
         'related_org_event_id': related_fields.get('related_org_event_id', ''),

@@ -511,6 +511,8 @@ def validate_single_upload_request(request_data: Dict[str, Any], current_uid: st
 		return {'success': False, 'message': 'biz_type 不允许上传'}
 	if not of_uid:
 		return {'success': False, 'message': '缺少 of_uid'}
+	if target_type == 'homepage_zip':
+		return {'success': False, 'message': '主页 ZIP 请改用 /homepage/get_zip_upload_signature 专用上传接口'}
 	if target_type not in {'user_profile', 'tmp_user_profile', 'org_profile'}:
 		return {'success': False, 'message': 'target_type 不支持'}
 	if target_type == 'org_profile' and biz_type != 'avatar':

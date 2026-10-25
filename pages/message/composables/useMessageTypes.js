@@ -30,6 +30,9 @@ export const MESSAGE_TYPE_CONFIG = {
 	homepage_audit_pass: { title: '主页审核通过', needsApproval: false },
 	homepage_audit_reject: { title: '主页审核不通过', needsApproval: false },
 	homepage_audit_failed: { title: '主页审核异常', needsApproval: false },
+	homepage_release_pass: { title: '主页新版本已上线', needsApproval: false },
+	homepage_release_reject: { title: '主页新版本未通过', needsApproval: false },
+	homepage_release_failed: { title: '主页新版本处理失败', needsApproval: false },
 	system_invite_quota_reward: { title: '邀请配额到账', needsApproval: false },
 	qrcode_family_member_added_notify: { title: '扫码添加家庭成员', needsApproval: false }
 }
@@ -132,6 +135,12 @@ export function getMessageSummary(messageItem) {
 			return '您的个人主页代码审核未通过，可修改后重新提交。'
 		case 'homepage_audit_failed':
 			return '个人主页审核过程发生异常，可重新上传提交。'
+		case 'homepage_release_pass':
+			return `您提交的个人主页新版本 v${Number(messageItem?.payload?.version || 1)} 已审核通过并替换线上版本。`
+		case 'homepage_release_reject':
+			return `您提交的个人主页新版本 v${Number(messageItem?.payload?.version || 1)} 未通过审核，线上版本不受影响。`
+		case 'homepage_release_failed':
+			return `您提交的个人主页新版本 v${Number(messageItem?.payload?.version || 1)} 处理失败，线上版本不受影响。`
 		case 'system_invite_quota_reward': {
 			const quotaDisplay = String(messageItem?.payload?.quota_display || '').trim()
 			const quotaMb = Math.floor(Number(messageItem?.payload?.quota_bytes || 0) / (1024 * 1024))

@@ -39,6 +39,9 @@ OSS_ACCESS_KEY_SECRET = str(os.getenv('OSS_ACCESS_KEY_SECRET', '') or '').strip(
 OSS_BUCKET = str(os.getenv('OSS_BUCKET', '') or '').strip()
 OSS_ENDPOINT = str(os.getenv('OSS_ENDPOINT', '') or '').strip()
 OSS_PUBLIC_BASE_URL = str(os.getenv('OSS_PUBLIC_BASE_URL', '') or '').strip()
+# 个人主页专用独立 bucket（ZIP 与解压产物），与通用 bucket 隔离
+OSS_HOMEPAGE_BUCKET = str(os.getenv('OSS_HOMEPAGE_BUCKET', '') or '').strip()
+OSS_HOMEPAGE_PUBLIC_BASE_URL = str(os.getenv('OSS_HOMEPAGE_PUBLIC_BASE_URL', '') or '').strip()
 OSS_UPLOAD_EXPIRE_SECONDS = int(os.getenv('OSS_UPLOAD_EXPIRE_SECONDS', '300'))
 OSS_MAX_SINGLE_FILE_SIZE = int(os.getenv('OSS_MAX_SINGLE_FILE_SIZE', str(1024 * 1024 * 1024)))
 OSS_ALLOWED_IMAGE_EXTENSIONS = {item.strip().lower() for item in str(os.getenv('OSS_ALLOWED_IMAGE_EXTENSIONS', 'jpg,jpeg,png,webp,gif')).split(',') if item.strip()}
@@ -158,3 +161,7 @@ BACKUP_OSS_BUCKET = str(os.getenv('BACKUP_OSS_BUCKET', '') or '').strip()
 BACKUP_OSS_ENDPOINT = str(os.getenv('BACKUP_OSS_ENDPOINT', '') or OSS_ENDPOINT or '').strip()
 BACKUP_OSS_ACCESS_KEY_ID = str(os.getenv('BACKUP_OSS_ACCESS_KEY_ID', '') or OSS_ACCESS_KEY_ID or '').strip()
 BACKUP_OSS_ACCESS_KEY_SECRET = str(os.getenv('BACKUP_OSS_ACCESS_KEY_SECRET', '') or OSS_ACCESS_KEY_SECRET or '').strip()
+
+# ============ 个人主页（homepage）模块配置 ============
+# 管理员 uid 列表（逗号分隔），拥有主页审核/下架权限
+HOMEPAGE_ADMIN_UIDS = {item.strip() for item in str(os.getenv('HOMEPAGE_ADMIN_UIDS', '') or '').split(',') if item.strip()}

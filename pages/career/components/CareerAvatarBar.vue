@@ -1,6 +1,6 @@
 <template>
 	<view class="life-header">
-		<view v-if="aiAvatarVisible || shareVisible" class="header-more-btn" @click.stop="toggleMoreMenu">
+		<view v-if="aiAvatarVisible || shareVisible || homepageVisible" class="header-more-btn" @click.stop="toggleMoreMenu">
 			<uni-icons type="bars" size="24" color="#fff"></uni-icons>
 		</view>
 		<view v-if="moreMenuVisible" class="more-menu-overlay" @click="closeMoreMenu">
@@ -12,6 +12,10 @@
 				<view v-if="shareVisible" class="more-menu-item" @click="handleSelect('share')">
 					<uni-icons type="paperplane-filled" size="20" color="#8a6d3b"></uni-icons>
 					<text class="more-menu-text">分享</text>
+				</view>
+				<view v-if="homepageVisible" class="more-menu-item" @click="handleSelect('homepage')">
+					<uni-icons type="home-filled" size="20" color="#8a6d3b"></uni-icons>
+					<text class="more-menu-text">访问主页</text>
 				</view>
 			</view>
 		</view>
@@ -44,10 +48,11 @@ defineProps({
 	defaultAvatar: { type: String, default: '' },
 	aiAvatarVisible: { type: Boolean, default: true },
 	shareVisible: { type: Boolean, default: true },
+	homepageVisible: { type: Boolean, default: false },
 	getProfileLabelStyle: { type: Function, default: () => ({}) }
 })
 
-const emit = defineEmits(['openSharePopup', 'openAiAvatarEntry', 'previewAvatar'])
+const emit = defineEmits(['openSharePopup', 'openAiAvatarEntry', 'openHomepagePopup', 'previewAvatar'])
 
 const moreMenuVisible = ref(false)
 
@@ -65,6 +70,8 @@ function handleSelect(type) {
 		emit('openSharePopup')
 	} else if (type === 'aiAvatar') {
 		emit('openAiAvatarEntry')
+	} else if (type === 'homepage') {
+		emit('openHomepagePopup')
 	}
 }
 </script>

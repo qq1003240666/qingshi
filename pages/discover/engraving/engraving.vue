@@ -129,6 +129,10 @@
 							<text class="relation-option-text">关联个人生涯</text>
 							<uni-icons v-if="pendingUpload.linkCareer" type="checkmarkempty" size="18" color="#16a34a"></uni-icons>
 						</view>
+						<view class="relation-option-item" :class="{ active: pendingUpload.linkHomepage }" @click="openHomepagePicker">
+							<text class="relation-option-text">关联个人主页</text>
+							<uni-icons v-if="pendingUpload.linkHomepage" type="checkmarkempty" size="18" color="#8a6d3b"></uni-icons>
+						</view>
 						<view class="relation-option-item" :class="{ active: pendingUpload.linkExperience }" @click="openExperiencePicker">
 							<text class="relation-option-text">关联个人事件</text>
 							<uni-icons v-if="pendingUpload.linkExperience" type="checkmarkempty" size="18" color="#2563eb"></uni-icons>
@@ -146,10 +150,11 @@
 					<view v-if="pendingUpload.relatedUserName" class="linked-user-card">
 						<image class="linked-user-avatar" :src="pendingUpload.relatedUserAvatar || defaultAvatar" mode="aspectFill"></image>
 						<view class="linked-user-copy">
-							<text class="linked-user-label">{{ pendingUpload.linkExperience ? '已关联个人事件' : '已关联个人生涯' }}</text>
-							<text class="linked-user-name">{{ pendingUpload.relatedUserName }}</text>
-							<text v-if="pendingUpload.linkExperience && pendingUpload.relatedEventTitle" class="linked-user-extra">{{ pendingUpload.relatedEventTitle }}</text>
-							<text v-else-if="pendingUpload.linkCareer" class="linked-user-extra">{{ pendingUpload.relatedCareerMode === 'selected' ? (pendingUpload.relatedCareerShareTitle || '指定分享') : '全部生涯' }}</text>
+							<text class="linked-user-label">{{ pendingUpload.linkExperience ? '已关联个人事件' : (pendingUpload.linkCareer ? '已关联个人生涯' : '已关联个人主页') }}</text>
+								<text class="linked-user-name">{{ pendingUpload.relatedUserName }}</text>
+								<text v-if="pendingUpload.linkExperience && pendingUpload.relatedEventTitle" class="linked-user-extra">{{ pendingUpload.relatedEventTitle }}</text>
+								<text v-else-if="pendingUpload.linkCareer" class="linked-user-extra">{{ pendingUpload.relatedCareerMode === 'selected' ? (pendingUpload.relatedCareerShareTitle || '指定分享') : '全部生涯' }}</text>
+								<text v-if="pendingUpload.linkHomepage" class="linked-user-extra">主页：{{ pendingUpload.relatedHomepageTitle || '已关联主页' }}</text>
 						</view>
 						<view class="linked-user-clear" @click="clearRelationSelection">清除</view>
 					</view>
@@ -288,6 +293,39 @@
 				<view class="career-link-popup-actions">
 					<button class="pending-config-btn ghost" @click="closeCareerLinkModePopup">取消</button>
 					<button class="pending-config-btn confirm" :disabled="careerLinkShareLoading" @click="confirmCareerLinkMode">确定关联</button>
+				</view>
+			</view>
+		</view>
+
+		<view v-if="homepageLinkPopupVisible" class="career-link-popup-overlay" @click="closeHomepageLinkPopup">
+			<view class="career-link-popup-dialog" @click.stop>
+				<view class="career-link-popup-header">
+					<text class="career-link-popup-title">选择要关联的个人主页</text>
+					<view class="career-link-popup-close" @click="closeHomepageLinkPopup">x</view>
+				</view>
+				<text class="career-link-popup-subtitle">为 {{ pendingHomepageUserName || '所选用户' }} 选择一个已发布主页</text>
+				<view class="career-link-option-list">
+					<view v-if="homepageLinkLoading" class="career-link-share-status">加载中...</view>
+					<view v-else-if="!homepageLinkList.length" class="career-link-share-status">该用户暂无已发布主页</view>
+					<view v-else class="career-link-share-list">
+						<view
+							v-for="item in homepageLinkList"
+							:key="item.homepage_id"
+							class="career-link-option-card"
+							:class="{ active: selectedHomepageId === String(item.homepage_id || '').trim() }"
+							@click="selectHomepageLink(item)"
+						>
+							<view class="career-link-option-main">
+								<text class="career-link-option-title">{{ item.title || '未命名主页' }}</text>
+								<text class="career-link-option-desc">v{{ item.version || 1 }} · 访问 {{ item.view_count || 0 }} 次</text>
+							</view>
+							<uni-icons v-if="selectedHomepageId === String(item.homepage_id || '').trim()" type="checkmarkempty" size="20" color="#8a6d3b"></uni-icons>
+						</view>
+					</view>
+				</view>
+				<view class="career-link-popup-actions">
+					<button class="pending-config-btn ghost" @click="closeHomepageLinkPopup">取消</button>
+					<button class="pending-config-btn confirm" :disabled="homepageLinkLoading || !selectedHomepageId" @click="confirmHomepageLink">确定关联</button>
 				</view>
 			</view>
 		</view>
@@ -445,6 +483,11 @@
 						<view v-else-if="hasRelatedCareer" class="action-row" @click="viewRelatedCareer">
 							<view class="action-icon"><uni-icons type="person-filled" size="20" color="#7b5636"></uni-icons></view>
 							<text class="action-text">查看关联个人生涯</text>
+							<uni-icons class="action-arrow" type="right" size="13" color="#c4b49d"></uni-icons>
+						</view>
+						<view v-if="hasRelatedHomepage" class="action-row" @click="viewRelatedHomepage">
+							<view class="action-icon"><uni-icons type="home-filled" size="20" color="#7b5636"></uni-icons></view>
+							<text class="action-text">访问个人主页</text>
 							<uni-icons class="action-arrow" type="right" size="13" color="#c4b49d"></uni-icons>
 						</view>
 						<view v-if="hasRelatedOrgEvent" class="action-row" @click="viewRelatedOrgEvent">
@@ -769,6 +812,12 @@ const lastRequestedShowY = ref(0)
 const VIEWPORT_REFRESH_THRESHOLD = 180
 const userPickerVisible = ref(false)
 const pickerMode = ref('career')
+const homepageLinkPopupVisible = ref(false)
+const homepageLinkLoading = ref(false)
+const homepageLinkList = ref([])
+const selectedHomepageId = ref('')
+const selectedHomepageTitle = ref('')
+const pendingHomepageUser = ref(null)
 const selectedRelationUser = ref(null)
 const pendingCareerRelationUser = ref(null)
 const eventPickerPopupRef = ref(null)
@@ -869,9 +918,13 @@ const pendingUpload = ref({
 	style: 'rounded',
 	linkCareer: false,
 	linkExperience: false,
+	linkHomepage: false,
 	relatedCareerMode: 'all',
 	relatedCareerShareId: '',
 	relatedCareerShareTitle: '',
+	relatedHomepageId: '',
+	relatedHomepageTitle: '',
+	relatedHomepageUid: '',
 	relatedPerson: '',
 	relatedEvent: '',
 	relatedUserName: '',
@@ -1037,9 +1090,20 @@ const shareCenterY = computed(() => Math.round(Number(showY.value || 0) + window
 const currentUid = computed(() => String(getCurrentUid() || '').trim())
 const minUploadImageWidth = computed(() => isPendingBackground.value ? backgroundMinUploadWidth : 25)
 const maxUploadImageWidth = computed(() => isPendingBackground.value ? backgroundMaxUploadWidth : 300)
-const userPickerTitle = computed(() => pickerMode.value === 'experience' ? '选择要关联事迹的人物' : '选择要关联生涯的人物')
+const userPickerTitle = computed(() => {
+	if (pickerMode.value === 'experience') return '选择要关联事迹的人物'
+	if (pickerMode.value === 'homepage') return '选择要关联主页的人物'
+	return '选择要关联生涯的人物'
+})
 const orgPickerTitle = computed(() => orgPickerMode.value === 'event' ? '选择要关联事件的组织' : '选择要关联生涯的组织')
-const pickerSelectedUids = computed(() => pendingUpload.value.relatedPerson ? [pendingUpload.value.relatedPerson] : [])
+const pickerSelectedUids = computed(() => {
+	if (pickerMode.value === 'homepage') return pendingUpload.value.relatedHomepageUid ? [pendingUpload.value.relatedHomepageUid] : []
+	return pendingUpload.value.relatedPerson ? [pendingUpload.value.relatedPerson] : []
+})
+const pendingHomepageUserName = computed(() => {
+	const userinfo = pendingHomepageUser.value || {}
+	return String(userinfo.uid || '').trim() ? getDisplayName(userinfo) : ''
+})
 const manageableUidSet = computed(() => {
 	const safeCurrentUid = currentUid.value
 	const uidSet = new Set(safeCurrentUid ? [safeCurrentUid] : [])
@@ -1053,7 +1117,7 @@ const manageableUidSet = computed(() => {
 	return uidSet
 })
 const relationUserBlockedUids = computed(() => {
-	if (pickerMode.value !== 'career') return []
+	if (pickerMode.value !== 'career' && pickerMode.value !== 'homepage') return []
 	return getCachedUserList()
 		.map(item => String(item.uid || '').trim())
 		.filter(uid => uid && !manageableUidSet.value.has(uid))
@@ -1066,6 +1130,7 @@ const hasRelatedEvent = computed(() => Boolean(String(activeImageItem.value?.rel
 const hasRelatedCareer = computed(() => {
 	return Boolean(String(activeImageItem.value?.related_person_career || activeImageItem.value?.related_person || '').trim()) && !hasRelatedEvent.value
 })
+const hasRelatedHomepage = computed(() => Boolean(String(activeImageItem.value?.link_homepage_id || '').trim()))
 const hasRelatedOrgCareer = computed(() => {
 	const orgCareer = String(activeImageItem.value?.related_org_career || '').trim()
 	return Boolean(orgCareer) && !hasRelatedOrgEvent.value
@@ -1310,9 +1375,13 @@ function resetPendingUpload() {
 		style: 'rounded',
 		linkCareer: false,
 		linkExperience: false,
+		linkHomepage: false,
 		relatedCareerMode: 'all',
 		relatedCareerShareId: '',
 		relatedCareerShareTitle: '',
+		relatedHomepageId: '',
+		relatedHomepageTitle: '',
+		relatedHomepageUid: '',
 		relatedPerson: '',
 		relatedEvent: '',
 		relatedUserName: '',
@@ -1368,9 +1437,13 @@ function preparePendingUploadPreview({ localPath = '', ratio = 1 }) {
 		style: 'rounded',
 		linkCareer: false,
 		linkExperience: false,
+		linkHomepage: false,
 		relatedCareerMode: 'all',
 		relatedCareerShareId: '',
 		relatedCareerShareTitle: '',
+		relatedHomepageId: '',
+		relatedHomepageTitle: '',
+		relatedHomepageUid: '',
 		relatedPerson: '',
 		relatedEvent: '',
 		relatedUserName: '',
@@ -1414,9 +1487,13 @@ function preparePendingBackgroundPreview({ localPath = '', ratio = 1, originalWi
 		style: 'none',
 		linkCareer: false,
 		linkExperience: false,
+		linkHomepage: false,
 		relatedCareerMode: 'all',
 		relatedCareerShareId: '',
 		relatedCareerShareTitle: '',
+		relatedHomepageId: '',
+		relatedHomepageTitle: '',
+		relatedHomepageUid: '',
 		relatedPerson: '',
 		relatedEvent: '',
 		relatedUserName: '',
@@ -1447,8 +1524,10 @@ function prepareExistingImageAdjust(item = {}) {
 	const relatedCareerUid = String(item.related_person_career || '').trim()
 	const relatedEventUid = String(item.related_person_event || '').trim()
 	const relatedPersonUid = String(item.related_person || '').trim()
+	const relatedHomepageUidValue = String(item.link_homepage_uid || '').trim()
 	const relatedUid = relatedCareerUid || relatedEventUid || relatedPersonUid
-	const relatedUser = getCachedUser(relatedUid) || { uid: relatedUid }
+	const displayUid = relatedUid || relatedHomepageUidValue
+	const relatedUser = getCachedUser(displayUid) || { uid: displayUid }
 	pendingUpload.value = {
 		mode: 'edit',
 		imageId: String(item.image_id || '').trim(),
@@ -1464,13 +1543,17 @@ function prepareExistingImageAdjust(item = {}) {
 		style: String(item.style || 'rounded').trim() || 'rounded',
 		linkCareer: Boolean(relatedCareerUid),
 		linkExperience: Boolean(String(item.related_event || '').trim()),
+		linkHomepage: Boolean(String(item.link_homepage_id || '').trim()),
 		relatedCareerMode: String(item.related_share_id || '').trim() ? 'selected' : 'all',
 		relatedCareerShareId: String(item.related_share_id || '').trim(),
 		relatedCareerShareTitle: String(item.related_share_title || '').trim(),
+		relatedHomepageId: String(item.link_homepage_id || '').trim(),
+		relatedHomepageTitle: String(item.link_homepage_title || '').trim(),
+		relatedHomepageUid: relatedHomepageUidValue,
 		relatedPerson: relatedUid,
 		relatedEvent: String(item.related_event || '').trim(),
-		relatedUserName: relatedUid ? getDisplayName(relatedUser) : '',
-		relatedUserAvatar: relatedUid ? getDisplayAvatar(relatedUser) : '',
+		relatedUserName: displayUid ? getDisplayName(relatedUser) : '',
+		relatedUserAvatar: displayUid ? getDisplayAvatar(relatedUser) : '',
 		relatedEventTitle: String(item.related_event_title || '').trim(),
 		linkOrgCareer: Boolean(String(item.related_org_career || '').trim()),
 		linkOrgEvent: Boolean(String(item.related_org_event_id || '').trim()),
@@ -1517,9 +1600,13 @@ function prepareBackgroundGroupAdjust(item = {}) {
 		style: 'none',
 		linkCareer: false,
 		linkExperience: false,
+		linkHomepage: false,
 		relatedCareerMode: 'all',
 		relatedCareerShareId: '',
 		relatedCareerShareTitle: '',
+		relatedHomepageId: '',
+		relatedHomepageTitle: '',
+		relatedHomepageUid: '',
 		relatedPerson: '',
 		relatedEvent: '',
 		relatedUserName: '',
@@ -1639,9 +1726,13 @@ function clearRelationSelection() {
 		...pendingUpload.value,
 		linkCareer: false,
 		linkExperience: false,
+		linkHomepage: false,
 		relatedCareerMode: 'all',
 		relatedCareerShareId: '',
 		relatedCareerShareTitle: '',
+		relatedHomepageId: '',
+		relatedHomepageTitle: '',
+		relatedHomepageUid: '',
 		relatedPerson: '',
 		relatedEvent: '',
 		relatedUserName: '',
@@ -1676,6 +1767,80 @@ function openCareerPicker() {
 function openExperiencePicker() {
 	pickerMode.value = 'experience'
 	userPickerVisible.value = true
+}
+
+function openHomepagePicker() {
+	if (manageableUidSet.value.size <= 0) {
+		uni.showToast({ title: '暂无可管理人物可供选择', icon: 'none' })
+		return
+	}
+	pickerMode.value = 'homepage'
+	userPickerVisible.value = true
+}
+
+async function openHomepageLinkPopup(userinfo = {}) {
+	pendingHomepageUser.value = userinfo || {}
+	selectedHomepageId.value = ''
+	selectedHomepageTitle.value = ''
+	homepageLinkList.value = []
+	homepageLinkPopupVisible.value = true
+	homepageLinkLoading.value = true
+	try {
+		const targetUid = String(userinfo?.uid || '').trim()
+		if (!targetUid) return
+		const response = await httpRequest('/homepage/get_career_homepage_list', { target_uid: targetUid }, { method: 'POST', needToken: true, showErrorToast: false })
+		homepageLinkList.value = response?.code === 200 ? (response?.data?.homepage_list || []) : []
+	} finally {
+		homepageLinkLoading.value = false
+	}
+}
+
+function closeHomepageLinkPopup() {
+	homepageLinkPopupVisible.value = false
+	homepageLinkLoading.value = false
+	homepageLinkList.value = []
+	selectedHomepageId.value = ''
+	selectedHomepageTitle.value = ''
+	pendingHomepageUser.value = null
+}
+
+function selectHomepageLink(item = {}) {
+	const homepageId = String(item?.homepage_id || '').trim()
+	if (!homepageId) return
+	selectedHomepageId.value = homepageId
+	selectedHomepageTitle.value = String(item?.title || '').trim() || '未命名主页'
+}
+
+function confirmHomepageLink() {
+	const userinfo = pendingHomepageUser.value || {}
+	const targetUid = String(userinfo?.uid || '').trim()
+	const homepageId = String(selectedHomepageId.value || '').trim()
+	if (!targetUid || !homepageId) {
+		uni.showToast({ title: '请选择一个主页', icon: 'none' })
+		return
+	}
+	const hasPersonLink = Boolean(pendingUpload.value.linkCareer || pendingUpload.value.linkExperience)
+	pendingUpload.value = {
+		...pendingUpload.value,
+		linkHomepage: true,
+		relatedHomepageId: homepageId,
+		relatedHomepageTitle: String(selectedHomepageTitle.value || '').trim(),
+		relatedHomepageUid: targetUid,
+		relatedUserName: hasPersonLink ? pendingUpload.value.relatedUserName : getDisplayName(userinfo),
+		relatedUserAvatar: hasPersonLink ? pendingUpload.value.relatedUserAvatar : getDisplayAvatar(userinfo),
+	}
+	selectedRelationUser.value = userinfo
+	closeHomepageLinkPopup()
+}
+
+function viewRelatedHomepage() {
+	const homepageId = String(activeImageItem.value?.link_homepage_id || '').trim()
+	if (!homepageId) {
+		uni.showToast({ title: '关联主页不存在', icon: 'none' })
+		return
+	}
+	closeImageActionPanel()
+	uni.navigateTo({ url: `/pages/discover/mySpace/webview?homepage_id=${encodeURIComponent(homepageId)}` })
 }
 
 async function openCareerLinkModePopup(userinfo = {}) {
@@ -2014,12 +2179,17 @@ async function loadRelationEvents(uid) {
 async function handleUserPickerConfirm(uidList = []) {
 	const selectedUid = String(Array.isArray(uidList) ? uidList[0] || '' : '').trim()
 	if (!selectedUid) return
-	if (pickerMode.value === 'career' && !manageableUidSet.value.has(selectedUid)) {
+	if ((pickerMode.value === 'career' || pickerMode.value === 'homepage') && !manageableUidSet.value.has(selectedUid)) {
 		uni.showToast({ title: '只能选择你有管理权限的人物', icon: 'none' })
 		return
 	}
 	const userinfo = getCachedUser(selectedUid) || { uid: selectedUid }
 	selectedRelationUser.value = userinfo
+	if (pickerMode.value === 'homepage') {
+		userPickerVisible.value = false
+		await openHomepageLinkPopup(userinfo)
+		return
+	}
 	if (pickerMode.value === 'career') {
 		await openCareerLinkModePopup(userinfo)
 		return
@@ -3134,6 +3304,9 @@ async function confirmPendingUpload() {
 				related_person_event: pendingUpload.value.linkExperience ? pendingUpload.value.relatedPerson : '',
 				related_share_id: pendingUpload.value.relatedCareerMode === 'selected' ? pendingUpload.value.relatedCareerShareId : '',
 				related_share_title: pendingUpload.value.relatedCareerMode === 'selected' ? pendingUpload.value.relatedCareerShareTitle : '',
+				link_homepage_id: pendingUpload.value.linkHomepage ? pendingUpload.value.relatedHomepageId : '',
+				link_homepage_title: pendingUpload.value.linkHomepage ? pendingUpload.value.relatedHomepageTitle : '',
+				link_homepage_uid: pendingUpload.value.linkHomepage ? pendingUpload.value.relatedHomepageUid : '',
 				related_org_career: pendingUpload.value.linkOrgCareer ? pendingUpload.value.relatedOrgId : '',
 				related_org_event: pendingUpload.value.linkOrgEvent ? pendingUpload.value.relatedOrgId : '',
 				related_org_event_id: pendingUpload.value.linkOrgEvent ? pendingUpload.value.relatedOrgEventId : '',
@@ -3178,6 +3351,9 @@ async function confirmPendingUpload() {
 				related_person_event: pendingUpload.value.linkExperience ? pendingUpload.value.relatedPerson : '',
 				related_share_id: pendingUpload.value.relatedCareerMode === 'selected' ? pendingUpload.value.relatedCareerShareId : '',
 				related_share_title: pendingUpload.value.relatedCareerMode === 'selected' ? pendingUpload.value.relatedCareerShareTitle : '',
+				link_homepage_id: pendingUpload.value.linkHomepage ? pendingUpload.value.relatedHomepageId : '',
+				link_homepage_title: pendingUpload.value.linkHomepage ? pendingUpload.value.relatedHomepageTitle : '',
+				link_homepage_uid: pendingUpload.value.linkHomepage ? pendingUpload.value.relatedHomepageUid : '',
 				related_org_career: pendingUpload.value.linkOrgCareer ? pendingUpload.value.relatedOrgId : '',
 				related_org_event: pendingUpload.value.linkOrgEvent ? pendingUpload.value.relatedOrgId : '',
 				related_org_event_id: pendingUpload.value.linkOrgEvent ? pendingUpload.value.relatedOrgEventId : '',

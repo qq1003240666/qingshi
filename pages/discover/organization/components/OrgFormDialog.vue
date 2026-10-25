@@ -255,7 +255,7 @@
 	import { httpRequest } from '@/utils/request'
 	import { getCachedUser, getUserinfo } from '@/utils/userCache'
 	import UserPickerPopup from '@/components/user-picker-popup/user-picker-popup.vue'
-	import { requestGetOrgDetail } from '@/utils/organization/organizationApi'
+	import { requestGetOrgDetail } from '@/pages/discover/organization/services/organizationApi'
 	import { submitCreateOrg, submitEditOrgInfo } from '../services/orgProfileEditor'
 
 	const props = defineProps({

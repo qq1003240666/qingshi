@@ -96,7 +96,7 @@ import {
 	getSenderName,
 	getSenderAvatar,
 	formatMessageTime
-} from '@/composables/useMessageTypes'
+} from './composables/useMessageTypes'
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
 const PAGE_SIZE = 20

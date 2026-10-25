@@ -605,7 +605,7 @@
         {"name": "display", "type": "object", "required": false, "desc": "显示样式字典（无内容时为空对象 {}）：{style: circle/rounded/none}"},
         {"name": "background", "type": "object", "required": false, "desc": "背景图字典（无内容时为空对象 {}）：{is_background, group_id, row, col, rows, cols, source_width, source_height, width, height}"},
         {"name": "line", "type": "object", "required": false, "desc": "连线字典（无内容时为空对象 {}）：{list: [{target_image_id, line_type, target_x, target_y, target_width, target_height}]}，兼容单目标 legacy 字段 target_*"},
-        {"name": "related", "type": "object", "required": false, "desc": "关联内容字典（无内容时为空对象 {}）：{type, person, event, person_career, person_event, share_id, share_password, share_title, link_homepage_id, link_homepage_title（保留登记不写入）, org_career, org_event, org_event_id, org_event_title, org_name, org_career_share_id, org_career_share_title}"},
+        {"name": "related", "type": "object", "required": false, "desc": "关联内容字典（无内容时为空对象 {}）：{type, person, event, person_career, person_event, share_id, share_password, share_title, homepage_id, homepage_title, homepage_uid, org_career, org_event, org_event_id, org_event_title, org_name, org_career_share_id, org_career_share_title}"},
         {"name": "report", "type": "array", "required": false, "desc": "举报列表（无举报时为空数组 []），元素：{report_id, reporter_uid, report_type, report_content, report_created_at, report_reviewed_at(预留,审核处理时间), review_result(预留,审核处理信息)}"},
         {"name": "is_report", "type": "bool", "required": false, "desc": "是否有待处理举报：true=有举报待后台查看，后台处理后置为 false；默认不写入（等同 false）"}
       ],
@@ -630,6 +630,94 @@
       ],
       "indexes": [
         {"name": "uid_unique", "keys": [["uid", "ASC"]], "unique": true, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "uid 唯一索引（保证 upsert 语义）"}
+      ]
+    },
+    {
+      "name": "homepages",
+      "desc": "个人主页主表：一条记录对应一个用户上传的静态站点（ZIP 经 /homepage/get_zip_upload_signature 直传独立 bucket qingshichangcun-homepages，目录 {uid}/{homepage_id}/v{n}/，不经字节配额；旧数据 homepage_unpacked/ 前缀仍在通用 bucket。worker 轮询 homepage_unpack_tasks 异步解压+静态扫描），含人工审核状态、审核留痕 audit_logs 与举报列表 report（均并入主表，对齐 engrave 规范）",
+      "fields": [
+        {"name": "homepage_id", "type": "string", "required": true, "desc": "主页唯一 ID（homepage_ 前缀）"},
+        {"name": "uid", "type": "string", "required": true, "desc": "上传者 uid"},
+        {"name": "of_uid", "type": "string", "required": true, "desc": "归属用户 uid（本人或代管的虚拟用户，需过 can_manage_target_user 校验）"},
+        {"name": "title", "type": "string", "required": false, "desc": "主页标题"},
+        {"name": "description", "type": "string", "required": false, "desc": "主页简介"},
+        {"name": "status", "type": "string", "required": false, "desc": "状态（draft 上传完毕待解压 / unpacking 解压中 / pending_review 待人工审核 / active 已发布 / rejected 审核拒绝 / failed 处理失败 / offline 已下架）"},
+        {"name": "version", "type": "int", "required": false, "desc": "当前线上版本号（存量主页缺失按 1 处理，重新发布通过后递增）"},
+        {"name": "release_status", "type": "string", "required": false, "desc": "待发布版本状态（空串=无待发布版本 / draft 新版本待解压 / unpacking 新版本解压中 / pending_review 新版本待审核）；不影响 status，审核期间线上版本继续可访问"},
+        {"name": "pending_version", "type": "int", "required": false, "desc": "待发布版本号（重新发布时为 version+1）"},
+        {"name": "pending_source_upload_file_id", "type": "string", "required": false, "desc": "待发布版本来源 ZIP 的 upload_file_id（旧链路字段，新链路恒空；引用 upload_files）"},
+        {"name": "pending_oss_prefix", "type": "string", "required": false, "desc": "待发布版本解压产物 OSS 目录前缀（新链路 {uid}/{homepage_id}/v{n}/ 独立 bucket；旧数据 homepage_unpacked/{uid}/{homepage_id}/v{n}/）"},
+        {"name": "pending_entry_path", "type": "string", "required": false, "desc": "待发布版本入口 HTML 相对路径"},
+        {"name": "pending_file_count", "type": "int", "required": false, "desc": "待发布版本解压后文件总数"},
+        {"name": "pending_total_size", "type": "int", "required": false, "desc": "待发布版本解压后总大小（字节；旧链路用于审核拒绝时退还字节配额，新链路不再占用字节配额）"},
+        {"name": "pending_upload_file_id", "type": "string", "required": false, "desc": "待发布版本解压产物的汇总 upload_files 记录 ID（旧链路字段，新链路恒空）"},
+        {"name": "pending_submit_at", "type": "string", "required": false, "desc": "待发布版本提交时间"},
+        {"name": "pending_reject_reason", "type": "string", "required": false, "desc": "待发布版本最近一次解压失败/审核拒绝原因（通过后清空，线上版本不受影响）"},
+        {"name": "reject_reason", "type": "string", "required": false, "desc": "审核拒绝/处理失败原因"},
+        {"name": "source_upload_file_id", "type": "string", "required": false, "desc": "来源 ZIP 的 upload_file_id（旧链路字段，新链路恒空；引用 upload_files，ZIP 延迟删除后该记录随之清理）"},
+        {"name": "entry_path", "type": "string", "required": false, "desc": "入口 HTML 相对路径（默认 index.html，取解压产物中最浅层 html）"},
+        {"name": "oss_prefix", "type": "string", "required": false, "desc": "解压产物 OSS 目录前缀（新链路 {uid}/{homepage_id}/v{n}/ 独立 bucket，v1 也带后缀；旧数据 homepage_unpacked/{uid}/{homepage_id}/）"},
+        {"name": "file_count", "type": "int", "required": false, "desc": "解压后文件总数"},
+        {"name": "total_size", "type": "int", "required": false, "desc": "解压后总大小（字节；旧链路在 upload_files 登记一条目录汇总记录，新链路不再登记）"},
+        {"name": "cover_url", "type": "string", "required": false, "desc": "封面图 URL"},
+        {"name": "bind_share_id", "type": "string", "required": false, "desc": "绑定的生涯分享 ID（share_career.share_id，空=未绑定）"},
+        {"name": "view_count", "type": "int", "required": false, "desc": "累计访问次数（proxy_entry 统计）"},
+        {"name": "last_view_at", "type": "string", "required": false, "desc": "最近访问时间"},
+        {"name": "report", "type": "array", "required": false, "desc": "举报列表（无举报时为空数组 []），元素：{report_id, reporter_uid(可选,登录态存在时记录), reporter_fingerprint(浏览器指纹,必填), report_type, report_content, report_created_at, report_reviewed_at(审核处理时间,空=审核中), review_result(审核处理结果: known=已知晓)}；同一 reporter_fingerprint 审核中记录上限 10 条"},
+        {"name": "is_report", "type": "bool", "required": false, "desc": "是否有待处理举报：true=有举报待后台查看，后台处理后置为 false；默认不写入（等同 false）"},
+        {"name": "audit_logs", "type": "array", "required": false, "desc": "审核留痕（并入主表，替代独立 homepage_audit_logs 集合），元素：{action(submit/resubmit/review_pass/review_reject/offline), operator_uid, remark, created_at, version(重新发布相关动作携带版本号)}"},
+        {"name": "published_at", "type": "string", "required": false, "desc": "发布时间（审核通过时间）"},
+        {"name": "reviewed_at", "type": "string", "required": false, "desc": "最近一次人工审核时间"},
+        {"name": "reviewer_uid", "type": "string", "required": false, "desc": "最近一次人工审核的管理员 uid"},
+        {"name": "created_at", "type": "string", "required": false, "desc": "创建时间"},
+        {"name": "updated_at", "type": "string", "required": false, "desc": "更新时间"}
+      ],
+      "indexes": [
+        {"name": "homepage_id_unique", "keys": [["homepage_id", "ASC"]], "unique": true, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "主页 ID 唯一索引"},
+        {"name": "uid_status_idx", "keys": [["uid", "ASC"], ["status", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "创建者+状态复合索引（我的主页列表）"},
+        {"name": "of_uid_idx", "keys": [["of_uid", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "归属用户索引"},
+        {"name": "status_idx", "keys": [["status", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "状态索引（管理端待审核列表）"},
+        {"name": "bind_share_id_sparse", "keys": [["bind_share_id", "ASC"]], "unique": false, "sparse": true, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "绑定分享 ID 稀疏索引"},
+        {"name": "is_report_idx", "keys": [["is_report", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": {"is_report": true}, "expireAfterSeconds": null, "desc": "待处理举报部分索引（仅含 is_report=true 的文档，后台筛选举报主页最快）"},
+        {"name": "report_fingerprint_idx", "keys": [["report.reporter_fingerprint", "ASC"]], "unique": false, "sparse": true, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "举报设备指纹稀疏索引（按指纹统计审核中举报数，单指纹上限 10 条）"},
+        {"name": "release_status_idx", "keys": [["release_status", "ASC"]], "unique": false, "sparse": true, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "待发布版本状态稀疏索引（管理端筛选新版本待审核主页）"}
+      ]
+    },
+    {
+      "name": "user_homepage_quota",
+      "desc": "个人主页配额表：每用户一条，仅记录可上传的空间数量配额（默认 3 个，即最多同时持有 3 个主页）；协议文案由后端接口下发，前端上传前强制确认，不落库",
+      "fields": [
+        {"name": "uid", "type": "string", "required": true, "desc": "用户 uid"},
+        {"name": "space_total", "type": "int", "required": false, "desc": "空间配额总数（默认 3 个免费）"},
+        {"name": "space_used", "type": "int", "required": false, "desc": "已使用空间配额（已占用主页数，删除主页后释放）"},
+        {"name": "created_at", "type": "string", "required": false, "desc": "创建时间"},
+        {"name": "updated_at", "type": "string", "required": false, "desc": "更新时间"}
+      ],
+      "indexes": [
+        {"name": "uid_unique", "keys": [["uid", "ASC"]], "unique": true, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "uid 唯一索引（每用户一条配额记录）"}
+      ]
+    },
+    {
+      "name": "homepage_unpack_tasks",
+      "desc": "个人主页 ZIP 异步解压任务表：上传提交后写入任务，worker.py 定时轮询执行解压+静态扫描，任务成功后删除记录，失败保留记录并重试（超限置主页 failed）",
+      "fields": [
+        {"name": "task_id", "type": "string", "required": true, "desc": "任务唯一 ID（hputask_ 前缀）"},
+        {"name": "homepage_id", "type": "string", "required": true, "desc": "关联主页 ID（引用 homepages.homepage_id）"},
+        {"name": "uid", "type": "string", "required": true, "desc": "上传者 uid"},
+        {"name": "source_upload_file_id", "type": "string", "required": false, "desc": "来源 ZIP 的 upload_file_id（旧链路任务字段，新链路为空；引用 upload_files）"},
+        {"name": "source_object_key", "type": "string", "required": true, "desc": "来源 ZIP 的 OSS object key（worker 下载依据）"},
+        {"name": "status", "type": "string", "required": false, "desc": "任务状态（pending 待执行 / processing 执行中 / failed 执行失败待重试）"},
+        {"name": "task_type", "type": "string", "required": false, "desc": "任务类型（create 首次创建 / republish 重新发布；存量任务缺失按 create 处理）"},
+        {"name": "target_version", "type": "int", "required": false, "desc": "本次解压产物的目标版本号（首次创建为 1，重新发布为 version+1）"},
+        {"name": "retry_count", "type": "int", "required": false, "desc": "已重试次数（超过上限后任务删除，主页置 failed）"},
+        {"name": "error", "type": "string", "required": false, "desc": "最近一次执行失败原因"},
+        {"name": "created_at", "type": "string", "required": false, "desc": "创建时间"},
+        {"name": "updated_at", "type": "string", "required": false, "desc": "更新时间"}
+      ],
+      "indexes": [
+        {"name": "task_id_unique", "keys": [["task_id", "ASC"]], "unique": true, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "任务 ID 唯一索引"},
+        {"name": "status_created_idx", "keys": [["status", "ASC"], ["created_at", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "状态+创建时间复合索引（worker 按序拉取待执行任务）"},
+        {"name": "homepage_id_idx", "keys": [["homepage_id", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "主页 ID 索引（删除主页时清理关联任务）"}
       ]
     }
   ]
