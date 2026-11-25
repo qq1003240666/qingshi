@@ -1,4 +1,5 @@
 <template>
+	<h5-back-btn />
 	<scroll-view scroll-y class="create-page" show-scrollbar="false" enhanced>
 		<view class="create-hero">
 			<view class="create-hero-orb create-hero-orb-a"></view>
@@ -756,7 +757,7 @@ async function handleSubmit() {
 	box-sizing: border-box;
 	background:
 		radial-gradient(circle at top right, rgba(214, 170, 122, 0.22), transparent 30%),
-		linear-gradient(180deg, #f8efe4 0%, #f5f4f8 36%, #f7f8fb 100%);
+		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f5f4f8 36%, #f7f8fb 100%);
 }
 
 .create-hero,
@@ -774,7 +775,7 @@ async function handleSubmit() {
 	position: relative;
 	overflow: hidden;
 	padding: 40rpx 34rpx;
-	background: linear-gradient(135deg, #fffaf3 0%, #f5e6d7 56%, #ecd7c2 100%);
+	background: linear-gradient(135deg, var(--vus-text-inverse) 0%, #f5e6d7 56%, #ecd7c2 100%);
 	margin-bottom: 24rpx;
 	display: flex;
 	align-items: center;
@@ -834,7 +835,7 @@ async function handleSubmit() {
 	font-size: 44rpx;
 	font-weight: 700;
 	line-height: 96rpx;
-	color: #7e5234;
+	color: var(--vus-accent);
 }
 
 .create-step-chip-label {
@@ -844,20 +845,20 @@ async function handleSubmit() {
 
 .create-eyebrow {
 	letter-spacing: 4rpx;
-	color: #9d7250;
+	color: var(--vus-primary);
 }
 
 .create-title {
 	font-size: 44rpx;
 	line-height: 1.25;
 	letter-spacing: 2rpx;
-	color: #4f3528;
+	color: var(--vus-primary-dark);
 }
 
 .create-desc,
 .create-hint {
 	line-height: 1.7;
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .create-steps {
@@ -874,22 +875,22 @@ async function handleSubmit() {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	color: #9d7250;
+	color: var(--vus-primary);
 	background: rgba(248, 241, 232, 0.9);
 	border: 2rpx solid rgba(166, 124, 82, 0.28);
 	flex-shrink: 0;
 }
 
 .create-step-dot.active {
-	background: linear-gradient(135deg, #7e5234 0%, #a96b3e 100%);
+	background: linear-gradient(135deg, var(--vus-accent) 0%, var(--vus-accent) 100%);
 	border-color: transparent;
-	color: #fff8f2;
+	color: var(--vus-bg-card);
 }
 
 .create-step-dot.done {
 	background: rgba(126, 82, 52, 0.14);
 	border-color: rgba(126, 82, 52, 0.3);
-	color: #7e5234;
+	color: var(--vus-accent);
 }
 
 .create-step-line {
@@ -912,7 +913,7 @@ async function handleSubmit() {
 }
 
 .create-section-head {
-	color: #4f3528;
+	color: var(--vus-primary-dark);
 	line-height: 1.4;
 	padding-left: 18rpx;
 	border-left: 6rpx solid #b98a5e;
@@ -926,14 +927,14 @@ async function handleSubmit() {
 	flex-direction: column;
 	align-items: center;
 	gap: 18rpx;
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .create-link-btn {
 	padding: 14rpx 34rpx;
 	border-radius: 999rpx;
 	background: rgba(126, 82, 52, 0.1);
-	color: #7e5234;
+	color: var(--vus-accent);
 }
 
 .create-option-list {
@@ -975,7 +976,7 @@ async function handleSubmit() {
 }
 
 .create-avatar-text {
-	color: #7e5234;
+	color: var(--vus-accent);
 }
 
 .create-owner-info {
@@ -984,11 +985,11 @@ async function handleSubmit() {
 	display: flex;
 	flex-direction: column;
 	gap: 8rpx;
-	color: #2f241d;
+	color: var(--qs-ink);
 }
 
 .create-owner-uid {
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .create-owner-check {
@@ -998,8 +999,8 @@ async function handleSubmit() {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: linear-gradient(135deg, #7e5234 0%, #a96b3e 100%);
-	color: #fff8f2;
+	background: linear-gradient(135deg, var(--vus-accent) 0%, var(--vus-accent) 100%);
+	color: var(--vus-bg-card);
 	flex-shrink: 0;
 }
 
@@ -1010,7 +1011,7 @@ async function handleSubmit() {
 	padding: 14rpx 20rpx;
 	border-radius: 18rpx;
 	background: rgba(248, 241, 232, 0.9);
-	color: #6a4b32;
+	color: var(--vus-primary-dark);
 }
 
 .create-owner-line-avatar {
@@ -1027,13 +1028,13 @@ async function handleSubmit() {
 }
 
 .create-link-text {
-	color: #8a5c3a;
+	color: var(--vus-accent);
 }
 
 .create-back-link {
 	text-align: center;
 	padding: 8rpx 0 4rpx;
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .create-form-item {
@@ -1043,7 +1044,7 @@ async function handleSubmit() {
 }
 
 .create-form-label {
-	color: #6a4b32;
+	color: var(--vus-primary-dark);
 }
 
 .create-form-input {
@@ -1051,7 +1052,7 @@ async function handleSubmit() {
 	padding: 0 24rpx;
 	border-radius: 22rpx;
 	background: rgba(248, 241, 232, 0.92);
-	color: #2f241d;
+	color: var(--qs-ink);
 	box-sizing: border-box;
 }
 
@@ -1060,7 +1061,7 @@ async function handleSubmit() {
 	padding: 20rpx 24rpx;
 	border-radius: 22rpx;
 	background: rgba(248, 241, 232, 0.92);
-	color: #2f241d;
+	color: var(--qs-ink);
 	box-sizing: border-box;
 	width: 100%;
 	line-height: 1.7;
@@ -1095,12 +1096,12 @@ async function handleSubmit() {
 	display: flex;
 	flex-direction: column;
 	gap: 6rpx;
-	color: #4f3528;
+	color: var(--vus-primary-dark);
 }
 
 .create-test-head-desc {
 	line-height: 1.6;
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .create-test-url-box {
@@ -1140,8 +1141,8 @@ async function handleSubmit() {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: linear-gradient(135deg, #7e5234 0%, #a96b3e 100%);
-	color: #fff8f2;
+	background: linear-gradient(135deg, var(--vus-accent) 0%, var(--vus-accent) 100%);
+	color: var(--vus-bg-card);
 	box-shadow: 0 12rpx 24rpx rgba(126, 82, 52, 0.18);
 	transition: transform 0.2s ease, opacity 0.2s ease;
 }
@@ -1155,20 +1156,20 @@ async function handleSubmit() {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	color: #4f3528;
+	color: var(--vus-primary-dark);
 }
 
 .create-copy-btn {
 	padding: 8rpx 24rpx;
 	border-radius: 999rpx;
 	background: rgba(126, 82, 52, 0.12);
-	color: #7e5234;
+	color: var(--vus-accent);
 }
 
 .create-copy-btn.primary {
 	padding: 14rpx 30rpx;
-	background: linear-gradient(135deg, #7e5234 0%, #a96b3e 100%);
-	color: #fff8f2;
+	background: linear-gradient(135deg, var(--vus-accent) 0%, var(--vus-accent) 100%);
+	color: var(--vus-bg-card);
 }
 
 .create-prompt-body {
@@ -1181,14 +1182,14 @@ async function handleSubmit() {
 
 .create-prompt-text {
 	line-height: 1.8;
-	color: #5a4030;
+	color: var(--vus-primary-dark);
 	white-space: pre-wrap;
 	word-break: break-all;
 }
 
 .create-test-url {
 	line-height: 1.7;
-	color: #7e5234;
+	color: var(--vus-accent);
 	word-break: break-all;
 }
 
@@ -1202,7 +1203,7 @@ async function handleSubmit() {
 	align-items: center;
 	justify-content: center;
 	gap: 14rpx;
-	color: #8a5c3a;
+	color: var(--vus-accent);
 }
 
 .create-file-picker-plus {
@@ -1229,14 +1230,14 @@ async function handleSubmit() {
 }
 
 .create-file-name {
-	color: #2f241d;
+	color: var(--qs-ink);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
 .create-file-size {
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .create-file-remove {
@@ -1248,7 +1249,7 @@ async function handleSubmit() {
 	align-items: center;
 	justify-content: center;
 	font-size: 34rpx;
-	color: #5f2e18;
+	color: var(--qs-brand-deep);
 	flex-shrink: 0;
 }
 
@@ -1257,7 +1258,7 @@ async function handleSubmit() {
 	display: flex;
 	flex-direction: column;
 	gap: 16rpx;
-	color: #6a4b32;
+	color: var(--vus-primary-dark);
 }
 
 .create-progress-track {
@@ -1270,7 +1271,7 @@ async function handleSubmit() {
 .create-progress-bar {
 	height: 100%;
 	border-radius: 999rpx;
-	background: linear-gradient(135deg, #7e5234 0%, #a96b3e 100%);
+	background: linear-gradient(135deg, var(--vus-accent) 0%, var(--vus-accent) 100%);
 	transition: width 0.2s ease;
 }
 
@@ -1280,8 +1281,8 @@ async function handleSubmit() {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: linear-gradient(135deg, #7e5234 0%, #a96b3e 100%);
-	color: #fff8f2;
+	background: linear-gradient(135deg, var(--vus-accent) 0%, var(--vus-accent) 100%);
+	color: var(--vus-bg-card);
 	box-shadow: 0 14rpx 28rpx rgba(126, 82, 52, 0.2);
 	transition: transform 0.2s ease, opacity 0.2s ease;
 }
@@ -1302,8 +1303,8 @@ async function handleSubmit() {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: linear-gradient(135deg, #7e5234 0%, #a96b3e 100%);
-	color: #fff8f2;
+	background: linear-gradient(135deg, var(--vus-accent) 0%, var(--vus-accent) 100%);
+	color: var(--vus-bg-card);
 	box-shadow: 0 16rpx 32rpx rgba(126, 82, 52, 0.24);
 	margin-bottom: 10rpx;
 	transition: transform 0.2s ease, opacity 0.2s ease;
@@ -1317,4 +1318,62 @@ async function handleSubmit() {
 .create-submit-btn.disabled {
 	opacity: 0.6;
 }
+
+/* #ifdef H5 */
+@media screen and (min-width: 768px) {
+	.create-page {
+		width: 100%;
+		max-width: 960px;
+		margin: 0 auto;
+		padding: 24px 32px;
+		box-sizing: border-box;
+	}
+
+	.create-hero {
+		padding: 28px 32px;
+		border-radius: 16px;
+	}
+
+	.create-steps {
+		padding: 16px 28px;
+		border-radius: 16px;
+	}
+
+	.create-panel {
+		padding: 24px 28px;
+		border-radius: 16px;
+	}
+
+	.create-option-list {
+		height: 360px;
+	}
+
+	.create-option-list :deep(.uni-scroll-view-content) {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+		gap: 16px;
+	}
+
+	.create-owner-item {
+		padding: 14px 16px;
+	}
+
+	.create-prompt-body {
+		height: 420px;
+	}
+
+	.create-file-picker {
+		min-height: 120px;
+	}
+
+	.create-form-textarea {
+		min-height: 120px;
+	}
+
+	.create-step-btn,
+	.create-submit-btn {
+		min-height: 52px;
+	}
+}
+/* #endif */
 </style>

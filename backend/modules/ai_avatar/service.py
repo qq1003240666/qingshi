@@ -1,5 +1,5 @@
 """AI 分身业务逻辑（创建、管理、对话、TTS 用量）。"""
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterator, List, Optional
 import datetime as _dt
 import json
 import time
@@ -12,7 +12,7 @@ from shared.user_lookup import (
     get_userinfo_by_uid,
     can_manage_target_user,
 )
-from shared.tts_synthesis import synthesize_avatar_tts
+from shared.tts_synthesis import iter_tts_events, resolve_tts_segments, synthesize_avatar_tts, _TTS_STREAM_FIRST_MAX_CHARS
 from config import (
     DEEPSEEK_API_KEY,
     DEEPSEEK_API_BASE_URL,
@@ -155,7 +155,13 @@ def create_avatar_draft(owner_uid: str, target_uid: str, avatar_name: str = '') 
     target_type = _detect_target_type(owner_uid, target_uid)
     voice_task_id = str(uuid.uuid4())
     now = _now_text()
+    # 预生成 _id 并同步写入 avatar_id：ai_avatar 有 avatar_id_unique 唯一索引，
+    # 若插入时不带 avatar_id，多条草稿会因 avatar_id 缺省为 null 触发 E11000 冲突
+    from bson import ObjectId
+    avatar_oid = ObjectId()
     doc = {
+        '_id': avatar_oid,
+        'avatar_id': str(avatar_oid),
         'owner_uid': owner_uid,
         'target_uid': target_uid,
         'target_type': target_type,
@@ -218,32 +224,6 @@ def _update_avatar_by_id(avatar_id: str, patch: Dict[str, Any]) -> None:
         dict(patch),
         use_set=True,
     )
-
-
-def run_voice_clone_background(avatar_id: str, oss_url: str) -> None:
-    """后台执行声音复刻（FastAPI BackgroundTasks）。
-
-    已弃用：此函数有引用未定义变量的历史 bug，路由层实际调用 run_voice_clone_background_v2。
-    保留函数签名以兼容潜在的外部引用。
-    """
-    avatar_id = str(avatar_id or '').strip()
-    try:
-        voice_id, request_id = clone_voice(oss_url)
-        patch = {
-            'voice_status': 'success',
-            'voice_id': voice_id,
-            'voice_error': '',
-            'voice_request_id': request_id,
-            'updated_at': _now_text(),
-        }
-        _update_avatar_by_id(avatar_id, patch)
-    except Exception as e:
-        logger.exception('[Avatar] 声音复刻后台任务失败 | avatar_id=%s | err=%s', avatar_id, e)
-        _update_avatar_by_id(avatar_id, {
-            'voice_status': 'failed',
-            'voice_error': str(e)[:500],
-            'updated_at': _now_text(),
-        })
 
 
 def run_voice_clone_background_v2(avatar_id: str, oss_url: str) -> None:
@@ -352,10 +332,64 @@ def get_avatar_detail(avatar_id: str, visitor_uid: str) -> Dict[str, Any]:
     is_owner = (owner_uid == visitor_uid)
     is_admin = (target_uid == visitor_uid) or can_manage_target_user(visitor_uid, target_uid)
     if not is_owner and not is_admin:
-        return {'success': False, 'message': '无权查看该 AI 分身详情'}
+        # 扫码进入聊天弹窗也需要名称/头像；有对话权限的访客仅返回脱敏资料
+        if not check_avatar_access(doc, visitor_uid):
+            return {'success': False, 'message': '无权查看该 AI 分身详情'}
+        public_doc = {
+            key: doc.get(key)
+            for key in ('avatar_id', 'avatar_name', 'avatar_icon', 'target_uid', 'status', 'voice_status', 'greeting')
+        }
+        return {'success': True, 'message': 'success', 'data': public_doc}
     # 清理敏感字段
     doc.pop('voice_task_id', None)
     return {'success': True, 'message': 'success', 'data': doc}
+
+
+def get_avatar_share_qrcode(owner_uid: str, avatar_id: str, client_platform: str = 'mp-weixin', env_version: str = 'release') -> Dict[str, Any]:
+    """同时生成 AI 分身小程序码和 H5 二维码，扫码进入发现页聊天。"""
+    visitor_uid = str(owner_uid or '').strip()
+    avatar = get_avatar_detail_raw(avatar_id)
+    if not avatar:
+        return {'success': False, 'message': 'AI 分身不存在'}
+    target_uid = str(avatar.get('target_uid', '')).strip()
+    is_owner = str(avatar.get('owner_uid', '')).strip() == visitor_uid
+    is_admin = target_uid == visitor_uid or can_manage_target_user(visitor_uid, target_uid)
+    if not is_owner and not is_admin:
+        return {'success': False, 'message': '只有分身创建者或归属人才能分享'}
+    if str(avatar.get('status', '')).strip() != 'active':
+        return {'success': False, 'message': '分身激活后才能分享'}
+    permission = avatar.get('permission') or {}
+    if str(permission.get('visibility', '')).strip() != 'all':
+        return {'success': False, 'message': '请先将可见范围设为「所有人可见」，再生成分享二维码'}
+
+    safe_avatar_id = str(avatar.get('avatar_id', '') or avatar_id).strip()
+    safe_env_version = str(env_version or 'release').strip()
+    if safe_env_version not in ('release', 'trial', 'develop'):
+        safe_env_version = 'release'
+    from shared.wechat_openapi import generate_platform_qrcode
+    result = generate_platform_qrcode(
+        client_platform=str(client_platform or 'mp-weixin').strip(),
+        scene=f'a_{safe_avatar_id}',
+        page='pages/discover/discover',
+        width=430,
+        is_hyaline=True,
+        check_path=False,
+        timeout=15,
+        env_version=safe_env_version,
+    )
+    if not result.get('success'):
+        return {'success': False, 'message': str(result.get('message') or '二维码生成失败')}
+    return {
+        'success': True,
+        'message': 'success',
+        'data': {
+            'avatar_id': safe_avatar_id,
+            'avatar_name': str(avatar.get('avatar_name', '') or '').strip(),
+            'qrcode_base64': result.get('data', {}).get('qr_code_base64', ''),
+            'h5_qrcode_base64': result.get('data', {}).get('h5_qrcode_base64', ''),
+            'h5_share_url': result.get('data', {}).get('h5_share_url', ''),
+        },
+    }
 
 
 def list_my_avatars(owner_uid: str) -> Dict[str, Any]:
@@ -1180,6 +1214,32 @@ def _add_tts_usage(uid: str, chars: int) -> None:
         logger.exception('[AvatarTTS] 用量记录失败（不阻断合成） | err=%s', e)
 
 
+def _reclone_expired_voice(avatar: Dict[str, Any], old_voice_id: str) -> str:
+    """音色过期时用 OSS 样本重新复刻，返回新 voice_id。"""
+    avatar_id = str(avatar.get('avatar_id', '') or avatar.get('_id', '') or '').strip()
+    oss_url = str(avatar.get('voice_sample_oss', '') or '').strip()
+    if not oss_url:
+        raise RuntimeError('声音模型已过期且无备份音频，请在分身管理中重新录制')
+
+    logger.info('[AvatarTTS] 检测到音色过期，自动用 OSS 重新复刻 | avatar_id=%s | old_voice=%s', avatar_id, old_voice_id)
+    try:
+        delete_voice(old_voice_id)
+    except Exception:
+        pass
+    new_voice_id, request_id = clone_voice(oss_url)
+    if not new_voice_id:
+        raise RuntimeError('声音模型已过期，自动复刻未获取到新音色ID')
+    _update_avatar_by_id(avatar_id, {
+        'voice_id': new_voice_id,
+        'voice_status': 'success',
+        'voice_error': '',
+        'voice_request_id': request_id,
+        'updated_at': _now_text(),
+    })
+    logger.info('[AvatarTTS] 音色重新复刻成功 | avatar_id=%s | new_voice=%s', avatar_id, new_voice_id)
+    return new_voice_id
+
+
 def synthesize_avatar_tts_with_quota(uid: str, avatar_id: str, text: str) -> Dict[str, Any]:
     """分身 TTS：先扣量检查，再调用百炼。音色过期时自动用 OSS 样本重新复刻。"""
     uid = str(uid or '').strip()
@@ -1203,7 +1263,7 @@ def synthesize_avatar_tts_with_quota(uid: str, avatar_id: str, text: str) -> Dic
         return {
             'success': False,
             'code': 429,
-            'message': f'本月语音合成额度已用尽（{usage["chars_limit"]}字/月），下月1号将自动重置',
+            'message': f'本月语音合成额度已用尽（{usage["chars_limit"]}字/月），次月首次调用时自动重置',
             'data': {'usage': usage},
         }
 
@@ -1217,37 +1277,11 @@ def synthesize_avatar_tts_with_quota(uid: str, avatar_id: str, text: str) -> Dic
         if not voice_expired:
             return result
 
-        # 有 OSS 样本 → 重新复刻
-        oss_url = str(avatar.get('voice_sample_oss', '')).strip()
-        if not oss_url:
-            logger.warning('[AvatarTTS] 音色已过期但无 OSS 样本，无法自动复刻 | avatar_id=%s', avatar_id)
-            return {'success': False, 'message': '声音模型已过期且无备份音频，请在分身管理中重新录制'}
-
-        new_voice_id = ''
-        logger.info('[AvatarTTS] 检测到音色过期，自动用 OSS 重新复刻 | avatar_id=%s | old_voice=%s', avatar_id, voice_id)
         try:
-            # 删除旧百炼音色
-            try:
-                delete_voice(voice_id)
-            except Exception:
-                pass
-            # 重新复刻
-            new_voice_id, request_id = clone_voice(oss_url)
-            # 更新数据库
-            _update_avatar_by_id(avatar_id, {
-                'voice_id': new_voice_id,
-                'voice_status': 'success',
-                'voice_error': '',
-                'voice_request_id': request_id,
-                'updated_at': _now_text(),
-            })
-            logger.info('[AvatarTTS] 音色重新复刻成功 | avatar_id=%s | new_voice=%s', avatar_id, new_voice_id)
+            new_voice_id = _reclone_expired_voice(avatar, voice_id)
         except Exception as e:
             logger.exception('[AvatarTTS] 自动复刻失败 | avatar_id=%s | err=%s', avatar_id, e)
-            return {'success': False, 'message': f'声音模型已过期，自动复刻失败: {str(e)[:100]}'}
-
-        if not new_voice_id:
-            return {'success': False, 'message': '声音模型已过期，自动复刻未获取到新音色ID'}
+            return {'success': False, 'message': str(e)[:200]}
 
         # 用新 voice_id 重试合成
         result = synthesize_avatar_tts(text, new_voice_id)
@@ -1263,3 +1297,67 @@ def synthesize_avatar_tts_with_quota(uid: str, avatar_id: str, text: str) -> Dic
     new_usage = get_tts_usage(uid)
     data['usage'] = new_usage
     return {'success': True, 'message': 'success', 'data': data}
+
+
+def stream_avatar_tts_with_quota(
+    uid: str,
+    avatar_id: str,
+    text: str,
+    segment_indexes: Optional[List[int]] = None,
+) -> Iterator[Dict[str, Any]]:
+    """分身流式 TTS：逐段返回、逐段记账，并保留音色过期自动复刻能力。"""
+    uid = str(uid or '').strip()
+    avatar_id = str(avatar_id or '').strip()
+    text = str(text or '').strip()
+    if not uid or not avatar_id or not text:
+        yield {'type': 'fatal', 'code': 400, 'message': '参数不完整', 'data': None}
+        return
+
+    avatar = get_avatar_detail_raw(avatar_id)
+    if not avatar:
+        yield {'type': 'fatal', 'code': 400, 'message': 'AI 分身不存在', 'data': None}
+        return
+    if str(avatar.get('status', '')).strip() != 'active':
+        yield {'type': 'fatal', 'code': 400, 'message': '该 AI 分身尚未激活', 'data': None}
+        return
+    if str(avatar.get('voice_status', '')).strip() != 'success' or not str(avatar.get('voice_id', '')).strip():
+        yield {'type': 'fatal', 'code': 400, 'message': '该 AI 分身尚未完成声音复刻', 'data': None}
+        return
+
+    sentences, selected_indexes = resolve_tts_segments(text, segment_indexes, first_max_chars=_TTS_STREAM_FIRST_MAX_CHARS)
+    if not selected_indexes:
+        yield {'type': 'fatal', 'code': 400, 'message': '没有可合成的分段', 'data': None}
+        return
+
+    usage = get_tts_usage(uid)
+    estimated_chars = sum(len(sentences[i]) for i in selected_indexes)
+    if usage['chars_used'] + estimated_chars > usage['chars_limit']:
+        yield {
+            'type': 'fatal',
+            'code': 429,
+            'message': f'本月语音合成额度已用尽（{usage["chars_limit"]}字/月），次月首次调用时自动重置',
+            'data': {'error_code': 'tts_quota_exhausted', 'usage': usage},
+        }
+        return
+
+    voice_id = str(avatar.get('voice_id', '')).strip()
+
+    def recover_voice(old_voice_id: str) -> Optional[str]:
+        try:
+            return _reclone_expired_voice(avatar, old_voice_id)
+        except Exception as exc:
+            logger.exception('[AvatarTTS] 流式自动复刻失败 | avatar_id=%s | err=%s', avatar_id, exc)
+            return None
+
+    for event in iter_tts_events(
+        text,
+        voice_id=voice_id,
+        segment_indexes=segment_indexes,
+        voice_recovery=recover_voice,
+        first_max_chars=_TTS_STREAM_FIRST_MAX_CHARS,
+    ):
+        if event.get('type') == 'segment':
+            _add_tts_usage(uid, len(str(event.get('text', '') or '')))
+        elif event.get('type') == 'done':
+            event['usage'] = get_tts_usage(uid)
+        yield event

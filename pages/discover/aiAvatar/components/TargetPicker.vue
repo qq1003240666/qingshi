@@ -83,7 +83,7 @@ function select(item) {
 .tp-sheet {
 	width: 100%;
 	max-height: 70vh;
-	background: #f5f0e8;
+	background: var(--vus-bg-panel);
 	border-radius: 24rpx 24rpx 0 0;
 	display: flex;
 	flex-direction: column;
@@ -98,7 +98,7 @@ function select(item) {
 }
 
 .tp-title {
-	color: #402417;
+	color: var(--vus-text-title);
 }
 
 .tp-close {
@@ -151,7 +151,7 @@ function select(item) {
 }
 
 .tp-item-name {
-	color: #402417;
+	color: var(--vus-text-title);
 }
 
 .tp-item-tag {

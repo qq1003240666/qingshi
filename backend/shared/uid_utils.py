@@ -42,6 +42,10 @@ def generate_career_event_id() -> str:
     return f"event_{format_ymdhms_for_id()}_{secrets.token_hex(3)}"
 
 
+def generate_career_event_comment_id() -> str:
+    return f"comment_{format_ymdhms_for_id()}_{secrets.token_hex(3)}"
+
+
 def generate_family_layer_id() -> str:
     return f"blood_family_{format_ymdhms_for_id()}_{secrets.token_hex(3)}"
 
@@ -114,6 +118,17 @@ def generate_invite_code() -> str:
     """生成 8 位邀请码（剔除易混淆字符）"""
     chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
     return ''.join(secrets.choice(chars) for _ in range(8))
+
+
+def generate_share_id() -> str:
+    """生成匿名分享凭证（密码级强度）。
+
+    share_id 直接作为 get_shared_career / get_homepage_share_data 的匿名访问密钥，
+    必须具备不可预测性：毫秒时间戳仅作排序用途，真正的随机量由 token_hex(6) 提供
+    （48 bit，约 281 万亿种），远强于原先 generate_uid('share_') 的 4 位数字。
+    旧 share_id 不迁移，读取链路不做格式校验，前后两版可共存。
+    """
+    return f"share_{now_ms()}_{secrets.token_hex(6)}"
 
 
 def generate_tmp_user_replace_secret() -> str:

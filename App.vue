@@ -103,13 +103,31 @@
 		})
 	}
 
+	// 扫码分享 AI 分身：暂存 avatar_id，由发现页 onShow 消费并打开聊天弹窗
+	const PENDING_AVATAR_SHARE_KEY = 'pending_ai_avatar_share_id'
+	function captureAvatarShareScene(options) {
+		const rawScene = String(options?.query?.scene || options?.scene || '').trim()
+		if (!rawScene) return
+		let scene = rawScene
+		try {
+			scene = decodeURIComponent(rawScene)
+		} catch (error) {}
+		if (!scene.startsWith('a_')) return
+		const avatarId = scene.slice(2).trim()
+		if (avatarId) {
+			safeSetStorage(PENDING_AVATAR_SHARE_KEY, avatarId)
+		}
+	}
+
 	export default {
-		onLaunch: function() {
+		onLaunch: function(options) {
 			preloadExperienceAuth()
+			captureAvatarShareScene(options)
 			checkAuthAndRedirect()
 		},
-		onShow: function() {
+		onShow: function(options) {
 			preloadExperienceAuth()
+			captureAvatarShareScene(options)
 			checkAuthAndRedirect()
 		},
 		onHide: function() {
@@ -134,8 +152,8 @@
 		--vus-text-title: #3e2317;
 		--vus-text-body: #4b2f1d;
 		--vus-text-secondary: #7d6a58;
-		--vus-text-muted: #a08870;
-		--vus-text-placeholder: #c4b5a5;
+		--vus-text-muted: #7f6c55;
+		--vus-text-placeholder: #8a7560;
 		--vus-text-light: #b8a48e;
 		--vus-text-inverse: #fffaf3;
 		--vus-bg-page: #fdf8f0;
@@ -181,7 +199,7 @@
 	/* 覆盖 Vusui-CSS 棕色 → 家谱暖棕色系 */
 	.vus-color--brown { color: #3e2317 !important; }       /* 标题深棕 */
 	.vus-color--brown2 { color: #8a6d3b !important; }     /* 主色暖棕 */
-	.vus-color--brown3 { color: #a08870 !important; }     /* 辅助浅棕 */
+	.vus-color--brown3 { color: var(--vus-text-muted) !important; }     /* 辅助浅棕 */
 	.vus-bg--brown { background: #8a6d3b !important; }    /* 主色背景 */
 	.vus-bg--brown2 { background: #6f5647 !important; }    /* 深棕背景 */
 	.vus-bg--brown3 { background: rgba(138, 109, 59, 0.12) !important; } /* 浅棕背景 */
@@ -342,7 +360,8 @@
 		border: 2rpx solid rgba(138, 75, 42, 0.14);
 		border-radius: 28rpx;
 		box-shadow: 0 20rpx 60rpx rgba(95, 46, 24, 0.08);
-		backdrop-filter: blur(6px);
+		/* 不使用 backdrop-filter：它会让面板成为 position: fixed 子元素的包含块，
+		   导致面板内的弹窗遮罩只覆盖面板而不是整个屏幕 */
 	}
 
 	.qs-title {
@@ -386,4 +405,82 @@
 		color: var(--qs-subtle);
 		line-height: 1.8;
 	}
+
+	/* #ifdef H5 */
+	/* H5 桌面宽屏统一基线：内容区限制 960px 居中。
+	   原理：H5 的 rpx 在视口超过 960px 时按 960 换算，因此容器 960px 时
+	   页面内部所有 rpx 元素与容器同比例缩放，呈现"手机端的等比放大版"，
+	   不会出现单列列表被拉满整屏、图片被拉宽拉扁的问题。
+	   画布/树类页面（族谱、无限画布、组织关系树）需要整屏空间，保持全宽。 */
+	@media screen and (min-width: 768px) {
+		uni-page-body {
+			width: 100%;
+			max-width: 960px;
+			margin: 0 auto;
+			box-sizing: border-box;
+		}
+
+		uni-page-body:has(.tree-page),
+		uni-page-body:has(.engraving-page),
+		uni-page-body:has(.orgtree-page) {
+			max-width: none;
+		}
+
+		/* 顶部导航栏：对齐 960px 内容区并改为毛玻璃，消除"通栏白条"的廉价感 */
+		.uni-page-head {
+			left: 50% !important;
+			right: auto !important;
+			transform: translateX(-50%);
+			width: 100%;
+			max-width: 960px;
+			background: rgba(251, 246, 234, 0.82) !important;
+			backdrop-filter: saturate(180%) blur(14px);
+			-webkit-backdrop-filter: saturate(180%) blur(14px);
+			border-bottom: 1px solid rgba(138, 75, 42, 0.08) !important;
+			border-radius: 0 0 20px 20px;
+			box-shadow: 0 2px 14px rgba(62, 35, 23, 0.05);
+		}
+
+		.uni-page-head .uni-page-head__title {
+			font-weight: 600;
+			letter-spacing: 0.04em;
+			color: var(--vus-text-title);
+		}
+
+		/* 底部 TabBar：收起为居中圆角 Dock（宽度 560px 居中，不再通栏拉满），
+		   注意 bottom 必须保持 0：uni-app 的滚动容器高度已扣掉 tabBar 高度，
+		   上移会遮挡列表最后一项。 */
+		.uni-tabbar-bottom .uni-tabbar {
+			left: 50% !important;
+			right: auto !important;
+			transform: translateX(-50%);
+			width: calc(100% - 48px);
+			max-width: 560px;
+			bottom: 0 !important;
+			border-top: none !important;
+			border: 1px solid rgba(255, 255, 255, 0.75);
+			border-bottom: none;
+			border-radius: 24px 24px 0 0;
+			overflow: hidden;
+			background: rgba(255, 252, 246, 0.9) !important;
+			backdrop-filter: saturate(180%) blur(18px);
+			-webkit-backdrop-filter: saturate(180%) blur(18px);
+			box-shadow: 0 -6px 26px rgba(62, 35, 23, 0.10), 0 -1px 0 rgba(255, 255, 255, 0.8);
+			padding-bottom: 0 !important;
+		}
+
+		.uni-tabbar__item {
+			transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+		}
+
+		.uni-tabbar__item:hover {
+			transform: translateY(-2px);
+		}
+
+		.uni-tabbar__label {
+			font-weight: 500;
+			letter-spacing: 0.02em;
+		}
+	}
+	/* #endif */
 </style>

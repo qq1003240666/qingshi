@@ -1,7 +1,7 @@
 """生涯分享服务：CRUD + 公开查询"""
 from shared.response import build_api_response
 from shared.time_utils import now_ts
-from shared.uid_utils import generate_uid
+from shared.uid_utils import generate_share_id
 from shared.wechat_openapi import generate_platform_qrcode
 from modules.career.service import can_manage_career_target
 from utils.mongodb_utils import db_operator
@@ -24,7 +24,9 @@ def generate_share_qrcode(share_id: str, client_platform: str = 'mp-weixin') -> 
     if not result.get('success'):
         return build_api_response(500, '二维码生成失败', {})
     return build_api_response(200, '二维码生成成功', {
-        'qrcode_base64': result.get('data', {}).get('qr_code_base64', '')
+        'qrcode_base64': result.get('data', {}).get('qr_code_base64', ''),
+        'h5_qrcode_base64': result.get('data', {}).get('h5_qrcode_base64', ''),
+        'h5_share_url': result.get('data', {}).get('h5_share_url', '')
     })
 
 
@@ -33,7 +35,7 @@ def create_share(uid: str, title: str, event_ids: list, hide_age: bool = False, 
     if not event_ids or len(event_ids) == 0:
         return build_api_response(400, '请至少选择一个事件')
 
-    share_id = generate_uid('share_')
+    share_id = generate_share_id()
     now = now_ts()
 
     doc = {
@@ -77,7 +79,7 @@ def delete_share(uid: str, share_id: str) -> dict:
     if not share:
         return build_api_response(404, '分享不存在或无权操作')
     if not can_operate_share(uid, share.get('uid')):
-        return build_api_response(403, '无权操作此分享')
+        return build_api_response(400, '无权操作此分享')
 
     result = db_operator.delete_one(
         'share_career',
@@ -95,7 +97,7 @@ def update_share(uid: str, share_id: str, title: str = None, event_ids: list = N
     if not share:
         return build_api_response(404, '分享不存在或无权操作')
     if not can_operate_share(uid, share.get('uid')):
-        return build_api_response(403, '无权操作此分享')
+        return build_api_response(400, '无权操作此分享')
 
     update = {'updated_at': now_ts()}
     if title is not None:

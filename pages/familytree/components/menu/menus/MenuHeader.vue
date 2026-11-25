@@ -95,7 +95,7 @@ function copyUid() {
 	min-width: 0;
 	font-size: 28rpx;
 	font-weight: 700;
-	color: #5f3621;
+	color: var(--vus-primary-dark);
 	line-height: 1.3;
 	word-break: break-all;
 }
@@ -114,7 +114,7 @@ function copyUid() {
 
 .title-uid {
 	font-size: 18rpx;
-	color: #9c7f65;
+	color: var(--vus-primary);
 	word-break: break-all;
 }
 
@@ -137,7 +137,7 @@ function copyUid() {
 .title-back {
 	font-size: 22rpx;
 	font-weight: 600;
-	color: #8a4b2a;
+	color: var(--vus-accent);
 	flex-shrink: 0;
 }
 </style>

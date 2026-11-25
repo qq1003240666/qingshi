@@ -2,11 +2,22 @@
 	<uni-popup ref="popupRef" type="center" :mask-click="true" @change="handlePopupChange">
 		<view class="replace-invite-modal">
 			<text class="replace-invite-title">替换邀请</text>
-			<text class="replace-invite-desc">请让新用户微信扫码完成替换绑定。</text>
+			<text class="replace-invite-desc">请让新用户扫描小程序码或 H5 网页二维码完成替换绑定。</text>
 			<view class="replace-invite-scene-hint">
 				<text class="replace-invite-scene-text">将族谱中的虚拟占位用户替换为真实注册用户。该成员此前未注册青史，现通过微信扫码注册后，将自动继承虚拟用户在族谱中的位置、关系以及生涯内容。</text>
 			</view>
-			<image v-if="data.qr_code_base64" class="replace-invite-qrcode" :src="data.qr_code_base64" mode="aspectFit"></image>
+			<view class="replace-invite-qrcode-list">
+				<view class="replace-invite-qrcode-item">
+					<text class="replace-invite-qrcode-label">微信小程序码</text>
+					<image v-if="data.qr_code_base64" class="replace-invite-qrcode" :src="data.qr_code_base64" mode="aspectFit"></image>
+					<view v-else class="replace-invite-qrcode-placeholder">暂无小程序码</view>
+				</view>
+				<view class="replace-invite-qrcode-item">
+					<text class="replace-invite-qrcode-label">H5 网页二维码</text>
+					<image v-if="data.h5_qrcode_base64" class="replace-invite-qrcode" :src="data.h5_qrcode_base64" mode="aspectFit"></image>
+					<view v-else class="replace-invite-qrcode-placeholder">暂无 H5 二维码</view>
+				</view>
+			</view>
 			<view class="replace-invite-code-row">
 				<text class="replace-invite-code-label">邀请码</text>
 				<text class="replace-invite-code-value">{{ data.invite_code || '--' }}</text>
@@ -51,7 +62,7 @@ function handlePopupChange(event) {
 	width: 620rpx;
 	padding: 28rpx;
 	border-radius: 28rpx;
-	background: #fffaf3;
+	background: var(--vus-text-inverse);
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -85,12 +96,41 @@ function handlePopupChange(event) {
 	color: #6b4a30;
 }
 
-.replace-invite-qrcode {
-	width: 360rpx;
-	height: 360rpx;
+.replace-invite-qrcode-list {
+	width: 100%;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16rpx;
+}
+
+.replace-invite-qrcode-item {
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 12rpx;
+}
+
+.replace-invite-qrcode-label {
+	font-size: 22rpx;
+	color: #8c725d;
+}
+
+.replace-invite-qrcode,
+.replace-invite-qrcode-placeholder {
+	width: 240rpx;
+	height: 240rpx;
 	border-radius: 20rpx;
 	background: #fff;
 	box-shadow: 0 12rpx 30rpx rgba(98, 71, 49, 0.12);
+}
+
+.replace-invite-qrcode-placeholder {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 22rpx;
+	color: #8c725d;
 }
 
 .replace-invite-code-row {
@@ -123,7 +163,7 @@ function handlePopupChange(event) {
 	border-radius: 999rpx;
 	background: rgba(138, 75, 42, 0.1);
 	font-size: 22rpx;
-	color: #8a4b2a;
+	color: var(--vus-accent);
 	flex-shrink: 0;
 }
 </style>

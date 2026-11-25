@@ -1,7 +1,11 @@
 # 通用模块 · JWT 认证与缓存 — 业务流程梳理
 
+> **文档定位**：场景级执行说明 —— 按「页面操作 → 接口调用 → 字段变化」串联单个功能，保留操作步骤级细节，不复述产品规则。
+> **模块文档**：[模块功能说明](file:///E:/Desktop/项目2/青史/核心代码/docs/modules/common/模块功能说明.md)（30 秒索引）｜[产品文档](file:///E:/Desktop/项目2/青史/核心代码/docs/modules/common/产品文档.md)（用户可见行为 / 权限 / 限额）｜[技术设计](file:///E:/Desktop/项目2/青史/核心代码/docs/modules/common/技术设计.md)（接口 / 字段 / 调用链）
+> **口径优先级**：代码 > `collections.json` > 模块三件套 > 本文件。若本文与代码不一致，以代码为准，并回改本文与三件套。
+
 > 本文件描述后端统一 JWT 验证机制、token 刷新、体验用户限制，以及用户信息、组织信息、头像/图片、第三方 token 的缓存策略。
-> 关联代码：[jwt_utils.py](file:///e:/Desktop/项目/青史重构版本2/青史2/backend/utils/jwt_utils.py)、[auth_deps.py](file:///e:/Desktop/项目/青史重构版本2/青史2/backend/shared/auth_deps.py)、[user_lookup.py](file:///e:/Desktop/项目/青史重构版本2/青史2/backend/shared/user_lookup.py)、[config.py](file:///e:/Desktop/项目/青史重构版本2/青史2/backend/config.py#L33)。
+> 关联代码：[jwt_utils.py](file:///E:/Desktop/项目2/青史/核心代码/backend/utils/jwt_utils.py)、[auth_deps.py](file:///E:/Desktop/项目2/青史/核心代码/backend/shared/auth_deps.py)、[user_lookup.py](file:///E:/Desktop/项目2/青史/核心代码/backend/shared/user_lookup.py)、[config.py](file:///E:/Desktop/项目2/青史/核心代码/backend/config.py#L33)。
 
 ---
 
@@ -10,7 +14,7 @@
 本项目采用 **JWT access_token + refresh_token** 双令牌模式：
 
 - **access_token**：JWT 格式，自包含 `uid`，默认 120 分钟过期，无状态（不存服务端）。
-- **refresh_token**：随机字符串，存 MongoDB（SHA-256 hash），默认 7 天过期，用于无感刷新 access_token。
+- **refresh_token**：随机字符串，存 MongoDB（SHA-256 hash），默认 7 天过期，用于无感刷新 access_token。按「uid + 客户端平台」隔离存储，支持手机 / H5 / 小程序多端同时登录。
 
 ```
 登录成功
@@ -18,8 +22,9 @@
   ├─ generate_jwt_token(uid, 120min) → access_token (JWT)
   │     payload: { uid, iat, exp }
   │
-  └─ create_refresh_token(uid) → refresh_token (随机字符串)
-        存 refresh_tokens: { uid, refresh_token_hash, expires_at }
+  └─ create_refresh_token(uid, client_platform) → refresh_token (随机字符串)
+        存 refresh_tokens: { uid, client_platform, refresh_token_hash, expires_at }
+        （uid + client_platform 复合唯一：同端覆盖，异端共存）
 
 ┌──────────── 每次请求 ────────────┐
 │  Authorization: Bearer {access_token} │
@@ -39,7 +44,7 @@ access_token 过期
   ▼
 POST /get_token (Authorization: Bearer {refresh_token})
   │
-  ├─ 查 refresh_tokens，校验 hash + 过期
+  ├─ 查 refresh_tokens（按 token hash），校验 hash + 过期
   ├─ 延长 refresh_token 过期时间（滑动过期）
   └─ generate_jwt_token(uid, 120min) → 新 access_token
 ```
@@ -112,8 +117,11 @@ token = jwt.encode(payload, JWT_SECRET_KEY, algorithm='HS256')
 | 字段 | 说明 |
 |------|------|
 | `uid` | 用户 uid |
+| `client_platform` | 客户端平台（mp-weixin/mp-toutiao/h5/app-plus/unknown），用于多端会话隔离 |
 | `refresh_token_hash` | refresh_token 的 SHA-256 hash（不存明文） |
 | `expires_at` | 过期时间文本 |
+
+**多端登录**：`uid + client_platform` 为复合唯一索引。同一用户在不同平台登录时会各自写入一条记录并行共存；同一平台重复登录只覆盖自己的旧会话，不会影响其他端。平台来源优先级：请求头 `X-Client-Platform` > 请求体 `client_platform` / `platform` > UA 兜底 > `unknown`（由 `normalize_client_platform` 归一化）。
 
 ### 3.2 刷新流程
 
@@ -188,7 +196,7 @@ return f"{get_oss_upload_host().rstrip('/')}/{normalized_object_key}"
 
 这是项目中**唯一**的服务端缓存层，用于缓存微信/抖音平台的 access_token（调用第三方 API 所需，有频率限制）。
 
-**缓存对象**（定义在 [config.py](file:///e:/Desktop/项目/青史重构版本2/青史2/backend/config.py#L34)）：
+**缓存对象**（定义在 [config.py](file:///E:/Desktop/项目2/青史/核心代码/backend/config.py#L34)）：
 
 ```python
 WECHAT_TOKEN_CACHE = {'access_token': '', 'expire_at': 0}

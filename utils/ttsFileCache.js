@@ -57,21 +57,18 @@ export function getUsedBytes() {
   return total
 }
 
-/** 内部：安全移除一个已保存的文件 */
+/** 内部：安全移除一个已保存的文件（不再调用已废弃的 uni.removeSavedFile） */
 function removeSavedFile(savedPath) {
   if (!savedPath) return
   try {
     const fs = uni.getFileSystemManager
       ? uni.getFileSystemManager()
       : (typeof wx !== 'undefined' && wx.getFileSystemManager ? wx.getFileSystemManager() : null)
-    if (!fs) {
-      uni.removeSavedFile({ filePath: savedPath, fail: () => {} })
-      return
-    }
-    if (typeof fs.unlinkSync === 'function') {
+    if (!fs) return
+    if (typeof fs.removeSavedFileSync === 'function') {
+      try { fs.removeSavedFileSync(savedPath) } catch (_) {}
+    } else if (typeof fs.unlinkSync === 'function') {
       try { fs.unlinkSync(savedPath) } catch (_) {}
-    } else if (typeof uni.removeSavedFile === 'function') {
-      uni.removeSavedFile({ filePath: savedPath, fail: () => {} })
     }
   } catch (e) {
     // ignore
@@ -164,18 +161,15 @@ export function hasAudio(audioId) {
   return !!(entry && Array.isArray(entry.segments) && entry.segments.length > 0)
 }
 
-/**
- * 获取某 audioId 的全部缓存分段路径数组
- * 若命中会顺便更新 lastUsedAt
- */
-export function getAudioSegments(audioId) {
+/** 获取缓存分段及完整性元数据；旧版没有 complete 字段时视为完整缓存。 */
+export function getAudioInfo(audioId) {
   if (!audioId) return null
   const index = readIndex()
   const entry = index[audioId]
-  if (!entry || !Array.isArray(entry.segments) || entry.segments.length === 0) return null
+  if (!entry) return null
   entry.lastUsedAt = Date.now()
   writeIndex(index)
-  return entry.segments
+  const segments = (Array.isArray(entry.segments) ? entry.segments : [])
     .slice()
     .sort((a, b) => (a.index || 0) - (b.index || 0))
     .map((s) => ({
@@ -183,6 +177,38 @@ export function getAudioSegments(audioId) {
       savedPath: s.savedPath,
       sizeBytes: s.sizeBytes || 0,
     }))
+  return {
+    segments,
+    totalSegments: Math.max(Number(entry.totalSegments) || 0, segments.length),
+    complete: typeof entry.complete === 'boolean' ? entry.complete : true,
+    failedSegments: Array.isArray(entry.failedSegments) ? entry.failedSegments.slice() : [],
+  }
+}
+
+/** 更新流式缓存进度，不触碰已经保存成功的音频文件。 */
+export function updateAudioMeta(audioId, meta = {}) {
+  const index = readIndex()
+  const entry = index[audioId]
+  if (!entry) return false
+  if (Number.isFinite(Number(meta.totalSegments))) {
+    entry.totalSegments = Math.max(0, Number(meta.totalSegments))
+  }
+  if (typeof meta.complete === 'boolean') entry.complete = meta.complete
+  if (Array.isArray(meta.failedSegments)) {
+    entry.failedSegments = [...new Set(meta.failedSegments.map(Number).filter(Number.isInteger))].sort((a, b) => a - b)
+  }
+  entry.lastUsedAt = Date.now()
+  writeIndex(index)
+  return true
+}
+
+/**
+ * 获取某 audioId 的全部缓存分段路径数组
+ * 若命中会顺便更新 lastUsedAt
+ */
+export function getAudioSegments(audioId) {
+  const info = getAudioInfo(audioId)
+  return info && info.segments.length > 0 ? info.segments : null
 }
 
 /**
@@ -192,46 +218,41 @@ export function getAudioSegments(audioId) {
  *   - sizeBytes: 字节数
  * @returns { success, segments: [ {index, savedPath, sizeBytes} ], totalBytes }
  */
-export function saveAudioFiles(audioId, segments) {
+export function saveAudioFiles(audioId, segments, meta = {}) {
   if (!audioId || !Array.isArray(segments) || segments.length === 0) {
     return { success: false, segments: [], totalBytes: 0 }
   }
   const index = readIndex()
-  // 若之前已缓存同名 audioId，先清理旧的
-  if (index[audioId]) {
-    ;(index[audioId].segments || []).forEach((s) => removeSavedFile(s.savedPath))
-  }
+  const previous = index[audioId] || null
+  const previousSegments = previous && Array.isArray(previous.segments) ? previous.segments : []
 
   const fs = uni.getFileSystemManager
     ? uni.getFileSystemManager()
     : (typeof wx !== 'undefined' && wx.getFileSystemManager ? wx.getFileSystemManager() : null)
 
   const savedSegs = []
-  let totalBytes = 0
-
   for (let i = 0; i < segments.length; i++) {
     const seg = segments[i] || {}
     const idx = typeof seg.index === 'number' ? seg.index : i
     const sizeBytes = seg.sizeBytes || 0
-    totalBytes += sizeBytes
     let tempFilePath = seg.tempFilePath || ''
 
     // 优先传入临时路径；否则用 base64 写入一个临时 wav
     if (!tempFilePath && seg.base64) {
+      const userDataPath = uni.env && uni.env.USER_DATA_PATH
+      if (!fs || typeof fs.writeFileSync !== 'function' || !userDataPath) {
+        // H5 等无本地文件系统的环境，直接使用 data URL 播放，避免访问小程序专有路径
+        savedSegs.push({
+          index: idx,
+          savedPath: `data:audio/wav;base64,${seg.base64}`,
+          sizeBytes,
+        })
+        continue
+      }
       try {
-        const tmp = `${uni.env.USER_DATA_PATH}/tts_${audioId}_seg${idx}_${Date.now()}.wav`
-        if (fs && typeof fs.writeFileSync === 'function') {
-          fs.writeFileSync(tmp, seg.base64, 'base64')
-          tempFilePath = tmp
-        } else {
-          // H5 等无 FileSystemManager 的环境，直接保存 base64 为 data URL（仅字符串层面保存）
-          savedSegs.push({
-            index: idx,
-            savedPath: `data:audio/wav;base64,${seg.base64}`,
-            sizeBytes,
-          })
-          continue
-        }
+        const tmp = `${userDataPath}/tts_${audioId}_seg${idx}_${Date.now()}.wav`
+        fs.writeFileSync(tmp, seg.base64, 'base64')
+        tempFilePath = tmp
       } catch (e) {
         console.warn('[TTS-Cache] base64 写入临时文件失败', e)
         continue
@@ -239,21 +260,18 @@ export function saveAudioFiles(audioId, segments) {
     }
 
     if (!tempFilePath) continue
-
-    // 持久化保存
     try {
       // #ifdef MP-WEIXIN || MP-DOUYIN || APP-PLUS
-      // 使用 uni.saveFile 保存到用户目录
-      const saved = uni.saveFileSync ? uni.saveFileSync(tempFilePath) : null
+      // uni.saveFileSync / wx.saveFile 已废弃，改用 FileSystemManager.saveFileSync
+      const saved = (fs && typeof fs.saveFileSync === 'function')
+        ? fs.saveFileSync(tempFilePath)
+        : (typeof uni.saveFileSync === 'function' ? uni.saveFileSync(tempFilePath) : null)
       if (saved) {
         savedSegs.push({ index: idx, savedPath: saved, sizeBytes })
-        // 避免临时文件占用
         try { if (fs && typeof fs.unlinkSync === 'function') fs.unlinkSync(tempFilePath) } catch (_) {}
         continue
       }
-      // saveFileSync 失败，继续走下面兜底
       // #endif
-      // H5 或 saveFileSync 未定义：直接使用原路径
       savedSegs.push({ index: idx, savedPath: tempFilePath, sizeBytes })
     } catch (e) {
       console.warn('[TTS-Cache] 保存段失败', e, idx)
@@ -262,23 +280,38 @@ export function saveAudioFiles(audioId, segments) {
   }
 
   if (savedSegs.length === 0) {
-    return { success: false, segments: [], totalBytes: 0 }
+    return { success: false, segments: previousSegments, totalBytes: previous ? previous.totalBytes || 0 : 0 }
   }
 
+  // 按分段序号合并，成功段永远保留；只有同序号新段保存成功后才替换旧文件。
+  const merged = new Map()
+  previousSegments.forEach((seg) => merged.set(seg.index, seg))
+  savedSegs.forEach((seg) => {
+    const old = merged.get(seg.index)
+    if (old && old.savedPath !== seg.savedPath) removeSavedFile(old.savedPath)
+    merged.set(seg.index, seg)
+  })
+  const allSegments = Array.from(merged.values()).sort((a, b) => (a.index || 0) - (b.index || 0))
+  const totalBytes = allSegments.reduce((sum, seg) => sum + (seg.sizeBytes || 0), 0)
   const now = Date.now()
   index[audioId] = {
     id: audioId,
-    createdAt: now,
+    createdAt: previous ? previous.createdAt || now : now,
     lastUsedAt: now,
-    totalBytes: totalBytes,
-    segments: savedSegs,
+    totalBytes,
+    segments: allSegments,
+    totalSegments: Number.isFinite(Number(meta.totalSegments))
+      ? Number(meta.totalSegments)
+      : (previous && Number(previous.totalSegments)) || allSegments.length,
+    complete: typeof meta.complete === 'boolean' ? meta.complete : true,
+    failedSegments: Array.isArray(meta.failedSegments)
+      ? meta.failedSegments.slice()
+      : (previous && Array.isArray(previous.failedSegments) ? previous.failedSegments : []),
   }
   writeIndex(index)
 
-  // 写后淘汰容量
   try { evictCapacity(CAPACITY_LIMIT_BYTES) } catch (_) {}
-
-  return { success: true, segments: savedSegs, totalBytes }
+  return { success: true, segments: allSegments, totalBytes }
 }
 
 /**
@@ -303,7 +336,9 @@ export default {
   HISTORY_MAX_ROUNDS,
   getUsedBytes,
   hasAudio,
+  getAudioInfo,
   getAudioSegments,
+  updateAudioMeta,
   saveAudioFiles,
   removeAudio,
   evictCapacity,

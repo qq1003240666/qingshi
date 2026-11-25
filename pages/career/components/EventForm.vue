@@ -1,8 +1,8 @@
 <template>
-	<view class="form-page">
-		<view class="top-nav">
+	<view class="form-page" :style="mpPageStyle">
+		<view class="top-nav" :style="mpNavStyle">
 			<view class="nav-action nav-action-left" @click="goBack">
-				<uni-icons type="left" size="18" color="#8a4b2a"></uni-icons>
+				<uni-icons type="left" size="18" color="var(--vus-accent)"></uni-icons>
 				<text class="nav-action-text">返回</text>
 			</view>
 			<text class="nav-title">{{ pageTitle }}</text>
@@ -11,14 +11,22 @@
 			</view>
 		</view>
 
-		<!-- AI 润色提示条 -->
-		<view class="ai-hint-banner" @click="emit('openAi')">
-			<view class="ai-hint-icon">✦</view>
-			<view class="ai-hint-text">
-				<text class="ai-hint-title">青灵可以帮你润色内容</text>
-				<text class="ai-hint-desc">点击这里或右下角 AI 按钮，试试帮你润色标题和内容吧～</text>
+		<!-- AI 入口：润色 / 访谈 -->
+		<view v-if="showAiEntries && !eventId" class="ai-entry-row">
+			<view class="ai-hint-banner" @click="emit('openAi')">
+				<view class="ai-hint-icon">✦</view>
+				<view class="ai-hint-text">
+					<text class="ai-hint-title">青灵润色</text>
+					<text class="ai-hint-desc">优化标题和内容</text>
+				</view>
 			</view>
-			<view class="ai-hint-arrow">›</view>
+			<view class="ai-hint-banner ai-hint-interview" @click="emit('openInterview')">
+				<view class="ai-hint-icon">✎</view>
+				<view class="ai-hint-text">
+					<text class="ai-hint-title">AI 访谈</text>
+					<text class="ai-hint-desc">聊聊经历自动整理</text>
+				</view>
+			</view>
 		</view>
 
 		<view class="qs-panel form-card">
@@ -32,24 +40,32 @@
 					<text class="field-label">时间</text>
 					<view class="switch-row">
 						<text class="switch-label">阶段事件</text>
-						<switch :checked="isStageEvent" color="#8a4b2a" @change="handleChangeStageSwitch" />
+						<switch :checked="isStageEvent" color="var(--vus-accent)" @change="handleChangeStageSwitch" />
 					</view>
 				</view>
 				<view class="time-grid" :class="{ 'time-grid-single': !isStageEvent }">
-					<picker mode="date" :value="formData.start_date" start="1000-01-01" end="2030-12-31" fields="day" @change="handleChangeStartDate">
-						<view class="date-chip">{{ formData.start_date || '选择开始时间' }}</view>
-					</picker>
+					<HistoryDatePicker
+						v-model="formData.start_date"
+						:allow-b-c="allowBC"
+						title="选择开始时间"
+						placeholder="选择开始时间"
+					/>
 					<view v-if="isStageEvent" class="time-separator">~</view>
-					<picker v-if="isStageEvent" mode="date" :value="formData.end_date" :start="formData.start_date || '1000-01-01'" end="2030-12-31" fields="day" @change="handleChangeEndDate">
-						<view class="date-chip">{{ formData.end_date || '选择结束时间' }}</view>
-					</picker>
+					<HistoryDatePicker
+						v-if="isStageEvent"
+						v-model="formData.end_date"
+						:allow-b-c="allowBC"
+						:min="formData.start_date"
+						title="选择结束时间"
+						placeholder="选择结束时间"
+					/>
 				</view>
 			</view>
 
 			<view class="field-block">
 				<text class="field-label">内容</text>
-				<textarea v-model="formData.content" class="field-textarea" maxlength="3000" auto-height placeholder="记录这段经历的故事、片段与意义" />
-			<text class="field-counter">{{ contentCount }}/3000</text>
+				<textarea v-model="formData.content" class="field-textarea" maxlength="2000" auto-height placeholder="记录这段经历的故事、片段与意义" />
+			<text class="field-counter">{{ contentCount }}/2000</text>
 			</view>
 
 			<view class="field-block">
@@ -58,7 +74,7 @@
 					<text class="field-tip" @click="chooseLocation">地图选点</text>
 				</view>
 				<view class="location-display" @click="chooseLocation">
-					<uni-icons type="location" size="18" color="#8a6d3b"></uni-icons>
+					<uni-icons type="location" size="18" color="var(--vus-primary)"></uni-icons>
 					<text class="location-text">{{ formData.location.address || formData.location.name || '点击选择事件地点' }}</text>
 				</view>
 			</view>
@@ -110,7 +126,7 @@
 						<text class="selected-user-name">{{ userItem.nickname }}</text>
 					</view>
 					<view class="selected-user-add invite-user-add" @click="openInviteUserPicker">
-						<uni-icons type="plusempty" size="18" color="#8a6d3b"></uni-icons>
+						<uni-icons type="plusempty" size="18" color="var(--vus-primary)"></uni-icons>
 					</view>
 				</view>
 			</view>
@@ -129,7 +145,7 @@
 						</view>
 					</view>
 					<view v-if="mergedMediaList.length < 9" class="media-card media-card-add" @click="chooseMediaFiles">
-						<uni-icons type="plusempty" size="24" color="#8a4b2a"></uni-icons>
+						<uni-icons type="plusempty" size="24" color="var(--vus-accent)"></uni-icons>
 						<text class="media-add-text">添加</text>
 					</view>
 				</view>
@@ -148,9 +164,11 @@
 <script setup>
 	import { computed, ref, watch } from 'vue'
 	import UserPickerPopup from '@/components/user-picker-popup/user-picker-popup.vue'
+	import HistoryDatePicker from '@/components/history-date-picker/HistoryDatePicker.vue'
+	import { compareHistoryDates, normalizeHistoryDate } from '@/utils/historyDate'
 	import { httpRequest } from '@/utils/request'
 	import { previewCachedImageUrls } from '@/utils/previewImageCache'
-	import { getCachedUser } from '@/utils/userCache'
+	import { getCachedProfileCard, preloadProfileCards } from '@/utils/profileCache'
 	import { CAREER_EVENT_TAG_OPTIONS } from '../useCareerDisplay'
 
 	const props = defineProps({
@@ -163,8 +181,10 @@
 		deleting: { type: Boolean, default: false },
 		showDelete: { type: Boolean, default: false },
 		ownerUid: { type: String, default: '' },
+		allowBC: { type: Boolean, default: false },
 		eventId: { type: String, default: '' },
 		showInviteSection: { type: Boolean, default: false },
+		showAiEntries: { type: Boolean, default: true },
 		initialData: {
 			type: Object,
 			default: () => ({
@@ -182,7 +202,30 @@
 		}
 	})
 
-	const emit = defineEmits(['submit', 'delete', 'openAi'])
+	const emit = defineEmits(['submit', 'delete', 'openAi', 'openInterview'])
+
+	// 小程序端自定义导航：胶囊按钮独占状态栏下方一条带（约 44px），
+	// 所以顶栏内容整体下移到胶囊下方，避免「发布」被胶囊按钮遮挡；
+	// H5 端这两个样式串为空，走样式表里的 H5 规则。
+	let mpNavStyle = ''
+	let mpPageStyle = ''
+	// #ifdef MP
+	try {
+		const sys = uni.getSystemInfoSync()
+		const statusBarHeight = Number(sys.statusBarHeight) || 0
+		let menuBandHeight = 44
+		try {
+			const menu = uni.getMenuButtonBoundingClientRect()
+			if (menu && menu.height) {
+				menuBandHeight = (menu.top - statusBarHeight) * 2 + menu.height
+			}
+		} catch (e) {}
+		const navTop = statusBarHeight + menuBandHeight
+		const navHeight = navTop + 44
+		mpNavStyle = `padding-top:${navTop}px;padding-bottom:0;height:${navHeight}px;box-sizing:border-box;`
+		mpPageStyle = `padding-top:${navHeight + 8}px;`
+	} catch (e) {}
+	// #endif
 
 	const defaultAvatar = '/static/navigationbar/profile.png'
 	const invitePickerVisible = ref(false)
@@ -232,21 +275,22 @@
 
 	const selectedUserCardList = computed(() => {
 		return (formData.value.share_uids || []).map(uid => {
-			const userinfo = getCachedUser(uid) || {}
+			// 按 uid 前缀统一读取：组织 uid 也能读到组织头像/名称
+			const profile = getCachedProfileCard(uid) || {}
 			return {
 				uid,
-				nickname: userinfo.nickname || `用户${String(uid).slice(-6)}`,
-				avatar: userinfo.avatar || defaultAvatar
+				nickname: profile.nickname || `用户${String(uid).slice(-6)}`,
+				avatar: profile.avatar || defaultAvatar
 			}
 		})
 	})
 	const inviteUserCardList = computed(() => {
 		return (formData.value.invite_uids || []).map(uid => {
-			const userinfo = getCachedUser(uid) || {}
+			const profile = getCachedProfileCard(uid) || {}
 			return {
 				uid,
-				nickname: userinfo.nickname || `用户${String(uid).slice(-6)}`,
-				avatar: userinfo.avatar || defaultAvatar
+				nickname: profile.nickname || `用户${String(uid).slice(-6)}`,
+				avatar: profile.avatar || defaultAvatar
 			}
 		})
 	})
@@ -262,6 +306,15 @@
 		formData.value.share_uids = ensureOwnerInSharedUsers(formData.value.share_uids)
 		removedMediaUrlList.value = []
 	}, { immediate: true, deep: true })
+
+	// 共同经历人 / 邀请人含组织 uid 时按前缀补齐资料，否则只读用户缓存拿不到组织头像
+	watch(
+		() => [...(formData.value.share_uids || []), ...(formData.value.invite_uids || [])],
+		uidList => {
+			preloadProfileCards(uidList)
+		},
+		{ immediate: true }
+	)
 
 	function createDefaultForm() {
 		return {
@@ -315,14 +368,6 @@
 		}
 	}
 
-	function handleChangeStartDate(event) {
-		formData.value.start_date = String(event.detail.value || '').trim()
-	}
-
-	function handleChangeEndDate(event) {
-		formData.value.end_date = String(event.detail.value || '').trim()
-	}
-
 	function openInviteUserPicker() {
 		if (!props.showInviteSection || !String(props.eventId || '').trim()) {
 			return
@@ -339,7 +384,7 @@
 		uni.showModal({
 			title: '确认发送邀请',
 			content: `确认将这 ${nextUidList.length} 位用户添加到本事件中吗？系统会向对方管理员发送确认消息。`,
-			confirmColor: '#8a4b2a',
+			confirmColor: 'var(--vus-accent)',
 			async success(res) {
 				if (!res.confirm) {
 					return
@@ -411,8 +456,19 @@
 		if (!canSubmit.value || props.submitting) {
 			return
 		}
+		const payload = { ...formData.value }
+		payload.start_date = normalizeHistoryDate(payload.start_date)
+		payload.end_date = payload.is_Stage ? normalizeHistoryDate(payload.end_date) : ''
+		if (!payload.start_date || (payload.is_Stage && !payload.end_date)) {
+			uni.showToast({ title: '请选择有效的事件日期', icon: 'none' })
+			return
+		}
+		if (payload.is_Stage && compareHistoryDates(payload.end_date, payload.start_date) < 0) {
+			uni.showToast({ title: '结束时间不能早于开始时间', icon: 'none' })
+			return
+		}
 		emit('submit', {
-			...formData.value,
+			...payload,
 			removed_media_url_list: [...removedMediaUrlList.value]
 		})
 	}
@@ -422,7 +478,12 @@
 	}
 
 	function goBack() {
-		uni.navigateBack()
+		if (getCurrentPages().length > 1) {
+			uni.navigateBack()
+			return
+		}
+		// 直接打开（页面栈只有 1 层）时回生涯首页兜底
+		uni.switchTab({ url: '/pages/career/career' })
 	}
 
 	function chooseLocation() {
@@ -474,24 +535,43 @@
 
 <style scoped>
 	.form-page {
-		padding-top: 108rpx;
+		/* 本页使用自定义导航（pages.json navigationStyle: custom），
+		   顶部栏由 .top-nav 自绘，需额外让出小程序状态栏高度（H5 该变量为 0） */
+		padding-top: calc(108rpx + var(--status-bar-height, 44px));
 		padding-bottom: 120rpx;
 	}
 
-	/* AI 润色提示条 */
+	/* AI 入口并排按钮 */
+	.ai-entry-row {
+		display: flex;
+		gap: 20rpx;
+		margin: 20rpx 30rpx;
+	}
+
 	.ai-hint-banner {
+		flex: 1;
 		display: flex;
 		align-items: center;
-		margin: 20rpx 30rpx;
-		padding: 20rpx 24rpx;
+		padding: 20rpx 22rpx;
 		background: linear-gradient(135deg, rgba(138, 75, 42, 0.08), rgba(138, 75, 42, 0.03));
 		border: 1rpx solid rgba(138, 75, 42, 0.12);
 		border-radius: 16rpx;
 	}
 
+	.ai-hint-interview {
+		background: linear-gradient(135deg, rgba(46, 84, 150, 0.09), rgba(46, 84, 150, 0.03));
+		border-color: rgba(46, 84, 150, 0.14);
+	}
+
+	.ai-hint-interview .ai-hint-icon,
+	.ai-hint-interview .ai-hint-title,
+	.ai-hint-interview .ai-hint-desc {
+		color: #2e5496;
+	}
+
 	.ai-hint-icon {
 		font-size: 36rpx;
-		color: #8a4b2a;
+		color: var(--vus-accent);
 		margin-right: 16rpx;
 	}
 
@@ -504,22 +584,15 @@
 	.ai-hint-title {
 		font-size: 26rpx;
 		font-weight: 600;
-		color: #4a2818;
+		color: var(--vus-text-title);
 		line-height: 1.4;
 	}
 
 	.ai-hint-desc {
 		font-size: 22rpx;
-		color: #8a4b2a;
+		color: var(--vus-accent);
 		line-height: 1.5;
 		opacity: 0.7;
-	}
-
-	.ai-hint-arrow {
-		font-size: 32rpx;
-		color: #8a4b2a;
-		opacity: 0.5;
-		margin-left: 12rpx;
 	}
 
 	.top-nav {
@@ -532,6 +605,10 @@
 		align-items: center;
 		justify-content: space-between;
 		padding: calc(18rpx + env(safe-area-inset-top)) 24rpx 18rpx;
+		/* #ifndef H5 */
+		/* 小程序自定义导航：webview 覆盖状态栏，用状态栏高度占位 */
+		padding: calc(18rpx + var(--status-bar-height, 44px)) 24rpx 18rpx;
+		/* #endif */
 		background: rgba(251, 246, 234, 0.96);
 		backdrop-filter: blur(8px);
 		border-bottom: 2rpx solid rgba(138, 75, 42, 0.08);
@@ -540,7 +617,7 @@
 	.nav-title {
 		font-size: 30rpx;
 		font-weight: 700;
-		color: #4a2818;
+		color: var(--vus-text-title);
 	}
 
 	.nav-action {
@@ -564,7 +641,7 @@
 
 	.nav-action-text {
 		font-size: 26rpx;
-		color: #8a4b2a;
+		color: var(--vus-accent);
 	}
 
 	.nav-action-text-strong {
@@ -603,13 +680,13 @@
 	.field-label {
 		font-size: 28rpx;
 		font-weight: 700;
-		color: #4a2818;
+		color: var(--vus-text-title);
 	}
 
 	.field-tip,
 	.switch-label {
 		font-size: 23rpx;
-		color: #8a4b2a;
+		color: var(--vus-accent);
 	}
 
 	.field-input,
@@ -622,7 +699,7 @@
 		border: 2rpx solid rgba(138, 75, 42, 0.08);
 		font-size: 28rpx;
 		line-height: 1.5;
-		color: #4a2818;
+		color: var(--vus-text-title);
 	}
 
 	.field-input {
@@ -652,7 +729,7 @@
 
 	.location-text {
 		font-size: 26rpx;
-		color: #5f2e18;
+		color: var(--qs-brand-deep);
 		flex: 1;
 	}
 
@@ -679,13 +756,13 @@
 		background: rgba(255, 255, 255, 0.58);
 		border: 2rpx solid rgba(138, 75, 42, 0.08);
 		font-size: 26rpx;
-		color: #5f2e18;
+		color: var(--qs-brand-deep);
 	}
 
 	.time-separator {
 		font-size: 28rpx;
 		font-weight: 700;
-		color: #8a4b2a;
+		color: var(--vus-accent);
 		text-align: center;
 	}
 
@@ -710,6 +787,38 @@
 	}
 
 	/* #ifdef H5 */
+	@media screen and (min-width: 768px) {
+		/* 顶部栏与内容区统一对齐到 960px 居中，避免通栏白条 */
+		.top-nav {
+			left: 50%;
+			right: auto;
+			transform: translateX(-50%);
+			width: 100%;
+			max-width: 960px;
+			box-sizing: border-box;
+			border-radius: 0 0 20px 20px;
+			box-shadow: 0 2px 14px rgba(62, 35, 23, 0.05);
+		}
+
+		.form-page {
+			/* 让出自绘顶部栏的高度（18rpx*2 + 内容 ≈ 76rpx） */
+			padding-top: 90rpx;
+			height: auto;
+			min-height: 100vh;
+			overflow: visible;
+			box-sizing: border-box;
+		}
+
+		.ai-entry-row,
+		.form-card {
+			width: 100%;
+			max-width: 720px;
+			margin-left: auto;
+			margin-right: auto;
+			box-sizing: border-box;
+		}
+	}
+
 	.tag-scroll ::v-deep(::-webkit-scrollbar) {
 		display: none;
 	}
@@ -754,7 +863,7 @@
 
 	.tag-text {
 		font-size: 22rpx;
-		color: #5f2e18;
+		color: var(--qs-brand-deep);
 	}
 
 	.user-scroll {
@@ -791,7 +900,7 @@
 
 	.selected-user-name {
 		font-size: 24rpx;
-		color: #4a2818;
+		color: var(--vus-text-title);
 	}
 
 
@@ -840,7 +949,7 @@
 
 	.media-add-text {
 		font-size: 24rpx;
-		color: #8a4b2a;
+		color: var(--vus-accent);
 	}
 
 	.media-remove {

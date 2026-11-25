@@ -212,7 +212,7 @@ const relationData = computed(() => {
 	gap: 10rpx;
 	font-size: 24rpx;
 	line-height: 1.7;
-	color: #7d6a58;
+	color: var(--vus-text-secondary);
 }
 .inline-user-avatar {
 	width: 42rpx;
@@ -222,7 +222,7 @@ const relationData = computed(() => {
 }
 .inline-user-name {
 	font-weight: 600;
-	color: #4a2818;
+	color: var(--vus-text-title);
 }
 .payload-box {
 	margin-top: 18rpx;
@@ -256,13 +256,13 @@ const relationData = computed(() => {
 	font-size: 28rpx;
 	font-weight: 700;
 	line-height: 1.4;
-	color: #4a2818;
+	color: var(--vus-text-title);
 	word-break: break-all;
 }
 .org-summary-meta {
 	font-size: 22rpx;
 	line-height: 1.6;
-	color: #7d6a58;
+	color: var(--vus-text-secondary);
 	word-break: break-all;
 }
 .meta-row {
@@ -279,13 +279,13 @@ const relationData = computed(() => {
 }
 .meta-label {
 	font-size: 22rpx;
-	color: #a07f57;
+	color: var(--vus-primary);
 	flex-shrink: 0;
 }
 .meta-value {
 	font-size: 24rpx;
 	line-height: 1.6;
-	color: #4a2818;
+	color: var(--vus-text-title);
 	text-align: right;
 }
 .relationship-preview-wrap {
@@ -297,7 +297,7 @@ const relationData = computed(() => {
 	font-size: 22rpx;
 	font-weight: 700;
 	letter-spacing: 2rpx;
-	color: #8a6d3b;
+	color: var(--vus-primary);
 }
 .graph-wrap {
 	width: 100%;
@@ -334,7 +334,7 @@ const relationData = computed(() => {
 .org-relation-person-label {
 	font-size: 20rpx;
 	line-height: 1.4;
-	color: #a07f57;
+	color: var(--vus-primary);
 }
 .org-relation-person-avatar {
 	width: 72rpx;
@@ -348,7 +348,7 @@ const relationData = computed(() => {
 	font-weight: 600;
 	text-align: center;
 	word-break: break-all;
-	color: #4a2818;
+	color: var(--vus-text-title);
 }
 .org-relation-arrow {
 	display: flex;
@@ -356,6 +356,6 @@ const relationData = computed(() => {
 	justify-content: center;
 	font-size: 32rpx;
 	font-weight: 700;
-	color: #a07f57;
+	color: var(--vus-primary);
 }
 </style>

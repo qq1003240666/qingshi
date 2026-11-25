@@ -11,7 +11,7 @@
 		<view class="privacy-panel">
 			<view class="privacy-panel-head">
 				<text class="privacy-panel-title">血缘关系可见范围</text>
-				<uni-icons type="help" size="18" color="#9c7f65" @click="openHelp('visible')" />
+				<uni-icons type="help" size="18" color="var(--vus-primary)" @click="openHelp('visible')" />
 			</view>
 			<picker mode="selector" :range="canViewLevelLabels" :value="selectedCanViewLevel" :disabled="privacySettingLoading" @change="$emit('submit-visible-level', Number($event.detail.value || 0))">
 				<view class="setting-switch-item setting-select-item privacy-setting-item" :class="{ 'setting-item-disabled': privacySettingLoading }">
@@ -29,7 +29,7 @@
 		<view class="privacy-panel">
 			<view class="privacy-panel-head">
 				<text class="privacy-panel-title">生涯权限</text>
-				<uni-icons type="help" size="18" color="#9c7f65" @click="openHelp('career')" />
+				<uni-icons type="help" size="18" color="var(--vus-primary)" @click="openHelp('career')" />
 				<text v-if="privacySettingLoading" class="privacy-loading-text">加载中...</text>
 			</view>
 			<view class="setting-switch-item privacy-setting-item" :class="{ 'setting-item-disabled': privacySettingLoading }">
@@ -240,12 +240,12 @@ const visibleLevelDisplay = computed(() => {
 .privacy-panel-title {
 	font-size: 24rpx;
 	font-weight: 700;
-	color: #6f4528;
+	color: var(--vus-primary-dark);
 }
 
 .privacy-loading-text {
 	font-size: 20rpx;
-	color: #9c7f65;
+	color: var(--vus-primary);
 	margin-left: auto;
 }
 
@@ -263,7 +263,7 @@ const visibleLevelDisplay = computed(() => {
 .setting-switch-label {
 	font-size: 24rpx;
 	font-weight: 600;
-	color: #6f4528;
+	color: var(--vus-primary-dark);
 }
 
 .setting-switch-label-wrap {
@@ -297,7 +297,7 @@ const visibleLevelDisplay = computed(() => {
 	align-items: center;
 	font-size: 22rpx;
 	font-weight: 600;
-	color: #8a4b2a;
+	color: var(--vus-accent);
 	text-align: right;
 	line-height: 1;
 }
@@ -328,7 +328,7 @@ const visibleLevelDisplay = computed(() => {
 }
 
 .share-mode-btn.active .share-mode-btn-text {
-	color: #fffaf2;
+	color: var(--qs-panel);
 }
 
 /* 已选分享 */
@@ -352,13 +352,13 @@ const visibleLevelDisplay = computed(() => {
 
 .selected-share-label {
 	font-size: 18rpx;
-	color: #9c7f65;
+	color: var(--vus-primary);
 }
 
 .selected-share-title {
 	font-size: 22rpx;
 	font-weight: 600;
-	color: #5f3621;
+	color: var(--vus-primary-dark);
 	word-break: break-all;
 }
 
@@ -367,7 +367,7 @@ const visibleLevelDisplay = computed(() => {
 	border-radius: 999rpx;
 	background: rgba(138, 75, 42, 0.12);
 	font-size: 20rpx;
-	color: #8a4b2a;
+	color: var(--vus-accent);
 	flex-shrink: 0;
 }
 
@@ -376,7 +376,7 @@ const visibleLevelDisplay = computed(() => {
 	width: 560rpx;
 	padding: 28rpx;
 	border-radius: 24rpx;
-	background: #fffaf3;
+	background: var(--vus-text-inverse);
 	display: flex;
 	flex-direction: column;
 	gap: 18rpx;
@@ -397,7 +397,7 @@ const visibleLevelDisplay = computed(() => {
 .help-modal-line {
 	font-size: 22rpx;
 	line-height: 1.7;
-	color: #7d6a58;
+	color: var(--vus-text-secondary);
 }
 
 .help-modal-close {
@@ -407,7 +407,7 @@ const visibleLevelDisplay = computed(() => {
 	background: rgba(138, 75, 42, 0.1);
 	font-size: 24rpx;
 	font-weight: 600;
-	color: #8a4b2a;
+	color: var(--vus-accent);
 }
 
 .small-switch {

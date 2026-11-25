@@ -62,7 +62,7 @@ defineEmits(['close', 'update:tab', 'preview', 'select', 'edit', 'create'])
 .share-popup-dialog {
 	width: 100%;
 	max-height: 70vh;
-	background: #fffaf2;
+	background: var(--qs-panel);
 	border-radius: 28rpx 28rpx 0 0;
 	padding: 28rpx;
 	display: flex;
@@ -79,7 +79,7 @@ defineEmits(['close', 'update:tab', 'preview', 'select', 'edit', 'create'])
 .share-popup-title {
 	font-size: 32rpx;
 	font-weight: 700;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 }
 
 .share-popup-close {
@@ -89,13 +89,13 @@ defineEmits(['close', 'update:tab', 'preview', 'select', 'edit', 'create'])
 	align-items: center;
 	justify-content: center;
 	font-size: 40rpx;
-	color: #9a7d63;
+	color: var(--vus-text-secondary);
 }
 
 .share-popup-tabs {
 	display: flex;
 	margin-bottom: 20rpx;
-	background: #efe4d1;
+	background: var(--vus-bg-deep);
 	border-radius: 999rpx;
 	padding: 6rpx;
 }
@@ -105,12 +105,12 @@ defineEmits(['close', 'update:tab', 'preview', 'select', 'edit', 'create'])
 	text-align: center;
 	padding: 14rpx;
 	font-size: 24rpx;
-	color: #7a6358;
+	color: var(--vus-text-muted);
 	border-radius: 999rpx;
 }
 
 .share-popup-tab.active {
-	background: linear-gradient(135deg, #8a6d3b 0%, #6f5647 100%);
+	background: linear-gradient(135deg, var(--vus-primary) 0%, var(--vus-primary-dark) 100%);
 	color: #fff;
 	font-weight: 600;
 }
@@ -125,7 +125,7 @@ defineEmits(['close', 'update:tab', 'preview', 'select', 'edit', 'create'])
 	text-align: center;
 	padding: 60rpx 0;
 	font-size: 26rpx;
-	color: #9a7d63;
+	color: var(--vus-text-secondary);
 }
 
 .share-list {
@@ -139,7 +139,7 @@ defineEmits(['close', 'update:tab', 'preview', 'select', 'edit', 'create'])
 	align-items: center;
 	justify-content: space-between;
 	padding: 20rpx;
-	background: #fdf8f0;
+	background: var(--vus-bg-page);
 	border-radius: 16rpx;
 	border: 1rpx solid rgba(138, 109, 59, 0.12);
 	gap: 16rpx;
@@ -153,13 +153,13 @@ defineEmits(['close', 'update:tab', 'preview', 'select', 'edit', 'create'])
 .share-card-title {
 	font-size: 26rpx;
 	font-weight: 600;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 	display: block;
 }
 
 .share-card-meta {
 	font-size: 22rpx;
-	color: #9a7d63;
+	color: var(--vus-text-secondary);
 	margin-top: 6rpx;
 	display: block;
 }
@@ -178,7 +178,7 @@ defineEmits(['close', 'update:tab', 'preview', 'select', 'edit', 'create'])
 	font-size: 22rpx;
 	border: 1rpx solid rgba(138, 109, 59, 0.15);
 	background: rgba(255, 253, 249, 0.9);
-	color: #8a6d3b;
+	color: var(--vus-primary);
 }
 
 .share-card-btn.view,
@@ -187,9 +187,9 @@ defineEmits(['close', 'update:tab', 'preview', 'select', 'edit', 'create'])
 }
 
 .share-card-btn.select {
-	background: linear-gradient(135deg, #8a6d3b 0%, #6f5647 100%);
+	background: linear-gradient(135deg, var(--vus-primary) 0%, var(--vus-primary-dark) 100%);
 	border-color: transparent;
-	color: #fff9f0;
+	color: var(--vus-bg-card);
 }
 
 .share-create-entry {
@@ -203,14 +203,14 @@ defineEmits(['close', 'update:tab', 'preview', 'select', 'edit', 'create'])
 .share-create-desc {
 	font-size: 24rpx;
 	line-height: 1.8;
-	color: #8e745d;
+	color: var(--vus-primary);
 	text-align: center;
 }
 
 .share-create-btn {
 	padding: 20rpx 36rpx;
 	border-radius: 999rpx;
-	background: linear-gradient(135deg, #8a6d3b 0%, #6f5647 100%);
+	background: linear-gradient(135deg, var(--vus-primary) 0%, var(--vus-primary-dark) 100%);
 	font-size: 24rpx;
 	font-weight: 600;
 	color: #fff;

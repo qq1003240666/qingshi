@@ -28,6 +28,7 @@ function buildBaseCard(member = {}, overrides = {}) {
 		ChildFamilyCount: Number(overrides.ChildFamilyCount || 1),
 		showChildFamilyIndex: Number(overrides.showChildFamilyIndex || 0),
 		relationChain: Array.isArray(member.relation_chain) ? member.relation_chain : [],
+		relationRanks: Array.isArray(member.relation_ranks) ? member.relation_ranks : [],
 		appellation: String(member.appellation || '').trim(),
 		isPlaceholder: Boolean(member.isPlaceholder),
 		placeholderRole: String(member.placeholderRole || '').trim(),
@@ -189,8 +190,18 @@ export function mergeCardList(currentCardList = [], nextCards = []) {
 		if (!safeUid) {
 			return
 		}
-		// 已存在的 uid 跳过，不覆盖原有卡片数据
-		if (cardMap.has(safeUid)) {
+		// 已存在的 uid 保留原位置与展开状态，但用最新数据刷新称谓/排行，避免旧称谓长期缓存
+		const existingCard = cardMap.get(safeUid)
+		if (existingCard) {
+			if (cardItem.appellation) {
+				existingCard.appellation = cardItem.appellation
+			}
+			if (Array.isArray(cardItem.relationRanks) && cardItem.relationRanks.length) {
+				existingCard.relationRanks = cardItem.relationRanks
+			}
+			if (Array.isArray(cardItem.relationChain) && cardItem.relationChain.length && !Array.isArray(existingCard.relationChain)) {
+				existingCard.relationChain = cardItem.relationChain
+			}
 			return
 		}
 		cardMap.set(safeUid, cardItem)

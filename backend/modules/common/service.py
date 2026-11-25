@@ -93,6 +93,7 @@ from config import (
     IMAGE_EXTENSIONS,
     OSS_ACCESS_KEY_ID,
     OSS_ACCESS_KEY_SECRET,
+    OSS_ALLOWED_AUDIO_EXTENSIONS,
     OSS_ALLOWED_BIZ_TYPES,
     OSS_ALLOWED_FILE_EXTENSIONS,
     OSS_ALLOWED_IMAGE_EXTENSIONS,
@@ -502,6 +503,24 @@ def get_upload_target_document(target_type: str, of_uid: str) -> Dict[str, Any]:
 	return get_userinfo_by_uid(safe_of_uid)
 
 
+def get_allowed_upload_extensions(biz_type: str) -> set:
+	"""按业务类型返回允许的上传扩展名集合，防止上传 html/js/svg 等可执行内容。"""
+	safe_biz_type = str(biz_type or '').strip().lower()
+	image_ext_set = set(OSS_ALLOWED_IMAGE_EXTENSIONS)
+	video_ext_set = set(OSS_ALLOWED_VIDEO_EXTENSIONS)
+	file_ext_set = set(OSS_ALLOWED_FILE_EXTENSIONS)
+	audio_ext_set = set(OSS_ALLOWED_AUDIO_EXTENSIONS)
+	if safe_biz_type in {'avatar', 'tmp_avatar', 'family_image', 'engraving', 'homepage', 'ai_avatar_icon'}:
+		return image_ext_set
+	if safe_biz_type in {'career_media', 'time_capsule'}:
+		return image_ext_set | video_ext_set
+	if safe_biz_type == 'ai_avatar_voice':
+		return audio_ext_set
+	if safe_biz_type == 'attachment':
+		return file_ext_set
+	return image_ext_set | video_ext_set | audio_ext_set | file_ext_set
+
+
 def validate_single_upload_request(request_data: Dict[str, Any], current_uid: str) -> Dict[str, Any]:
 	biz_type = str(request_data.get('biz_type', '')).strip().lower()
 	of_uid = str(request_data.get('of_uid', '')).strip()
@@ -523,12 +542,20 @@ def validate_single_upload_request(request_data: Dict[str, Any], current_uid: st
 	file_ext = extract_file_extension(file_name)
 	if not file_name or not file_ext:
 		return {'success': False, 'message': '文件名或扩展名无效'}
+	if file_ext not in get_allowed_upload_extensions(biz_type):
+		return {'success': False, 'message': f'不支持的文件类型：{file_ext}'}
 	if file_size is None or file_size <= 0:
 		return {'success': False, 'message': '文件大小必须大于 0'}
 	if file_size > OSS_MAX_SINGLE_FILE_SIZE:
 		return {'success': False, 'message': f'文件大小超过单文件限制 {format_file_size_limit_text(OSS_MAX_SINGLE_FILE_SIZE)}'}
-	if custom_object_key and not custom_object_key.endswith(f'.{file_ext}'):
-		return {'success': False, 'message': 'custom_object_key 扩展名与文件不匹配'}
+	if custom_object_key:
+		safe_current_uid = str(current_uid or '').strip()
+		if not safe_current_uid or not custom_object_key.startswith(f'{safe_current_uid}/'):
+			return {'success': False, 'message': 'custom_object_key 必须位于当前用户目录下'}
+		if '..' in custom_object_key or '\\' in custom_object_key:
+			return {'success': False, 'message': 'custom_object_key 包含非法路径'}
+		if not custom_object_key.endswith(f'.{file_ext}'):
+			return {'success': False, 'message': 'custom_object_key 扩展名与文件不匹配'}
 	return {'success': True, 'message': '上传请求校验通过', 'data': {'biz_type': biz_type, 'of_uid': of_uid, 'file_name': file_name, 'file_ext': file_ext, 'content_type': content_type, 'file_size': file_size, 'target_type': target_type, 'custom_object_key': custom_object_key}}
 
 

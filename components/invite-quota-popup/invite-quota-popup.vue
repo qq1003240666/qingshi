@@ -17,18 +17,38 @@
 			<view v-else class="invite-popup-body">
 				<!-- 二维码卡片 -->
 				<view class="invite-qrcode-card">
-					<view class="invite-qrcode-section">
-						<image
-							v-if="qrCodeBase64"
-							class="invite-qrcode-image"
-							:src="qrCodeBase64"
-							mode="aspectFit"
-						/>
-						<view v-else class="invite-qrcode-placeholder">
-							<text class="invite-qrcode-placeholder-text">二维码生成中...</text>
+					<view class="invite-qrcode-list">
+						<view class="invite-qrcode-item">
+							<text class="invite-qrcode-title">微信小程序码</text>
+							<view class="invite-qrcode-section">
+								<image
+									v-if="qrCodeBase64"
+									class="invite-qrcode-image"
+									:src="qrCodeBase64"
+									mode="aspectFit"
+								/>
+								<view v-else class="invite-qrcode-placeholder">
+									<text class="invite-qrcode-placeholder-text">小程序码暂不可用</text>
+								</view>
+							</view>
+							<text class="invite-qrcode-hint">微信扫码注册加入青史</text>
+						</view>
+						<view class="invite-qrcode-item">
+							<text class="invite-qrcode-title">H5 网页二维码</text>
+							<view class="invite-qrcode-section">
+								<image
+									v-if="h5QrCodeBase64"
+									class="invite-qrcode-image"
+									:src="h5QrCodeBase64"
+									mode="aspectFit"
+								/>
+								<view v-else class="invite-qrcode-placeholder">
+									<text class="invite-qrcode-placeholder-text">H5 二维码暂不可用</text>
+								</view>
+							</view>
+							<text class="invite-qrcode-hint">扫码打开 H5 注册邀请页</text>
 						</view>
 					</view>
-					<text class="invite-qrcode-hint">扫码即可注册加入青史</text>
 				</view>
 
 				<!-- 邀请码 -->
@@ -84,6 +104,8 @@ const inviteCode = ref('')
 const inviteCount = ref(0)
 const totalQuotaGranted = ref(0)
 const qrCodeBase64 = ref('')
+const h5QrCodeBase64 = ref('')
+const h5ShareUrl = ref('')
 
 const visible = computed(() => props.visible)
 
@@ -132,6 +154,8 @@ async function loadInviteInfo() {
 		inviteCount.value = Number(data.invite_count || 0)
 		totalQuotaGranted.value = Number(data.total_quota_granted || 0)
 		qrCodeBase64.value = data.qr_code_base64 || ''
+		h5QrCodeBase64.value = data.h5_qrcode_base64 || ''
+		h5ShareUrl.value = data.h5_share_url || ''
 	} finally {
 		loading.value = false
 	}
@@ -256,9 +280,30 @@ watch(() => props.visible, nextVisible => {
 	box-shadow: 0 12rpx 32rpx rgba(103, 65, 35, 0.06);
 }
 
+.invite-qrcode-list {
+	width: 100%;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 20rpx;
+}
+
+.invite-qrcode-item {
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 14rpx;
+}
+
+.invite-qrcode-title {
+	font-size: 24rpx;
+	font-weight: 600;
+	color: var(--vus-text-title);
+}
+
 .invite-qrcode-section {
-	width: 300rpx;
-	height: 300rpx;
+	width: 240rpx;
+	height: 240rpx;
 	border-radius: 20rpx;
 	overflow: hidden;
 	background: #fff;
@@ -287,7 +332,9 @@ watch(() => props.visible, nextVisible => {
 }
 
 .invite-qrcode-hint {
-	font-size: 24rpx;
+	font-size: 22rpx;
+	line-height: 1.5;
+	text-align: center;
 	color: var(--vus-text-secondary);
 	letter-spacing: 1rpx;
 }

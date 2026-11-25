@@ -112,6 +112,12 @@ export function useAvatarChat() {
 		const s = ttsStates[audioId]
 		return s ? s.state : TTS_STATE.IDLE
 	}
+	function getTtsError(audioId) {
+		const s = audioId ? ttsStates[audioId] : null
+		return s && s.state === TTS_STATE.ERROR
+			? (s.errorMsg || '语音合成失败，点击喇叭可重试')
+			: ''
+	}
 	function handleSpeakerClick(item) {
 		if (!item || !item.audioId) return
 		togglePlay(item.audioId, item.content || '').catch((e) => {
@@ -414,6 +420,7 @@ export function useAvatarChat() {
 		voiceEnabled,
 		// TTS
 		getTtsState,
+		getTtsError,
 		handleSpeakerClick,
 		toggleVoiceEnabled,
 		// ASR

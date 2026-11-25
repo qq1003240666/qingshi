@@ -19,7 +19,7 @@
 						<view class="org-dialog-avatar-wrap">
 							<image class="org-dialog-avatar" :src="avatarDisplay" mode="aspectFill"></image>
 							<view class="org-fav-star" @click.stop="handleToggleFavorite">
-								<uni-icons :type="orgDetail.is_favorite ? 'star-filled' : 'star'" size="20" :color="orgDetail.is_favorite ? '#e8a33d' : '#b8a596'"></uni-icons>
+								<uni-icons :type="orgDetail.is_favorite ? 'star-filled' : 'star'" size="20" :color="orgDetail.is_favorite ? '#e8a33d' : 'var(--vus-text-placeholder)'"></uni-icons>
 							</view>
 						</view>
 						<view class="org-dialog-avatar-meta">
@@ -89,6 +89,7 @@
 <script setup>
 	import { computed, ref, watch } from 'vue'
 	import { logInfo } from '@/utils/logger'
+	import { formatHistoryDate } from '@/utils/historyDate'
 	import { requestGetOrgDetail, requestToggleOrgFavorite, requestDeleteOrg } from '@/pages/discover/organization/services/organizationApi'
 
 	const props = defineProps({
@@ -115,15 +116,7 @@
 	})
 
 	function formatDateText(dateValue) {
-		const rawText = String(dateValue || '').trim()
-		if (!rawText) return '--'
-		if (/^\d{4}-\d{2}-\d{2}/.test(rawText)) return rawText.slice(0, 10)
-		const date = new Date(rawText)
-		if (Number.isNaN(date.getTime())) return '--'
-		const year = date.getFullYear()
-		const month = String(date.getMonth() + 1).padStart(2, '0')
-		const day = String(date.getDate()).padStart(2, '0')
-		return `${year}-${month}-${day}`
+		return formatHistoryDate(dateValue, '--')
 	}
 
 	async function loadOrgDetail() {
@@ -200,6 +193,18 @@
 	function goToOrgCareer() {
 		const orgId = String(orgDetail.value.org_id || '').trim()
 		if (!orgId) return
+		// 组织级隐私：按 career_visibility 预检，无权限时只提示不跳转（旧接口无该字段时交给后端拦截）
+		const visibility = String(orgDetail.value.career_visibility || '').trim()
+		const isManager = !!orgDetail.value.is_manager
+		const isMember = !!orgDetail.value.is_member
+		if (visibility === 'manage_only' && !isManager) {
+			uni.showToast({ title: '没有权限查看该组织的生涯', icon: 'none' })
+			return
+		}
+		if (visibility === 'members_only' && !isMember && !isManager) {
+			uni.showToast({ title: '没有权限查看该组织的生涯', icon: 'none' })
+			return
+		}
 		handleClose()
 		uni.navigateTo({
 			url: `/pages/career/sub/careerDetail?org_id=${encodeURIComponent(orgId)}&type=organization`
@@ -222,7 +227,7 @@
 	width: 640rpx;
 	max-height: 80vh;
 	border-radius: 28rpx;
-	background: linear-gradient(180deg, #fff9f0 0%, #fbf3ea 100%);
+	background: linear-gradient(180deg, var(--vus-bg-card) 0%, #fbf3ea 100%);
 	box-shadow: 0 24rpx 56rpx rgba(63, 47, 31, 0.18);
 	border: 2rpx solid rgba(208, 184, 156, 0.32);
 	display: flex;
@@ -239,11 +244,11 @@
 }
 
 .org-dialog-title {
-	color: #4f3528;
+	color: var(--vus-primary-dark);
 }
 
 .org-dialog-close {
-	color: #b8a596;
+	color: var(--vus-text-placeholder);
 	font-size: 40rpx;
 	line-height: 1;
 	padding: 0 8rpx;
@@ -258,7 +263,7 @@
 .org-dialog-status {
 	text-align: center;
 	padding: 40rpx 0;
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .org-dialog-avatar-row {
@@ -275,7 +280,7 @@
 	height: 132rpx;
 	border-radius: 22rpx;
 	background: #efe4d9;
-	border: 2rpx solid #e5cfbe;
+	border: 2rpx solid var(--vus-border-base);
 	flex-shrink: 0;
 }
 
@@ -288,7 +293,7 @@
 }
 
 .org-dialog-name {
-	color: #4f3528;
+	color: var(--vus-primary-dark);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -301,11 +306,11 @@
 }
 
 .org-meta-dot {
-	color: #b8a596;
+	color: var(--vus-text-placeholder);
 }
 
 .org-small-desc {
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 	line-height: 1.6;
 }
 
@@ -322,7 +327,7 @@
 
 .org-dialog-text {
 	line-height: 1.7;
-	color: #4f3528;
+	color: var(--vus-primary-dark);
 }
 
 .org-dialog-label-grid {
@@ -338,7 +343,7 @@
 	padding: 8rpx 16rpx;
 	border-radius: 999rpx;
 	background: #f2e3d7;
-	color: #8a5c3a;
+	color: var(--vus-accent);
 }
 
 /* ===== 底部操作区（不随内容滚动） ===== */
@@ -358,12 +363,12 @@
 	border-radius: 999rpx;
 	background: #f7eee3;
 	color: #7a5032;
-	border: 2rpx solid #e5cfbe;
+	border: 2rpx solid var(--vus-border-base);
 }
 
 .org-dialog-action-btn.primary {
-	background: linear-gradient(135deg, #7e5234 0%, #a96b3e 100%);
-	color: #fff8f2;
+	background: linear-gradient(135deg, var(--vus-accent) 0%, var(--vus-accent) 100%);
+	color: var(--vus-bg-card);
 	border-color: transparent;
 }
 
@@ -392,7 +397,7 @@
 	height: 44rpx;
 	border-radius: 50%;
 	background: rgba(255, 249, 240, 0.96);
-	border: 2rpx solid #e5cfbe;
+	border: 2rpx solid var(--vus-border-base);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -403,11 +408,11 @@
 	flex-shrink: 0;
 	padding: 12rpx 22rpx;
 	border-radius: 999rpx;
-	background: linear-gradient(135deg, #7e5234 0%, #a96b3e 100%);
+	background: linear-gradient(135deg, var(--vus-accent) 0%, var(--vus-accent) 100%);
 	box-shadow: 0 6rpx 16rpx rgba(126, 82, 52, 0.22);
 }
 
 .org-edit-inline-text {
-	color: #fff8f2;
+	color: var(--vus-bg-card);
 }
 </style>

@@ -37,6 +37,12 @@ function goToLogin() {
 	box-shadow: 0 16rpx 32rpx rgba(95, 46, 24, 0.22);
 	z-index: 60;
 }
+/* #ifdef H5 */
+/* H5 端有底部 TabBar（约 50px），banner 需要往上再抬 */
+.experience-login-banner {
+	bottom: calc(120rpx + env(safe-area-inset-bottom));
+}
+/* #endif */
 
 .experience-login-banner-text {
 	display: block;

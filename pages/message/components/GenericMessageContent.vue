@@ -31,7 +31,7 @@ const formattedPayload = computed(() => {
 .payload-text {
 	font-size: 22rpx;
 	line-height: 1.7;
-	color: #6f6255;
+	color: var(--qs-subtle);
 	white-space: pre-wrap;
 	word-break: break-all;
 }

@@ -63,8 +63,8 @@ defineEmits(['select'])
 }
 
 .filter-tag.active {
-	background: linear-gradient(135deg, #8a6d3b 0%, #6f5647 100%);
-	border-color: #8a6d3b;
+	background: linear-gradient(135deg, var(--vus-primary) 0%, var(--vus-primary-dark) 100%);
+	border-color: var(--vus-primary);
 	box-shadow: 0 4rpx 12rpx rgba(138, 109, 59, 0.18);
 }
 

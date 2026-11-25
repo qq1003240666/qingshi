@@ -55,7 +55,7 @@ const newUserName = computed(() => newUser.value.nickname || newUser.value.usern
 .detail-content {
 	font-size: 24rpx;
 	line-height: 1.7;
-	color: #7d6a58;
+	color: var(--vus-text-secondary);
 }
 .payload-box {
 	margin-top: 18rpx;
@@ -87,11 +87,11 @@ const newUserName = computed(() => newUser.value.nickname || newUser.value.usern
 .user-name {
 	font-size: 26rpx;
 	font-weight: 600;
-	color: #4a2818;
+	color: var(--vus-text-title);
 }
 .user-label {
 	font-size: 20rpx;
-	color: #a07f57;
+	color: var(--vus-primary);
 }
 .meta-row {
 	display: flex;
@@ -106,18 +106,18 @@ const newUserName = computed(() => newUser.value.nickname || newUser.value.usern
 }
 .meta-label {
 	font-size: 22rpx;
-	color: #a07f57;
+	color: var(--vus-primary);
 	flex-shrink: 0;
 }
 .meta-value {
 	font-size: 24rpx;
 	line-height: 1.6;
-	color: #4a2818;
+	color: var(--vus-text-title);
 	text-align: right;
 }
 .quota-value {
 	font-weight: 600;
-	color: #8a6d3b;
+	color: var(--vus-primary);
 }
 .action-hint-row {
 	margin-top: 18rpx;
@@ -125,6 +125,6 @@ const newUserName = computed(() => newUser.value.nickname || newUser.value.usern
 .action-hint-text {
 	font-size: 22rpx;
 	line-height: 1.6;
-	color: #7d6a58;
+	color: var(--vus-text-secondary);
 }
 </style>

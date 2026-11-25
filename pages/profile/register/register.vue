@@ -257,6 +257,14 @@ async function onRegister() {
 }
 
 onLoad((options) => {
+	// #ifdef H5
+	// H5 端不开放直接注册：需先用微信小程序一键注册并绑定手机号，再回 H5 登录
+	uni.showToast({ title: '请先用微信小程序注册并绑定手机号', icon: 'none', duration: 2000 })
+	setTimeout(() => {
+		uni.reLaunch({ url: '/pages/profile/login/login' })
+	}, 300)
+	return
+	// #endif
 	const inviteCode = String(options?.invite_code || '').trim()
 	if (inviteCode) {
 		uni.setStorageSync('pending_invite_code', inviteCode)
@@ -542,4 +550,58 @@ async function loadInviteInfoFromBackend(recordId) {
 	font-size: 24rpx;
 	line-height: 1.8;
 }
+
+/* #ifdef H5 */
+@media screen and (min-width: 768px) {
+	.register-panel {
+		max-width: 420px;
+		margin: 0 auto;
+		padding: 24px 32px;
+		border-radius: 20px;
+		box-sizing: border-box;
+	}
+
+	.brand-icon-wrap {
+		width: 140px;
+		height: 140px;
+		max-width: 140px;
+		max-height: 140px;
+	}
+
+	.brand-kicker {
+		font-size: 12px;
+		letter-spacing: 4px;
+	}
+
+	.brand-title {
+		font-size: 24px;
+	}
+
+	.input-wrapper {
+		height: 48px;
+		border-width: 1px;
+	}
+
+	.qs-input {
+		height: 48px;
+		font-size: 15px;
+	}
+
+	.code-btn-text {
+		font-size: 13px;
+	}
+
+	.register-action-link {
+		font-size: 14px;
+	}
+
+	.invite-preview-text {
+		font-size: 13px;
+	}
+
+	.agreement-text {
+		font-size: 13px;
+	}
+}
+/* #endif */
 </style>

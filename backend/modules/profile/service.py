@@ -120,7 +120,7 @@ def normalize_edit_userinfo_data(edit_dict: Dict[str, Any]) -> Dict[str, Any]:
     return safe_edit_dict
 
 
-def build_refresh_token(uid: str) -> Dict[str, Any]:
+def build_refresh_token(uid: str, client_platform: str = 'unknown') -> Dict[str, Any]:
     created_at = format_time_text()
     expires_at = build_future_datetime(minutes=REFRESH_TOKEN_EXPIRE_MINUTES)
     refresh_token = secrets.token_urlsafe(32)
@@ -130,13 +130,35 @@ def build_refresh_token(uid: str) -> Dict[str, Any]:
         'expires_at': expires_at,
         'refresh_token': refresh_token,
         'refresh_token_hash': refresh_token_hash,
-        'uid': str(uid or '').strip()
+        'uid': str(uid or '').strip(),
+        'client_platform': normalize_client_platform(client_platform)
     }
 
 
-def create_refresh_token(uid: str) -> Dict[str, Any]:
-    token_document = build_refresh_token(uid)
-    result = db_operator.update_one('refresh_tokens', {'uid': token_document['uid']}, token_document, upsert=True, use_set=True)
+def create_refresh_token(uid: str, client_platform: str = 'unknown') -> Dict[str, Any]:
+    token_document = build_refresh_token(uid, client_platform)
+    try:
+        result = db_operator.update_one(
+            'refresh_tokens',
+            {'uid': token_document['uid'], 'client_platform': token_document['client_platform']},
+            token_document,
+            upsert=True,
+            use_set=True
+        )
+    except Exception:
+        result = {'success': False, 'data': {}, 'message': '写入 refresh_token 失败'}
+    # 兼容旧库：若数据库仍是 uid 单字段唯一索引，插入新平台记录会触发唯一键冲突，回退为按 uid 覆盖
+    if not result['success']:
+        try:
+            result = db_operator.update_one(
+                'refresh_tokens',
+                {'uid': token_document['uid']},
+                token_document,
+                upsert=True,
+                use_set=True
+            )
+        except Exception:
+            result = {'success': False, 'data': {}, 'message': '写入 refresh_token 失败'}
     if not result['success']:
         return {'success': False, 'message': 'refresh_token 创建失败', 'data': {}}
     return {'success': True, 'message': 'refresh_token 创建成功', 'data': token_document}
@@ -875,7 +897,15 @@ def generate_invite_qrcode_data(invite_code: str) -> Dict[str, Any]:
     )
     if not result.get('success'):
         return {'success': False, 'data': {}, 'message': result.get('message') or '邀请二维码生成失败'}
-    return {'success': True, 'data': {'qr_code_base64': result.get('data', {}).get('qr_code_base64', '')}, 'message': '邀请二维码生成成功'}
+    return {
+        'success': True,
+        'data': {
+            'qr_code_base64': result.get('data', {}).get('qr_code_base64', ''),
+            'h5_qrcode_base64': result.get('data', {}).get('h5_qrcode_base64', ''),
+            'h5_share_url': result.get('data', {}).get('h5_share_url', ''),
+        },
+        'message': '邀请二维码生成成功',
+    }
 
 
 def grant_invite_quota(invite_code: str, new_uid: str) -> Dict[str, Any]:
@@ -1001,14 +1031,20 @@ def get_my_invite_code_info(uid: str) -> Dict[str, Any]:
 
     qr_result = generate_invite_qrcode_data(invite_code)
     qr_code_base64 = ''
+    h5_qrcode_base64 = ''
+    h5_share_url = ''
     if qr_result['success']:
         qr_code_base64 = str(qr_result['data'].get('qr_code_base64', '') or '').strip()
+        h5_qrcode_base64 = str(qr_result['data'].get('h5_qrcode_base64', '') or '').strip()
+        h5_share_url = str(qr_result['data'].get('h5_share_url', '') or '').strip()
 
     return build_api_response(200, '获取邀请码成功', {
         'invite_code': invite_code,
         'invite_count': invite_count,
         'total_quota_granted': total_quota_granted,
-        'qr_code_base64': qr_code_base64
+        'qr_code_base64': qr_code_base64,
+        'h5_qrcode_base64': h5_qrcode_base64,
+        'h5_share_url': h5_share_url,
     })
 
 
@@ -1893,15 +1929,16 @@ def build_login_profile_completion_data(uid: str) -> Dict[str, Any]:
     }
 
 
-def build_login_response(uid: str, auto_registered: bool = False, force_profile_completion: bool = False) -> Dict[str, Any]:
+def build_login_response(uid: str, auto_registered: bool = False, force_profile_completion: bool = False, client_platform: str = 'unknown') -> Dict[str, Any]:
     access_token_result = generate_jwt_token(str(uid or '').strip(), expire_minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     if access_token_result.get('code') != 200:
         return build_api_response(500, access_token_result.get('message', '生成 access_token 失败'))
-    refresh_token_result = create_refresh_token(uid)
+    refresh_token_result = create_refresh_token(uid, client_platform)
     if not refresh_token_result['success']:
         return build_api_response(500, refresh_token_result['message'])
     response_data = {
         'uid': str(uid or '').strip(),
+        'client_platform': normalize_client_platform(client_platform),
         'access_token': access_token_result['data']['token'],
         'refresh_token': refresh_token_result['data']['refresh_token'],
         'auto_registered': bool(auto_registered),
@@ -1917,7 +1954,7 @@ def build_login_response(uid: str, auto_registered: bool = False, force_profile_
     return build_api_response(200, '登录成功', response_data)
 
 
-def handle_third_party_login(auth_type: str, openid_field: str, openid: str, invite_code: str = '', parent_layer_ids: List[str] = None, child_layer_ids: List[str] = None, replace_uid: str = '', replace_secret: str = '', family_invite: str = '') -> Dict[str, Any]:
+def handle_third_party_login(auth_type: str, openid_field: str, openid: str, invite_code: str = '', parent_layer_ids: List[str] = None, child_layer_ids: List[str] = None, replace_uid: str = '', replace_secret: str = '', family_invite: str = '', client_platform: str = 'unknown') -> Dict[str, Any]:
     auth_data = get_user_auth_by_field(openid_field, openid)
     # 先解析 family_invite 决定注册/绑定路径（新用户注册和已注册用户替换都可能用到）
     safe_family_invite = str(family_invite or '').strip()
@@ -1955,7 +1992,7 @@ def handle_third_party_login(auth_type: str, openid_field: str, openid: str, inv
             except Exception:
                 logger.exception('发送虚拟用户替换通知失败 | inviter=%s | new=%s | tmp=%s', inviter_uid, new_uid, tmp_uid)
             # 替换用户后强制跳转完善资料页，让用户确认从 tmp 继承的资料
-            return build_login_response(new_uid, auto_registered=True, force_profile_completion=True)
+            return build_login_response(new_uid, auto_registered=True, force_profile_completion=True, client_platform=client_platform)
 
         # 常规注册路径
         registry_result = registry_user(auth_type, openid, invite_code, parent_layer_ids, child_layer_ids, replace_uid, replace_secret)
@@ -1999,7 +2036,7 @@ def handle_third_party_login(auth_type: str, openid_field: str, openid: str, inv
             except Exception:
                 logger.exception('扫码一键登录加入家庭失败 | uid=%s | invite=%s', new_uid, safe_family_invite)
 
-        return build_login_response(new_uid, auto_registered=True)
+        return build_login_response(new_uid, auto_registered=True, client_platform=client_platform)
     uid = str(auth_data.get('uid', '')).strip()
     if not uid:
         return build_api_response(500, '用户认证数据缺少 uid')
@@ -2024,10 +2061,10 @@ def handle_third_party_login(auth_type: str, openid_field: str, openid: str, inv
             except Exception:
                 logger.exception('发送已注册用户替换通知失败 | inviter=%s | uid=%s | tmp=%s', inviter_uid, uid, tmp_uid)
             # 跳转到完善资料页让用户确认资料
-            return build_login_response(uid, auto_registered=False, force_profile_completion=True)
+            return build_login_response(uid, auto_registered=False, force_profile_completion=True, client_platform=client_platform)
     if not update_user_login_time(uid)['success']:
         return build_api_response(500, '更新用户登录时间失败')
-    return build_login_response(uid)
+    return build_login_response(uid, client_platform=client_platform)
 
 
 def get_wechat_session(code: str) -> Dict[str, Any]:
@@ -2150,7 +2187,15 @@ def generate_replace_invite_qrcode_data(scene_text: str) -> Dict[str, Any]:
     )
     if not result.get('success'):
         return {'success': False, 'data': result.get('data', {}), 'message': result.get('message') or '微信邀请二维码生成失败'}
-    return {'success': True, 'data': {'qr_code_base64': result.get('data', {}).get('qr_code_base64', '')}, 'message': '微信邀请二维码生成成功'}
+    return {
+        'success': True,
+        'data': {
+            'qr_code_base64': result.get('data', {}).get('qr_code_base64', ''),
+            'h5_qrcode_base64': result.get('data', {}).get('h5_qrcode_base64', ''),
+            'h5_share_url': result.get('data', {}).get('h5_share_url', ''),
+        },
+        'message': '微信邀请二维码生成成功',
+    }
 
 
 def get_or_create_tmp_user_replace_invite(current_uid: str, target_uid: str) -> Dict[str, Any]:
@@ -2707,7 +2752,7 @@ def invite_register_replace_tmp_user(request_data: Dict[str, Any]) -> Dict[str, 
         if not grant_result['success']:
             logger.warning('邀请注册-邀请配额发放失败(不影响注册) | new_uid=%s | invite_code=%s | reason=%s', new_uid, safe_invite_code, grant_result.get('message', ''))
 
-    return build_login_response(new_uid)
+    return build_login_response(new_uid, client_platform=normalize_client_platform(request_data.get('client_platform', request_data.get('platform', ''))))
 
 
 def get_toutiao_session(code: str, anonymous_code: str = '') -> Dict[str, Any]:
@@ -2833,7 +2878,7 @@ def send_sms_verification_code(phone: str, scene: str) -> Dict[str, Any]:
         if now - sent_at < ALIYUN_SMS_RESEND_INTERVAL_SECONDS:
             return {'success': False, 'message': f'发送过于频繁，请 {ALIYUN_SMS_RESEND_INTERVAL_SECONDS - int(now - sent_at)} 秒后重试'}
 
-    code = str(random.randint(100000, 999999))
+    code = str(secrets.randbelow(900000) + 100000)
     expire_at = now + ALIYUN_SMS_CODE_EXPIRE_SECONDS
     send_result = send_aliyun_sms(safe_phone, template_code, {'code': code})
     if not send_result.get('success'):
@@ -2854,26 +2899,47 @@ def send_sms_verification_code(phone: str, scene: str) -> Dict[str, Any]:
     return {'success': True, 'message': '验证码已发送'}
 
 
+MAX_SMS_VERIFY_FAIL_ATTEMPTS = 5  # 单个验证码最多允许输错次数，超限即作废
+
+
 def verify_sms_code(phone: str, code: str, scene: str) -> Dict[str, Any]:
     safe_phone = str(phone or '').strip()
     safe_code = str(code or '').strip()
     if not safe_phone or not safe_code:
         return {'success': False, 'message': '手机号或验证码不能为空'}
 
-    record_result = db_operator.find_one('sms_verification_codes', {'phone': safe_phone, 'scene': scene, 'used': False})
-    record = record_result.get('data') if record_result and record_result.get('success') else None
+    # 取该手机号+场景下最新一条未使用的验证码
+    record_result = db_operator.find_many(
+        'sms_verification_codes',
+        {'phone': safe_phone, 'scene': scene, 'used': False},
+        sort=[('created_at', -1)],
+        limit=1,
+    )
+    record_list = record_result.get('data') if record_result and record_result.get('success') else []
+    record = record_list[0] if record_list else None
     if not record:
         return {'success': False, 'message': '验证码不存在或已使用'}
     if record.get('expire_at', 0) < now_ts():
         return {'success': False, 'message': '验证码已过期'}
+
+    record_id = record.get('_id')
     if str(record.get('code', '')).strip() != safe_code:
+        # 输错：累计失败次数，达到上限则作废该验证码，防止 6 位码被无限枚举
+        fail_count = int(record.get('fail_count', 0) or 0) + 1
+        update_data = {'fail_count': fail_count}
+        if fail_count >= MAX_SMS_VERIFY_FAIL_ATTEMPTS:
+            update_data['used'] = True
+        if record_id is not None:
+            db_operator.update_one('sms_verification_codes', {'_id': record_id}, update_data, use_set=True)
+        if fail_count >= MAX_SMS_VERIFY_FAIL_ATTEMPTS:
+            return {'success': False, 'message': '验证码错误次数过多，已失效，请重新获取'}
         return {'success': False, 'message': '验证码不正确'}
 
-    db_operator.update_one('sms_verification_codes', {'phone': safe_phone, 'scene': scene, 'code': safe_code}, {'used': True}, use_set=True)
+    db_operator.update_one('sms_verification_codes', {'_id': record_id}, {'used': True}, use_set=True)
     return {'success': True, 'message': '验证码校验通过'}
 
 
-def handle_phone_login(phone: str) -> Dict[str, Any]:
+def handle_phone_login(phone: str, client_platform: str = 'unknown') -> Dict[str, Any]:
     safe_phone = str(phone or '').strip()
     auth_data = get_user_auth_by_field('phone', safe_phone)
     if not auth_data:
@@ -2883,10 +2949,10 @@ def handle_phone_login(phone: str) -> Dict[str, Any]:
         return build_api_response(500, '用户认证数据缺少 uid')
     if not update_user_login_time(uid)['success']:
         return build_api_response(500, '更新用户登录时间失败')
-    return build_login_response(uid)
+    return build_login_response(uid, client_platform=client_platform)
 
 
-def handle_phone_register(phone: str, invite_code: str = '', family_invite: str = '') -> Dict[str, Any]:
+def handle_phone_register(phone: str, invite_code: str = '', family_invite: str = '', client_platform: str = 'unknown') -> Dict[str, Any]:
     safe_phone = str(phone or '').strip()
     existing = get_user_auth_by_field('phone', safe_phone)
     if existing:
@@ -2931,7 +2997,7 @@ def handle_phone_register(phone: str, invite_code: str = '', family_invite: str 
         except Exception:
             logger.exception('扫码注册加入家庭失败 | uid=%s | invite=%s', uid, safe_family_invite)
 
-    return build_login_response(uid, auto_registered=True)
+    return build_login_response(uid, auto_registered=True, client_platform=client_platform)
 
 
 def handle_phone_bind(uid: str, phone: str) -> Dict[str, Any]:

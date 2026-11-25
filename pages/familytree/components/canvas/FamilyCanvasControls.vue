@@ -53,4 +53,11 @@ defineEmits(['zoom-out', 'center', 'zoom-in'])
 	width: 36rpx;
 	height: 36rpx;
 }
+
+/* #ifdef H5 */
+/* H5 下有原生导航栏（约 44px = 88rpx），缩放控件需要下移避免遮挡 */
+.controls-panel {
+	top: 184rpx;
+}
+/* #endif */
 </style>

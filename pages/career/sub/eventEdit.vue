@@ -7,12 +7,15 @@
 			:submitting-text="isEditMode ? '保存中' : '发布中'"
 			:submitting="submitting"
 			:owner-uid="targetUid"
+			:allow-b-c="allowBC"
 			:event-id="eventId"
 			:min-selectable-date="birthDate"
 			:show-invite-section="isEditMode"
+			:show-ai-entries="!isEditMode && !fromInterview"
 			:initial-data="initialData"
 			@submit="handleSubmit"
 			@openAi="openAiAssistant"
+			@openInterview="openInterviewMode"
 		/>
 		<view v-if="uploadingMedia" class="upload-progress-mask">
 			<view class="upload-progress-card">
@@ -43,6 +46,7 @@ const submitting = ref(false)
 const uploadingMedia = ref(false)
 const eventFormRef = ref(null)
 const aiAssistantRef = ref(null)
+const fromInterview = ref(false)
 
 provide('aiFormContext', computed(() => {
 	const fd = eventFormRef.value?.formData
@@ -58,6 +62,9 @@ const birthDate = ref('1000-01-01')
 const initialData = ref({})
 
 const isEditMode = computed(() => !!String(eventId.value || '').trim())
+
+// 公元前仅对虚拟用户（uid 以 2 开头）或组织生效，正式用户的生涯事件只可能是公元后
+const allowBC = computed(() => targetType.value === 'organization' || String(targetUid.value || '').startsWith('2'))
 
 const uploadProgressText = computed(() => `${Math.min(Math.max(Math.round(Number(uploadProgress.value || 0)), 0), 100)}%`)
 
@@ -180,6 +187,9 @@ async function handleSubmit(payload) {
 				event_id: response.data?.event_id || response.event_id || ''
 			})
 			uni.showToast({ title: '事件已发布', icon: 'success' })
+			if (fromInterview.value) {
+				uni.setStorageSync('interviewPublishSuccess', '1')
+			}
 		}
 		setTimeout(() => uni.navigateBack(), 800)
 	} finally {
@@ -252,14 +262,31 @@ function buildAddInitialData(options) {
 
 	// 读取 AI 写操作回填的数据（标题/内容/时间等）
 	const aiPreFill = uni.getStorageSync('aiPreFillData') || {}
+	fromInterview.value = !!aiPreFill.from_interview
 	if (aiPreFill && (aiPreFill.title || aiPreFill.content || aiPreFill.start_date || aiPreFill.event_tag || aiPreFill.target_uid)) {
 		if (aiPreFill.title) initialData.value.title = String(aiPreFill.title).slice(0, 30)
-		if (aiPreFill.content) initialData.value.content = String(aiPreFill.content).slice(0, 300)
+		if (aiPreFill.content) initialData.value.content = String(aiPreFill.content).slice(0, 2000)
 		if (aiPreFill.start_date) initialData.value.start_date = String(aiPreFill.start_date)
 		if (aiPreFill.end_date) initialData.value.end_date = String(aiPreFill.end_date)
 		if (aiPreFill.event_tag) initialData.value.event_tag = String(aiPreFill.event_tag)
 		if (aiPreFill.is_stage) initialData.value.is_Stage = true
-		if (aiPreFill.target_uid) targetUid.value = String(aiPreFill.target_uid)
+		if (aiPreFill.target_uid) {
+			targetUid.value = String(aiPreFill.target_uid)
+			if (targetType.value !== 'organization') {
+				initialData.value.share_uids = [targetUid.value]
+			}
+		}
+		if (aiPreFill.location && typeof aiPreFill.location === 'object') {
+			initialData.value.location = { ...aiPreFill.location }
+		}
+		if (Array.isArray(aiPreFill.local_media_list) && aiPreFill.local_media_list.length) {
+			initialData.value.local_media_list = aiPreFill.local_media_list.map(item => ({
+				path: String(item.path || item.tempFilePath || ''),
+				name: String(item.name || String(item.path || '').split('/').pop() || ''),
+				media_type: item.media_type || 'image',
+				contentType: item.contentType || ''
+			})).filter(item => item.path)
+		}
 		uni.removeStorageSync('aiPreFillData')
 	}
 }
@@ -291,11 +318,17 @@ function applyPolishContent(data) {
 	if (!eventFormRef.value || !eventFormRef.value.formData) return
 	const fd = eventFormRef.value.formData
 	if (data.title) fd.title = String(data.title).slice(0, 30)
-	if (data.content) fd.content = String(data.content).slice(0, 300)
+	if (data.content) fd.content = String(data.content).slice(0, 2000)
 }
 
 function openAiAssistant() {
 	aiAssistantRef.value?.openChat('请告诉我你想记录的内容，比如"2024年夏天和朋友去海边的经历"，我会帮你润色成更生动的描述～')
+}
+
+function openInterviewMode() {
+	const uid = targetType.value === 'organization' ? '' : targetUid.value
+	const query = uid ? `?target_uid=${encodeURIComponent(uid)}` : ''
+	uni.navigateTo({ url: `/pages/career/sub/interview${query}` })
 }
 
 onMounted(() => {
@@ -328,21 +361,21 @@ onUnmounted(() => {
 	max-width: 520rpx;
 	padding: 30rpx;
 	border-radius: 24rpx;
-	background: #fff9f0;
+	background: var(--vus-bg-card);
 	box-shadow: 0 18rpx 48rpx rgba(95, 46, 24, 0.18);
 }
 
 .upload-progress-title {
 	display: block;
 	font-size: 30rpx;
-	color: #4a2818;
+	color: var(--vus-text-title);
 }
 
 .upload-progress-text {
 	display: block;
 	margin-top: 10rpx;
 	font-size: 24rpx;
-	color: #8a4b2a;
+	color: var(--vus-accent);
 }
 
 .upload-progress-track {
@@ -356,7 +389,31 @@ onUnmounted(() => {
 .upload-progress-bar {
 	height: 100%;
 	border-radius: 999rpx;
-	background: linear-gradient(90deg, #d4a76d 0%, #8a4b2a 100%);
+	background: linear-gradient(90deg, #d4a76d 0%, var(--vus-accent) 100%);
 	transition: width 0.18s ease;
 }
+/* #ifdef H5 */
+@media screen and (min-width: 768px) {
+	.page-container {
+		max-width: 960px;
+		margin: 0 auto;
+		padding: 24px 32px 0;
+		box-sizing: border-box;
+		/* 内容超出时整页可向下滚动，不受固定高度限制 */
+		height: auto;
+		overflow: visible;
+	}
+
+	:deep(.form-card) {
+		width: 100%;
+		max-width: 720px;
+		margin-left: auto;
+		margin-right: auto;
+	}
+
+	.upload-progress-card {
+		max-width: 640px;
+	}
+}
+/* #endif */
 </style>

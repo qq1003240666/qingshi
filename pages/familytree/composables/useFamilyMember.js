@@ -384,6 +384,8 @@ export function useFamilyMember(store, canvas) {
 		replaceInviteData.value = {
 			invite_code: String(response.data?.record_id || '').trim(),  // 用 record_id 作为邀请标识
 			qr_code_base64: String(response.data?.qr_code_base64 || '').trim(),
+			h5_qrcode_base64: String(response.data?.h5_qrcode_base64 || '').trim(),
+			h5_share_url: String(response.data?.h5_share_url || '').trim(),
 			target_uid: String(response.data?.tmp_uid || targetUid).trim(),
 			record_id: String(response.data?.record_id || '').trim(),
 			scene: String(response.data?.scene || '').trim(),

@@ -9,8 +9,11 @@ WX_APPID = str(os.getenv('WX_APPID', '') or '').strip()
 WX_APPSECRET = str(os.getenv('WX_APPSECRET', '') or '').strip()
 DY_APPID = str(os.getenv('DY_APPID', '') or '').strip()
 DY_APPSECRET = str(os.getenv('DY_APPSECRET', '') or '').strip()
+H5_WEB_BASE_URL = str(os.getenv('H5_WEB_BASE_URL', 'https://qingshi.iyouwc.cn') or 'https://qingshi.iyouwc.cn').strip().rstrip('/')
 REFRESH_TOKEN_EXPIRE_MINUTES = int(os.getenv('REFRESH_TOKEN_EXPIRE_MINUTES', str(24 * 60 * 7)))
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv('ACCESS_TOKEN_EXPIRE_MINUTES', '120'))
+# JWT 签名密钥：必须由 .env 或环境变量提供，缺失时 jwt_utils 会拒绝启动
+JWT_SECRET_KEY = str(os.getenv('JWT_SECRET_KEY', '') or '').strip()
 DEFAULT_USER_STORAGE_LIMIT_BYTES = int(os.getenv('DEFAULT_USER_STORAGE_LIMIT_BYTES', str(50 * 1024 * 1024)))
 INVITE_QUOTA_REWARD_BYTES = int(os.getenv('INVITE_QUOTA_REWARD_BYTES', str(20 * 1024 * 1024)))
 SUPPORT_CONTACT_WECHAT = str(os.getenv('SUPPORT_CONTACT_WECHAT', 'qq1003240666') or 'qq1003240666').strip() or 'qq1003240666'
@@ -47,6 +50,7 @@ OSS_MAX_SINGLE_FILE_SIZE = int(os.getenv('OSS_MAX_SINGLE_FILE_SIZE', str(1024 * 
 OSS_ALLOWED_IMAGE_EXTENSIONS = {item.strip().lower() for item in str(os.getenv('OSS_ALLOWED_IMAGE_EXTENSIONS', 'jpg,jpeg,png,webp,gif')).split(',') if item.strip()}
 OSS_ALLOWED_VIDEO_EXTENSIONS = {item.strip().lower() for item in str(os.getenv('OSS_ALLOWED_VIDEO_EXTENSIONS', 'mp4,mov,m4v,webm')).split(',') if item.strip()}
 OSS_ALLOWED_FILE_EXTENSIONS = {item.strip().lower() for item in str(os.getenv('OSS_ALLOWED_FILE_EXTENSIONS', 'pdf,doc,docx,xls,xlsx,txt,zip,rar,7z,gz,tar')).split(',') if item.strip()}
+OSS_ALLOWED_AUDIO_EXTENSIONS = {item.strip().lower() for item in str(os.getenv('OSS_ALLOWED_AUDIO_EXTENSIONS', 'mp3,wav,m4a,aac,amr,ogg')).split(',') if item.strip()}
 # 注意：homepage 是个人主页 ZIP 包上传所需的业务类型，即便环境变量未声明也必须保留
 _BUILT_IN_REQUIRED_BIZ_TYPES = {'homepage'}
 OSS_ALLOWED_BIZ_TYPES = _BUILT_IN_REQUIRED_BIZ_TYPES | {item.strip().lower() for item in str(os.getenv('OSS_ALLOWED_BIZ_TYPES', 'avatar,tmp_avatar,career_media,family_image,attachment,time_capsule,engraving,homepage,ai_avatar_voice,ai_avatar_icon')).split(',') if item.strip()}
@@ -124,7 +128,8 @@ DASHSCOPE_AVATAR_TTS_URL = (
     else 'https://dashscope.aliyuncs.com/api/v1/services/audio/tts/SpeechSynthesizer'
 )
 
-# TTS 语音合成用量限制（每月每用户限额，每月 1 号由 worker.py.py 自动重置）
+# TTS 语音合成用量限制（每月每用户限额）
+# 重置机制：无定时任务，接口内懒重置——调用时发现 record_month != 当前月，则 chars_used 归 0
 # 青灵助手和 AI 分身共享同一 TTS 用量集合与限额（按 uid 计费）
 TTS_MONTHLY_CHAR_LIMIT = int(os.getenv('TTS_MONTHLY_CHAR_LIMIT', '5000') or '5000')
 # TTS 用量记录的 MongoDB 集合名

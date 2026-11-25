@@ -4,7 +4,7 @@
 			<view class="org-privacy-header">
 				<text class="org-privacy-title">组织隐私设置</text>
 				<view class="org-privacy-close" @click="$emit('close')">
-					<uni-icons type="close" size="20" color="#8a6d3b"></uni-icons>
+					<uni-icons type="close" size="20" color="var(--vus-primary)"></uni-icons>
 				</view>
 			</view>
 			<scroll-view class="org-privacy-body" scroll-y="true">
@@ -160,7 +160,7 @@
 	max-width: 640rpx;
 	max-height: 85vh;
 	border-radius: 28rpx;
-	background: linear-gradient(180deg, #fffaf3 0%, #f7efe2 100%);
+	background: linear-gradient(180deg, var(--vus-text-inverse) 0%, #f7efe2 100%);
 	box-shadow: 0 24rpx 60rpx rgba(39, 25, 17, 0.28);
 	display: flex;
 	flex-direction: column;
@@ -190,7 +190,7 @@
 .org-privacy-title {
 	font-size: 30rpx;
 	font-weight: 700;
-	color: #5f3621;
+	color: var(--vus-primary-dark);
 }
 
 .org-privacy-close {
@@ -231,12 +231,12 @@
 .org-privacy-panel-title {
 	font-size: 24rpx;
 	font-weight: 700;
-	color: #6f4528;
+	color: var(--vus-primary-dark);
 }
 
 .org-privacy-loading-text {
 	font-size: 20rpx;
-	color: #9c7f65;
+	color: var(--vus-primary);
 	margin-left: auto;
 }
 
@@ -264,12 +264,12 @@
 .org-privacy-item-title {
 	font-size: 26rpx;
 	font-weight: 600;
-	color: #5f3621;
+	color: var(--vus-primary-dark);
 }
 
 .org-privacy-item-desc {
 	font-size: 20rpx;
-	color: #9c7f65;
+	color: var(--vus-primary);
 }
 
 .org-privacy-switch {
@@ -304,7 +304,7 @@
 }
 
 .share-mode-btn.active .share-mode-btn-text {
-	color: #fffaf2;
+	color: var(--qs-panel);
 }
 
 /* 已选分享 */
@@ -329,13 +329,13 @@
 
 .selected-share-label {
 	font-size: 18rpx;
-	color: #9c7f65;
+	color: var(--vus-primary);
 }
 
 .selected-share-title {
 	font-size: 22rpx;
 	font-weight: 600;
-	color: #5f3621;
+	color: var(--vus-primary-dark);
 	word-break: break-all;
 }
 
@@ -344,7 +344,7 @@
 	border-radius: 999rpx;
 	background: rgba(138, 75, 42, 0.12);
 	font-size: 20rpx;
-	color: #8a4b2a;
+	color: var(--vus-accent);
 	flex-shrink: 0;
 }
 

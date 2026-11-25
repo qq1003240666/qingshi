@@ -74,7 +74,7 @@ const eventImageList = computed(() => {
 	gap: 10rpx;
 	font-size: 24rpx;
 	line-height: 1.7;
-	color: #7d6a58;
+	color: var(--vus-text-secondary);
 }
 .inline-user-avatar {
 	width: 42rpx;
@@ -84,7 +84,7 @@ const eventImageList = computed(() => {
 }
 .inline-user-name {
 	font-weight: 600;
-	color: #4a2818;
+	color: var(--vus-text-title);
 }
 .event-box {
 	margin-top: 18rpx;
@@ -99,13 +99,13 @@ const eventImageList = computed(() => {
 	font-size: 22rpx;
 	font-weight: 700;
 	letter-spacing: 2rpx;
-	color: #8a6d3b;
+	color: var(--vus-primary);
 }
 .event-box-title {
 	display: block;
 	font-size: 30rpx;
 	font-weight: 700;
-	color: #4a2818;
+	color: var(--vus-text-title);
 }
 .event-box-time {
 	display: block;
@@ -113,12 +113,12 @@ const eventImageList = computed(() => {
 	margin-bottom: 10rpx;
 	font-size: 24rpx;
 	line-height: 1.7;
-	color: #7d6a58;
+	color: var(--vus-text-secondary);
 }
 .event-box-content {
 	font-size: 24rpx;
 	line-height: 1.7;
-	color: #7d6a58;
+	color: var(--vus-text-secondary);
 }
 .event-media-list {
 	display: flex;

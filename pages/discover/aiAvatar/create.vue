@@ -1,5 +1,6 @@
 <template>
 	<view class="create-page">
+		<h5-back-btn />
 		<view class="create-header">
 			<text class="create-title vus-fw-700" style="font-size:40rpx">创建 AI 分身</text>
 			<text class="create-subtitle vus-fs-13">选择为谁创建分身并命名，之后可在详情页逐步完成声音复刻、性格生成和权限设置</text>
@@ -115,7 +116,7 @@ async function handleCreate() {
 <style scoped>
 .create-page {
 	min-height: 100vh;
-	background: #f5f0e8;
+	background: var(--vus-bg-panel);
 	padding: 28rpx 28rpx 160rpx;
 	display: flex;
 	flex-direction: column;
@@ -127,13 +128,13 @@ async function handleCreate() {
 
 .create-title {
 	display: block;
-	color: #402417;
+	color: var(--vus-text-title);
 	margin-bottom: 12rpx;
 }
 
 .create-subtitle {
 	display: block;
-	color: #8a6d3b;
+	color: var(--vus-primary);
 	line-height: 1.6;
 }
 
@@ -153,7 +154,7 @@ async function handleCreate() {
 }
 
 .step-block-title {
-	color: #402417;
+	color: var(--vus-text-title);
 }
 
 .target-picker {
@@ -178,7 +179,7 @@ async function handleCreate() {
 }
 
 .target-picker-name {
-	color: #402417;
+	color: var(--vus-text-title);
 }
 
 .target-picker-tag {
@@ -196,7 +197,7 @@ async function handleCreate() {
 	border: 1rpx solid rgba(138, 109, 59, 0.2);
 	border-radius: 12rpx;
 	font-size: 28rpx;
-	color: #402417;
+	color: var(--vus-text-title);
 	background: rgba(255, 255, 255, 0.6);
 	box-sizing: border-box;
 }
@@ -234,4 +235,37 @@ async function handleCreate() {
 	opacity: 0.4;
 	pointer-events: none;
 }
+
+/* #ifdef H5 */
+@media screen and (min-width: 768px) {
+	.create-page {
+		max-width: 960px;
+		margin: 0 auto;
+		padding: 24px 32px 120px;
+		box-sizing: border-box;
+	}
+
+	.create-header,
+	.form-section {
+		width: 100%;
+		max-width: 760px;
+		margin-left: auto;
+		margin-right: auto;
+	}
+
+	.step-block {
+		border-radius: 16px;
+	}
+
+	.bottom-bar {
+		left: 0;
+		right: 0;
+		max-width: 960px;
+		margin: 0 auto;
+		padding: 16px 32px calc(16px + env(safe-area-inset-bottom));
+		box-sizing: border-box;
+		border-radius: 16px 16px 0 0;
+	}
+}
+/* #endif */
 </style>

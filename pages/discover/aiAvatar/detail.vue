@@ -1,5 +1,6 @@
 <template>
 	<view class="qs-page avatar-detail-page">
+		<h5-back-btn />
 		<view v-if="loading" class="detail-loading"><text class="vus-fs-13">加载中...</text></view>
 		<view v-else-if="!avatar.avatar_id" class="detail-empty"><text class="vus-fs-13">分身不存在或已被删除</text></view>
 		<view v-else class="detail-content">
@@ -27,6 +28,9 @@
 								<text class="hero-target vus-fs-12">归属：{{ targetUserInfo.nickname || '加载中...' }}</text>
 							</view>
 						</view>
+					</view>
+					<view v-if="avatar.status === 'active'" class="hero-share-btn" aria-label="分享二维码" @click="shareQrcodeVisible = true">
+						<QrCodeIcon :size="32" color="var(--vus-primary-dark)" />
 					</view>
 				</view>
 			</view>
@@ -346,21 +350,21 @@
 								<text class="option-title vus-fs-13">生涯页</text>
 								<text class="option-desc vus-fs-10">生涯详情顶部「AI分身」按钮</text>
 							</view>
-							<switch :checked="permForm.entries_career" @change="(e)=>permForm.entries_career = !!e.detail.value" color="#8a6d3b" />
+							<switch :checked="permForm.entries_career" @change="(e)=>permForm.entries_career = !!e.detail.value" color="var(--vus-primary)" />
 						</view>
 						<view class="option-row">
 							<view class="option-copy">
 								<text class="option-title vus-fs-13">族谱页</text>
 								<text class="option-desc vus-fs-10">族谱卡片右侧菜单「AI 分身」入口</text>
 							</view>
-							<switch :checked="permForm.entries_family" @change="(e)=>permForm.entries_family = !!e.detail.value" color="#8a6d3b" />
+							<switch :checked="permForm.entries_family" @change="(e)=>permForm.entries_family = !!e.detail.value" color="var(--vus-primary)" />
 						</view>
 						<view class="option-row">
 							<view class="option-copy">
 								<text class="option-title vus-fs-13">组织页</text>
 								<text class="option-desc vus-fs-10">组织成员卡片右侧菜单「AI 分身」入口</text>
 							</view>
-							<switch :checked="permForm.entries_org" @change="onToggleEntryOrg" color="#8a6d3b" />
+							<switch :checked="permForm.entries_org" @change="onToggleEntryOrg" color="var(--vus-primary)" />
 						</view>
 					</view>
 					<view v-if="permForm.entries_org" class="entry-org-panel">
@@ -445,6 +449,13 @@
 				@update:visible="(v) => designatedPickerVisible = v"
 				@confirm="onConfirmDesignatedUsers"
 			/>
+
+		<AiAvatarSharePopup
+			:visible="shareQrcodeVisible"
+			:avatar="avatar"
+			@update:visible="shareQrcodeVisible = $event"
+			@close="shareQrcodeVisible = false"
+		/>
 		</view>
 	</view>
 </template>
@@ -457,6 +468,8 @@ import { uploadFilesWithOss } from '@/utils/upload'
 import { getUserinfo } from '@/utils/userCache'
 import { logInfo } from '@/utils/logger'
 import UserPickerPopup from '@/components/user-picker-popup/user-picker-popup.vue'
+import AiAvatarSharePopup from '@/components/AiAvatarSharePopup.vue'
+import QrCodeIcon from '@/components/QrCodeIcon.vue'
 
 const defaultAvatar = '/static/navigationbar/profile.png'
 
@@ -465,6 +478,8 @@ const avatar = ref({})
 const targetUserInfo = ref({})
 const activeTab = ref('voice')
 let avatarId = ''
+
+const shareQrcodeVisible = ref(false)
 
 // 编辑分身名称
 const editingName = ref(false)
@@ -1296,14 +1311,14 @@ onUnload(() => {
 .avatar-detail-page {
 	background:
 		radial-gradient(circle at top left, rgba(240, 212, 185, 0.35) 0, rgba(240, 212, 185, 0) 34%),
-		linear-gradient(180deg, #fffaf4 0%, #f7efe7 100%);
+		linear-gradient(180deg, var(--vus-bg-card) 0%, var(--vus-bg-hover) 100%);
 	padding: 24rpx 24rpx calc(env(safe-area-inset-bottom) + 40rpx);
 }
 
 .detail-loading, .detail-empty {
 	padding: 120rpx 20rpx;
 	text-align: center;
-	color: #a07f57;
+	color: var(--vus-primary);
 }
 
 .detail-content {
@@ -1353,6 +1368,21 @@ onUnload(() => {
 	display: flex;
 	align-items: center;
 	gap: 24rpx;
+	padding-right: 104rpx;
+	box-sizing: border-box;
+}
+.hero-share-btn {
+	position: absolute;
+	top: 24rpx;
+	right: 24rpx;
+	z-index: 2;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 12rpx 14rpx;
+	border-radius: 999rpx;
+	border: 1rpx solid rgba(138, 75, 42, 0.22);
+	background: rgba(138, 75, 42, 0.09);
 }
 .hero-avatar {
 	width: 132rpx;
@@ -1371,7 +1401,7 @@ onUnload(() => {
 }
 .hero-kicker {
 	letter-spacing: 6rpx;
-	color: #a07f57;
+	color: var(--vus-primary);
 }
 .hero-name-row {
 	display: flex;
@@ -1379,18 +1409,18 @@ onUnload(() => {
 	gap: 10rpx;
 }
 .hero-name {
-	color: #5f2e18;
+	color: var(--qs-brand-deep);
 	line-height: 1.2;
 }
 .hero-name-input {
 	flex: 1;
 	height: 64rpx;
 	padding: 0 16rpx;
-	border: 2rpx solid #8a4b2a;
+	border: 2rpx solid var(--vus-accent);
 	border-radius: 12rpx;
 	font-size: 32rpx;
 	font-weight: 700;
-	color: #5f2e18;
+	color: var(--qs-brand-deep);
 	background: rgba(255, 250, 242, 0.8);
 	box-sizing: border-box;
 }
@@ -1409,7 +1439,7 @@ onUnload(() => {
 }
 .hero-edit-icon {
 	font-size: 26rpx;
-	color: #8a4b2a;
+	color: var(--vus-accent);
 	font-weight: 700;
 }
 .hero-edit-btn.confirm .hero-edit-icon {
@@ -1427,10 +1457,10 @@ onUnload(() => {
 	border-radius: 10rpx;
 }
 .tag-active { background: rgba(82, 196, 26, 0.12); color: #52c41a; }
-.tag-creating { background: rgba(217, 164, 65, 0.15); color: #d9a441; }
+.tag-creating { background: rgba(217, 164, 65, 0.15); color: var(--qs-accent); }
 .tag-disabled { background: rgba(0, 0, 0, 0.06); color: #999; }
 .hero-target {
-	color: #7d6a58;
+	color: var(--vus-text-secondary);
 }
 
 /* ===== Progress Steps ===== */
@@ -1458,8 +1488,8 @@ onUnload(() => {
 	transition: all 0.3s;
 }
 .progress-step.active .progress-step-dot {
-	background: linear-gradient(135deg, #8a4b2a, #a86432);
-	border-color: #8a4b2a;
+	background: linear-gradient(135deg, var(--vus-accent), #a86432);
+	border-color: var(--vus-accent);
 	box-shadow: 0 6rpx 16rpx rgba(138, 75, 42, 0.3);
 }
 .progress-step.done .progress-step-dot {
@@ -1467,7 +1497,7 @@ onUnload(() => {
 	border-color: #6b8e23;
 }
 .step-num {
-	color: #a07f57;
+	color: var(--vus-primary);
 }
 .progress-step.active .step-num { color: #fff; }
 .step-check {
@@ -1476,10 +1506,10 @@ onUnload(() => {
 	font-weight: 700;
 }
 .progress-step-label {
-	color: #a07f57;
+	color: var(--vus-primary);
 	font-weight: 500;
 }
-.progress-step.active .progress-step-label { color: #5f2e18; font-weight: 600; }
+.progress-step.active .progress-step-label { color: var(--qs-brand-deep); font-weight: 600; }
 .progress-step.done .progress-step-label { color: #6b8e23; }
 .progress-line {
 	flex: 1;
@@ -1515,15 +1545,15 @@ onUnload(() => {
 }
 .step-kicker {
 	letter-spacing: 4rpx;
-	color: #a07f57;
+	color: var(--vus-primary);
 	font-weight: 600;
 }
 .step-hint {
-	color: #7d6a58;
+	color: var(--vus-text-secondary);
 	line-height: 1.6;
 }
 .step-hint-small {
-	color: #a07f57;
+	color: var(--vus-primary);
 	line-height: 1.5;
 }
 
@@ -1532,10 +1562,10 @@ onUnload(() => {
 	background: linear-gradient(135deg, rgba(138, 75, 42, 0.04) 0%, rgba(217, 164, 65, 0.06) 100%);
 	border-radius: 16rpx;
 	padding: 24rpx 28rpx;
-	border-left: 6rpx solid #8a4b2a;
+	border-left: 6rpx solid var(--vus-accent);
 }
 .sample-text-content {
-	color: #5f2e18;
+	color: var(--qs-brand-deep);
 	line-height: 1.9;
 }
 
@@ -1547,7 +1577,7 @@ onUnload(() => {
 	border: 1rpx solid rgba(138, 75, 42, 0.15);
 }
 .voice-status-refresh text {
-	color: #8a4b2a;
+	color: var(--vus-accent);
 	font-weight: 500;
 }
 .voice-status-display {
@@ -1581,11 +1611,11 @@ onUnload(() => {
 	align-self: flex-start;
 }
 .voice-play-sample-text {
-	color: #8a4b2a;
+	color: var(--vus-accent);
 	font-weight: 500;
 }
 .voice-pending-hint {
-	color: #a07f57;
+	color: var(--vus-primary);
 	line-height: 1.5;
 }
 .reclone-btn-row {
@@ -1609,7 +1639,7 @@ onUnload(() => {
 	width: 180rpx;
 	height: 180rpx;
 	border-radius: 50%;
-	background: linear-gradient(135deg, #8a6d3b 0%, #6f5647 100%);
+	background: linear-gradient(135deg, var(--vus-primary) 0%, var(--vus-primary-dark) 100%);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -1646,7 +1676,7 @@ onUnload(() => {
 	padding: 20rpx;
 }
 .upload-audio-or {
-	color: #a07f57;
+	color: var(--vus-primary);
 }
 .upload-audio-btn {
 	display: flex;
@@ -1661,11 +1691,11 @@ onUnload(() => {
 	font-size: 32rpx;
 }
 .upload-audio-text {
-	color: #8a4b2a;
+	color: var(--vus-accent);
 	font-weight: 500;
 }
 .upload-audio-hint {
-	color: #a07f57;
+	color: var(--vus-primary);
 }
 
 /* ===== Preview / Upload Progress ===== */
@@ -1676,7 +1706,7 @@ onUnload(() => {
 	gap: 16rpx;
 }
 .preview-hint {
-	color: #7d6a58;
+	color: var(--vus-text-secondary);
 }
 .preview-btns {
 	display: flex;
@@ -1703,12 +1733,12 @@ onUnload(() => {
 	background: rgba(138, 75, 42, 0.06);
 }
 .preview-btn.redo .preview-btn-icon,
-.preview-btn.redo .preview-btn-text { color: #8a4b2a; }
+.preview-btn.redo .preview-btn-text { color: var(--vus-accent); }
 .preview-btn.upload {
 	background: linear-gradient(135deg, rgba(138, 109, 59, 0.18), rgba(138, 109, 59, 0.1));
 }
 .preview-btn.upload .preview-btn-icon,
-.preview-btn.upload .preview-btn-text { color: #5f2e18; }
+.preview-btn.upload .preview-btn-text { color: var(--qs-brand-deep); }
 .preview-btn-icon {
 	font-size: 32rpx;
 }
@@ -1728,7 +1758,7 @@ onUnload(() => {
 	justify-content: space-between;
 }
 .record-progress-title {
-	color: #5f2e18;
+	color: var(--qs-brand-deep);
 	font-weight: 600;
 }
 .recording-pulse {
@@ -1765,7 +1795,7 @@ onUnload(() => {
 	justify-content: space-between;
 }
 .progress-time {
-	color: #5f2e18;
+	color: var(--qs-brand-deep);
 	font-weight: 600;
 }
 .progress-hint {
@@ -1797,7 +1827,7 @@ onUnload(() => {
 	width: 56rpx;
 	height: 56rpx;
 	border: 4rpx solid rgba(138, 109, 59, 0.15);
-	border-top-color: #8a6d3b;
+	border-top-color: var(--vus-primary);
 	border-radius: 50%;
 	animation: spinUpload 0.8s linear infinite;
 }
@@ -1806,7 +1836,7 @@ onUnload(() => {
 	to { transform: rotate(360deg); }
 }
 .uploading-text {
-	color: #7d6a58;
+	color: var(--vus-text-secondary);
 }
 
 /* ===== Skill / Quiz ===== */
@@ -1819,7 +1849,7 @@ onUnload(() => {
 	background: rgba(255, 255, 255, 0.8);
 	font-size: 26rpx;
 	line-height: 1.7;
-	color: #4a2818;
+	color: var(--vus-text-title);
 	box-sizing: border-box;
 }
 .skill-preview {
@@ -1829,7 +1859,7 @@ onUnload(() => {
 	border: 1rpx solid rgba(138, 109, 59, 0.12);
 	background: rgba(255, 255, 255, 0.6);
 	line-height: 1.7;
-	color: #4a2818;
+	color: var(--vus-text-title);
 	box-sizing: border-box;
 	white-space: pre-wrap;
 }
@@ -1863,7 +1893,7 @@ onUnload(() => {
 	gap: 12rpx;
 }
 .regen-btn text {
-	color: #8a4b2a;
+	color: var(--vus-accent);
 	font-weight: 500;
 }
 .quiz-card {
@@ -1878,7 +1908,7 @@ onUnload(() => {
 	justify-content: space-between;
 }
 .quiz-progress-text {
-	color: #a07f57;
+	color: var(--vus-primary);
 	font-weight: 500;
 }
 .quiz-progress-bar {
@@ -1889,7 +1919,7 @@ onUnload(() => {
 }
 .quiz-progress-fill {
 	height: 100%;
-	background: linear-gradient(90deg, #8a6d3b, #a86432);
+	background: linear-gradient(90deg, var(--vus-primary), #a86432);
 	border-radius: 4rpx;
 	transition: width 0.3s ease;
 }
@@ -1903,12 +1933,12 @@ onUnload(() => {
 	border: 1rpx solid rgba(138, 109, 59, 0.12);
 }
 .quiz-intro-text {
-	color: #5f2e18;
+	color: var(--qs-brand-deep);
 	line-height: 1.6;
 	font-weight: 600;
 }
 .quiz-intro-tip {
-	color: #a07f57;
+	color: var(--vus-primary);
 	line-height: 1.6;
 }
 .quiz-question-area {
@@ -1925,7 +1955,7 @@ onUnload(() => {
 	width: 56rpx;
 	height: 56rpx;
 	border-radius: 50%;
-	background: linear-gradient(135deg, #8a6d3b, #6f5647);
+	background: linear-gradient(135deg, var(--vus-primary), var(--vus-primary-dark));
 	color: #fff;
 	display: flex;
 	align-items: center;
@@ -1933,12 +1963,12 @@ onUnload(() => {
 	flex-shrink: 0;
 }
 .quiz-question-cat {
-	color: #a07f57;
+	color: var(--vus-primary);
 	font-weight: 500;
 }
 .quiz-question-title {
 	flex: 1;
-	color: #5f2e18;
+	color: var(--qs-brand-deep);
 	line-height: 1.5;
 }
 .quiz-options {
@@ -1955,7 +1985,7 @@ onUnload(() => {
 }
 .quiz-option.active {
 	background: linear-gradient(135deg, rgba(138, 75, 42, 0.12), rgba(138, 75, 42, 0.06));
-	border-color: #8a4b2a;
+	border-color: var(--vus-accent);
 }
 .quiz-input {
 	width: 100%;
@@ -1966,7 +1996,7 @@ onUnload(() => {
 	background: rgba(255, 255, 255, 0.8);
 	font-size: 26rpx;
 	line-height: 1.6;
-	color: #4a2818;
+	color: var(--vus-text-title);
 	box-sizing: border-box;
 }
 .quiz-nav {
@@ -1988,9 +2018,9 @@ onUnload(() => {
 	background: rgba(138, 109, 59, 0.08);
 	border: 1rpx solid rgba(138, 109, 59, 0.15);
 }
-.quiz-nav-btn.prev text { color: #8a4b2a; }
+.quiz-nav-btn.prev text { color: var(--vus-accent); }
 .quiz-nav-btn.next {
-	background: linear-gradient(135deg, #8a6d3b, #6f5647);
+	background: linear-gradient(135deg, var(--vus-primary), var(--vus-primary-dark));
 }
 .quiz-nav-btn.next text { color: #fff; }
 .quiz-nav-btn.submit {
@@ -2012,13 +2042,13 @@ onUnload(() => {
 	width: 8rpx;
 	height: 30rpx;
 	border-radius: 4rpx;
-	background: linear-gradient(180deg, #8a4b2a, #d9a441);
+	background: linear-gradient(180deg, var(--vus-accent), var(--qs-accent));
 	flex-shrink: 0;
 }
 .step-title {
 	font-size: 30rpx;
 	font-weight: 700;
-	color: #5f2e18;
+	color: var(--qs-brand-deep);
 }
 .step-tag {
 	color: #c4ad8e;
@@ -2041,12 +2071,12 @@ onUnload(() => {
 	justify-content: center;
 	padding: 16rpx 0;
 	border-radius: 12rpx;
-	color: #7d6a58;
+	color: var(--vus-text-secondary);
 	box-sizing: border-box;
 }
 .seg-item.active {
 	background: #fff;
-	color: #8a4b2a;
+	color: var(--vus-accent);
 	font-weight: 600;
 	box-shadow: 0 2rpx 8rpx rgba(95, 46, 24, 0.08);
 }
@@ -2069,7 +2099,7 @@ onUnload(() => {
 }
 .option-row.active {
 	background: rgba(138, 75, 42, 0.08);
-	border-color: #8a4b2a;
+	border-color: var(--vus-accent);
 }
 .option-copy {
 	flex: 1;
@@ -2078,11 +2108,11 @@ onUnload(() => {
 	gap: 4rpx;
 }
 .option-title {
-	color: #5f2e18;
+	color: var(--qs-brand-deep);
 	font-weight: 600;
 }
 .option-desc {
-	color: #a07f57;
+	color: var(--vus-primary);
 }
 .option-check {
 	width: 36rpx;
@@ -2096,8 +2126,8 @@ onUnload(() => {
 	box-sizing: border-box;
 }
 .option-row.active .option-check {
-	background: #8a4b2a;
-	border-color: #8a4b2a;
+	background: var(--vus-accent);
+	border-color: var(--vus-accent);
 }
 .option-check-mark {
 	color: #fff;
@@ -2120,11 +2150,11 @@ onUnload(() => {
 	gap: 4rpx;
 }
 .share-selected-title {
-	color: #5f2e18;
+	color: var(--qs-brand-deep);
 	font-weight: 500;
 }
 .share-selected-id {
-	color: #a07f57;
+	color: var(--vus-primary);
 }
 .share-selected-arrow {
 	color: #c4ad8e;
@@ -2142,7 +2172,7 @@ onUnload(() => {
 	border: 1rpx dashed rgba(138, 75, 42, 0.2);
 }
 .designated-empty-text {
-	color: #a07f57;
+	color: var(--vus-primary);
 }
 .designated-empty-arrow {
 	color: #c4ad8e;
@@ -2178,10 +2208,10 @@ onUnload(() => {
 	border-radius: 50%;
 }
 .designated-chip-name {
-	color: #5f2e18;
+	color: var(--qs-brand-deep);
 }
 .designated-count {
-	color: #8a4b2a;
+	color: var(--vus-accent);
 	font-weight: 600;
 }
 .entry-org-panel {
@@ -2196,7 +2226,7 @@ onUnload(() => {
 	gap: 10rpx;
 }
 .entry-org-status {
-	color: #a07f57;
+	color: var(--vus-primary);
 	padding: 12rpx;
 	text-align: center;
 }
@@ -2217,7 +2247,7 @@ onUnload(() => {
 }
 .entry-org-card.active {
 	background: rgba(138, 75, 42, 0.08);
-	border-color: #8a4b2a;
+	border-color: var(--vus-accent);
 }
 .entry-org-main {
 	flex: 1;
@@ -2226,17 +2256,17 @@ onUnload(() => {
 	gap: 4rpx;
 }
 .entry-org-name {
-	color: #5f2e18;
+	color: var(--qs-brand-deep);
 	font-weight: 500;
 }
 .entry-org-role {
-	color: #a07f57;
+	color: var(--vus-primary);
 }
 .entry-org-check {
 	width: 40rpx;
 	height: 40rpx;
 	border-radius: 50%;
-	background: #8a4b2a;
+	background: var(--vus-accent);
 	color: #fff;
 	display: flex;
 	align-items: center;
@@ -2261,7 +2291,7 @@ onUnload(() => {
 .share-picker-dialog {
 	width: 640rpx;
 	max-height: 80vh;
-	background: #fffaf4;
+	background: var(--vus-bg-card);
 	border-radius: 28rpx;
 	display: flex;
 	flex-direction: column;
@@ -2274,7 +2304,7 @@ onUnload(() => {
 	justify-content: space-between;
 }
 .share-picker-title {
-	color: #5f2e18;
+	color: var(--qs-brand-deep);
 }
 .share-picker-close {
 	width: 52rpx;
@@ -2285,10 +2315,10 @@ onUnload(() => {
 	align-items: center;
 	justify-content: center;
 	font-size: 34rpx;
-	color: #5f2e18;
+	color: var(--qs-brand-deep);
 }
 .share-picker-subtitle {
-	color: #a07f57;
+	color: var(--vus-primary);
 }
 .share-picker-scroll {
 	flex: 1;
@@ -2297,7 +2327,7 @@ onUnload(() => {
 .share-picker-status {
 	padding: 40rpx 20rpx;
 	text-align: center;
-	color: #a07f57;
+	color: var(--vus-primary);
 }
 .share-picker-list {
 	display: flex;
@@ -2316,7 +2346,7 @@ onUnload(() => {
 }
 .share-option-card.active {
 	background: rgba(138, 75, 42, 0.1);
-	border: 2rpx solid #8a4b2a;
+	border: 2rpx solid var(--vus-accent);
 }
 .share-option-main {
 	flex: 1;
@@ -2325,17 +2355,17 @@ onUnload(() => {
 	gap: 4rpx;
 }
 .share-option-title {
-	color: #5f2e18;
+	color: var(--qs-brand-deep);
 	font-weight: 500;
 }
 .share-option-desc {
-	color: #a07f57;
+	color: var(--vus-primary);
 }
 .share-option-check {
 	width: 36rpx;
 	height: 36rpx;
 	border-radius: 50%;
-	background: #8a4b2a;
+	background: var(--vus-accent);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -2363,9 +2393,34 @@ onUnload(() => {
 	background: rgba(138, 75, 42, 0.06);
 	border: 1rpx solid rgba(138, 75, 42, 0.15);
 }
-.share-picker-btn.ghost text { color: #8a4b2a; font-weight: 600; }
+.share-picker-btn.ghost text { color: var(--vus-accent); font-weight: 600; }
 .share-picker-btn.confirm {
 	background: linear-gradient(135deg, #7b5636, #5a3e26);
 }
 .share-picker-btn.confirm text { color: #fff; font-weight: 600; }
+
+/* #ifdef H5 */
+@media screen and (min-width: 768px) {
+	.avatar-detail-page {
+		max-width: 960px;
+		margin: 0 auto;
+		padding: 24px 32px 40px;
+		box-sizing: border-box;
+	}
+
+	.detail-content {
+		width: 100%;
+		max-width: 760px;
+		margin-left: auto;
+		margin-right: auto;
+	}
+
+	.share-picker-dialog {
+		width: 100%;
+		max-width: 640px;
+		margin: 0 auto;
+		border-radius: 16px;
+	}
+}
+/* #endif */
 </style>

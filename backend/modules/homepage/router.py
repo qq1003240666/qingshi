@@ -379,7 +379,7 @@ async def admin_preview_token(request_data: dict = Body(default={}), token: Opti
             return error_response
         result = homepage_service.admin_preview_token(uid, request_data or {})
         if not result.get('success'):
-            return build_api_response(403, result.get('message', '无管理员权限'))
+            return build_api_response(400, result.get('message', '无管理员权限'))
         return build_api_response(200, result.get('message', '获取预览令牌成功'), result.get('data', {}))
     except Exception:
         logger.exception('获取主页预览令牌接口执行失败')
@@ -395,7 +395,7 @@ async def admin_get_review_list(request_data: dict = Body(default={}), token: Op
             return error_response
         result = homepage_service.admin_get_review_list(uid, request_data or {})
         if not result.get('success'):
-            return build_api_response(403, result.get('message', '无管理员权限'))
+            return build_api_response(400, result.get('message', '无管理员权限'))
         return build_api_response(200, result.get('message', '获取审核列表成功'), result.get('data', {}))
     except Exception:
         logger.exception('获取主页审核列表接口执行失败')
@@ -412,7 +412,7 @@ async def admin_review_pass(request_data: dict = Body(...), token: Optional[str]
         result = homepage_service.admin_review_pass(uid, request_data or {})
         if not result.get('success'):
             message = result.get('message', '操作失败')
-            return build_api_response(403 if '权限' in message else 400, message)
+            return build_api_response(400, message)
         return build_api_response(200, result.get('message', '审核通过'), result.get('data', {}))
     except Exception:
         logger.exception('主页审核通过接口执行失败')
@@ -429,7 +429,7 @@ async def admin_review_reject(request_data: dict = Body(...), token: Optional[st
         result = homepage_service.admin_review_reject(uid, request_data or {})
         if not result.get('success'):
             message = result.get('message', '操作失败')
-            return build_api_response(403 if '权限' in message else 400, message)
+            return build_api_response(400, message)
         return build_api_response(200, result.get('message', '已拒绝'), result.get('data', {}))
     except Exception:
         logger.exception('主页审核拒绝接口执行失败')
@@ -446,7 +446,7 @@ async def admin_review_offline(request_data: dict = Body(...), token: Optional[s
         result = homepage_service.admin_review_offline(uid, request_data or {})
         if not result.get('success'):
             message = result.get('message', '操作失败')
-            return build_api_response(403 if '权限' in message else 400, message)
+            return build_api_response(400, message)
         return build_api_response(200, result.get('message', '主页已下架'), result.get('data', {}))
     except Exception:
         logger.exception('主页下架接口执行失败')
@@ -463,7 +463,7 @@ async def admin_ack_report(request_data: dict = Body(...), token: Optional[str] 
         result = homepage_service.admin_ack_report(uid, request_data or {})
         if not result.get('success'):
             message = result.get('message', '操作失败')
-            return build_api_response(403 if '权限' in message else 400, message)
+            return build_api_response(400, message)
         return build_api_response(200, result.get('message', '已标记为已知晓'), result.get('data', {}))
     except Exception:
         logger.exception('标记举报已知晓接口执行失败')
@@ -480,7 +480,7 @@ async def admin_delete_report(request_data: dict = Body(...), token: Optional[st
         result = homepage_service.admin_delete_report(uid, request_data or {})
         if not result.get('success'):
             message = result.get('message', '操作失败')
-            return build_api_response(403 if '权限' in message else 400, message)
+            return build_api_response(400, message)
         return build_api_response(200, result.get('message', '举报记录已删除'), result.get('data', {}))
     except Exception:
         logger.exception('删除举报记录接口执行失败')

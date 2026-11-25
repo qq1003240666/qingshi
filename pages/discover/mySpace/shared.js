@@ -1,3 +1,5 @@
+import { formatHistoryDateTime } from '@/utils/historyDate'
+
 // 个人主页分包共享工具：状态映射、时间与大小格式化
 export const HOMEPAGE_STATUS_MAP = {
 	draft: { text: '待解压', color: '#8a7868', bg: 'rgba(138, 120, 104, 0.14)' },
@@ -43,17 +45,7 @@ export function getAuditActionText(action) {
 }
 
 export function formatDateTime(value) {
-	const safeValue = String(value || '').trim()
-	if (!safeValue) return '--'
-	const normalizedText = safeValue.replace(/-/g, '/')
-	const date = new Date(normalizedText)
-	if (Number.isNaN(date.getTime())) return safeValue
-	const year = date.getFullYear()
-	const month = String(date.getMonth() + 1).padStart(2, '0')
-	const day = String(date.getDate()).padStart(2, '0')
-	const hour = String(date.getHours()).padStart(2, '0')
-	const minute = String(date.getMinutes()).padStart(2, '0')
-	return `${year}-${month}-${day} ${hour}:${minute}`
+	return formatHistoryDateTime(value)
 }
 
 export function formatSizeText(size) {

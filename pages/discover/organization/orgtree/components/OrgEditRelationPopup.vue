@@ -246,7 +246,7 @@
 	height: 80vh;
 	max-height: 85vh;
 	border-radius: 28rpx;
-	background: #fffaf3;
+	background: var(--vus-text-inverse);
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
@@ -264,12 +264,12 @@
 .org-edit-title {
 	font-size: 32rpx;
 	font-weight: 700;
-	color: #5f3621;
+	color: var(--vus-primary-dark);
 }
 
 .org-edit-close {
 	font-size: 40rpx;
-	color: #8e745d;
+	color: var(--vus-primary);
 	line-height: 1;
 	padding: 0 8rpx;
 }
@@ -284,13 +284,13 @@
 .org-edit-tip-text {
 	font-size: 22rpx;
 	line-height: 1.7;
-	color: #8e745d;
+	color: var(--vus-primary);
 }
 
 .org-edit-loading {
 	padding: 60rpx;
 	text-align: center;
-	color: #8e745d;
+	color: var(--vus-primary);
 	font-size: 24rpx;
 }
 

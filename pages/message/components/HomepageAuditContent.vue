@@ -46,7 +46,7 @@ const hintText = computed(() => {
 .detail-content {
 	font-size: 24rpx;
 	line-height: 1.7;
-	color: #7d6a58;
+	color: var(--vus-text-secondary);
 }
 .payload-box {
 	margin-top: 18rpx;
@@ -69,13 +69,13 @@ const hintText = computed(() => {
 }
 .meta-label {
 	font-size: 22rpx;
-	color: #a07f57;
+	color: var(--vus-primary);
 	flex-shrink: 0;
 }
 .meta-value {
 	font-size: 24rpx;
 	line-height: 1.6;
-	color: #4a2818;
+	color: var(--vus-text-title);
 	text-align: right;
 }
 .action-hint-row {
@@ -84,7 +84,7 @@ const hintText = computed(() => {
 .action-hint-text {
 	font-size: 22rpx;
 	line-height: 1.6;
-	color: #7d6a58;
+	color: var(--vus-text-secondary);
 	word-break: break-all;
 }
 </style>

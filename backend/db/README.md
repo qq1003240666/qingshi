@@ -9,7 +9,7 @@
 >
 > 四份不一致时以 `collections.json` 为准，并回写本文件与 `项目模块说明.md`。
 >
-> **当前状态**：共 31 个集合（common + profile + career + family + time_capsule + organization + ai_avatar + engraving + homepage 模块已使用）。
+> **当前状态**：共 33 个集合（common + profile + career + family + time_capsule + organization + ai_avatar + engraving + homepage 模块已使用）。
 > 后续迁移其他模块时，按「追加集合」流程同步更新。
 
 ---
@@ -41,7 +41,9 @@
 | `upload_files` | 8 | upload_file_id, object_key | delete_expire_at | 上传文件 |
 | `messages` | 5 | message_id | - | 消息 |
 | `career_timeline` | 2 | uid(sparse) | - | 生涯时间线 |
-| `career_events` | 2 | event_id | - | 生涯事件 |
+| `career_events` | 5 | event_id | - | 生涯事件（含评论/点赞展示计数） |
+| `career_event_comments` | 3 | comment_id | - | 生涯事件评论：顶层评论与单层回复 |
+| `user_daily_limits` | 2 | (uid, date) | expire_at | 评论/点赞每日独立额度 |
 | `family_layer` | 1 | layer_id | - | 家庭关系层 |
 | `family_uid_collation_layer` | 1 | uid | - | 用户-家庭对照 |
 | `time_capsules` | 7 | capsule_id | - | 时光胶囊 |
@@ -105,13 +107,14 @@
 
 ## 2. refresh_tokens — 刷新令牌
 
-**用途**：存储每个用户的 refresh_token（哈希），用于 token 续期。
+**用途**：按「用户 + 客户端平台」存储 refresh_token（哈希），用于 token 续期，支持多端同时登录。
 
 ### 字段
 
 | 字段 | 类型 | 必填 | 说明 |
 |------|------|------|------|
 | `uid` | string | 是 | 用户 ID |
+| `client_platform` | string | 否 | 客户端平台（mp-weixin/mp-toutiao/h5/app-plus/unknown） |
 | `refresh_token` | string | 否 | 明文 refresh_token（兼容旧数据） |
 | `refresh_token_hash` | string | 否 | SHA-256 哈希后的 refresh_token |
 | `created_at` | string | 否 | 创建时间 |
@@ -121,15 +124,19 @@
 
 | 索引名 | 字段 | unique | sparse | TTL |
 |--------|------|--------|--------|-----|
-| `uid_unique` | uid ASC | ✓ | - | - |
+| `uid_unique` | uid ASC, client_platform ASC | ✓ | - | - |
 | `refresh_token_hash_unique` | refresh_token_hash ASC | ✓ | ✓ | - |
 | `expires_at_ttl` | expires_at ASC | - | - | expireAfterSeconds=0 |
+
+> `uid_unique` 为复合唯一索引：同一用户同一平台重复登录会覆盖旧会话，不同平台各自独立、并行共存。<br>
+> 索引名称沿用 `uid_unique` 以触发启动时自动重建（`reconcile_conflicting_indexes` 检测到同名索引的 key 变化会 drop 后重建）。
 
 ### 示例文档
 
 ```json
 {
   "uid": "u_1234567890",
+  "client_platform": "mp-weixin",
   "refresh_token_hash": "a1b2c3...",
   "created_at": "2026-10-02T08:30:00+08:00",
   "expires_at": { "$date": "2026-11-01T08:30:00Z" }
@@ -508,8 +515,7 @@
 | `uid` | string | 否 | 用户 ID（稀疏唯一） |
 | `of_type` | string | 否 | 归属类型（user/org） |
 | `of_id` | string | 否 | 归属 ID |
-| `event_ids` | array | 否 | 事件 ID 列表 |
-| `privacy` | object | 否 | 隐私设置 |
+| `event_list` | array | 否 | 事件链接项列表：`[{event_id, privacy_setting(all/private/selected), designated_uid[]}]` |
 
 ### 索引
 
@@ -529,20 +535,23 @@
 | 字段 | 类型 | 必填 | 说明 |
 |------|------|------|------|
 | `event_id` | string | 是 | 事件 ID |
-| `uid` | string | 否 | 所属用户 |
-| `of_type` | string | 否 | 归属类型 |
-| `of_id` | string | 否 | 归属 ID |
+| `uid` | string | 否 | 创建者 uid |
+| `of_type` | string | 否 | 归属类型（user/organization） |
+| `of_id` | string | 否 | 归属 ID（个人为 uid，组织为 org_id） |
+| `of_uid` | string | 否 | 归属用户 uid（组织生涯时为组织 ID） |
 | `title` | string | 否 | 标题 |
 | `content` | string | 否 | 内容 |
+| `location` | object | 否 | 地址信息 {text, coords?} |
 | `media_list` | array | 否 | 媒体资源列表 |
-| `start_time` | string | 否 | 开始时间 |
-| `end_time` | string | 否 | 结束时间 |
-| `is_phase` | bool | 否 | 是否阶段性事件 |
-| `tags` | array | 否 | 事件标签 |
-| `location` | object | 否 | 地址信息 |
-| `participant_uids` | array<string> | 否 | 共同参与人 |
-| `inviting_uids` | array<string> | 否 | 正在邀请参与人 |
-| `owner_uid` | string | 否 | 创建事件的第一个归属 uid |
+| `is_Stage` | bool | 否 | 是否阶段性事件 |
+| `start_date` | string | 否 | 开始日期（YYYY-MM-DD） |
+| `end_date` | string | 否 | 结束日期（阶段性事件才填） |
+| `event_tag` | string | 否 | 事件类型标签（共 25 个） |
+| `share_uids` | array<string> | 否 | 共同参与者（已同意共同经历） |
+| `invite_uids` | array<string> | 否 | 正在邀请的共同参与者（待响应） |
+| `comment_count` | int | 否 | 未删除评论及回复总数，旧事件缺省为 0 |
+| `like_count` | int | 否 | 事件累计点赞次数，旧事件缺省为 0 |
+| `created_at` | string | 否 | 创建时间 |
 
 ### 索引
 
@@ -550,6 +559,9 @@
 |--------|------|--------|
 | `event_id_unique` | event_id ASC | ✓ |
 | `of_type_of_id` | of_type ASC, of_id ASC | - |
+| `uid_idx` | uid ASC（sparse） | - |
+| `share_uids_idx` | share_uids ASC | - |
+| `invite_uids_idx` | invite_uids ASC | - |
 
 ---
 
@@ -880,12 +892,11 @@
 | 字段 | 类型 | 必填 | 说明 |
 |------|------|------|------|
 | `share_id` | string | 是 | 分享 ID |
-| `uid` | string | 否 | 分享人 uid |
-| `of_type` | string | 否 | 归属类型（user/org） |
-| `of_id` | string | 否 | 归属 ID |
+| `uid` | string | 否 | 分享归属 uid |
+| `title` | string | 否 | 分享标题 |
 | `event_ids` | array | 否 | 分享的事件 ID 列表 |
-| `payload` | object | 否 | 分享快照内容 |
-| `status` | string | 否 | 状态（active/invalid） |
+| `hide_age` | bool | 否 | 是否隐藏年龄 |
+| `time_range` | object | 否 | 限定时间范围 {start_date?, end_date?} |
 | `created_at` | string | 否 | 创建时间 |
 | `updated_at` | string | 否 | 更新时间 |
 
@@ -895,7 +906,6 @@
 |--------|------|--------|
 | `share_id_unique` | share_id ASC | ✓ |
 | `uid_created_at` | uid ASC, created_at DESC | - |
-| `uid_status` | uid ASC, status ASC | - |
 
 ---
 
@@ -923,14 +933,14 @@
 | `voice_sample_oss` | string | 否 | 复刻样本音频 OSS URL |
 | `voice_model` | string | 否 | TTS 模型名 |
 | `skill_text` | string | 否 | 角色扮演指令文本 |
-| `skill_raw_answers` | object | 否 | 问卷原始答案（q1~q24） |
+| `skill_raw_answers` | object | 否 | 问卷原始答案（q1~q18） |
 | `greeting` | string | 否 | 分身初始问候语 |
 | `visible_entries` | array&lt;string&gt; | 否 | 兼容旧字段：可见入口列表 |
 | `stranger_access` | boolean | 否 | 兼容旧字段：陌生人是否可访问 |
 | `career_scope` | string | 否 | 生涯读取范围：full / shared |
 | `shared_id` | string | 否 | 分享型生涯范围的 share_id |
 | `permission` | object | 否 | 权限对象 |
-| `tts_char_count` | number | 否 | 该分身累计 TTS 字符数 |
+| `tts_char_count` | number | 否 | 预留字段：当前代码未写入（配额按 uid 走 ai_tts_usage） |
 | `created_at` | string | 否 | 创建时间 |
 | `updated_at` | string | 否 | 更新时间 |
 
@@ -938,7 +948,7 @@
 
 | 索引名 | 字段 | unique |
 |--------|------|--------|
-| `avatar_id_unique` | avatar_id ASC | ✓ |
+| `avatar_id_unique` | avatar_id ASC（partial：仅 `avatar_id` 为 string 时生效） | ✓ |
 | `target_uid_status` | target_uid ASC, status ASC | - |
 | `owner_uid_status` | owner_uid ASC, status ASC | - |
 | `updated_at_desc` | updated_at DESC | - |
@@ -1202,6 +1212,89 @@
   "error": "",
   "created_at": "2026-10-24T10:00:00+08:00",
   "updated_at": "2026-10-24T10:00:00+08:00"
+}
+```
+
+---
+
+## 32. career_event_comments — 生涯事件评论
+
+**用途**：保存顶层评论、其下单层回复与点赞计数。评论只有两层，回复别人的回复仍归入同一顶层评论，通过 `reply_to_uid` 记录被回复人；删除为物理删除，不保留占位。
+
+### 字段
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `comment_id` | string | 是 | 评论唯一 ID |
+| `event_id` | string | 是 | 所属生涯事件 ID |
+| `parent_comment_id` | string | 是 | 顶层评论为空字符串；回复为所属顶层评论 ID |
+| `root_comment_id` | string | 是 | 所属顶层评论 ID；顶层评论等于自身 ID |
+| `reply_to_uid` | string | 是 | 被回复用户 uid；顶层评论与直接回复顶层评论为空字符串 |
+| `uid` | string | 是 | 评论作者 uid |
+| `content` | string | 是 | trim 后评论正文 |
+| `like_count` | int | 是 | 评论累计点赞次数 |
+| `created_at` | string | 是 | 创建时间 |
+
+### 索引
+
+| 索引名 | 字段 | unique | TTL |
+|--------|------|--------|-----|
+| `comment_id_unique` | comment_id ASC | ✓ | - |
+| `event_parent_created_idx` | event_id ASC, parent_comment_id ASC, created_at ASC | - | - |
+| `event_root_created_idx` | event_id ASC, root_comment_id ASC, created_at ASC | - | - |
+
+### 示例文档
+
+```json
+{
+  "comment_id": "comment_20261118103000_a1b2c3",
+  "event_id": "event_20261118100000_d4e5f6",
+  "parent_comment_id": "",
+  "root_comment_id": "comment_20261118103000_a1b2c3",
+  "reply_to_uid": "",
+  "uid": "u_1234567890",
+  "content": "这段经历很有意义。",
+  "like_count": 0,
+  "created_at": "2026-11-18 10:30:00"
+}
+```
+
+---
+
+## 33. user_daily_limits — 用户每日互动额度
+
+**用途**：每个用户每个上海自然日一条，分别记录评论和点赞已预留额度。评论上限 30 条、点赞上限 30 次，互不占额度；`expire_at` 为当日结束后 24 小时，由 TTL 自动清理。
+
+### 字段
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `uid` | string | 是 | 用户 uid |
+| `date` | string | 是 | Asia/Shanghai 自然日，YYYY-MM-DD |
+| `comment_count` | int | 是 | 当日已预留评论额度，上限 30 |
+| `like_count` | int | 是 | 当日已预留点赞额度，上限 30 |
+| `created_at` | string | 是 | 创建时间 |
+| `updated_at` | string | 是 | 最近额度变化时间 |
+| `expire_at` | date | 是 | 当日结束后 24 小时的 BSON UTC datetime，TTL 过期点 |
+
+### 索引
+
+| 索引名 | 字段 | unique | TTL |
+|--------|------|--------|-----|
+| `uid_date_unique` | uid ASC, date ASC | ✓ | - |
+| `expire_at_ttl` | expire_at ASC | - | expireAfterSeconds=0 |
+
+### 示例文档
+
+```json
+{
+  "uid": "u_1234567890",
+  "date": "2026-11-18",
+  "comment_count": 3,
+  "like_count": 8,
+  "created_at": "2026-11-18 09:00:00",
+  "updated_at": "2026-11-18 10:30:00",
+  "expire_at": { "$date": "2026-11-19T16:00:00Z" }
 }
 ```
 

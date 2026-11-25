@@ -1,8 +1,10 @@
 import { APP_CONFIG } from '@/config/app'
 import { logRequestStart, logRequestEnd, logRequestError } from '@/utils/logger'
+import { detectClientPlatform } from '@/utils/platform'
 
 const DEFAULT_HEADERS = {
-	'Content-Type': 'application/json'
+	'Content-Type': 'application/json',
+	'X-Client-Platform': detectClientPlatform()
 }
 
 function getAccessToken() {
@@ -228,6 +230,237 @@ export async function httpRequest(api, data = {}, options = {}) {
 		}
 		return buildResult(500, error?.message || '请求失败', null)
 	}
+}
+
+/** 将服务端 UTF-8 字节解码为字符串；小程序没有 TextDecoder 时使用轻量兜底。 */
+function decodeUtf8(buffer) {
+	const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer)
+	if (typeof TextDecoder !== 'undefined') {
+		return new TextDecoder('utf-8').decode(bytes)
+	}
+	let result = ''
+	let i = 0
+	while (i < bytes.length) {
+		const first = bytes[i++]
+		let code = first
+		if ((first & 0xE0) === 0xC0) {
+			code = ((first & 0x1F) << 6) | (bytes[i++] & 0x3F)
+		} else if ((first & 0xF0) === 0xE0) {
+			code = ((first & 0x0F) << 12) | ((bytes[i++] & 0x3F) << 6) | (bytes[i++] & 0x3F)
+		} else if ((first & 0xF8) === 0xF0) {
+			code = ((first & 0x07) << 18) | ((bytes[i++] & 0x3F) << 12) | ((bytes[i++] & 0x3F) << 6) | (bytes[i++] & 0x3F)
+		}
+		if (code <= 0xFFFF) {
+			result += String.fromCharCode(code)
+		} else {
+			code -= 0x10000
+			result += String.fromCharCode(0xD800 + (code >> 10), 0xDC00 + (code & 0x3FF))
+		}
+	}
+	return result
+}
+
+/** NDJSON 按字节切行，避免中文恰好在两个网络包之间时被截断。 */
+function createNdjsonParser(onEvent) {
+	let pending = new Uint8Array(0)
+	let chain = Promise.resolve()
+	const enqueue = (rawLine) => {
+		const line = String(rawLine || '').trim()
+		if (!line) return
+		chain = chain.then(() => onEvent(JSON.parse(line)))
+	}
+	const push = (chunk) => {
+		const bytes = chunk instanceof Uint8Array ? chunk : new Uint8Array(chunk)
+		const merged = new Uint8Array(pending.length + bytes.length)
+		merged.set(pending)
+		merged.set(bytes, pending.length)
+		let start = 0
+		for (let i = 0; i < merged.length; i++) {
+			if (merged[i] === 10) {
+				enqueue(decodeUtf8(merged.slice(start, i)))
+				start = i + 1
+			}
+		}
+		pending = merged.slice(start)
+		return chain
+	}
+	const pushText = (text) => {
+		String(text || '').split(/\r?\n/).forEach(enqueue)
+		return chain
+	}
+	const flush = async () => {
+		await chain
+		if (pending.length > 0) {
+			const last = decodeUtf8(pending)
+			pending = new Uint8Array(0)
+			enqueue(last)
+			await chain
+		}
+	}
+	return { push, pushText, flush }
+}
+
+/**
+ * 流式 JSON Lines 请求。H5 使用 fetch ReadableStream，其他端使用
+ * uni.request enableChunked/onChunkReceived；不支持分块时会在结束后整包解析。
+ */
+export async function httpStreamRequest(api, data = {}, options = {}) {
+	const {
+		method,
+		needAccessToken,
+		autoRefreshAccessToken,
+		showErrorToast,
+		showServerErrorMessage,
+		timeout,
+		header: customHeader
+	} = normalizeRequestOptions(options)
+	const onEvent = typeof options.onEvent === 'function' ? options.onEvent : () => {}
+	const header = {
+		...DEFAULT_HEADERS,
+		Accept: 'application/x-ndjson',
+		...customHeader
+	}
+	if (needAccessToken) {
+		const accessToken = getAccessToken()
+		if (!accessToken) {
+			redirectToLogin('请先登录')
+			return buildResult(401, '未登录', null)
+		}
+		header.Authorization = `Bearer ${accessToken}`
+	}
+
+	const handleJsonResponse = async (responseData = {}) => {
+		if (responseData.code === 401 && autoRefreshAccessToken) {
+			const refreshResult = await refreshToken()
+			if (refreshResult.code === 200) {
+				return httpStreamRequest(api, data, { ...options, autoRefreshAccessToken: false, autoRefresh: false })
+			}
+			if (refreshResult.code === 403) redirectToLogin(refreshResult.message || '登录已失效，请重新登录')
+			return refreshResult
+		}
+		if (responseData.code === 403) {
+			redirectToLogin(getServerMessage(responseData, '登录已失效，请重新登录'))
+			return responseData
+		}
+		if (responseData.code === 500 && showErrorToast && showServerErrorMessage) {
+			uni.showToast({ title: getServerMessage(responseData, '服务器开小差了'), icon: 'none' })
+		} else if (responseData.code !== 200 && responseData.code !== 500 && showErrorToast) {
+			uni.showToast({ title: getServerMessage(responseData), icon: 'none' })
+		}
+		return responseData
+	}
+	const handleJsonOrBatch = async (responseData = {}) => {
+		const segments = responseData.data && Array.isArray(responseData.data.segments)
+			? responseData.data.segments
+			: null
+		if (responseData.code === 200 && segments) {
+			// 旧后端或非流式降级：整包到达后复用同一套分段缓存与播放逻辑。
+			await onEvent({ type: 'start', total_segments: Number(responseData.data.total_segments) || segments.length })
+			for (const segment of segments) {
+				await onEvent({ type: 'segment', ...segment })
+			}
+			await onEvent({
+				type: 'done',
+				success: true,
+				total_segments: Number(responseData.data.total_segments) || segments.length,
+				failed_segments: [],
+				usage: responseData.data.usage,
+			})
+			return buildResult(200, 'success', { stream: false })
+		}
+		return handleJsonResponse(responseData)
+	}
+	const requestTimeout = Number(timeout) > 0 ? Number(timeout) : 600000
+	logRequestStart({ path: api, method, body: { ...data, stream: true } })
+
+	// #ifdef H5
+	try {
+		const response = await fetch(buildRequestUrl(api), {
+			method,
+			headers: header,
+			body: JSON.stringify(data)
+		})
+		if (!response.ok) return buildResult(response.status, '网络异常', null)
+		const contentType = String(response.headers.get('content-type') || '')
+		if (!contentType.includes('ndjson')) {
+			const responseData = await response.json()
+			return handleJsonOrBatch(responseData)
+		}
+		const parser = createNdjsonParser(onEvent)
+		if (response.body && typeof response.body.getReader === 'function') {
+			const reader = response.body.getReader()
+			while (true) {
+				const { done, value } = await reader.read()
+				if (done) break
+				if (value) await parser.push(value)
+			}
+		} else {
+			parser.pushText(await response.text())
+		}
+		await parser.flush()
+		logRequestEnd({ path: api, method, result: { stream: true } })
+		return buildResult(200, 'success', { stream: true })
+	} catch (error) {
+		logRequestError({ path: api, method, error })
+		if (showErrorToast) uni.showToast({ title: '请求失败，请检查网络', icon: 'none' })
+		return buildResult(500, error?.message || '流式请求中断', { partial: true })
+	}
+	// #endif
+
+	// #ifndef H5
+	return new Promise((resolve) => {
+		const parser = createNdjsonParser(onEvent)
+		let receivedChunks = false
+		let settled = false
+		const finish = (result) => {
+			if (settled) return
+			settled = true
+			resolve(result)
+		}
+		const task = uni.request({
+			url: buildRequestUrl(api),
+			method,
+			header,
+			data,
+			timeout: requestTimeout,
+			enableChunked: true,
+			success: async (response) => {
+				try {
+					if (response.statusCode !== 200) {
+						finish(buildResult(response.statusCode, '网络异常', null))
+						return
+					}
+					const isArrayBuffer = response.data instanceof ArrayBuffer
+					if (response.data && typeof response.data === 'object' && !isArrayBuffer) {
+						finish(await handleJsonOrBatch(response.data))
+						return
+					}
+					if (!receivedChunks) {
+						if (typeof response.data === 'string') parser.pushText(response.data)
+						else if (isArrayBuffer) parser.push(response.data)
+					}
+					await parser.flush()
+					logRequestEnd({ path: api, method, result: { stream: true } })
+					finish(buildResult(200, 'success', { stream: true }))
+				} catch (error) {
+					logRequestError({ path: api, method, error })
+					finish(buildResult(500, error?.message || '流式请求中断', { partial: true }))
+				}
+			},
+			fail: (error) => {
+				logRequestError({ path: api, method, error })
+				finish(buildResult(500, error?.errMsg || '流式请求失败', { partial: true }))
+			}
+		})
+		if (task && typeof task.onChunkReceived === 'function') {
+			task.onChunkReceived((chunk) => {
+				if (!chunk || !chunk.data) return
+				receivedChunks = true
+				parser.push(chunk.data).catch(() => {})
+			})
+		}
+	})
+	// #endif
 }
 
 export function getCurrentUid() {

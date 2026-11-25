@@ -1773,6 +1773,8 @@ def get_share_qrcode(uid: str, request_data: Dict[str, Any]) -> Dict[str, Any]:
             'homepage_id': safe_homepage_id,
             'scene': scene,
             'qr_code_base64': str((qrcode_result.get('data') or {}).get('qr_code_base64', '') or ''),
+            'h5_qrcode_base64': str((qrcode_result.get('data') or {}).get('h5_qrcode_base64', '') or ''),
+            'h5_share_url': str((qrcode_result.get('data') or {}).get('h5_share_url', '') or ''),
         },
     }
 

@@ -1,5 +1,6 @@
 <template>
 	<view class="life-container">
+		<h5-back-btn />
 		<scroll-view class="page-scroll" scroll-y="true" :show-scrollbar="false">
 			<view class="life-inner-wrapper">
 				<!-- 头部信息 -->
@@ -83,9 +84,9 @@
 				<!-- 日历视图 -->
 				<view class="calendar-container vus-radius-18" v-show="isCalendarMode">
 					<view class="calendar-header">
-						<view class="calendar-nav" @click="changeCalendarMonth(-1)"><uni-icons type="left" size="18" color="#8a6d3b"></uni-icons></view>
-						<text class="calendar-title vus-fw-700">{{ calendarYear }}年{{ calendarMonth }}月</text>
-						<view class="calendar-nav" @click="changeCalendarMonth(1)"><uni-icons type="right" size="18" color="#8a6d3b"></uni-icons></view>
+						<view class="calendar-nav" @click="changeCalendarMonth(-1)"><uni-icons type="left" size="18" color="var(--vus-primary)"></uni-icons></view>
+						<text class="calendar-title vus-fw-700">{{ formatCareerYear(calendarYear) }}年{{ calendarMonth }}月</text>
+						<view class="calendar-nav" @click="changeCalendarMonth(1)"><uni-icons type="right" size="18" color="var(--vus-primary)"></uni-icons></view>
 					</view>
 					<view class="calendar-weekday-row"><text v-for="wd in weekDays" :key="wd" class="calendar-weekday vus-text-center vus-fw-600">{{ wd }}</text></view>
 					<view class="calendar-grid">
@@ -100,7 +101,7 @@
 				<!-- 事件列表 -->
 				<view class="nearest-event-box vus-radius-22">
 					<text class="box-title vus-fw-700">
-						{{ isCalendarMode ? `【${calendarYear}年${calendarMonth}月】事件列表` : (currentGranularity === 1 ? `【${currentLeftYear}年${currentLeftMonth}月】事件列表` : `【${nearest5YearScale}年】事件列表`) }}
+						{{ isCalendarMode ? `【${formatCareerYear(calendarYear)}年${calendarMonth}月】事件列表` : (currentGranularity === 1 ? `【${formatCareerYear(currentLeftYear)}年${currentLeftMonth}月】事件列表` : `【${formatCareerYear(nearest5YearScale)}年】事件列表`) }}
 					</text>
 					<view v-if="nearestExperiences.length" class="event-list">
 						<template v-for="(experience, index) in nearestExperiences" :key="experience.id">
@@ -126,7 +127,7 @@
 						</template>
 					</view>
 					<view v-else class="empty-event-tip vus-text-center vus-fw-600">
-						<text>{{ isCalendarMode ? `暂无${calendarYear}年${calendarMonth}月的事件` : (currentGranularity === 1 ? `暂无${currentLeftYear}年${currentLeftMonth}月的事件` : `暂无${nearest5YearScale}年的事件`) }}</text>
+						<text>{{ isCalendarMode ? `暂无${formatCareerYear(calendarYear)}年${calendarMonth}月的事件` : (currentGranularity === 1 ? `暂无${formatCareerYear(currentLeftYear)}年${currentLeftMonth}月的事件` : `暂无${formatCareerYear(nearest5YearScale)}年的事件`) }}</text>
 					</view>
 				</view>
 			</view>
@@ -143,7 +144,7 @@ import { previewCachedImageUrls } from '@/utils/previewImageCache'
 import { getCachedUser, getUserinfo } from '@/utils/userCache'
 import { getOrgInfo } from '@/utils/orgCache'
 import { useCareerDateTools } from './useCareerDateTools.js'
-import { CAREER_EVENT_TYPE_OPTIONS, getCareerLabelIcon, getCareerLabelText, getCareerLabelTheme, getCareerLabelOpaqueBg, getCareerPhaseColor, formatCareerDate } from './useCareerDisplay.js'
+import { CAREER_EVENT_TYPE_OPTIONS, getCareerLabelIcon, getCareerLabelText, getCareerLabelTheme, getCareerLabelOpaqueBg, getCareerPhaseColor, formatCareerDate, formatCareerYear } from './useCareerDisplay.js'
 import { useCareerTimelineScroll2 } from './useCareerTimelineScroll2.js'
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 import CareerTimeline from './components/CareerTimeline.vue'
@@ -248,7 +249,7 @@ const lifeSpanText = computed(() => {
 })
 const firstPhaseEventIndex = computed(() => nearestExperiences.value.findIndex(item => !!item?.is_phase_event))
 
-const { parseDate, getTotalMonthsBetweenDates, addMonthsToDate, calculateAge, addYearsToDate, getCurrentDateStr } = useCareerDateTools()
+const { parseDate, toDateNumber, getTotalMonthsBetweenDates, addMonthsToDate, calculateAge, addYearsToDate, getCurrentDateStr } = useCareerDateTools()
 
 const monthUnitWidth = computed(() => timelineViewportWidth.value / (currentGranularity.value * 12))
 const timelineStartDate = computed(() => {
@@ -299,7 +300,7 @@ const groupedExperiences = computed(() => {
 		if (!map[dk]) map[dk] = { dateKey: dk, experiences: [] }
 		map[dk].experiences.push(e)
 	})
-	return Object.values(map).sort((a, b) => a.dateKey.localeCompare(b.dateKey))
+	return Object.values(map).sort((a, b) => toDateNumber(a.dateKey) - toDateNumber(b.dateKey))
 })
 // 中心光标最近的事件节点：随滚动实时变化，只放大距离中心最近的那一个
 const nearestEventDateKey = computed(() => {
@@ -328,40 +329,51 @@ const calendarMonthEvents = computed(() => {
 })
 const calendarMonthPhaseEvents = computed(() => {
 	const y = calendarYear.value; const m = calendarMonth.value
-	const ms = new Date(y, m - 1, 1); const me = new Date(y, m, 0, 23, 59, 59)
+	const range = getMonthRangeNumber(y, m)
 	return filteredLifeExperiences.value.filter(exp => {
 		if (!exp.is_phase_event || !exp.start_date) return false
-		const ps = new Date(exp.start_date); const pe = new Date(exp.end_date || exp.start_date)
-		return ps <= me && pe >= ms
+		const phaseStart = toDateNumber(exp.start_date)
+		const phaseEnd = toDateNumber(exp.end_date) || phaseStart
+		if (!phaseStart) return false
+		return !(range.end < phaseStart || range.start > phaseEnd)
 	})
 })
 const calendarDays = computed(() => {
 	const y = calendarYear.value; const m = calendarMonth.value
-	const fd = new Date(y, m - 1, 1); const dim = new Date(y, m, 0).getDate()
+	const fd = createCalendarDate(y, m - 1, 1); const dim = createCalendarDate(y, m, 0).getDate()
 	let sd = fd.getDay(); if (sd === 0) sd = 7; sd -= 1
 	const today = new Date()
 	const tk = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0')
 	const days = []
-	const pl = new Date(y, m - 1, 0).getDate()
+	const pl = createCalendarDate(y, m - 1, 0).getDate()
 	for (let i = sd - 1; i >= 0; i--) days.push({ dayNum: pl - i, isCurrentMonth: false, isToday: false, events: [], phaseEvents: [] })
 	for (let d = 1; d <= dim; d++) {
 		const dk = y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0')
-		const de = calendarMonthEvents.value.filter(evt => String(evt.date || '').trim() === dk)
-		const dd = new Date(y, m - 1, d)
-		const dp = calendarMonthPhaseEvents.value.filter(pe => { const ps = new Date(pe.start_date); const peDate = new Date(pe.end_date || pe.start_date); return dd >= ps && dd <= peDate })
+		// 只有年份的事件（如 "-551"）归到 1 日，保证日历中可见
+		const de = calendarMonthEvents.value.filter(evt => (parseDate(evt.date).day || 1) === d)
+		const dayNumber = y * 10000 + m * 100 + d
+		const dp = calendarMonthPhaseEvents.value.filter(pe => {
+			const phaseStart = toDateNumber(pe.start_date)
+			const phaseEnd = toDateNumber(pe.end_date) || phaseStart
+			return dayNumber >= phaseStart && dayNumber <= phaseEnd
+		})
 		days.push({ dayNum: d, isCurrentMonth: true, isToday: dk === tk, events: de, phaseEvents: dp })
 	}
 	while (days.length < 42) { const pad = days.length - sd - dim + 1; days.push({ dayNum: pad, isCurrentMonth: false, isToday: false, events: [], phaseEvents: [] }) }
 	return days
 })
 
-function getYearFromDate(d) { const y = parseInt(String(d || '').split('-')[0] || 0, 10); return Number.isNaN(y) ? 0 : y }
-function getMonthFromDate(d) { const m = parseInt(String(d || '').split('-')[1] || 0, 10); return Number.isNaN(m) ? 0 : m }
+function getYearFromDate(d) { return parseDate(d).year || 0 }
+// 只有年份的事件按 1 月处理，保证时间轴与日历中可见
+function getMonthFromDate(d) { return parseDate(d).month || 1 }
 function getDateGroupKey(d) {
-	const [y, m, day] = String(d || '').split('-')
+	const { year, month, day } = parseDate(d)
+	const yearText = String(year)
+	const monthText = String(month || 1).padStart(2, '0')
+	const dayText = String(day || 1).padStart(2, '0')
 	// 按月视图按“日”分组，让同月不同日期的事件在月份宽度内按日期分散显示；按年视图仍按月聚合
-	if (currentGranularity.value === 1 && day) return `${y}-${m}-${day}`
-	return `${y}-${m}`
+	if (currentGranularity.value === 1 && day) return `${yearText}-${monthText}-${dayText}`
+	return `${yearText}-${monthText}`
 }
 function getLabelText(l) { return getCareerLabelText(l) }
 function getLabelIcon(l) { return getCareerLabelIcon(l) }
@@ -386,14 +398,34 @@ function getYearRulerLeft(year) {
 }
 function getExperienceNodeLeft(dk) {
 	if (!timelineStartDate.value || !dk) return 0
-	const [yearText, monthText, dayText] = String(dk).split('-')
-	const monthOffset = getTotalMonthsBetweenDates(timelineStartDate.value, `${yearText}-${monthText}-01`)
-	const day = Number(dayText || 0)
+	const { year: yearNumber, month: monthNumber, day } = parseDate(dk)
+	const monthOffset = getTotalMonthsBetweenDates(timelineStartDate.value, `${yearNumber}-${String(monthNumber || 1).padStart(2, '0')}-01`)
 	if (!day) return monthOffset * monthUnitWidth.value
 	// 同一月内按日期在月份宽度内偏移，避免所有事件都堆在月份起点
-	const daysInMonth = new Date(Number(yearText), Number(monthText), 0).getDate()
+	const daysInMonth = createCalendarDate(yearNumber, monthNumber || 1, 0).getDate()
 	const dayRatio = daysInMonth > 1 ? (day - 1) / daysInMonth : 0
 	return (monthOffset + dayRatio) * monthUnitWidth.value
+}
+function getMonthRangeNumber(year, month) {
+	const numericYear = Number(year) || 0
+	const numericMonth = Number(month) || 1
+	return {
+		start: numericYear * 10000 + numericMonth * 100 + 1,
+		end: numericYear * 10000 + numericMonth * 100 + 31
+	}
+}
+// 一次性设置年月日，兼容公元前年份、0-99 年被 Date 映射到 1900+ 以及跨年月份溢出
+function createCalendarDate(year, monthIndex, day) {
+	const date = new Date(2000, 0, 1)
+	date.setFullYear(Number(year) || 0, monthIndex, day)
+	return date
+}
+function isPhaseEventInMonth(exp, year, month) {
+	const phaseStart = toDateNumber(exp.start_date)
+	const phaseEnd = toDateNumber(exp.end_date) || phaseStart
+	if (!phaseStart) return false
+	const range = getMonthRangeNumber(year, month)
+	return !(range.end < phaseStart || range.start > phaseEnd)
 }
 function getExperienceDateDesc(exp) {
 	if (!exp) return '暂无日期信息'
@@ -408,7 +440,7 @@ function setFilterLabel(label) {
 
 function processPhaseExperiences() {
 	if (!character.value.birthday || filteredLifeExperiences.value.length === 0) { processedPhaseExperiences.value = []; return }
-	const phaseExps = filteredLifeExperiences.value.filter(e => e.is_phase_event && e.start_date && e.end_date).sort((a, b) => new Date(a.start_date) - new Date(b.start_date))
+	const phaseExps = filteredLifeExperiences.value.filter(e => e.is_phase_event && e.start_date && e.end_date).sort((a, b) => toDateNumber(a.start_date) - toDateNumber(b.start_date))
 	const ph = CONSTS.PHASE_EVENT_HEIGHT * rpxToPxRatio, pg = CONSTS.PHASE_EVENT_GAP * rpxToPxRatio, bt = CONSTS.PHASE_EVENT_BASE_TOP * rpxToPxRatio
 	const occ = []
 	const tss = String(timelineStartDate.value || '').trim()
@@ -432,11 +464,7 @@ function processPhaseExperiences() {
 }
 function isExperienceInCurrentRange(exp) {
 	if (exp.is_phase_event) {
-		const es = new Date(exp.start_date); es.setHours(0, 0, 0, 0)
-		const ee = new Date(exp.end_date); ee.setHours(23, 59, 59, 999)
-		const cs = new Date(currentLeftYear.value, currentLeftMonth.value - 1, 1, 0, 0, 0)
-		const ce = new Date(currentLeftYear.value, currentLeftMonth.value, 0, 23, 59, 59, 999)
-		return !(ce < es || cs > ee)
+		return isPhaseEventInMonth(exp, currentLeftYear.value, currentLeftMonth.value)
 	}
 	const ey = getYearFromDate(exp.date), em = getMonthFromDate(exp.date)
 	if (currentGranularity.value === 1) return ey === currentLeftYear.value && em === currentLeftMonth.value
@@ -448,7 +476,7 @@ function calculateNearestExperiences() {
 		.sort((a, b) => {
 			const aIsPhase = !!a?.is_phase_event, bIsPhase = !!b?.is_phase_event
 			if (aIsPhase !== bIsPhase) return aIsPhase ? 1 : -1
-			return String(a?.start_date || a?.date || '').localeCompare(String(b?.start_date || b?.date || ''))
+			return toDateNumber(a?.start_date || a?.date) - toDateNumber(b?.start_date || b?.date)
 		})
 }
 
@@ -499,7 +527,7 @@ function openExperienceDetail(experience) {
 	const targetQuery = isOrganizationMode.value
 		? `org_id=${encodeURIComponent(targetUid.value)}&type=organization`
 		: `uid=${encodeURIComponent(targetUid.value)}`
-	uni.navigateTo({ url: `/pages/career/sub/eventDetail?event_id=${safeExperience.id || safeExperience.event_id || ''}&${targetQuery}` })
+	uni.navigateTo({ url: `/pages/career/sub/eventDetail?event_id=${safeExperience.id || safeExperience.event_id || ''}&${targetQuery}&readonly=1` })
 }
 
 const profileLabelPalette = [
@@ -544,7 +572,7 @@ function buildFallbackBirthday() {
 function initCharacterInfo() {
 	const birthday = rawCharacter.value.birthday || buildFallbackBirthday()
 	const origDeath = rawCharacter.value.deathday || ''
-	character.value = { username: rawCharacter.value.username || '未命名档案', avatar_url: rawCharacter.value.avatar_url || defaultAvatar, introduction: rawCharacter.value.introduction || '', labels: Array.isArray(rawCharacter.value.labels) ? rawCharacter.value.labels : [], birthday, deathday: origDeath, isDead: false, age: 0, birthYear: 0, birthMonth: 0, deathYear: 0, deathMonth: 0, endYear: 0, endMonth: 0 }
+	character.value = { username: rawCharacter.value.username || '未命名档案', avatar_url: rawCharacter.value.avatar_url || defaultAvatar, introduction: rawCharacter.value.introduction || '', labels: Array.isArray(rawCharacter.value.labels) ? rawCharacter.value.labels : [], birthday, deathday: origDeath, isDead: false, age: 0, birthYear: 0, birthMonth: 0, deathYear: 0, deathMonth: 0, endYear: 0, endMonth: 0, entity_type: String(rawCharacter.value.entity_type || ''), org_id: String(rawCharacter.value.org_id || '') }
 	const bd = parseDate(birthday)
 	character.value.birthYear = bd.year; character.value.birthMonth = bd.month || 1
 	if (origDeath) {
@@ -553,7 +581,8 @@ function initCharacterInfo() {
 		const ce = addMonthsToDate(origDeath, 1); character.value.endYear = ce.year; character.value.endMonth = ce.month
 	} else {
 		const today = getCurrentDateStr(); const ca = calculateAge(birthday, today)
-		if (ca <= CONSTS.MAX_AGE) {
+		const isOrganization = character.value.entity_type === 'organization'
+		if (ca <= CONSTS.MAX_AGE || isOrganization) {
 			character.value.isDead = false; character.value.age = ca; character.value.deathday = today
 			const dd = parseDate(today); character.value.deathYear = dd.year; character.value.deathMonth = dd.month || 1
 			const ce = addMonthsToDate(today, 1); character.value.endYear = ce.year; character.value.endMonth = ce.month
@@ -641,7 +670,7 @@ onUnload(() => {
 .life-container {
 	width: 100vw;
 	min-height: 100vh;
-	background: linear-gradient(180deg, #f8f3ea 0%, #efe4d1 100%);
+	background: linear-gradient(180deg, var(--vus-bg-panel) 0%, var(--vus-bg-deep) 100%);
 	position: relative;
 }
 .page-scroll {
@@ -674,7 +703,7 @@ onUnload(() => {
 	width: 116rpx;
 	height: 116rpx;
 	border-radius: 50%;
-	border: 4rpx solid #8a6d3b;
+	border: 4rpx solid var(--vus-primary);
 	background: #ede2d2;
 	flex-shrink: 0;
 }
@@ -693,7 +722,7 @@ onUnload(() => {
 }
 .name {
 	font-size: 42rpx;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 }
 .identity-badge {
 	font-size: 22rpx;
@@ -701,7 +730,7 @@ onUnload(() => {
 	padding: 8rpx 14rpx;
 	border-radius: 999rpx;
 	background: #f1e6d4;
-	color: #8a6d3b;
+	color: var(--vus-primary);
 }
 .intro-text {
 	display: block;
@@ -709,7 +738,7 @@ onUnload(() => {
 	font-size: 24rpx;
 	line-height: 1.6;
 	text-align: center;
-	color: #7a6358;
+	color: var(--vus-text-muted);
 }
 .profile-label-list {
 	display: flex;
@@ -734,7 +763,7 @@ onUnload(() => {
 	margin-top: 18rpx;
 	font-size: 24rpx;
 	text-align: center;
-	color: #7a6358;
+	color: var(--vus-text-muted);
 }
 
 .ai-hint-bar {
@@ -754,7 +783,7 @@ onUnload(() => {
 }
 .ai-hint-text {
 	font-size: 24rpx;
-	color: #8a6d3b;
+	color: var(--vus-primary);
 }
 
 .calendar-container {
@@ -781,7 +810,7 @@ onUnload(() => {
 }
 .calendar-title {
 	font-size: 30rpx;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 }
 .calendar-weekday-row {
 	display: flex;
@@ -790,7 +819,7 @@ onUnload(() => {
 .calendar-weekday {
 	flex: 1;
 	font-size: 22rpx;
-	color: #9a7d63;
+	color: var(--vus-text-secondary);
 }
 .calendar-grid {
 	display: flex;
@@ -815,11 +844,11 @@ onUnload(() => {
 }
 .calendar-day-num {
 	font-size: 22rpx;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 	margin-bottom: 4rpx;
 }
 .calendar-day-num.today-badge {
-	background: #8a6d3b;
+	background: var(--vus-primary);
 	color: #fff;
 	width: 36rpx;
 	height: 36rpx;
@@ -874,7 +903,7 @@ onUnload(() => {
 .box-title {
 	display: block;
 	font-size: 28rpx;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 	margin-bottom: 16rpx;
 }
 .event-list {
@@ -902,12 +931,12 @@ onUnload(() => {
 	position: relative;
 	padding: 0 18rpx;
 	font-size: 22rpx;
-	color: #8a6d3b;
+	color: var(--vus-primary);
 	background: rgba(255,251,244,0.96);
 }
 .event-item {
 	padding: 22rpx;
-	background: linear-gradient(180deg, #fffdf9 0%, #f6ecdf 100%);
+	background: linear-gradient(180deg, var(--vus-bg-card) 0%, var(--vus-bg-panel) 100%);
 	border: 1rpx solid rgba(138,109,59,0.1);
 }
 .event-top-row {
@@ -939,11 +968,11 @@ onUnload(() => {
 }
 .event-label-name {
 	font-size: 22rpx;
-	color: #7a6358;
+	color: var(--vus-text-muted);
 }
 .event-title {
 	font-size: 30rpx;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 	display: block;
 	line-height: 1.5;
 }
@@ -951,7 +980,7 @@ onUnload(() => {
 	display: block;
 	margin-top: 10rpx;
 	font-size: 24rpx;
-	color: #7a6358;
+	color: var(--vus-text-muted);
 }
 .event-content-wrap {
 	position: relative;
@@ -962,7 +991,7 @@ onUnload(() => {
 	font-size: 24rpx;
 	max-height: 164rpx;
 	overflow: hidden;
-	color: #7a6358;
+	color: var(--vus-text-muted);
 }
 .event-content-fade {
 	position: absolute;
@@ -970,7 +999,7 @@ onUnload(() => {
 	right: 0;
 	bottom: 0;
 	height: 56rpx;
-	background: linear-gradient(180deg, rgba(246,236,223,0) 0%, rgba(246,236,223,0.92) 72%, #f6ecdf 100%);
+	background: linear-gradient(180deg, rgba(246,236,223,0) 0%, rgba(246,236,223,0.92) 72%, var(--vus-bg-panel) 100%);
 	pointer-events: none;
 }
 .empty-event-tip {
@@ -982,4 +1011,40 @@ onUnload(() => {
 	border: 1rpx dashed rgba(138,109,59,0.18);
 	border-radius: 18rpx;
 }
+/* #ifdef H5 */
+@media screen and (min-width: 768px) {
+	.life-container {
+		width: 100%;
+	}
+
+	.life-inner-wrapper {
+		max-width: 960px;
+		margin: 0 auto;
+		padding: 24px 32px 96px;
+		box-sizing: border-box;
+	}
+
+	.calendar-container {
+		padding: 16px 20px;
+	}
+
+	.nearest-event-box {
+		padding: 24px;
+	}
+
+	.event-list {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+		gap: 16px;
+	}
+
+	.event-group-divider {
+		grid-column: 1 / -1;
+	}
+
+	.event-item {
+		padding: 20px;
+	}
+}
+/* #endif */
 </style>

@@ -23,9 +23,12 @@ async def get_family_data(request_data: dict = Body(...), token: Optional[str] =
         if payload.get('code') != 200:
             return payload
         select_uid = str(request_data.get('select_uid', '')).strip()
+        root_uid = str(request_data.get('root_uid', '')).strip()
+        root_birthday = str(request_data.get('root_birthday', '')).strip()
         select_family_type = str(request_data.get('select_family_type', '')).strip()
         current_distance = parse_request_int_field(request_data.get('current_distance', 0), default=0)
         relation_chain = request_data.get('relation_chain') or []
+        relation_ranks = request_data.get('relation_ranks') or []
         display_siblings = bool(request_data.get('display_siblings', True))
         select_child_family_index = parse_request_int_field(request_data.get('select_child_family_index', 0), default=0)
         if not select_uid:
@@ -50,6 +53,13 @@ async def get_family_data(request_data: dict = Body(...), token: Optional[str] =
         man_uid = str(parent_uids_list[0] if len(parent_uids_list) >= 1 else '').strip()
         woman_uid = str(parent_uids_list[1] if len(parent_uids_list) >= 2 else '').strip()
         child_uids = normalized_layer.get('child_uids_list', []) if isinstance(normalized_layer.get('child_uids_list'), list) else []
+        # 一次性批量取本家庭层所有成员信息，避免逐个成员重复查库；同时生成同层排行供称谓计算使用
+        member_userinfo_map = get_userinfos_by_uids([root_uid, select_uid, man_uid, woman_uid] + child_uids)
+        root_userinfo = dict(member_userinfo_map.get(root_uid) or {})
+        # 前端已缓存根节点生日时以传入值为准，保证同辈“哥/弟/姐/妹”始终以“我”为基准
+        if root_birthday:
+            root_userinfo['birthday'] = root_birthday
+        sibling_rank_map = build_sibling_rank_map(child_uids, member_userinfo_map)
         family_data = {
             'man': None,
             'woman': None,
@@ -62,19 +72,28 @@ async def get_family_data(request_data: dict = Body(...), token: Optional[str] =
             return can_family_member_be_visible(member_output['uid'], member_output.get('current_distance', 0))
 
         if man_uid:
-            man_output = build_family_member_output(select_family_type, select_uid, man_uid, 'man', current_distance, relation_chain)
+            man_output = build_family_member_output(select_family_type, select_uid, man_uid, 'man', current_distance, relation_chain,
+                                                    relation_ranks=relation_ranks, root_userinfo=root_userinfo,
+                                                    member_userinfo=member_userinfo_map.get(man_uid),
+                                                    sibling_rank_map=sibling_rank_map, userinfo_map=member_userinfo_map)
             if should_keep_member(man_output):
                 family_data['man'] = man_output
 
         if woman_uid:
-            woman_output = build_family_member_output(select_family_type, select_uid, woman_uid, 'woman', current_distance, relation_chain)
+            woman_output = build_family_member_output(select_family_type, select_uid, woman_uid, 'woman', current_distance, relation_chain,
+                                                      relation_ranks=relation_ranks, root_userinfo=root_userinfo,
+                                                      member_userinfo=member_userinfo_map.get(woman_uid),
+                                                      sibling_rank_map=sibling_rank_map, userinfo_map=member_userinfo_map)
             if should_keep_member(woman_output):
                 family_data['woman'] = woman_output
 
         for child_uid in child_uids:
             if select_family_type == 'parent' and not display_siblings and child_uid != select_uid:
                 continue
-            child_output = build_family_member_output(select_family_type, select_uid, child_uid, 'child', current_distance, relation_chain)
+            child_output = build_family_member_output(select_family_type, select_uid, child_uid, 'child', current_distance, relation_chain,
+                                                      relation_ranks=relation_ranks, root_userinfo=root_userinfo,
+                                                      member_userinfo=member_userinfo_map.get(child_uid),
+                                                      sibling_rank_map=sibling_rank_map, userinfo_map=member_userinfo_map)
             if should_keep_member(child_output):
                 family_data['childs'].append(child_output)
         child_family_count = len(normalize_family_uid_list(family_uid_document.get('child_layer_ids', [])))

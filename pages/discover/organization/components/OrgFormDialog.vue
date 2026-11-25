@@ -90,15 +90,21 @@
 						<view class="org-form-section-head">
 							<text class="vus-fs-12 vus-fw-600">成立日期</text>
 						</view>
-						<picker mode="date" :value="form.establishday" :end="maxDate" fields="day" @change="onEstablishdayChange">
+						<HistoryDatePicker
+							:model-value="form.establishday"
+							:max="maxDate"
+							:allow-b-c="true"
+							title="选择成立日期"
+							@change="onEstablishdayChange"
+						>
 							<view class="org-form-selector">
 								<view>
-									<text class="vus-fs-12 vus-fw-600">{{ form.establishday || '请选择成立日期' }}</text>
+									<text class="vus-fs-12 vus-fw-600">{{ form.establishday ? formatHistoryDate(form.establishday) : '请选择成立日期' }}</text>
 									<text class="org-form-desc vus-fs-10" style="margin-top: 4rpx; display: block;">留空时使用创建当天</text>
 								</view>
 								<text class="org-form-arrow">›</text>
 							</view>
-						</picker>
+						</HistoryDatePicker>
 					</view>
 
 					<!-- 成员角色选项 -->
@@ -128,6 +134,100 @@
 							@confirm="confirmTagOptionInput"
 							@blur="cancelTagOptionInput"
 						/>
+					</view>
+
+					<!-- 组织管理员（仅编辑模式显示） -->
+					<view v-if="mode === 'edit'" class="org-form-section">
+						<view class="org-form-section-head">
+							<text class="vus-fs-12 vus-fw-600">组织管理员</text>
+							<text class="org-form-count vus-fs-10">{{ form.manage_uids.length }} 人（至少 1 人）</text>
+						</view>
+						<view class="org-form-chip-grid">
+							<view
+								v-for="uid in form.manage_uids"
+								:key="uid"
+								class="org-form-chip org-form-user-chip"
+							>
+								<text class="vus-fs-10">{{ getManagerNickname(uid) }}</text>
+								<text class="org-form-chip-remove" @click="removeManager(uid)">×</text>
+							</view>
+							<view class="org-form-chip-add" @click="addManager">
+								<text class="vus-fs-10">+ 添加管理员</text>
+							</view>
+						</view>
+						<text class="org-form-desc vus-fs-10" style="margin-top: 10rpx; display: block;">只有管理员可修改组织信息、设置成员标签、添加或移除管理员</text>
+					</view>
+
+					<!-- 隐私设置：默认收起，点击标题展开（仅编辑模式显示） -->
+					<view v-if="mode === 'edit'" class="org-form-section">
+						<view class="org-form-privacy-head" @click.stop="togglePrivacyPanel">
+							<text class="vus-fs-12 vus-fw-600">隐私设置</text>
+							<view class="org-form-privacy-head-right">
+								<text class="org-form-privacy-summary vus-fs-10">{{ privacySummary }}</text>
+								<uni-icons :type="privacyExpanded ? 'arrowup' : 'arrowright'" size="14" color="#7a5032"></uni-icons>
+							</view>
+						</view>
+						<view v-if="privacyExpanded" class="org-form-privacy-body">
+							<view class="org-form-privacy-sub-item">
+								<view class="org-form-privacy-sub-head">
+									<text class="org-form-privacy-sub-title vus-fs-11 vus-fw-600">搜索可见性</text>
+									<text class="org-form-privacy-sub-value vus-fs-10">{{ form.searchable ? '所有人可搜索' : '仅成员可搜索' }}</text>
+								</view>
+								<view class="org-form-privacy-item" :class="{ active: form.searchable }" @click="form.searchable = true">
+									<view class="org-form-privacy-radio" :class="{ checked: form.searchable }"></view>
+									<view class="org-form-privacy-text">
+										<text class="vus-fs-11 vus-fw-600">允许陌生人搜索到本组织</text>
+										<text class="org-form-desc vus-fs-10">默认开启，任何用户都能通过搜索找到本组织</text>
+									</view>
+								</view>
+								<view class="org-form-privacy-item" :class="{ active: !form.searchable }" @click="form.searchable = false">
+									<view class="org-form-privacy-radio" :class="{ checked: !form.searchable }"></view>
+									<view class="org-form-privacy-text">
+										<text class="vus-fs-11 vus-fw-600">仅组织成员可搜索到</text>
+										<text class="org-form-desc vus-fs-10">非成员搜索不到本组织，只能通过邀请或组织ID进入</text>
+									</view>
+								</view>
+							</view>
+							<view class="org-form-privacy-sub-item">
+								<view class="org-form-privacy-sub-head">
+									<text class="org-form-privacy-sub-title vus-fs-11 vus-fw-600">组织生涯管理</text>
+									<text class="org-form-privacy-sub-value vus-fs-10">{{ careerVisibilityText }}</text>
+								</view>
+								<view
+									class="org-form-privacy-item"
+									:class="{ active: form.career_visibility === 'public' }"
+									@click="form.career_visibility = 'public'"
+								>
+									<view class="org-form-privacy-radio" :class="{ checked: form.career_visibility === 'public' }"></view>
+									<view class="org-form-privacy-text">
+										<text class="vus-fs-11 vus-fw-600">所有人可见</text>
+										<text class="org-form-desc vus-fs-10">默认设置，任何登录用户都可浏览此组织的生涯事件</text>
+									</view>
+								</view>
+								<view
+									class="org-form-privacy-item"
+									:class="{ active: form.career_visibility === 'members_only' }"
+									@click="form.career_visibility = 'members_only'"
+								>
+									<view class="org-form-privacy-radio" :class="{ checked: form.career_visibility === 'members_only' }"></view>
+									<view class="org-form-privacy-text">
+										<text class="vus-fs-11 vus-fw-600">仅组织成员可见</text>
+										<text class="org-form-desc vus-fs-10">非成员查看会被拒绝</text>
+									</view>
+								</view>
+								<view
+									class="org-form-privacy-item"
+									:class="{ active: form.career_visibility === 'manage_only' }"
+									@click="form.career_visibility = 'manage_only'"
+								>
+									<view class="org-form-privacy-radio" :class="{ checked: form.career_visibility === 'manage_only' }"></view>
+									<view class="org-form-privacy-text">
+										<text class="vus-fs-11 vus-fw-600">仅管理员可见</text>
+										<text class="org-form-desc vus-fs-10">更严格，只有组织管理员可查看生涯事件</text>
+									</view>
+								</view>
+							</view>
+						</view>
 					</view>
 
 					<!-- 组织关系树起点（仅创建时显示，创建后不可更改） -->
@@ -199,12 +299,18 @@
 							</view>
 							<view class="org-form-field">
 								<text class="org-form-field-label vus-fs-12">生日</text>
-								<picker mode="date" :end="maxDate" fields="day" @change="onTmpBirthdayChange">
+								<HistoryDatePicker
+									:model-value="form.tmp_user_data.birthday"
+									:max="maxDate"
+									:allow-b-c="true"
+									title="选择生日"
+									@change="onTmpBirthdayChange"
+								>
 									<view class="org-form-selector">
-										<text class="vus-fs-12">{{ form.tmp_user_data.birthday || '请选择生日（可选）' }}</text>
+										<text class="vus-fs-12">{{ form.tmp_user_data.birthday ? formatHistoryDate(form.tmp_user_data.birthday) : '请选择生日（可选）' }}</text>
 										<text class="org-form-arrow">›</text>
 									</view>
-								</picker>
+								</HistoryDatePicker>
 							</view>
 						</view>
 					</view>
@@ -235,6 +341,19 @@
 			/>
 		</view>
 
+		<view v-if="managerPickerVisible" @click.stop>
+			<user-picker-popup
+				:visible="managerPickerVisible"
+				title="添加组织管理员"
+				description="仅可选择正式用户（uid 以 1 开头），不能选择虚拟历史人物"
+				include-mode="formal"
+				:single-select="false"
+				:selected-uids="managerPickerSelectedUids"
+				@update:visible="onManagerPickerVisibleChange"
+				@confirm="onManagerPickerConfirm"
+			/>
+		</view>
+
 		<view v-if="avatarUploading" class="org-form-uploading" @click.stop>
 			<view class="org-form-uploading-dialog">
 				<text class="vus-fs-12 vus-fw-700">正在上传头像</text>
@@ -255,6 +374,8 @@
 	import { httpRequest } from '@/utils/request'
 	import { getCachedUser, getUserinfo } from '@/utils/userCache'
 	import UserPickerPopup from '@/components/user-picker-popup/user-picker-popup.vue'
+	import HistoryDatePicker from '@/components/history-date-picker/HistoryDatePicker.vue'
+	import { formatHistoryDate, getTodayHistoryDate } from '@/utils/historyDate'
 	import { requestGetOrgDetail } from '@/pages/discover/organization/services/organizationApi'
 	import { submitCreateOrg, submitEditOrgInfo } from '../services/orgProfileEditor'
 
@@ -267,7 +388,7 @@
 	const emit = defineEmits(['update:visible', 'success'])
 
 	const defaultAvatar = '/static/navigationbar/profile.png'
-	const maxDate = new Date().toISOString().slice(0, 10)
+	const maxDate = getTodayHistoryDate()
 
 	const loadingDetail = ref(false)
 	const submitting = ref(false)
@@ -281,6 +402,13 @@
 	const tagOptionDraft = ref('')
 	const founderPickerVisible = ref(false)
 	const founderPickerLoading = ref(false)
+	const managerPickerVisible = ref(false)
+	// 隐私设置面板默认收起
+	const privacyExpanded = ref(false)
+
+	function togglePrivacyPanel() {
+		privacyExpanded.value = !privacyExpanded.value
+	}
 	// 关系树起点「已有用户」仅可从当前用户可管理的用户中挑选
 	const manageableUids = ref([])
 
@@ -292,6 +420,9 @@
 			label: [],
 			establishday: '',
 			tag_options: [],
+			manage_uids: [],
+			searchable: true,
+			career_visibility: 'public',
 			initial_user_mode: 'self',
 			initial_user_uid: '',
 			tmp_user_data: { username: '', gender_index: 1, birthday: '' }
@@ -308,6 +439,17 @@
 	const submitButtonText = computed(() => {
 		if (submitting.value) return props.mode === 'edit' ? '保存中...' : '创建中...'
 		return props.mode === 'edit' ? '保存修改' : '创建组织'
+	})
+
+	// 收起状态下的隐私设置摘要
+	const careerVisibilityText = computed(() => {
+		const visibilityMap = { public: '所有人可见', members_only: '仅组织成员', manage_only: '仅管理员' }
+		return visibilityMap[form.value.career_visibility] || '仅组织成员'
+	})
+
+	const privacySummary = computed(() => {
+		const searchText = form.value.searchable ? '可被搜索' : '仅成员可搜'
+		return `${searchText} · ${careerVisibilityText.value}`
 	})
 
 	const founderUserInfo = computed(() => {
@@ -336,8 +478,11 @@
 			labelInputVisible.value = false
 			tagOptionInputVisible.value = false
 			founderPickerVisible.value = false
+			managerPickerVisible.value = false
+			privacyExpanded.value = false
 			return
 		}
+		privacyExpanded.value = false
 		if (props.mode === 'edit') {
 			loadOrgDetailForEdit()
 		} else {
@@ -363,7 +508,10 @@
 					introduction: String(detail.introduction || ''),
 					label: Array.isArray(detail.label) ? [...detail.label] : [],
 					establishday: String(detail.establishday || ''),
-					tag_options: Array.isArray(detail.tag_options) ? [...detail.tag_options] : []
+					tag_options: Array.isArray(detail.tag_options) ? [...detail.tag_options] : [],
+					manage_uids: Array.isArray(detail.manage_uids) ? [...detail.manage_uids] : [],
+					searchable: detail.searchable !== false,
+					career_visibility: String(detail.career_visibility || 'public'),
 				}
 			} else {
 				form.value = emptyForm()
@@ -431,8 +579,8 @@
 		form.value.tag_options = form.value.tag_options.filter((_, idx) => idx !== index)
 	}
 
-	function onEstablishdayChange(event) {
-		form.value.establishday = String(event?.detail?.value || '').slice(0, 10)
+	function onEstablishdayChange(value) {
+		form.value.establishday = String(value || '')
 	}
 
 	function setInitialUserMode(type) {
@@ -474,6 +622,42 @@
 		form.value.initial_user_uid = pickedUid
 		founderPickerVisible.value = false
 	}
+
+	const managerPickerSelectedUids = computed(() => [...(form.value.manage_uids || [])])
+
+	function getManagerNickname(uid) {
+		if (!uid) return ''
+		const cached = getCachedUser(uid)
+		if (cached?.nickname) return String(cached.nickname).trim()
+		return `用户${String(uid).slice(-6)}`
+	}
+
+	function removeManager(uid) {
+		if (form.value.manage_uids.length <= 1) {
+			uni.showToast({ title: '组织至少需要一名管理员', icon: 'none' })
+			return
+		}
+		form.value.manage_uids = form.value.manage_uids.filter(item => item !== uid)
+	}
+
+	function addManager() {
+		managerPickerVisible.value = true
+	}
+
+	function onManagerPickerVisibleChange(visible) {
+		managerPickerVisible.value = !!visible
+	}
+
+	async function onManagerPickerConfirm(uidList) {
+		const picked = (Array.isArray(uidList) ? uidList : [])
+			.map(uid => String(uid || '').trim())
+			.filter(uid => uid && !form.value.manage_uids.includes(uid))
+		if (picked.length) {
+			await Promise.all(picked.map(uid => getUserinfo(uid).catch(() => ({}))))
+			form.value.manage_uids = [...form.value.manage_uids, ...picked]
+		}
+		managerPickerVisible.value = false
+	}
 	function onTmpUsernameInput(event) {
 		form.value.tmp_user_data = {
 			...form.value.tmp_user_data,
@@ -486,10 +670,10 @@
 			gender_index: Number(index) === 2 ? 2 : 1
 		}
 	}
-	function onTmpBirthdayChange(event) {
+	function onTmpBirthdayChange(value) {
 		form.value.tmp_user_data = {
 			...form.value.tmp_user_data,
-			birthday: String(event?.detail?.value || '').slice(0, 10)
+			birthday: String(value || '')
 		}
 	}
 
@@ -587,7 +771,7 @@
 	width: 640rpx;
 	max-height: 84vh;
 	border-radius: 28rpx;
-	background: linear-gradient(180deg, #fff9f0 0%, #fbf3ea 100%);
+	background: linear-gradient(180deg, var(--vus-bg-card) 0%, #fbf3ea 100%);
 	box-shadow: 0 24rpx 56rpx rgba(63, 47, 31, 0.18);
 	border: 2rpx solid rgba(208, 184, 156, 0.32);
 	display: flex;
@@ -604,11 +788,11 @@
 }
 
 .org-form-title {
-	color: #4f3528;
+	color: var(--vus-primary-dark);
 }
 
 .org-form-close {
-	color: #b8a596;
+	color: var(--vus-text-placeholder);
 	font-size: 40rpx;
 	line-height: 1;
 	padding: 0 8rpx;
@@ -625,7 +809,7 @@
 .org-form-status {
 	text-align: center;
 	padding: 40rpx 0;
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .org-form-section {
@@ -641,11 +825,11 @@
 }
 
 .org-form-count {
-	color: #b8a596;
+	color: var(--vus-text-placeholder);
 }
 
 .org-form-desc {
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 	line-height: 1.6;
 }
 
@@ -667,7 +851,7 @@
 	height: 100rpx;
 	border-radius: 20rpx;
 	background: #efe4d9;
-	border: 2rpx solid #e5cfbe;
+	border: 2rpx solid var(--vus-border-base);
 	flex-shrink: 0;
 }
 
@@ -684,8 +868,8 @@
 	padding: 16rpx 20rpx;
 	border-radius: 16rpx;
 	background: #fbf6f0;
-	border: 2rpx solid #e5cfbe;
-	color: #4f3528;
+	border: 2rpx solid var(--vus-border-base);
+	color: var(--vus-primary-dark);
 }
 
 .org-form-input {
@@ -697,7 +881,7 @@
 }
 
 .org-form-placeholder {
-	color: #b8a596;
+	color: var(--vus-text-placeholder);
 }
 
 .org-form-chip-grid {
@@ -713,7 +897,7 @@
 	padding: 8rpx 16rpx;
 	border-radius: 999rpx;
 	background: #f2e3d7;
-	color: #8a5c3a;
+	color: var(--vus-accent);
 }
 
 .org-form-chip-remove {
@@ -730,7 +914,104 @@
 	border-radius: 999rpx;
 	background: #f7eee3;
 	color: #7a5032;
-	border: 2rpx dashed #e5cfbe;
+	border: 2rpx dashed var(--vus-border-base);
+}
+
+.org-form-privacy-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16rpx;
+	padding: 6rpx 0;
+}
+
+.org-form-privacy-head-right {
+	display: flex;
+	align-items: center;
+	gap: 8rpx;
+	flex-shrink: 0;
+}
+
+.org-form-privacy-summary {
+	color: var(--vus-text-muted);
+}
+
+.org-form-privacy-body {
+	display: flex;
+	flex-direction: column;
+	gap: 14rpx;
+	margin-top: 12rpx;
+}
+
+.org-form-privacy-sub-item {
+	padding: 16rpx;
+	border-radius: 14rpx;
+	background: rgba(248, 242, 231, 0.7);
+	border: 1rpx solid rgba(138, 109, 59, 0.1);
+	display: flex;
+	flex-direction: column;
+	gap: 10rpx;
+}
+
+.org-form-privacy-sub-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16rpx;
+}
+
+.org-form-privacy-sub-title {
+	color: #7a5032;
+}
+
+.org-form-privacy-sub-value {
+	color: var(--vus-text-muted);
+	flex-shrink: 0;
+}
+
+.org-form-privacy-item {
+	display: flex;
+	align-items: flex-start;
+	gap: 14rpx;
+	padding: 16rpx 20rpx;
+	border-radius: 16rpx;
+	background: #fbf6f0;
+	border: 2rpx solid transparent;
+	transition: all 0.15s ease;
+}
+
+.org-form-privacy-item.active {
+	background: rgba(138, 109, 59, 0.1);
+	border-color: var(--vus-accent);
+}
+
+.org-form-privacy-radio {
+	width: 28rpx;
+	height: 28rpx;
+	border-radius: 50%;
+	border: 3rpx solid #c4b3a0;
+	background: transparent;
+	flex-shrink: 0;
+	margin-top: 4rpx;
+	position: relative;
+}
+
+.org-form-privacy-radio.checked {
+	border-color: var(--vus-accent);
+}
+
+.org-form-privacy-radio.checked::after {
+	content: '';
+	position: absolute;
+	inset: 5rpx;
+	border-radius: 50%;
+	background: var(--vus-accent);
+}
+
+.org-form-privacy-text {
+	display: flex;
+	flex-direction: column;
+	gap: 4rpx;
 }
 
 .org-form-selector {
@@ -741,11 +1022,11 @@
 	padding: 16rpx 20rpx;
 	border-radius: 16rpx;
 	background: #fbf6f0;
-	border: 2rpx solid #e5cfbe;
+	border: 2rpx solid var(--vus-border-base);
 }
 
 .org-form-arrow {
-	color: #b8a596;
+	color: var(--vus-text-placeholder);
 	font-size: 32rpx;
 	line-height: 1;
 }
@@ -798,7 +1079,7 @@
 }
 
 .org-form-field-label {
-	color: #6f5647;
+	color: var(--vus-primary-dark);
 }
 
 .org-form-user-pick {
@@ -809,7 +1090,7 @@
 	padding: 18rpx 20rpx;
 	border-radius: 16rpx;
 	background: #fbf6f0;
-	border: 2rpx dashed #e5cfbe;
+	border: 2rpx dashed var(--vus-border-base);
 	color: #7a5032;
 }
 
@@ -820,7 +1101,7 @@
 	padding: 14rpx 20rpx;
 	border-radius: 16rpx;
 	background: #fbf6f0;
-	border: 2rpx solid #e5cfbe;
+	border: 2rpx solid var(--vus-border-base);
 }
 
 .org-form-user-avatar {
@@ -840,15 +1121,15 @@
 }
 
 .org-form-user-name {
-	color: #4f3528;
+	color: var(--vus-primary-dark);
 }
 
 .org-form-user-uid {
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .org-form-user-swap {
-	color: #8a5c3a;
+	color: var(--vus-accent);
 	flex-shrink: 0;
 }
 
@@ -869,8 +1150,8 @@
 }
 
 .org-form-gender-chip.active {
-	background: linear-gradient(135deg, #7e5234 0%, #a96b3e 100%);
-	color: #fff8f2;
+	background: linear-gradient(135deg, var(--vus-accent) 0%, var(--vus-accent) 100%);
+	color: var(--vus-bg-card);
 }
 
 .org-form-footer {
@@ -887,12 +1168,12 @@
 	border-radius: 999rpx;
 	background: #f7eee3;
 	color: #7a5032;
-	border: 2rpx solid #e5cfbe;
+	border: 2rpx solid var(--vus-border-base);
 }
 
 .org-form-footer-btn.primary {
-	background: linear-gradient(135deg, #7e5234 0%, #a96b3e 100%);
-	color: #fff8f2;
+	background: linear-gradient(135deg, var(--vus-accent) 0%, var(--vus-accent) 100%);
+	color: var(--vus-bg-card);
 	border-color: transparent;
 }
 
@@ -931,7 +1212,7 @@
 
 .org-form-progress-fill {
 	height: 100%;
-	background: linear-gradient(90deg, #7e5234 0%, #a96b3e 100%);
+	background: linear-gradient(90deg, var(--vus-accent) 0%, var(--vus-accent) 100%);
 	transition: width 0.2s ease;
 }
 </style>

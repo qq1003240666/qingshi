@@ -1,7 +1,11 @@
 # 通用模块 · OSS 上传与删除 — 业务流程梳理
 
+> **文档定位**：场景级执行说明 —— 按「页面操作 → 接口调用 → 字段变化」串联单个功能，保留操作步骤级细节，不复述产品规则。
+> **模块文档**：[模块功能说明](file:///E:/Desktop/项目2/青史/核心代码/docs/modules/common/模块功能说明.md)（30 秒索引）｜[产品文档](file:///E:/Desktop/项目2/青史/核心代码/docs/modules/common/产品文档.md)（用户可见行为 / 权限 / 限额）｜[技术设计](file:///E:/Desktop/项目2/青史/核心代码/docs/modules/common/技术设计.md)（接口 / 字段 / 调用链）
+> **口径优先级**：代码 > `collections.json` > 模块三件套 > 本文件。若本文与代码不一致，以代码为准，并回改本文与三件套。
+
 > 本文件描述文件上传到阿里云 OSS 和从 OSS 删除文件的端到端业务流程，包括前端直传、上传记录生命周期、配额预占与回收。
-> 关联代码：[common/router.py](file:///e:/Desktop/项目/青史重构版本2/青史2/backend/modules/common/router.py#L144)、[common/service.py](file:///e:/Desktop/项目/青史重构版本2/青史2/backend/modules/common/service.py#L334)、[file_lifecycle.py](file:///e:/Desktop/项目/青史重构版本2/青史2/backend/shared/file_lifecycle.py)。
+> 关联代码：[common/router.py](file:///E:/Desktop/项目2/青史/核心代码/backend/modules/common/router.py#L144)、[common/service.py](file:///E:/Desktop/项目2/青史/核心代码/backend/modules/common/service.py#L334)、[file_lifecycle.py](file:///E:/Desktop/项目2/青史/核心代码/backend/shared/file_lifecycle.py)。
 
 ---
 

@@ -97,6 +97,8 @@ const props = defineProps({
 	orgInfo: { type: Object, default: null },         // 组织邀请信息（anchor_uid/layer_type/role/layer_id/source_org_data/org_name/org_avatar）
 	anchorUid: { type: String, default: '' },         // 被点击/被修改关系的锚点成员（缺省回退 inviterUid）
 	members: { type: Array, default: () => [] },      // 邀请相关成员公开摘要（未登录/无缓存时兜底头像与姓名）
+	// 当前用户 uid：扫码落地页显式传入（体验登录/未登录传空串）；不传时回退本地存储并排除体验用户
+	myUid: { type: String, default: null },
 	// 底部确认按钮文案（ inviteAccept 已登录场景覆盖默认值 ）
 	confirmText: { type: String, default: '' },
 	confirmTip: { type: String, default: '' },
@@ -203,15 +205,22 @@ const tmpUserGender = computed(() => {
 })
 
 // ============== 通用：中心卡 / 组织邀请 / 文案 ==============
-// 已登录（检测到 my_uid）时中心卡显示真实头像与名字；未登录保留"您"占位
-const myUid = String(uni.getStorageSync(APP_CONFIG.storageKeys.myUid) || '').trim()
+// 已登录（存在真实登录用户）时中心卡显示真实头像与名字；未登录/体验登录保留"您"占位
+const storageMyUid = String(uni.getStorageSync(APP_CONFIG.storageKeys.myUid) || '').trim()
+const effectiveMyUid = computed(() => {
+	if (props.myUid !== null && props.myUid !== undefined) {
+		return String(props.myUid || '').trim()
+	}
+	const experienceUid = String(APP_CONFIG.experienceUser?.uid || '').trim()
+	return storageMyUid && storageMyUid !== experienceUid ? storageMyUid : ''
+})
 const ME_UID = '_me_'
-const centerUidValue = computed(() => myUid || ME_UID)
+const centerUidValue = computed(() => effectiveMyUid.value || ME_UID)
 
 // 已登录时优先用本人真实性别决定配偶左右布局；否则按加入身份推导
 function resolveCenterGender(roleGender) {
-	if (myUid) {
-		const info = getCachedUserinfoSync(myUid)
+	if (effectiveMyUid.value) {
+		const info = getCachedUserinfoSync(effectiveMyUid.value)
 		const g = Number(info?.gender ?? info?.gender_index ?? 0)
 		if (g === 1 || g === 2) return g
 	}
@@ -462,7 +471,7 @@ watch(
 	height: 80vh;
 	max-height: 85vh;
 	border-radius: 28rpx;
-	background: #fffaf3;
+	background: var(--vus-text-inverse);
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
@@ -507,13 +516,13 @@ watch(
 
 .inviter-label {
 	font-size: 22rpx;
-	color: #8e745d;
+	color: var(--vus-primary);
 }
 
 .inviter-name {
 	font-size: 28rpx;
 	font-weight: 700;
-	color: #3a2a1a;
+	color: var(--vus-text-title);
 }
 
 /* 场景 5：虚拟用户替换提示 */
@@ -541,36 +550,36 @@ watch(
 
 .tmp-label {
 	font-size: 22rpx;
-	color: #8e745d;
+	color: var(--vus-primary);
 }
 
 .tmp-name {
 	font-size: 28rpx;
 	font-weight: 700;
-	color: #5a4030;
+	color: var(--vus-primary-dark);
 }
 
 .invite-role-text {
 	font-size: 26rpx;
-	color: #5a4030;
+	color: var(--vus-primary-dark);
 }
 
 .invite-role-strong {
 	font-size: 28rpx;
 	font-weight: 700;
-	color: #8a4b2a;
+	color: var(--vus-accent);
 	margin-left: 6rpx;
 }
 
 .popup-title {
 	font-size: 34rpx;
 	font-weight: 700;
-	color: #3a2a1a;
+	color: var(--vus-text-title);
 }
 
 .popup-close {
 	font-size: 44rpx;
-	color: #8a4b2a;
+	color: var(--vus-accent);
 	width: 56rpx;
 	height: 56rpx;
 	line-height: 50rpx;
@@ -594,7 +603,7 @@ watch(
 .empty-tips {
 	text-align: center;
 	font-size: 28rpx;
-	color: #8e745d;
+	color: var(--vus-primary);
 }
 
 .popup-footer {

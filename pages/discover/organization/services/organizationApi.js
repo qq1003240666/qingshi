@@ -98,6 +98,15 @@ export function requestEditOrgMemberTag(payload = {}) {
 }
 
 /**
+ * 获取组织全部成员扁平列表（含角色标签与用户资料，仅组织管理员可调用）
+ * @param {Object} payload
+ * @param {string} payload.org_id - 组织 ID
+ */
+export function requestGetAllOrgMembers(payload = {}) {
+	return httpRequest('/organization/get_all_org_members', payload)
+}
+
+/**
  * 获取组织成员隐私设置
  * @param {Object} payload
  * @param {string} payload.org_id - 组织 ID

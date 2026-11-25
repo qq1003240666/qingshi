@@ -299,7 +299,7 @@ function findMemberContext(uid) {
 	height: 80vh;
 	max-height: 85vh;
 	border-radius: 28rpx;
-	background: #fffaf3;
+	background: var(--vus-text-inverse);
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
@@ -323,7 +323,7 @@ function findMemberContext(uid) {
 .popup-title {
 	font-size: 32rpx;
 	font-weight: 700;
-	color: #5f3621;
+	color: var(--vus-primary-dark);
 }
 
 .switch-family-btn {
@@ -347,7 +347,7 @@ function findMemberContext(uid) {
 	text-align: center;
 	border-radius: 50%;
 	background: rgba(138, 109, 59, 0.22);
-	color: #fffaf3;
+	color: var(--vus-text-inverse);
 	font-size: 20rpx;
 }
 
@@ -367,7 +367,7 @@ function findMemberContext(uid) {
 
 .switch-hint-card {
 	width: 100%;
-	background: #fffaf3;
+	background: var(--vus-text-inverse);
 	border-radius: 20rpx;
 	padding: 32rpx 28rpx 24rpx;
 	display: flex;
@@ -378,7 +378,7 @@ function findMemberContext(uid) {
 
 .switch-hint-text {
 	font-size: 26rpx;
-	color: #5f3621;
+	color: var(--vus-primary-dark);
 	line-height: 1.6;
 	text-align: center;
 }
@@ -419,7 +419,7 @@ function findMemberContext(uid) {
 
 .family-switch-label {
 	font-size: 26rpx;
-	color: #5f3621;
+	color: var(--vus-primary-dark);
 	font-weight: 600;
 }
 
@@ -441,7 +441,7 @@ function findMemberContext(uid) {
 
 .popup-close {
 	font-size: 40rpx;
-	color: #8e745d;
+	color: var(--vus-primary);
 	line-height: 1;
 	padding: 0 8rpx;
 }
@@ -455,13 +455,13 @@ function findMemberContext(uid) {
 .edit-tip-text {
 	font-size: 22rpx;
 	line-height: 1.7;
-	color: #8e745d;
+	color: var(--vus-primary);
 }
 
 .popup-loading {
 	padding: 60rpx;
 	text-align: center;
-	color: #8e745d;
+	color: var(--vus-primary);
 	font-size: 24rpx;
 }
 
@@ -495,12 +495,12 @@ function findMemberContext(uid) {
 .add-form-title {
 	font-size: 26rpx;
 	font-weight: 700;
-	color: #5f3621;
+	color: var(--vus-primary-dark);
 }
 
 .add-form-close {
 	font-size: 36rpx;
-	color: #8e745d;
+	color: var(--vus-primary);
 	line-height: 1;
 }
 
@@ -548,7 +548,7 @@ function findMemberContext(uid) {
 	background: rgba(255, 255, 255, 0.78);
 	border: 2rpx solid rgba(138, 109, 59, 0.08);
 	font-size: 22rpx;
-	color: #5f3621;
+	color: var(--vus-primary-dark);
 	display: flex;
 	align-items: center;
 }
@@ -586,7 +586,7 @@ function findMemberContext(uid) {
 .result-name {
 	font-size: 22rpx;
 	font-weight: 600;
-	color: #5f3621;
+	color: var(--vus-primary-dark);
 	word-break: break-all;
 }
 
@@ -594,7 +594,7 @@ function findMemberContext(uid) {
 .empty-tips,
 .form-label {
 	font-size: 20rpx;
-	color: #8e745d;
+	color: var(--vus-primary);
 }
 
 .action-button {
@@ -623,7 +623,7 @@ function findMemberContext(uid) {
 
 .radio-label {
 	font-size: 22rpx;
-	color: #5f3621;
+	color: var(--vus-primary-dark);
 }
 
 .confirm-button {

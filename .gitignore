@@ -42,3 +42,7 @@ AI任务说明.md
 .idea/
 .vscode/
 *.swp
+
+# 本地运行产物 / 工具缓存
+.qingshi-electron-profile/
+.workbuddy/

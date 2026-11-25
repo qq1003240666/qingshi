@@ -7,6 +7,7 @@
 		@touchstart.stop="handleFabTouchStart"
 		@touchmove.stop.prevent="handleFabTouchMove"
 		@touchend="handleFabTouchEnd"
+		@click="handleFabClick"
 	>
 		<view class="ai-fab-small-inner" :class="{ 'fab-left': fabSide === 'left', 'fab-right': fabSide === 'right' }">
 			<text class="ai-fab-small-icon">A</text>
@@ -26,6 +27,7 @@
 			@touchstart.stop="handleFabTouchStart"
 			@touchmove.stop.prevent="handleFabTouchMove"
 			@touchend="handleFabTouchEnd"
+			@click="handleFabClick"
 		>
 			<view class="ai-fab-large-inner">
 				<image class="ai-fab-large-icon" src="/static/base/qingling.png" mode="aspectFit" />
@@ -110,6 +112,7 @@
 								<text v-else-if="getTtsState(item.audioId) === 'playing'" class="tts-icon">⏸</text>
 								<text v-else class="tts-icon">🔊</text>
 							</view>
+							<text v-if="getTtsError(item.audioId)" class="tts-error-text">{{ getTtsError(item.audioId) }}</text>
 							<!-- 消息内联按钮（找人确认等） -->
 							<view v-if="item.buttons && item.buttons.length" class="chat-msg-buttons">
 								<view 
@@ -345,6 +348,13 @@ function getTtsState(audioId) {
   return s ? s.state : TTS_STATE.IDLE
 }
 
+function getTtsError(audioId) {
+  const s = audioId ? ttsStates[audioId] : null
+  return s && s.state === TTS_STATE.ERROR
+    ? (s.errorMsg || '语音合成失败，点击喇叭可重试')
+    : ''
+}
+
 /** 点击单条 AI 消息上的喇叭按钮 */
 function handleSpeakerClick(item) {
   if (!item || !item.audioId) return
@@ -438,6 +448,25 @@ const fabPositionStyle = computed(() => {
 	}
 })
 
+// 防抖标记：touch 事件处理完后短时间内屏蔽随后合成的 click，避免移动端双触发
+let touchHandledAt = 0
+function markTouchHandled() {
+	touchHandledAt = Date.now()
+}
+function shouldSkipClick() {
+	return Date.now() - touchHandledAt < 450
+}
+
+/** H5/PC 鼠标点击兜底：浏览器桌面端不会派发 touch 事件，用 click 补齐 */
+function handleFabClick() {
+	if (shouldSkipClick()) return
+	if (!isExpanded.value) {
+		expand()
+	} else {
+		openChat()
+	}
+}
+
 // 初始化位置
 function initPosition() {
 	const sysInfo = uni.getWindowInfo ? uni.getWindowInfo() : uni.getSystemInfoSync()
@@ -507,6 +536,8 @@ function handleFabTouchMove(e) {
 // 拖动结束
 function handleFabTouchEnd() {
 	isDragging.value = false
+	// 标记 touch 已处理，屏蔽紧随其后浏览器合成的 click 事件，避免移动端双触发
+	markTouchHandled()
 
 	if (!hasMoved.value) {
 		if (!isExpanded.value) {
@@ -1726,7 +1757,7 @@ defineExpose({ resetToInitial, openChat })
 .ai-chat-popup {
 	width: 100%;
 	height: 85vh;
-	background: linear-gradient(180deg, #f5f0e8 0%, #fffaf4 100%);
+	background: linear-gradient(180deg, #fbf6ea 0%, #fffaf4 100%);
 	border-radius: 32rpx;
 	display: flex;
 	flex-direction: column;
@@ -2431,6 +2462,13 @@ defineExpose({ resetToInitial, openChat })
 .tts-replay-btn.tts-replay-error {
 	opacity: 0.5;
 }
+.tts-error-text {
+	display: block;
+	margin-top: 8rpx;
+	font-size: 20rpx;
+	line-height: 1.5;
+	color: #c45745;
+}
 .tts-icon {
 	font-size: 24rpx;
 	line-height: 1;
@@ -2443,4 +2481,25 @@ defineExpose({ resetToInitial, openChat })
 	from { transform: rotate(0deg); }
 	to { transform: rotate(360deg); }
 }
+
+/* #ifdef H5 */
+/* H5 下隐藏按住说话按钮，仅保留文字输入 + 发送 */
+.voice-area {
+	display: none;
+}
+
+.input-area {
+	margin-bottom: 0;
+}
+
+/* 弹窗底部抬高，避免被浏览器底部工具栏或 tabbar 占位遮挡 */
+.ai-chat-popup {
+	height: min(85vh, calc(100vh - 120rpx - max(50px, var(--tab-bar-height, 50px))));
+	margin-bottom: max(50px, var(--tab-bar-height, 50px));
+}
+
+.bottom-area {
+	padding-bottom: calc(20rpx + env(safe-area-inset-bottom, 0px));
+}
+/* #endif */
 </style>

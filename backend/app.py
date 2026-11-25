@@ -69,6 +69,9 @@ app.add_middleware(
     allow_credentials=True,
 )
 app.middleware('http')(create_request_log_middleware())
+# 限流中间件：注册在日志中间件之后（Starlette 后注册的更靠外层），优先拦截超限请求
+from utils.middleware_utils import create_rate_limit_middleware
+app.middleware('http')(create_rate_limit_middleware())
 
 
 @app.get('/health')

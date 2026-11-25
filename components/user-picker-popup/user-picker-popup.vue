@@ -432,7 +432,7 @@ function handleConfirm() {
 }
 .picker-user-uid {
 	font-size: 22rpx;
-	color: #a08870;
+	color: var(--vus-text-muted);
 	line-height: 1.4;
 	margin-top: 4rpx;
 }
@@ -522,7 +522,7 @@ function handleConfirm() {
 }
 .picker-empty-text {
 	font-size: 25rpx;
-	color: #a08870;
+	color: var(--vus-text-muted);
 }
 
 /* 底部确定按钮 */

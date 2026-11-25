@@ -1,5 +1,6 @@
 <template>
 	<view class="qs-page detail-page">
+		<h5-back-btn />
 		<view v-if="loading" class="qs-panel status-card">
 			<text class="status-text">正在加载消息详情...</text>
 		</view>
@@ -407,7 +408,7 @@ onLoad(async options => {
 	display: block;
 	font-size: 20rpx;
 	letter-spacing: 6rpx;
-	color: #a07f57;
+	color: var(--vus-primary);
 	margin-bottom: 10rpx;
 }
 
@@ -416,7 +417,7 @@ onLoad(async options => {
 	display: block;
 	font-size: 32rpx;
 	font-weight: 700;
-	color: #4a2818;
+	color: var(--vus-text-title);
 }
 
 .section-title {
@@ -465,28 +466,28 @@ onLoad(async options => {
 
 .meta-label {
 	font-size: 22rpx;
-	color: #a07f57;
+	color: var(--vus-primary);
 	flex-shrink: 0;
 }
 
 .meta-value {
 	font-size: 24rpx;
 	line-height: 1.6;
-	color: #4a2818;
+	color: var(--vus-text-title);
 	text-align: right;
 }
 
 .sender-name {
 	font-size: 28rpx;
 	font-weight: 600;
-	color: #4a2818;
+	color: var(--vus-text-title);
 }
 
 .sender-meta,
 .status-text {
 	font-size: 24rpx;
 	line-height: 1.7;
-	color: #7d6a58;
+	color: var(--vus-text-secondary);
 }
 
 .status-chip {
@@ -497,7 +498,7 @@ onLoad(async options => {
 
 .status-chip-pending {
 	background: rgba(217, 164, 65, 0.14);
-	color: #8a6d3b;
+	color: var(--vus-primary);
 }
 
 .status-chip-approved {
@@ -554,7 +555,7 @@ onLoad(async options => {
 .approval-group-title {
 	font-size: 26rpx;
 	font-weight: 700;
-	color: #4a2818;
+	color: var(--vus-text-title);
 }
 
 .approval-mode-chip {
@@ -562,7 +563,7 @@ onLoad(async options => {
 	border-radius: 999rpx;
 	font-size: 18rpx;
 	line-height: 1.4;
-	color: #8a6d3b;
+	color: var(--vus-primary);
 	background: rgba(217, 164, 65, 0.14);
 	border: 2rpx solid rgba(138, 109, 59, 0.14);
 }
@@ -572,7 +573,7 @@ onLoad(async options => {
 	border-radius: 999rpx;
 	font-size: 20rpx;
 	line-height: 1.4;
-	color: #8a6d3b;
+	color: var(--vus-primary);
 	background: rgba(217, 164, 65, 0.14);
 }
 
@@ -590,7 +591,7 @@ onLoad(async options => {
 	margin-bottom: 12rpx;
 	font-size: 20rpx;
 	letter-spacing: 2rpx;
-	color: #a07f57;
+	color: var(--vus-primary);
 }
 
 .approval-user-scroll {
@@ -641,7 +642,7 @@ onLoad(async options => {
 	line-height: 1.4;
 	text-align: center;
 	word-break: break-all;
-	color: #4a2818;
+	color: var(--vus-text-title);
 }
 
 .approval-group-meta-row {
@@ -661,13 +662,13 @@ onLoad(async options => {
 
 .approval-group-meta-label {
 	font-size: 20rpx;
-	color: #a07f57;
+	color: var(--vus-primary);
 }
 
 .approval-group-meta-value {
 	font-size: 22rpx;
 	line-height: 1.5;
-	color: #4a2818;
+	color: var(--vus-text-title);
 	word-break: break-all;
 }
 
@@ -681,14 +682,14 @@ onLoad(async options => {
 	display: block;
 	margin-bottom: 8rpx;
 	font-size: 20rpx;
-	color: #a07f57;
+	color: var(--vus-primary);
 }
 
 .approval-group-comment-text {
 	display: block;
 	font-size: 22rpx;
 	line-height: 1.6;
-	color: #4a2818;
+	color: var(--vus-text-title);
 	word-break: break-all;
 }
 
@@ -710,7 +711,7 @@ onLoad(async options => {
 	background: rgba(255, 250, 242, 0.9);
 	border: 2rpx solid rgba(138, 75, 42, 0.08);
 	font-size: 24rpx;
-	color: #4a2818;
+	color: var(--vus-text-title);
 }
 
 .action-btn {
@@ -736,7 +737,7 @@ onLoad(async options => {
 	text-align: center;
 	border-radius: 50%;
 	background: rgba(184, 129, 78, 0.5);
-	color: #fffaf3;
+	color: var(--vus-text-inverse);
 	font-size: 26rpx;
 	font-weight: 700;
 	flex-shrink: 0;
@@ -748,4 +749,42 @@ onLoad(async options => {
 	color: #6d4020;
 	line-height: 1.5;
 }
+
+/* #ifdef H5 */
+@media screen and (min-width: 768px) {
+	.detail-page {
+		width: 100%;
+		max-width: 760px;
+		margin: 0 auto;
+		padding: 24px 32px;
+		box-sizing: border-box;
+		font-size: 17px;
+	}
+
+	.detail-card,
+	.status-card {
+		margin-bottom: 14px;
+		padding: 20px 24px;
+		border-radius: 16px;
+	}
+
+	.meta-row {
+		padding: 10px 0;
+	}
+
+	.approval-group-card {
+		padding: 16px;
+		border-radius: 14px;
+	}
+
+	.action-comment-input {
+		height: 44px;
+	}
+
+	.action-btn {
+		height: 48px;
+		border-radius: 12px;
+	}
+}
+/* #endif */
 </style>

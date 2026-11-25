@@ -3,20 +3,21 @@
 		<view v-if="aiAvatarVisible || shareVisible || homepageVisible" class="header-more-btn" @click.stop="toggleMoreMenu">
 			<uni-icons type="bars" size="24" color="#fff"></uni-icons>
 		</view>
-		<view v-if="moreMenuVisible" class="more-menu-overlay" @click="closeMoreMenu">
-			<view class="more-menu-dropdown" @click.stop>
-				<view v-if="aiAvatarVisible" class="more-menu-item" @click="handleSelect('aiAvatar')">
-					<uni-icons type="chatbubble-filled" size="20" color="#8a6d3b"></uni-icons>
-					<text class="more-menu-text">AI分身</text>
-				</view>
-				<view v-if="shareVisible" class="more-menu-item" @click="handleSelect('share')">
-					<uni-icons type="paperplane-filled" size="20" color="#8a6d3b"></uni-icons>
-					<text class="more-menu-text">分享</text>
-				</view>
-				<view v-if="homepageVisible" class="more-menu-item" @click="handleSelect('homepage')">
-					<uni-icons type="home-filled" size="20" color="#8a6d3b"></uni-icons>
-					<text class="more-menu-text">访问主页</text>
-				</view>
+		<!-- 遮罩只负责 click-outside 关闭，铺满屏幕，但不承载菜单内容 -->
+		<view v-if="moreMenuVisible" class="more-menu-overlay" @click="closeMoreMenu"></view>
+		<!-- 菜单弹层相对于 .life-header（position:relative）绝对定位，锚定到右上角按钮下方 -->
+		<view v-if="moreMenuVisible" class="more-menu-dropdown" @click.stop>
+			<view v-if="aiAvatarVisible" class="more-menu-item" @click="handleSelect('aiAvatar')">
+				<uni-icons type="chatbubble-filled" size="20" color="var(--vus-primary)"></uni-icons>
+				<text class="more-menu-text">AI分身</text>
+			</view>
+			<view v-if="shareVisible" class="more-menu-item" @click="handleSelect('share')">
+				<uni-icons type="paperplane-filled" size="20" color="var(--vus-primary)"></uni-icons>
+				<text class="more-menu-text">分享</text>
+			</view>
+			<view v-if="homepageVisible" class="more-menu-item" @click="handleSelect('homepage')">
+				<uni-icons type="home-filled" size="20" color="var(--vus-primary)"></uni-icons>
+				<text class="more-menu-text">访问主页</text>
 			</view>
 		</view>
 		<view class="avatar-name-box">
@@ -101,7 +102,7 @@ function handleSelect(type) {
 	align-items: center;
 	justify-content: center;
 	border-radius: 50%;
-	background: linear-gradient(135deg, #8a6d3b 0%, #6f5647 100%);
+	background: linear-gradient(135deg, var(--vus-primary) 0%, var(--vus-primary-dark) 100%);
 	box-shadow: 0 4rpx 12rpx rgba(138, 109, 59, 0.18);
 	z-index: 2;
 }
@@ -113,15 +114,17 @@ function handleSelect(type) {
 }
 
 .more-menu-dropdown {
+	/* 相对于 .life-header（position:relative）定位，锚定到右上角按钮正下方 */
 	position: absolute;
-	top: 100rpx;
-	right: 20rpx;
+	top: calc(20rpx + 64rpx + 8rpx); /* 按钮 top + 按钮高度 + 8rpx 间距 */
+	right: 20rpx; /* 与按钮右边缘对齐 */
 	min-width: 220rpx;
-	background: #fffaf4;
+	background: var(--vus-bg-card);
 	border-radius: 16rpx;
 	box-shadow: 0 12rpx 40rpx rgba(93, 64, 55, 0.18);
 	border: 1rpx solid rgba(138, 109, 59, 0.12);
 	overflow: hidden;
+	z-index: 61;
 }
 
 .more-menu-item {
@@ -141,7 +144,7 @@ function handleSelect(type) {
 
 .more-menu-text {
 	font-size: 26rpx;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 }
 
 .avatar-name-box {
@@ -156,7 +159,7 @@ function handleSelect(type) {
 	width: 116rpx;
 	height: 116rpx;
 	border-radius: 50%;
-	border: 4rpx solid #8a6d3b;
+	border: 4rpx solid var(--vus-primary);
 	background: #ede2d2;
 	flex-shrink: 0;
 }
@@ -179,7 +182,7 @@ function handleSelect(type) {
 .name {
 	font-size: 42rpx;
 	font-weight: 700;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 }
 
 .identity-badge {
@@ -188,7 +191,7 @@ function handleSelect(type) {
 	padding: 8rpx 14rpx;
 	border-radius: 999rpx;
 	background: #f1e6d4;
-	color: #8a6d3b;
+	color: var(--vus-primary);
 }
 
 .intro-text {
@@ -197,7 +200,7 @@ function handleSelect(type) {
 	font-size: 24rpx;
 	line-height: 1.6;
 	text-align: center;
-	color: #7a6358;
+	color: var(--vus-text-muted);
 }
 
 .profile-label-list {
@@ -226,6 +229,6 @@ function handleSelect(type) {
 	margin-top: 18rpx;
 	font-size: 24rpx;
 	text-align: center;
-	color: #7a6358;
+	color: var(--vus-text-muted);
 }
 </style>

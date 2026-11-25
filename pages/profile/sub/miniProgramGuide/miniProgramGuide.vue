@@ -1,4 +1,5 @@
 <template>
+	<h5-back-btn />
 	<scroll-view scroll-y class="qs-page guide-page">
 		<view class="guide-hero qs-panel">
 			<text class="guide-kicker">MINI PROGRAM GUIDE</text>
@@ -304,7 +305,7 @@
 		font-size: 44rpx;
 		font-weight: 700;
 		line-height: 1.2;
-		color: #4a2818;
+		color: var(--vus-text-title);
 	}
 
 	.guide-desc {
@@ -344,7 +345,7 @@
 		background: rgba(138, 75, 42, 0.1);
 		font-size: 28rpx;
 		font-weight: 700;
-		color: #8a4b2a;
+		color: var(--vus-accent);
 		transform: rotate(0deg);
 		transition: transform 0.22s ease, background-color 0.22s ease;
 	}
@@ -458,7 +459,7 @@
 		background: rgba(138, 75, 42, 0.12);
 		font-size: 22rpx;
 		font-weight: 700;
-		color: #8a4b2a;
+		color: var(--vus-accent);
 	}
 
 	.guide-tip-text {
@@ -496,4 +497,79 @@
 		color: #7a6553;
 		word-break: break-all;
 	}
+
+	/* #ifdef H5 */
+	@media screen and (min-width: 768px) {
+		.guide-page {
+			max-width: 760px;
+			margin: 0 auto;
+			padding: 24px 0 40px;
+			box-sizing: border-box;
+		}
+
+		.guide-hero,
+		.guide-section {
+			margin-bottom: 16px;
+		}
+
+		.guide-hero {
+			padding: 24px 28px;
+			border-radius: 18px;
+		}
+
+		.guide-kicker {
+			font-size: 12px;
+			letter-spacing: 4px;
+		}
+
+		.guide-title {
+			font-size: 30px;
+		}
+
+		.guide-desc,
+		.guide-card-text,
+		.guide-tip-text,
+		.faq-answer {
+			font-size: 16px;
+			line-height: 1.8;
+		}
+
+		.guide-section {
+			padding: 24px 28px;
+			border-radius: 18px;
+		}
+
+		.guide-section-title {
+			font-size: 20px;
+		}
+
+		.guide-card,
+		.faq-item {
+			padding: 20px;
+			border-radius: 14px;
+		}
+
+		.guide-card-title,
+		.faq-question {
+			font-size: 18px;
+		}
+
+		.guide-card-sub,
+		.guide-tip-title {
+			font-size: 15px;
+			line-height: 1.8;
+		}
+
+		.guide-tip-index {
+			min-width: 32px;
+			height: 32px;
+			line-height: 32px;
+			font-size: 13px;
+		}
+
+		.guide-section-body.is-expanded {
+			max-height: none;
+		}
+	}
+	/* #endif */
 </style>

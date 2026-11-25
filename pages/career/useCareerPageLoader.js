@@ -11,7 +11,8 @@ export function useCareerPageLoader(options = {}) {
 		getCurrentDateStr,
 		defaultAvatar = '/static/navigationbar/profile.png',
 		formatCareerExperience,
-		afterLoad
+		afterLoad,
+		afterRefresh
 	} = options
 
 	const loading = ref(false)
@@ -21,11 +22,16 @@ export function useCareerPageLoader(options = {}) {
 	const targetUid = ref('')
 	const targetType = ref('user')
 	const targetOrgId = ref('')
+	// 记录上一次首屏加载使用的年份区间，事件变更刷新时复用（不受懒加载分段影响）
+	let lastLoadYearStart = ''
+	let lastLoadYearEnd = ''
 	const currentMyUid = ref('')
 	const isExperienceMode = ref(false)
 	const pageReady = ref(false)
 	const refreshingByEventChange = ref(false)
 	const manageUids = ref([])
+	const careerEntry = ref('')
+	const careerEntryOrgId = ref('')
 
 	function ensureExperienceAuth() {
 		if (!experienceUid || !experienceAccessToken) return
@@ -40,6 +46,8 @@ export function useCareerPageLoader(options = {}) {
 
 	async function resolveTargetInfo(optionsValue = {}) {
 		currentMyUid.value = getSafeUidFromStorage()
+		careerEntry.value = String(optionsValue.entry || '').trim().toLowerCase()
+		careerEntryOrgId.value = String(optionsValue.org_id || '').trim()
 		const passedType = String(optionsValue.type || optionsValue.of_type || '').trim().toLowerCase()
 		const passedOrgId = String(optionsValue.org_id || '').trim()
 		const passedUid = String(optionsValue.uid || '').trim()
@@ -69,7 +77,7 @@ export function useCareerPageLoader(options = {}) {
 			return
 		}
 
-		if (passedType === 'organization' || passedOrgId.startsWith('org_')) {
+		if (passedType === 'organization' || (passedType !== 'user' && !passedUid && !passedId && passedOrgId.startsWith('org_'))) {
 			targetType.value = 'organization'
 			targetOrgId.value = passedOrgId
 			targetUid.value = ''
@@ -154,38 +162,66 @@ export function useCareerPageLoader(options = {}) {
 		return { success: true }
 	}
 
-	async function loadCareerList() {
+	async function loadCareerList({ yearStart = '', yearEnd = '', merge = false } = {}) {
 		const payload = targetType.value === 'organization'
 			? { of_type: 'organization', type: 'organization', org_id: targetOrgId.value }
 			: { get_uid: targetUid.value, id: targetUid.value, uid: targetUid.value, of_type: 'user' }
+		if (targetType.value === 'user') {
+			if (careerEntry.value) payload.entry = careerEntry.value
+			if (careerEntryOrgId.value) payload.org_id = careerEntryOrgId.value
+		}
+		if (yearStart || yearEnd) {
+			payload.year_start = String(yearStart || '').trim()
+			payload.year_end = String(yearEnd || '').trim()
+		}
 		const careerResponse = await httpRequest('/get_career_list', payload, { showErrorToast: false })
 		if (careerResponse.code !== 200) {
 			return { success: false, message: careerResponse.message || '获取生涯失败', events: [] }
 		}
 		const eventList = careerResponse.event_list || []
-		if (Array.isArray(eventList) && eventList.length) {
-			lifeExperiences.value = eventList.map(eventData => {
-				const eventLabel = String(eventData.event_tag || eventData.label || 'record').trim() || 'record'
-				return {
-					id: eventData.event_id,
-					date: eventData.start_date || eventData.date || '',
-					start_date: eventData.start_date || '',
-					end_date: eventData.end_date || '',
-					is_phase_event: !!(eventData.is_phase_event || eventData.is_Stage),
-					label: eventLabel,
-					title: eventData.title || '无标题',
-					content: eventData.content || '',
-					visibility: eventData.visibility || eventData.privacy_setting || 'all',
-					fullEventData: eventData
-				}
-			}).filter(Boolean)
+		const formatted = (Array.isArray(eventList) && eventList.length) ? eventList.map(eventData => {
+			const eventLabel = String(eventData.event_tag || eventData.label || 'record').trim() || 'record'
+			return {
+				id: eventData.event_id,
+				date: eventData.start_date || eventData.date || '',
+				start_date: eventData.start_date || '',
+				end_date: eventData.end_date || '',
+				is_phase_event: !!(eventData.is_phase_event || eventData.is_Stage),
+				label: eventLabel,
+				title: eventData.title || '无标题',
+				content: eventData.content || '',
+				visibility: eventData.visibility || eventData.privacy_setting || 'all',
+				fullEventData: eventData
+			}
+		}).filter(Boolean) : []
+		if (merge) {
+			const existingIds = new Set(lifeExperiences.value.map(e => e.id))
+			const merged = [...lifeExperiences.value, ...formatted.filter(e => !existingIds.has(e.id))]
+			merged.sort((a, b) => {
+				const an = _dateToSortKey(a.start_date || a.date || '')
+				const bn = _dateToSortKey(b.start_date || b.date || '')
+				return an - bn
+			})
+			lifeExperiences.value = merged
 		} else {
-			lifeExperiences.value = []
+			lifeExperiences.value = formatted
 		}
-		return { success: true, events: eventList }
+		return { success: true, events: formatted }
 	}
 
-	async function loadCareerPage() {
+	function _dateToSortKey(dateStr) {
+		if (!dateStr) return 0
+		const s = String(dateStr).trim()
+		if (!s) return 0
+		const m = s.match(/^(-?\d+)-(\d+)-(\d+)/)
+		if (!m) return 0
+		const year = Number(m[1])
+		const month = Number(m[2]) || 1
+		const day = Number(m[3]) || 1
+		return year * 10000 + month * 100 + day
+	}
+
+	async function loadCareerPage({ yearStart = '', yearEnd = '', autoSegment = false, segmentSize = 100, segmentThreshold = 1000 } = {}) {
 		loading.value = true
 		loadError.value = ''
 		lifeExperiences.value = []
@@ -197,17 +233,51 @@ export function useCareerPageLoader(options = {}) {
 			return
 		}
 
-		const careerResult = await loadCareerList()
+		// 跨度过大时自动只请求首屏时段（初始视口定位在起始年，其余由滚动懒加载补）
+		let effectiveStart = yearStart
+		let effectiveEnd = yearEnd
+		let segmented = false
+		let anchorYear = 0
+		if (autoSegment && !yearStart && !yearEnd) {
+			const birthYear = _extractYearNumber(rawCharacter.value.birthday)
+			const endYear = _extractYearNumber(rawCharacter.value.endYear)
+				|| _extractYearNumber(rawCharacter.value.deathday)
+				|| new Date().getFullYear()
+			const span = Math.abs(Number(endYear || 0) - Number(birthYear || 0))
+			const isOrganization = String(rawCharacter.value.entity_type || '') === 'organization'
+			const spanYears = span > 0 ? span : (isOrganization ? 3000 : 120)
+			if (spanYears > segmentThreshold) {
+				// 以出生/成立年份为首屏锚点，让用户先看到最早的历史记录
+				anchorYear = birthYear || endYear || 0
+				const segStart = Math.floor(anchorYear / segmentSize) * segmentSize
+				effectiveStart = String(segStart)
+				effectiveEnd = String(segStart + segmentSize - 1)
+				segmented = true
+			}
+		}
+
+		const careerResult = await loadCareerList({ yearStart: effectiveStart, yearEnd: effectiveEnd })
 		if (!careerResult.success) {
 			loadError.value = careerResult.message
 			loading.value = false
 			return
 		}
+		lastLoadYearStart = effectiveStart
+		lastLoadYearEnd = effectiveEnd
 
 		if (typeof afterLoad === 'function') {
 			await afterLoad()
 		}
 		loading.value = false
+		return { segmented, yearStart: effectiveStart, yearEnd: effectiveEnd, anchorYear }
+	}
+
+	function _extractYearNumber(dateStr) {
+		const text = String(dateStr || '').trim()
+		const matched = text.match(/^(-?\d+)/)
+		if (!matched) return 0
+		const year = Number(matched[1])
+		return Number.isFinite(year) ? year : 0
 	}
 
 	async function refreshCareerPageByEventChange(payload = {}) {
@@ -223,7 +293,10 @@ export function useCareerPageLoader(options = {}) {
 			}
 			refreshingByEventChange.value = true
 			try {
-				await loadCareerPage()
+				await loadCareerPage({ yearStart: lastLoadYearStart, yearEnd: lastLoadYearEnd })
+				if (typeof afterRefresh === 'function') {
+					await afterRefresh({ yearStart: lastLoadYearStart, yearEnd: lastLoadYearEnd })
+				}
 			} finally {
 				refreshingByEventChange.value = false
 			}
@@ -240,7 +313,10 @@ export function useCareerPageLoader(options = {}) {
 		}
 		refreshingByEventChange.value = true
 		try {
-			await loadCareerPage()
+			await loadCareerPage({ yearStart: lastLoadYearStart, yearEnd: lastLoadYearEnd })
+			if (typeof afterRefresh === 'function') {
+				await afterRefresh({ yearStart: lastLoadYearStart, yearEnd: lastLoadYearEnd })
+			}
 		} finally {
 			refreshingByEventChange.value = false
 		}
@@ -250,15 +326,18 @@ export function useCareerPageLoader(options = {}) {
 		uni.$off('career-event-added', refreshCareerPageByEventChange)
 		uni.$off('career-event-deleted', refreshCareerPageByEventChange)
 		uni.$off('career-event-updated', refreshCareerPageByEventChange)
+		uni.$off('career-event-interaction-changed', refreshCareerPageByEventChange)
 		uni.$on('career-event-added', refreshCareerPageByEventChange)
 		uni.$on('career-event-deleted', refreshCareerPageByEventChange)
 		uni.$on('career-event-updated', refreshCareerPageByEventChange)
+		uni.$on('career-event-interaction-changed', refreshCareerPageByEventChange)
 	}
 
 	function unregisterCareerEventListeners() {
 		uni.$off('career-event-added', refreshCareerPageByEventChange)
 		uni.$off('career-event-deleted', refreshCareerPageByEventChange)
 		uni.$off('career-event-updated', refreshCareerPageByEventChange)
+		uni.$off('career-event-interaction-changed', refreshCareerPageByEventChange)
 	}
 
 	return {
@@ -274,7 +353,9 @@ export function useCareerPageLoader(options = {}) {
 		pageReady,
 		manageUids,
 		resolveTargetInfo,
+		loadRawCharacter,
 		loadCareerPage,
+		loadCareerList,
 		refreshCareerPageByEventChange,
 		registerCareerEventListeners,
 		unregisterCareerEventListeners

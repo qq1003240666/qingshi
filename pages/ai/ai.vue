@@ -22,6 +22,9 @@
 				</view>
 				<text class="voice-switch-label vus-fs-10 vus-fw-600">语音</text>
 			</view>
+			<view class="hero-interview-btn" @click="openInterviewMode">
+				<text class="hero-interview-btn-text vus-fs-10" style="letter-spacing:2rpx">访谈</text>
+			</view>
 			<view class="hero-clear-btn" @click="clearChatHistory">
 				<text class="hero-clear-btn-text vus-fs-10" style="letter-spacing:2rpx">清空</text>
 			</view>
@@ -64,6 +67,7 @@
 								<text v-else-if="getTtsState(item.audioId) === 'playing'" class="tts-icon vus-fs-12">⏸</text>
 								<text v-else class="tts-icon vus-fs-12">🔊</text>
 						</view>
+						<text v-if="getTtsError(item.audioId)" class="tts-error-text">{{ getTtsError(item.audioId) }}</text>
 						<!-- 消息内联按钮（找人确认等） -->
 						<view v-if="item.buttons && item.buttons.length" class="chat-msg-buttons">
 							<view 
@@ -172,6 +176,7 @@
 						v-model="inputText"
 						class="text-input"
 						placeholder="输入文字或按住说话"
+						placeholder-style="color:var(--vus-text-placeholder)"
 						confirm-type="send"
 						:auto-height="true"
 						maxlength="200"
@@ -290,6 +295,12 @@ function getTtsState(audioId) {
 	if (!audioId) return TTS_STATE.IDLE
 	const s = ttsStates[audioId]
 	return s ? s.state : TTS_STATE.IDLE
+}
+function getTtsError(audioId) {
+	const s = audioId ? ttsStates[audioId] : null
+	return s && s.state === TTS_STATE.ERROR
+		? (s.errorMsg || '语音合成失败，点击喇叭可重试')
+		: ''
 }
 function handleSpeakerClick(item) {
 	if (!item || !item.audioId) return
@@ -488,6 +499,11 @@ function clearRecognizedText() {
 	recognizedText.value = ''
 }
 
+function openInterviewMode() {
+	try { stopCurrent() } catch (_) {}
+	uni.navigateTo({ url: '/pages/career/sub/interview' })
+}
+
 function filterCareerEventsForAnalysis(eventList, action = {}) {
 	if (!Array.isArray(eventList) || !eventList.length) {
 		return []
@@ -660,7 +676,8 @@ async function handleCareerAnalysis(action, targetUidParam = '') {
 			id: analyzeUid,
 			uid: analyzeUid,
 			of_type: 'user',
-			content_preview_limit: 800
+			content_preview_limit: 800,
+			entry: 'family'
 		}, { showErrorToast: false, timeout: 60000 })
 
 		if (careerResponse.code !== 200) {
@@ -1288,7 +1305,7 @@ onUnmounted(() => {
 	display: flex;
 	flex-direction: column;
 	height: 100vh;
-	background: #F5F0E8;
+	background: var(--vus-bg-panel);
 	overflow: hidden;
 }
 
@@ -1322,11 +1339,11 @@ onUnmounted(() => {
 }
 
 .hero-title {
-	color: #402417;
+	color: var(--vus-text-title);
 }
 
 .hero-subtitle {
-	color: #a07f57;
+	color: var(--vus-primary);
 }
 
 .hero-ai-label {
@@ -1341,7 +1358,22 @@ onUnmounted(() => {
 }
 
 .hero-ai-label-text {
-	color: #8a4b2a;
+	color: var(--vus-accent);
+}
+
+.hero-interview-btn {
+	padding: 10rpx 20rpx;
+	border-radius: 24rpx;
+	border: 2rpx solid rgba(61, 43, 122, 0.28);
+	background: linear-gradient(135deg, rgba(27, 42, 91, 0.1), rgba(61, 43, 122, 0.08));
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+}
+
+.hero-interview-btn-text {
+	color: #3d2b7a;
 }
 
 .hero-clear-btn {
@@ -1357,7 +1389,7 @@ onUnmounted(() => {
 }
 
 .hero-clear-btn-text {
-	color: #8a4b2a;
+	color: var(--vus-accent);
 }
 
 /* 聊天记录 */
@@ -1383,7 +1415,7 @@ onUnmounted(() => {
 }
 
 .chat-item-user .chat-bubble {
-	background: linear-gradient(135deg, #8a6d3b 0%, #6f5647 100%);
+	background: linear-gradient(135deg, var(--vus-primary) 0%, var(--vus-primary-dark) 100%);
 	color: #fff;
 	border-radius: 20rpx 20rpx 4rpx 20rpx;
 }
@@ -1421,11 +1453,38 @@ onUnmounted(() => {
 	background: rgba(255, 255, 255, 0.9);
 	border-radius: 20rpx 20rpx 20rpx 4rpx;
 	box-shadow: 0 2rpx 8rpx rgba(103, 65, 35, 0.06);
+	animation: bubbleIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.chat-item-user .chat-bubble {
+	animation-name: bubbleInRight;
+}
+
+@keyframes bubbleIn {
+	from {
+		opacity: 0;
+		transform: translateY(12rpx) scale(0.95);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+}
+
+@keyframes bubbleInRight {
+	from {
+		opacity: 0;
+		transform: translateY(12rpx) scale(0.95) translateX(16rpx);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1) translateX(0);
+	}
 }
 
 .chat-text {
 	line-height: 1.5;
-	color: #4a2818;
+	color: var(--vus-text-title);
 }
 
 .chat-action-btn {
@@ -1434,7 +1493,7 @@ onUnmounted(() => {
 	justify-content: center;
 	margin-top: 12rpx;
 	height: 56rpx;
-	background: linear-gradient(135deg, #8a6d3b 0%, #6f5647 100%);
+	background: linear-gradient(135deg, var(--vus-primary) 0%, var(--vus-primary-dark) 100%);
 	border-radius: 28rpx;
 	box-shadow: 0 4rpx 12rpx rgba(138, 109, 59, 0.2);
 }
@@ -1465,7 +1524,7 @@ onUnmounted(() => {
 }
 
 .chat-action-btn-cancel text {
-	color: #8a6d3b;
+	color: var(--vus-primary);
 }
 
 .chat-action-btn-disabled {
@@ -1488,7 +1547,7 @@ onUnmounted(() => {
 	width: 12rpx;
 	height: 12rpx;
 	border-radius: 50%;
-	background: #8a6d3b;
+	background: var(--vus-primary);
 	opacity: 0.4;
 	animation: dot-pulse 1.4s ease-in-out infinite;
 }
@@ -1507,7 +1566,7 @@ onUnmounted(() => {
 }
 
 .listening-text {
-	color: #7d6a58;
+	color: var(--vus-text-secondary);
 }
 
 /* 底部输入区 */
@@ -1704,7 +1763,7 @@ onUnmounted(() => {
 	border: 2rpx solid rgba(138, 109, 59, 0.12);
 	font-size: 26rpx;
 	line-height: 40rpx;
-	color: #4a2818;
+	color: var(--vus-text-title);
 	box-sizing: border-box;
 }
 
@@ -1716,7 +1775,7 @@ onUnmounted(() => {
 }
 
 .char-count-warning {
-	color: #8a6d3b;
+	color: var(--vus-primary);
 	font-weight: 600;
 }
 
@@ -1724,7 +1783,7 @@ onUnmounted(() => {
 	height: 72rpx;
 	padding: 0 28rpx;
 	border-radius: 36rpx;
-	background: linear-gradient(135deg, #8a6d3b 0%, #6f5647 100%);
+	background: linear-gradient(135deg, var(--vus-primary) 0%, var(--vus-primary-dark) 100%);
 	color: #fff;
 	border: none;
 }
@@ -1843,7 +1902,7 @@ onUnmounted(() => {
 	box-sizing: border-box;
 }
 .voice-switch-track.voice-switch-on {
-	background: linear-gradient(135deg, #8a6d3b, #6f5647);
+	background: linear-gradient(135deg, var(--vus-primary), var(--vus-primary-dark));
 	justify-content: flex-end;
 }
 .voice-switch-thumb {
@@ -1861,7 +1920,7 @@ onUnmounted(() => {
 	line-height: 1;
 }
 .voice-switch-label {
-	color: #8a4b2a;
+	color: var(--vus-accent);
 	letter-spacing: 1rpx;
 }
 
@@ -1882,7 +1941,7 @@ onUnmounted(() => {
 	transform: scale(0.92);
 }
 .tts-replay-btn.tts-replay-playing {
-	background: linear-gradient(135deg, #8a6d3b, #6f5647);
+	background: linear-gradient(135deg, var(--vus-primary), var(--vus-primary-dark));
 	border-color: transparent;
 }
 .tts-replay-btn.tts-replay-playing .tts-icon {
@@ -1905,9 +1964,16 @@ onUnmounted(() => {
 .tts-replay-btn.tts-replay-error {
 	opacity: 0.5;
 }
+.tts-error-text {
+	display: block;
+	margin-top: 8rpx;
+	font-size: 20rpx;
+	line-height: 1.5;
+	color: #c45745;
+}
 .tts-icon {
 	line-height: 1;
-	color: #8a4b2a;
+	color: var(--vus-accent);
 }
 .tts-icon-spinner {
 	animation: ttsSpinner 1s linear infinite;
@@ -1916,4 +1982,78 @@ onUnmounted(() => {
 	from { transform: rotate(0deg); }
 	to { transform: rotate(360deg); }
 }
+
+/* #ifdef H5 */
+/* H5 下隐藏按住说话按钮，仅保留文字输入 + 发送 */
+.voice-area {
+	display: none;
+}
+
+.input-area {
+	margin-bottom: 0;
+}
+
+/* H5 tabBar 页：减去底部 tabbar 高度，避免输入区被固定 tabbar 遮挡（全宽度生效） */
+.ai-page {
+	height: calc(100vh - max(50px, var(--tab-bar-height, 50px)));
+}
+
+@media screen and (min-width: 768px) {
+	.ai-page {
+		width: 100%;
+		max-width: 960px;
+		margin: 0 auto;
+	}
+
+	.hero-shell {
+		width: 100%;
+		max-width: 960px;
+		margin: 0 auto;
+		padding-left: 32px;
+		padding-right: 32px;
+		box-sizing: border-box;
+	}
+
+	.chat-list {
+		max-width: 960px;
+		margin: 0 auto;
+		padding: 20px 32px;
+		box-sizing: border-box;
+	}
+
+	.chat-bubble {
+		max-width: 640px;
+	}
+
+	.bottom-area {
+		width: 100%;
+		max-width: 960px;
+		margin: 0 auto;
+		padding-left: 32px;
+		padding-right: 32px;
+		padding-bottom: 60px;
+		box-sizing: border-box;
+	}
+
+	/* 气泡层次 + 输入区胶囊化 */
+	.chat-item-ai .chat-bubble {
+		background: #fffdf9;
+		border: 1px solid rgba(138, 75, 42, 0.07);
+		box-shadow: 0 4px 14px rgba(62, 35, 23, 0.07);
+	}
+
+	.chat-bubble {
+		border-radius: 18px;
+		transition: box-shadow 0.2s ease;
+	}
+
+	.input-area {
+		background: rgba(255, 255, 255, 0.9);
+		border: 1px solid rgba(138, 75, 42, 0.10);
+		border-radius: 26px;
+		padding: 10px 14px;
+		box-shadow: 0 8px 24px rgba(62, 35, 23, 0.08);
+	}
+}
+/* #endif */
 </style>

@@ -2,54 +2,29 @@ import { httpRequest, getCurrentUid } from '@/utils/request'
 import { deleteUploadedOssFile, uploadFilesWithOss } from '@/utils/upload'
 import { getCachedUser, getUserinfo } from '@/utils/userCache'
 import { logInfo } from '@/utils/logger'
+import { formatHistoryDateTime, getHistoryDateAfterDays, getTodayHistoryDate, historyDateToTimestamp, normalizeHistoryDate } from '@/utils/historyDate'
 
 export const defaultAvatar = '/static/navigationbar/profile.png'
 export const maxImageCount = 9
 
 // 入参：dateValue；统一格式化日期展示，兼容字符串与后端时间对象序列化结果。
 export function formatDateText(dateValue) {
-	if (!dateValue) return '--'
 	const rawText = String(dateValue || '').trim()
-	if (/^\d{4}-\d{2}-\d{2}(?:\s+\d{2}:\d{2}(?::\d{2})?)?$/.test(rawText)) {
-		return rawText.split(' ')[0]
-	}
-	const date = new Date(dateValue)
-	if (Number.isNaN(date.getTime())) {
-		return String(dateValue || '--').split('T')[0].split(' ')[0] || '--'
-	}
-	const year = date.getFullYear()
-	const month = String(date.getMonth() + 1).padStart(2, '0')
-	const day = String(date.getDate()).padStart(2, '0')
-	return `${year}-${month}-${day}`
+	if (!rawText) return '--'
+	return normalizeHistoryDate(rawText) || rawText.split('T')[0].split(' ')[0] || '--'
 }
 
 // 入参：dateValue；统一格式化日期时间文案。
 export function formatDateTime(dateValue) {
-	if (!dateValue) return '--'
-	const rawText = String(dateValue || '').trim()
-	if (/^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}(?::\d{2})?$/.test(rawText)) {
-		return rawText.slice(0, 16)
-	}
-	const date = new Date(dateValue)
-	if (Number.isNaN(date.getTime())) {
-		return String(dateValue || '--').replace('T', ' ')
-	}
-	const year = date.getFullYear()
-	const month = String(date.getMonth() + 1).padStart(2, '0')
-	const day = String(date.getDate()).padStart(2, '0')
-	const hour = String(date.getHours()).padStart(2, '0')
-	const minute = String(date.getMinutes()).padStart(2, '0')
-	return `${year}-${month}-${day} ${hour}:${minute}`
+	return formatHistoryDateTime(dateValue)
 }
 
 export function getTodayDate() {
-	return formatDateText(new Date())
+	return getTodayHistoryDate()
 }
 
 export function getDateAfterDays(days = 0) {
-	const date = new Date()
-	date.setDate(date.getDate() + Number(days || 0))
-	return formatDateText(date)
+	return getHistoryDateAfterDays(days)
 }
 
 export function getTomorrowDate() {
@@ -58,11 +33,11 @@ export function getTomorrowDate() {
 
 // 入参：unlockDate；按所选日期当天 00:00 作为解锁时点，计算剩余天数。
 export function getUnlockCountdown(unlockDate = '') {
-	const normalizedDate = String(unlockDate || '').trim()
+	const normalizedDate = normalizeHistoryDate(unlockDate)
 	if (!normalizedDate) return 0
-	const unlockDateTime = new Date(`${normalizedDate}T00:00:00`)
-	if (Number.isNaN(unlockDateTime.getTime())) return 0
-	const diff = unlockDateTime.getTime() - Date.now()
+	const unlockTimestamp = historyDateToTimestamp(normalizedDate)
+	if (unlockTimestamp === null) return 0
+	const diff = unlockTimestamp - Date.now()
 	return diff <= 0 ? 0 : Math.ceil(diff / (24 * 60 * 60 * 1000))
 }
 

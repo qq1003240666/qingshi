@@ -51,9 +51,12 @@
 						>
 							{{ isLoading ? '登录中...' : '登录' }}
 						</button>
+						<!-- #ifndef H5 -->
+						<!-- H5 端不开放注册：注册统一走微信小程序一键注册并绑定手机号 -->
 						<view class="web-actions">
 							<text class="web-action-link vus-color--brown" @click="goRegister">没有账号？去注册</text>
 						</view>
+						<!-- #endif -->
 					</view>
 				</template>
 
@@ -490,8 +493,15 @@ onLoad(options => {
 		} catch (e) {
 			decodedScene = scene
 		}
+		// 邀请注册配额：invite_{invite_code}（小程序码与 H5 二维码共用 scene）
+		if (decodedScene.startsWith('invite_')) {
+			const sceneInviteCode = decodedScene.slice(7).trim()
+			if (sceneInviteCode) {
+				uni.setStorageSync('pending_invite_code', sceneInviteCode)
+			}
+		}
 		// 短格式 A：fir={record_id}（实际微信扫码进入）
-		if (decodedScene.startsWith('fir=')) {
+		else if (decodedScene.startsWith('fir=')) {
 			familyInvite.value = decodedScene
 			const recordId = decodedScene.slice(4).trim()
 			if (recordId) {
@@ -799,4 +809,70 @@ async function loadInviteInfoFromBackend(recordId) {
 	background: rgba(138, 75, 42, 0.08);
 	border-color: rgba(138, 75, 42, 0.3);
 }
+
+/* #ifdef H5 */
+@media screen and (min-width: 768px) {
+	.login-panel {
+		max-width: 420px;
+		margin: 0 auto;
+		padding: 24px 32px;
+		border-radius: 20px;
+		box-sizing: border-box;
+	}
+
+	.brand-icon-wrap {
+		width: 160px;
+		height: 160px;
+		max-width: 160px;
+		max-height: 160px;
+	}
+
+	.brand-kicker {
+		font-size: 12px;
+		letter-spacing: 4px;
+	}
+
+	.brand-title {
+		font-size: 24px;
+	}
+
+	.input-wrapper {
+		height: 48px;
+		border-width: 1px;
+	}
+
+	.qs-input {
+		height: 48px;
+		font-size: 15px;
+	}
+
+	.code-btn-text {
+		font-size: 13px;
+	}
+
+	.agreement-text {
+		font-size: 13px;
+	}
+
+	.invite-preview-tip {
+		font-size: 13px;
+	}
+
+	.platform-panel-text,
+	.web-action-link,
+	.invite-preview-role {
+		font-size: 14px;
+	}
+
+	.login-action-btn {
+		width: 100%;
+		max-width: 320px;
+	}
+
+	.login-action-row,
+	.invite-preview-block {
+		padding-top: 16px;
+	}
+}
+/* #endif */
 </style>

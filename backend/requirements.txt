@@ -6,3 +6,4 @@ pymongo
 pyjwt
 oss2
 Pillow
+qrcode

@@ -1,4 +1,5 @@
 <template>
+	<h5-back-btn />
 	<scroll-view
 		scroll-y
 		class="time-capsule-page"
@@ -227,7 +228,7 @@
 	background:
 		radial-gradient(circle at top right, rgba(214, 170, 122, 0.22), transparent 30%),
 		radial-gradient(circle at left center, rgba(119, 147, 122, 0.12), transparent 28%),
-		linear-gradient(180deg, #f8efe4 0%, #f5f4f8 36%, #f7f8fb 100%);
+		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f5f4f8 36%, #f7f8fb 100%);
 }
 
 .capsule-hero,
@@ -245,7 +246,7 @@
 	position: relative;
 	overflow: hidden;
 	padding: 36rpx 30rpx;
-	background: linear-gradient(135deg, #fff9f0 0%, #f4e4d6 56%, #ead5c2 100%);
+	background: linear-gradient(135deg, var(--vus-bg-card) 0%, #f4e4d6 56%, #ead5c2 100%);
 	margin-bottom: 22rpx;
 	display: flex;
 	flex-direction: column;
@@ -268,7 +269,7 @@
 	position: relative;
 	z-index: 1;
 	letter-spacing: 4rpx;
-	color: #9d7250;
+	color: var(--vus-primary);
 }
 
 .capsule-title {
@@ -276,7 +277,7 @@
 	z-index: 1;
 	font-size: 42rpx;
 	line-height: 1.3;
-	color: #4f3528;
+	color: var(--vus-primary-dark);
 }
 
 .capsule-desc,
@@ -284,7 +285,7 @@
 .capsule-small-desc,
 .capsule-empty-desc {
 	line-height: 1.7;
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .capsule-desc {
@@ -325,7 +326,7 @@
 	border-radius: 999rpx;
 	background: #fff7f0;
 	color: #7a5032;
-	border: 2rpx solid #e5cfbe;
+	border: 2rpx solid var(--vus-border-base);
 	margin-top: 12rpx;
 }
 
@@ -359,7 +360,7 @@
 .capsule-badge,
 .capsule-tag {
 	background: #f2e3d7;
-	color: #8a5c3a;
+	color: var(--vus-accent);
 }
 
 .capsule-status.pending {
@@ -381,8 +382,8 @@
 }
 
 .capsule-filter.active {
-	background: linear-gradient(135deg, #7e5234 0%, #a96b3e 100%);
-	color: #fff8f2;
+	background: linear-gradient(135deg, var(--vus-accent) 0%, var(--vus-accent) 100%);
+	color: var(--vus-bg-card);
 	box-shadow: 0 12rpx 24rpx rgba(126, 82, 52, 0.2);
 }
 
@@ -448,7 +449,7 @@
 
 .capsule-stat-value.warm { color: #aa6c38; }
 .capsule-stat-value.green { color: #5c7d4b; }
-.capsule-stat-value { color: #5a4030; }
+.capsule-stat-value { color: var(--vus-primary-dark); }
 
 .capsule-list-card {
 	padding: 24rpx;
@@ -491,4 +492,41 @@
 	line-height: 1;
 	color: #8a6952;
 }
+
+/* #ifdef H5 */
+@media screen and (min-width: 768px) {
+	.time-capsule-page {
+		max-width: 960px;
+		margin: 0 auto;
+		padding: 24px 32px 80px;
+		box-sizing: border-box;
+	}
+
+	.time-capsule-page :deep(.uni-scroll-view-content) {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+		gap: 16px;
+	}
+
+	/* 头部、筛选卡等非列表项占满整行，只有胶囊卡片参与多列 */
+	.time-capsule-page :deep(.uni-scroll-view-content > *:not(.capsule-list-card)) {
+		grid-column: 1 / -1;
+	}
+
+	.capsule-list-card {
+		margin-bottom: 0;
+	}
+
+	.capsule-cover-image,
+	.capsule-cover-fallback {
+		width: 96px;
+		height: auto;
+		aspect-ratio: 4 / 3;
+	}
+
+	.capsule-cover-image {
+		object-fit: cover;
+	}
+}
+/* #endif */
 </style>

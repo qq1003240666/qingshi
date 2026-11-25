@@ -6,6 +6,11 @@ Career module service - 生涯业务逻辑。
 - family 模块尚未迁移，家族隐私设置兜底：show_career=True, default_career=True（完全开放）
 """
 from typing import Any, Dict, List, Optional
+import datetime
+import re
+
+from pymongo import ReturnDocument
+from pymongo.errors import DuplicateKeyError
 
 from config import CAREER_EVENT_CONTENT_PREVIEW_LIMIT
 from shared.response import build_api_response
@@ -13,10 +18,11 @@ from shared.time_utils import (
     now_ts, format_time_text, parse_request_int_field, parse_flexible_date_tuple,
 )
 from shared.uid_utils import (
-    generate_career_event_id, generate_message_id, ensure_existing_user_uid,
+    generate_career_event_id, generate_career_event_comment_id,
+    generate_message_id, ensure_existing_user_uid,
 )
 from shared.user_lookup import (
-    get_userinfo_by_uid, can_manage_target_user,
+    get_userinfo_by_uid, get_userinfos_by_uids, can_manage_target_user,
 )
 from shared.auth_deps import ensure_experience_user_action_allowed
 from shared.audit_trigger import audit_text_fields_before_save
@@ -28,7 +34,7 @@ from modules.message.builders import (
     build_event_participant_invite_message,
     create_event_invite_messages,
 )
-from modules.organization.service import is_org_member, is_org_manager
+from modules.organization.service import is_org_member, is_org_manager, get_org_profile
 from utils.mongodb_utils import db_operator
 from utils.logging_utils import get_logger
 
@@ -41,7 +47,8 @@ logger = get_logger('CAREER')
 def resolve_career_target(request_data: Dict[str, Any], current_uid: str = '') -> Dict[str, str]:
     safe_of_type = str(request_data.get('of_type') or request_data.get('type') or '').strip().lower()
     safe_org_id = str(request_data.get('org_id') or '').strip()
-    if safe_of_type == 'organization' or safe_org_id.startswith('org_'):
+    # 个人生涯从组织成员入口进入时也携带 org_id，显式 type=user 时必须保持个人目标
+    if safe_of_type == 'organization' or (safe_of_type != 'user' and safe_org_id.startswith('org_')):
         return {'of_type': 'organization', 'of_id': safe_org_id}
     safe_uid = get_career_target_uid(request_data, current_uid)
     return {'of_type': 'user', 'of_id': safe_uid}
@@ -58,6 +65,35 @@ def get_career_target_uid(request_data: Dict[str, Any], current_uid: str = '') -
 # ------------------------------------------------------------------
 # 访问控制（organization 模块已迁移；family 模块未迁移，做兜底）
 # ------------------------------------------------------------------
+def resolve_org_career_visibility_access(current_uid: str, org_id: str) -> Dict[str, Any]:
+    """
+    按组织级隐私（career_visibility）判定能否查看组织的生涯/组织事件。
+
+    - public（默认）：登录用户即可查看，与是否为组织成员无关
+    - members_only：组织成员、组织管理员
+    - manage_only ：仅组织管理员
+
+    注意：searchable 只控制组织是否出现在陌生人搜索结果中，不影响生涯读取。
+    """
+    safe_current_uid = str(current_uid or '').strip()
+    safe_org_id = str(org_id or '').strip()
+    if not safe_org_id:
+        return {'allowed': False, 'message': '缺少组织编号', 'visibility': ''}
+    org_profile = get_org_profile(safe_org_id) or {}
+    visibility = str(org_profile.get('career_visibility') or 'public').strip() or 'public'
+    if visibility == 'public':
+        return {'allowed': True, 'message': '', 'visibility': visibility}
+    if not safe_current_uid:
+        return {'allowed': False, 'message': '请先登录后查看该组织生涯', 'visibility': visibility}
+    if is_org_manager(safe_current_uid, safe_org_id):
+        return {'allowed': True, 'message': '', 'visibility': visibility}
+    if visibility == 'manage_only':
+        return {'allowed': False, 'message': '该组织生涯仅管理员可见', 'visibility': visibility}
+    if is_org_member(safe_current_uid, safe_org_id):
+        return {'allowed': True, 'message': '', 'visibility': visibility}
+    return {'allowed': False, 'message': '该组织生涯仅组织成员可见', 'visibility': visibility}
+
+
 def can_access_career_target(current_uid: str, of_type: str, of_id: str, require_manage: bool = False) -> bool:
     safe_current_uid = str(current_uid or '').strip()
     safe_of_type = str(of_type or 'user').strip().lower() or 'user'
@@ -65,8 +101,10 @@ def can_access_career_target(current_uid: str, of_type: str, of_id: str, require
     if not safe_current_uid or not safe_of_id:
         return False
     if safe_of_type == 'organization':
-        # 组织生涯：require_manage 走 is_org_manager，否则 is_org_member
-        return is_org_manager(safe_current_uid, safe_of_id) if require_manage else is_org_member(safe_current_uid, safe_of_id)
+        # 管理操作（新增/编辑/删除事件、创建分享）始终要求组织管理员
+        if require_manage:
+            return is_org_manager(safe_current_uid, safe_of_id)
+        return resolve_org_career_visibility_access(safe_current_uid, safe_of_id)['allowed']
     return can_manage_target_user(safe_current_uid, safe_of_id) if require_manage else True
 
 
@@ -89,19 +127,42 @@ def can_manage_career_target(current_uid: str, target_uid: str) -> bool:
     return can_manage_target_user(safe_current_uid, safe_target_uid)
 
 
-def resolve_user_career_access(current_uid: str, target_uid: str) -> Dict[str, Any]:
+def resolve_user_career_access(current_uid: str, target_uid: str, entry: str = '', org_id: str = '') -> Dict[str, Any]:
     """
     判断 current_uid 对 target_uid 个人生涯的访问方式。
-    family 模块未迁移，默认完全开放（show_career=True, default_career=True）。
+
+    访问入口 entry 决定走哪个模块的隐私链：
+    - entry='family' → 调 familytree.resolve_family_career_access（族谱隐私）
+    - entry='org'    → 调 organization.resolve_org_career_access（组织隐私，需 org_id）
+    - 无 entry       → 仅本人或替身管理员（manage_uids）可进，其余 denied（带提示）
+
+    返回 {'mode': 'manage'|'full'|'shared'|'denied', 'share_id': str, 'message': str}
     """
     safe_current = str(current_uid or '').strip()
     safe_target = str(target_uid or '').strip()
+    safe_entry = str(entry or '').strip().lower()
+    safe_org_id = str(org_id or '').strip()
     if not safe_target:
         return {'mode': 'denied', 'share_id': '', 'message': '缺少目标用户'}
+    # ① 本人 / 替身管理员 → 直接 manage（不需要 entry）
     if safe_current == safe_target or can_manage_target_user(safe_current, safe_target):
         return {'mode': 'manage', 'share_id': '', 'message': ''}
-    # family 模块未迁移，兜底为完全开放
-    return {'mode': 'full', 'share_id': '', 'message': ''}
+    # ② entry='family' → 族谱隐私链
+    if safe_entry == 'family':
+        from modules.familytree.service import resolve_family_career_access
+        return resolve_family_career_access(safe_current, safe_target)
+    # ③ entry='org' → 组织隐私链
+    if safe_entry == 'org':
+        from modules.organization.service import resolve_org_career_access
+        if not safe_org_id:
+            return {'mode': 'denied', 'share_id': '', 'message': '组织入口缺少 org_id 参数'}
+        return resolve_org_career_access(safe_current, safe_target, safe_org_id)
+    # ④ 无 entry → 非管理员也没带入口参数，拒绝（前端应该提示）
+    return {
+        'mode': 'denied',
+        'share_id': '',
+        'message': '无权查看对方生涯（请从族谱或组织入口进入）',
+    }
 
 
 def get_shared_career_event_ids(share_id: str) -> list:
@@ -113,6 +174,253 @@ def get_shared_career_event_ids(share_id: str) -> list:
     if not share:
         return []
     return [str(item).strip() for item in (share.get('event_ids') or []) if str(item).strip()]
+
+
+# ------------------------------------------------------------------
+# 事件互动：读取鉴权、评论树、每日额度与计数
+# ------------------------------------------------------------------
+def resolve_career_event_read_access(current_uid: str, event_id: str, request_data: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    safe_event_id = str(event_id or '').strip()
+    request_data = request_data if isinstance(request_data, dict) else {}
+    event_result = db_operator.find_one('career_events', {'event_id': safe_event_id})
+    if not event_result['success']:
+        return {'code': 500, 'message': '查询事件失败', 'event_data': {}, 'career_link_item': {}}
+    event_document = event_result['data'] or {}
+    if not event_document:
+        return {'code': 404, 'message': '事件不存在', 'event_data': {}, 'career_link_item': {}}
+    event_of_type = str(event_document.get('of_type', 'user')).strip() or 'user'
+    event_of_id = str(event_document.get('of_id', event_document.get('of_uid', ''))).strip() or str(event_document.get('of_uid', '')).strip()
+    owner_uid = str(event_document.get('of_uid', '')).strip()
+    career_link_item = get_career_event_link_item(owner_uid, safe_event_id, event_of_type, event_of_id)
+    if event_of_type == 'organization':
+        # 组织事件不再要求"必须是组织成员"：由组织级 career_visibility 决定
+        org_access = resolve_org_career_visibility_access(current_uid, event_of_id)
+        if not org_access['allowed']:
+            return {'code': 400, 'message': org_access['message'] or '没有查看该事件的权限', 'event_data': {}, 'career_link_item': {}}
+        view_allowed = (not career_link_item) or can_view_career_event_link_item(current_uid, owner_uid, career_link_item, event_of_type, event_of_id)
+    else:
+        entry = str(request_data.get('entry', '') or '').strip().lower()
+        org_id = str(request_data.get('org_id', '') or '').strip()
+        user_access = resolve_user_career_access(current_uid, owner_uid, entry=entry, org_id=org_id)
+        if user_access['mode'] == 'denied':
+            return {'code': 400, 'message': user_access.get('message') or '没有查看该事件的权限', 'event_data': {}, 'career_link_item': {}}
+        if user_access['mode'] == 'shared':
+            view_allowed = safe_event_id in set(get_shared_career_event_ids(user_access['share_id']))
+        else:
+            view_allowed = (not career_link_item) or can_view_career_event_link_item(current_uid, owner_uid, career_link_item, event_of_type, event_of_id)
+    if not view_allowed:
+        return {'code': 400, 'message': '没有查看该事件的权限', 'event_data': {}, 'career_link_item': {}}
+    return {'code': 200, 'message': '', 'event_data': event_document, 'career_link_item': career_link_item}
+
+
+def can_manage_career_event(current_uid: str, event_document: Dict[str, Any]) -> bool:
+    event_of_type = str(event_document.get('of_type', 'user')).strip() or 'user'
+    event_of_id = str(event_document.get('of_id', event_document.get('of_uid', ''))).strip() or str(event_document.get('of_uid', '')).strip()
+    if event_of_type == 'organization':
+        return is_org_manager(current_uid, event_of_id)
+    return can_manage_career_target(current_uid, str(event_document.get('of_uid', '')).strip())
+
+
+def _get_daily_limit_context(uid: str, count_field: str) -> Dict[str, Any]:
+    shanghai_timezone = datetime.timezone(datetime.timedelta(hours=8), name='Asia/Shanghai')
+    now_datetime = datetime.datetime.now(shanghai_timezone)
+    current_date = now_datetime.date()
+    expire_local = datetime.datetime.combine(
+        current_date + datetime.timedelta(days=2), datetime.time.min, tzinfo=shanghai_timezone,
+    )
+    return {
+        'uid': str(uid or '').strip(),
+        'date': current_date.isoformat(),
+        'count_field': count_field,
+        'now_text': format_time_text(),
+        'expire_at': expire_local.astimezone(datetime.timezone.utc).replace(tzinfo=None),
+    }
+
+
+def reserve_daily_interaction_limit(uid: str, count_field: str) -> Dict[str, Any]:
+    if count_field not in {'comment_count', 'like_count'}:
+        return {'success': False, 'code': 500, 'message': '额度类型无效', 'context': {}}
+    collection = db_operator.get_collection('user_daily_limits')
+    if collection is None:
+        return {'success': False, 'code': 500, 'message': '数据库连接不可用', 'context': {}}
+    context = _get_daily_limit_context(uid, count_field)
+    query = {'uid': context['uid'], 'date': context['date']}
+    try:
+        collection.update_one(
+            query,
+            {'$setOnInsert': {
+                'uid': context['uid'], 'date': context['date'],
+                'comment_count': 0, 'like_count': 0,
+                'created_at': context['now_text'], 'updated_at': context['now_text'],
+                'expire_at': context['expire_at'],
+            }},
+            upsert=True,
+        )
+    except DuplicateKeyError:
+        pass
+    reserved_document = collection.find_one_and_update(
+        {**query, count_field: {'$lt': 30}},
+        {'$inc': {count_field: 1}, '$set': {'updated_at': context['now_text']}},
+        return_document=ReturnDocument.AFTER,
+    )
+    if reserved_document:
+        return {'success': True, 'code': 200, 'message': '', 'context': context}
+    existing_document = collection.find_one(query) or {}
+    try:
+        used_count = int(existing_document.get(count_field, 0) or 0)
+    except (TypeError, ValueError):
+        used_count = 0
+    if used_count >= 30:
+        message = '今日评论次数已达上限' if count_field == 'comment_count' else '今日点赞次数已达上限'
+        return {'success': False, 'code': 429, 'message': message, 'context': context}
+    return {'success': False, 'code': 500, 'message': '预留每日额度失败', 'context': context}
+
+
+def release_daily_interaction_limit(context: Dict[str, Any]) -> bool:
+    if not context:
+        return False
+    count_field = str(context.get('count_field', '')).strip()
+    if count_field not in {'comment_count', 'like_count'}:
+        return False
+    try:
+        result = db_operator.update_one(
+            'user_daily_limits',
+            {'uid': context.get('uid', ''), 'date': context.get('date', ''), count_field: {'$gt': 0}},
+            {'$inc': {count_field: -1}, '$set': {'updated_at': format_time_text()}},
+            upsert=False,
+            use_set=False,
+        )
+        return bool(result['success'] and result['data'].get('matched_count', 0) > 0)
+    except Exception:
+        logger.exception('补偿每日互动额度失败 | uid=%s | field=%s', context.get('uid', ''), count_field)
+        return False
+
+
+def increment_career_interaction_count(collection_name: str, query: Dict[str, Any], count_field: str, increment: int = 1, require_positive: bool = False) -> Dict[str, Any]:
+    collection = db_operator.get_collection(collection_name)
+    if collection is None:
+        return {'success': False, 'document': {}}
+    safe_query = dict(query)
+    if require_positive:
+        safe_query[count_field] = {'$gt': 0}
+    updated_document = collection.find_one_and_update(
+        safe_query,
+        {'$inc': {count_field: int(increment)}},
+        return_document=ReturnDocument.AFTER,
+    )
+    return {'success': bool(updated_document), 'document': updated_document or {}}
+
+
+def build_career_comment_output(comment_document: Dict[str, Any], author_map: Optional[Dict[str, Dict[str, Any]]] = None) -> Dict[str, Any]:
+    uid = str(comment_document.get('uid', '')).strip()
+    userinfo = (author_map or {}).get(uid, {})
+    reply_to_uid = str(comment_document.get('reply_to_uid', '')).strip()
+    reply_userinfo = (author_map or {}).get(reply_to_uid, {}) if reply_to_uid else {}
+    try:
+        like_count = max(int(comment_document.get('like_count', 0) or 0), 0)
+    except (TypeError, ValueError):
+        like_count = 0
+    return {
+        'comment_id': str(comment_document.get('comment_id', '')).strip(),
+        'event_id': str(comment_document.get('event_id', '')).strip(),
+        'parent_comment_id': str(comment_document.get('parent_comment_id', '')).strip(),
+        'root_comment_id': str(comment_document.get('root_comment_id', '')).strip(),
+        'uid': uid,
+        'author': {
+            'uid': uid,
+            'nickname': str(userinfo.get('nickname') or userinfo.get('username') or '青史用户').strip() or '青史用户',
+            'avatar': str(userinfo.get('avatar_display_url') or userinfo.get('avatar') or userinfo.get('avatar_url') or '').strip(),
+        },
+        'reply_to_uid': reply_to_uid,
+        'reply_to_nickname': (
+            str(reply_userinfo.get('nickname') or reply_userinfo.get('username') or '').strip()
+            if reply_to_uid else ''
+        ),
+        'content': str(comment_document.get('content', '') or ''),
+        'like_count': like_count,
+        'created_at': str(comment_document.get('created_at', '') or ''),
+        'reply_count': 0,
+    }
+
+
+def get_career_event_comment_page(event_document: Dict[str, Any], page: int, page_size: int) -> Dict[str, Any]:
+    """分页返回顶层评论，附带每条评论的回复总数；回复按需另行请求。"""
+    collection = db_operator.get_collection('career_event_comments')
+    if collection is None:
+        return {'success': False, 'message': '数据库连接不可用', 'data': {}}
+    event_id = str(event_document.get('event_id', '')).strip()
+    root_query = {'event_id': event_id, 'parent_comment_id': ''}
+    total = int(collection.count_documents(root_query))
+    root_documents = list(collection.find(root_query).sort('created_at', -1).skip((page - 1) * page_size).limit(page_size))
+    root_ids = [str(item.get('comment_id', '')).strip() for item in root_documents if str(item.get('comment_id', '')).strip()]
+    reply_counts: Dict[str, int] = {}
+    if root_ids:
+        reply_cursor = collection.find(
+            {
+                'event_id': event_id,
+                'root_comment_id': {'$in': root_ids},
+                'parent_comment_id': {'$ne': ''},
+            },
+            {'root_comment_id': 1},
+        )
+        for reply_document in reply_cursor:
+            root_id = str(reply_document.get('root_comment_id', '')).strip()
+            if root_id:
+                reply_counts[root_id] = reply_counts.get(root_id, 0) + 1
+    author_map = get_userinfos_by_uids([str(item.get('uid', '')).strip() for item in root_documents])
+    comment_list = []
+    for document in root_documents:
+        comment = build_career_comment_output(document, author_map)
+        comment['reply_count'] = reply_counts.get(comment['comment_id'], 0)
+        comment_list.append(comment)
+    normalized_event = normalize_career_event_interaction_counts(event_document)
+    return {
+        'success': True,
+        'message': '获取评论列表成功',
+        'data': {
+            'list': comment_list,
+            'page': page,
+            'page_size': page_size,
+            'total': total,
+            'has_more': page * page_size < total,
+            'event_comment_count': normalized_event['comment_count'],
+        },
+    }
+
+
+def get_career_event_comment_replies(event_document: Dict[str, Any], root_comment_id: str) -> Dict[str, Any]:
+    """返回某条顶层评论下的全部回复，按创建时间正序。"""
+    collection = db_operator.get_collection('career_event_comments')
+    if collection is None:
+        return {'success': False, 'code': 500, 'message': '数据库连接不可用', 'data': {}}
+    event_id = str(event_document.get('event_id', '')).strip()
+    root_document = collection.find_one({'comment_id': root_comment_id, 'event_id': event_id})
+    if not root_document:
+        return {'success': False, 'code': 404, 'message': '评论不存在', 'data': {}}
+    if str(root_document.get('parent_comment_id', '')).strip():
+        return {'success': False, 'code': 400, 'message': '仅支持查询顶层评论的回复', 'data': {}}
+    reply_documents = list(collection.find({
+        'event_id': event_id,
+        'root_comment_id': root_comment_id,
+        'parent_comment_id': {'$ne': ''},
+    }).sort('created_at', 1))
+    author_uids = []
+    for document in reply_documents:
+        author_uids.append(str(document.get('uid', '')).strip())
+        author_uids.append(str(document.get('reply_to_uid', '')).strip())
+    author_map = get_userinfos_by_uids(author_uids)
+    reply_list = [build_career_comment_output(document, author_map) for document in reply_documents]
+    normalized_event = normalize_career_event_interaction_counts(event_document)
+    return {
+        'success': True,
+        'message': '获取回复列表成功',
+        'data': {
+            'root_comment_id': root_comment_id,
+            'list': reply_list,
+            'total': len(reply_list),
+            'event_comment_count': normalized_event['comment_count'],
+        },
+    }
 
 
 # ------------------------------------------------------------------
@@ -247,8 +555,18 @@ def resolve_career_content_preview_limit(content_preview_limit: Any = None) -> i
     return min(parsed_limit, 5000)
 
 
-def build_career_event_summary_for_list(event_document: Dict[str, Any], content_preview_limit: Any = None) -> Dict[str, Any]:
+def normalize_career_event_interaction_counts(event_document: Dict[str, Any]) -> Dict[str, Any]:
     result = dict(event_document) if isinstance(event_document, dict) else {}
+    for field_name in ('comment_count', 'like_count'):
+        try:
+            result[field_name] = max(int(result.get(field_name, 0) or 0), 0)
+        except (TypeError, ValueError):
+            result[field_name] = 0
+    return result
+
+
+def build_career_event_summary_for_list(event_document: Dict[str, Any], content_preview_limit: Any = None) -> Dict[str, Any]:
+    result = normalize_career_event_interaction_counts(event_document)
     preview_limit = resolve_career_content_preview_limit(content_preview_limit)
     content_text = str(result.get('content', '') or '')
     if len(content_text) > preview_limit:
@@ -278,7 +596,59 @@ def sanitize_career_media_list_for_output(media_list: Any, target_uid: str = '')
     return result
 
 
-def build_career_event_list_from_link_items(career_link_list: Any, current_uid: str, target_uid: str, of_type: str = 'user', of_id: str = '', content_preview_limit: Any = None, apply_privacy_filter: bool = True) -> List[Dict[str, Any]]:
+def _parse_career_year_bound(raw: Any, is_end: bool):
+    """
+    把 'YYYY' / 'YYYY-MM' / 'YYYY-MM-DD'（支持公元前负数，如 '-2500'）转成可比较的数值键 (year, month, day)。
+    仅传年份时：起点默认该年 1 月 1 日，终点默认该年 12 月 31 日。不合法返回 None。
+    """
+    text = str(raw or '').strip().replace('/', '-')
+    if not text:
+        return None
+    is_bc = text.startswith('-')
+    body = text[1:] if is_bc else text
+    parts = [p.strip() for p in body.split('-') if p.strip() != '']
+    if not parts or not parts[0].isdigit():
+        return None
+    try:
+        year = int(parts[0])
+        if is_bc:
+            year = -year
+        if len(parts) >= 2 and parts[1].isdigit():
+            month = int(parts[1])
+            if len(parts) >= 3 and parts[2].isdigit():
+                day = int(parts[2])
+            else:
+                day = 31 if is_end else 1
+        else:
+            month = 12 if is_end else 1
+            day = 31 if is_end else 1
+    except Exception:
+        return None
+    return (year, month, day)
+
+
+def _career_date_numeric_key(date_str: Any):
+    """把事件 start_date 文本转成可比较的数值键 (year, month, day)，无法解析返回 None。"""
+    text = str(date_str or '').strip().replace('/', '-')
+    if not text:
+        return None
+    is_bc = text.startswith('-')
+    body = text[1:] if is_bc else text
+    parts = [p.strip() for p in body.split('-') if p.strip() != '']
+    if not parts or not parts[0].isdigit():
+        return None
+    try:
+        year = int(parts[0])
+        if is_bc:
+            year = -year
+        month = int(parts[1]) if len(parts) >= 2 and parts[1].isdigit() else 1
+        day = int(parts[2]) if len(parts) >= 3 and parts[2].isdigit() else 1
+    except Exception:
+        return None
+    return (year, month, day)
+
+
+def build_career_event_list_from_link_items(career_link_list: Any, current_uid: str, target_uid: str, of_type: str = 'user', of_id: str = '', content_preview_limit: Any = None, apply_privacy_filter: bool = True, date_filter: Any = None) -> List[Dict[str, Any]]:
     if not isinstance(career_link_list, list) or not career_link_list:
         return []
     event_id_list = [str(item.get('event_id', '')).strip() for item in career_link_list if isinstance(item, dict) and str(item.get('event_id', '')).strip()]
@@ -287,11 +657,40 @@ def build_career_event_list_from_link_items(career_link_list: Any, current_uid: 
     collection = db_operator.get_collection('career_events')
     if collection is None:
         return []
-    document_list = list(collection.find({'event_id': {'$in': event_id_list}}))
+    query_filter: Dict[str, Any] = {'event_id': {'$in': event_id_list}}
+    # 日期区间在 Python 层用数值键比较：公元前年份的字符串字典序与数值序相反，不能交给 MongoDB 做字符串比较
+    date_lower = None
+    date_upper = None
+    if isinstance(date_filter, dict):
+        date_lower = _parse_career_year_bound(date_filter.get('year_start'), is_end=False)
+        date_upper = _parse_career_year_bound(date_filter.get('year_end'), is_end=True)
+    document_list = list(collection.find(query_filter))
     event_list = []
     for item in document_list:
         if not isinstance(item, dict):
             continue
+        if date_lower is not None or date_upper is not None:
+            start_key = _career_date_numeric_key(item.get('start_date', ''))
+            end_key = _career_date_numeric_key(item.get('end_date', ''))
+            # 无法解析 start_date 的事件不做过滤，避免静默丢数据
+            if start_key is not None:
+                is_range_event = (
+                    end_key is not None
+                    and end_key > start_key
+                )
+                if is_range_event:
+                    # 区间事件：只要 [start, end] 与请求窗口 [date_lower, date_upper] 有重叠就保留
+                    # 否则像“西汉(-202~+8)”这种跨段长阶段会在非起始段被整体丢掉
+                    if date_lower is not None and end_key < date_lower:
+                        continue
+                    if date_upper is not None and start_key > date_upper:
+                        continue
+                else:
+                    # 点事件：start_date 落在窗口内
+                    if date_lower is not None and start_key < date_lower:
+                        continue
+                    if date_upper is not None and start_key > date_upper:
+                        continue
         item.pop('_id', None)
         event_of_type = str(item.get('of_type', 'user')).strip() or 'user'
         event_of_id = str(item.get('of_id', item.get('of_uid', ''))).strip() or str(item.get('of_uid', '')).strip()
@@ -377,26 +776,102 @@ def validate_career_media_assets(target_uid: str, media_list: Any) -> Dict[str, 
 
 def normalize_career_event_payload(request_data: Dict[str, Any]) -> Dict[str, Any]:
     title = str(request_data.get('title', '')).strip()
-    start_date = str(request_data.get('start_date', '')).strip()
+    content = str(request_data.get('content', '') or '').strip()
+    raw_start_date = str(request_data.get('start_date', '')).strip()
+    raw_end_date = str(request_data.get('end_date', '')).strip()
     if not title:
         return {'success': False, 'message': '缺少标题', 'data': {}}
-    if not start_date:
+    if len(content) > 2000:
+        return {'success': False, 'message': '事件内容不能超过 2000 字', 'data': {}}
+    if not raw_start_date:
         return {'success': False, 'message': '缺少开始时间', 'data': {}}
+    # 统一日期格式：接受 -YYYY / -YYYY-MM-DD / YYYY / YYYY-MM-DD，转成 -YYYY-MM-DD / YYYY-MM-DD
+    start_date = _normalize_date_string(raw_start_date)
+    if not start_date:
+        return {'success': False, 'message': '开始时间格式不合法（示例：-551-05-01 / 1999-01-01 / -551）', 'data': {}}
+    is_stage = bool(request_data.get('is_Stage', False))
+    end_date = ''
+    if is_stage:
+        end_date = _normalize_date_string(raw_end_date)
+        if not end_date:
+            return {'success': False, 'message': '阶段事件需要合法的结束时间', 'data': {}}
+        # 阶段事件：end 不能早于 start
+        start_tuple = parse_flexible_date_tuple(start_date)
+        end_tuple = parse_flexible_date_tuple(end_date)
+        if start_tuple and end_tuple and end_tuple < start_tuple:
+            return {'success': False, 'message': '结束时间不能早于开始时间', 'data': {}}
+    elif raw_end_date:
+        # 非阶段事件但传了 end_date → 拒绝，保证语义一致
+        return {'success': False, 'message': '普通事件不应有结束时间', 'data': {}}
     return {
         'success': True,
         'data': {
             'title': title,
-            'content': str(request_data.get('content', '')).strip(),
+            'content': content,
             'location': normalize_career_event_location(request_data.get('location', {})),
             'start_date': start_date,
-            'end_date': str(request_data.get('end_date', '')).strip(),
-            'is_Stage': bool(request_data.get('is_Stage', False)),
+            'end_date': end_date,
+            'is_Stage': is_stage,
             'event_tag': str(request_data.get('event_tag', '') or 'record').strip() or 'record',
             'share_uids': normalize_career_uid_list(request_data.get('share_uids', [])),
             'invite_uids': normalize_career_uid_list(request_data.get('invite_uids', [])),
             'media_list': normalize_career_media_list(request_data.get('media_list', []))
         }
     }
+
+
+def _normalize_date_string(raw: str) -> str:
+    """
+    统一日期格式，兼容公元前负数。
+    输入: '-551' / '-551-5-1' / '-551-05-01' / '1999' / '1999-06-15'
+    输出: '-0551-01-01' / '-0551-05-01' / '1999-01-01' / '1999-06-15'
+    不合法返回 ''
+    """
+    if not isinstance(raw, str):
+        return ''
+    text = raw.strip().replace('/', '-')
+    if not text:
+        return ''
+    is_bc = text.startswith('-')
+    body = text[1:] if is_bc else text
+    # 拒绝空 body、非数字开头
+    if not body or not body.split('-')[0].isdigit():
+        return ''
+    # 允许仅年份、或年-月、或年-月-日
+    parts = [p.strip() for p in body.split('-') if p.strip() != '']
+    if not (1 <= len(parts) <= 3):
+        return ''
+    year_str = parts[0]
+    # 年份 1-4 位数字
+    if not re.fullmatch(r'\d{1,4}', year_str):
+        return ''
+    year_int = int(year_str)
+    if is_bc:
+        if year_int < 1 or year_int > 9999:
+            return ''
+    else:
+        if year_int < 1 or year_int > 9999:
+            return ''
+    month_int = 1
+    day_int = 1
+    if len(parts) >= 2:
+        if not re.fullmatch(r'\d{1,2}', parts[1]):
+            return ''
+        month_int = int(parts[1])
+        if not (1 <= month_int <= 12):
+            return ''
+    if len(parts) >= 3:
+        if not re.fullmatch(r'\d{1,2}', parts[2]):
+            return ''
+        day_int = int(parts[2])
+        if not (1 <= day_int <= 31):
+            return ''
+    # 组装：年份保持原样（公元前直接加 -），月日补零
+    year_out = f"{year_int:04d}"
+    month_out = f"{month_int:02d}"
+    day_out = f"{day_int:02d}"
+    prefix = '-' if is_bc else ''
+    return f"{prefix}{year_out}-{month_out}-{day_out}"
 
 
 def build_career_event_document(event_id: str, current_uid: str, target_uid: str, normalized_data: Dict[str, Any], created_at_text: str) -> Dict[str, Any]:
@@ -416,6 +891,8 @@ def build_career_event_document(event_id: str, current_uid: str, target_uid: str
         'share_uids': normalized_data.get('share_uids', []),
         'invite_uids': normalized_data.get('invite_uids', []),
         'event_tag': normalized_data.get('event_tag', 'record'),
+        'comment_count': 0,
+        'like_count': 0,
         'created_at': created_at_text
     }
 

@@ -1,12 +1,22 @@
 <template>
 	<view>
 		<view class="current-age-container">
-			<picker mode="date" :value="currentDate" :start="startDate" :end="endDate" @change="$emit('dateChange', $event)" fields="month" class="date-picker">
+			<HistoryDatePicker
+				class="date-picker"
+				:model-value="currentDate"
+				:min="startDate"
+				:max="endDate"
+				:allow-b-c="true"
+				:clearable="false"
+				precision="month"
+				title="跳转到年月"
+				@change="$emit('dateChange', { detail: { value: $event } })"
+			>
 				<view class="picker-btn">
-					<text class="time-label">时间：{{ currentLeftYear }}年{{ currentLeftMonth }}月</text>
-					<uni-icons type="arrowdown" size="20" color="#8a6d3b"></uni-icons>
+					<text class="time-label">时间：{{ formatCareerYear(currentLeftYear) }}年{{ currentLeftMonth }}月</text>
+					<uni-icons type="arrowdown" size="20" color="var(--vus-primary)"></uni-icons>
 				</view>
-			</picker>
+			</HistoryDatePicker>
 			<view class="age-arrow-group">
 				<uni-icons type="left" size="20" color="#ffffff" @click="$emit('changeYear', -1)"></uni-icons>
 				<text class="age-label">{{ currentAgeLabel }}</text>
@@ -20,7 +30,7 @@
 					<text class="timeline-card-title">生涯时间轴</text>
 				</view>
 				<view class="tab-btn calendar-mode-btn" :class="{ active: isCalendarMode }" @click="$emit('toggleCalendarMode')">
-					<uni-icons class="calendar-mode-uni" type="calendar" size="22" color="#8a6d3b"></uni-icons>
+					<uni-icons class="calendar-mode-uni" type="calendar" size="22" color="var(--vus-primary)"></uni-icons>
 					<text class="calendar-mode-text">日历</text>
 				</view>
 				<view class="granularity-tabs">
@@ -38,7 +48,7 @@
 			<view v-else-if="loadError" class="status-box status-box-error">
 				<text class="status-text">{{ loadError }}</text>
 			</view>
-			<view v-else-if="filteredLifeExperiences.length === 0" class="status-box">
+			<view v-else-if="filteredLifeExperiences.length === 0 && !keepTimelineWhenEmpty" class="status-box">
 				<text class="status-text">暂无人生事件数据</text>
 			</view>
 			<view v-else class="timeline-scroll-wrapper" v-show="!isCalendarMode">
@@ -76,7 +86,7 @@
 							<view class="year-ruler">
 								<view v-for="year in rulerYears" :key="year" class="ruler-mark" :style="{ left: getYearRulerLeft(year) + 'px' }" :id="'year-' + year">
 									<view class="mark-line" :class="{ active: isActiveYearMark(year) }"></view>
-									<text class="mark-year" :class="{ active: isActiveYearMark(year) }">{{ year }}</text>
+									<text class="mark-year" :class="{ active: isActiveYearMark(year) }">{{ year === 0 ? '公元元年' : formatCareerYear(year) + '年' }}</text>
 								</view>
 							</view>
 							<view class="year-month-ruler" v-if="currentGranularity === 1">
@@ -97,6 +107,9 @@
 						</view>
 					</view>
 				</scroll-view>
+				<view v-if="filteredLifeExperiences.length === 0" class="timeline-empty-overlay">
+					<text class="status-text">暂无人生事件数据，可拖动时间轴加载其他年代</text>
+				</view>
 			</view>
 		</view>
 	</view>
@@ -104,6 +117,8 @@
 
 <script setup>
 import { ref, getCurrentInstance } from 'vue'
+import HistoryDatePicker from '@/components/history-date-picker/HistoryDatePicker.vue'
+import { formatCareerYear } from '../useCareerDisplay'
 
 defineProps({
 	currentDate: { type: String, default: '' },
@@ -117,6 +132,8 @@ defineProps({
 	isBirthdayMissingForEdit: { type: Boolean, default: false },
 	loading: { type: Boolean, default: false },
 	loadError: { type: String, default: '' },
+	// 无事件时是否仍渲染时间轴（分段懒加载场景需要，否则无法拖动触发加载）
+	keepTimelineWhenEmpty: { type: Boolean, default: false },
 	filteredLifeExperiences: { type: Array, default: () => [] },
 	processedPhaseExperiences: { type: Array, default: () => [] },
 	rulerYears: { type: Array, default: () => [] },
@@ -190,7 +207,7 @@ defineExpose({ scrollViewRef, queryScrollLeft })
 	white-space: nowrap;
 	background: #f8f2e7;
 	border: 1rpx solid rgba(138, 109, 59, 0.12);
-	border-bottom: 3rpx solid #8a6d3b;
+	border-bottom: 3rpx solid var(--vus-primary);
 }
 
 .time-label,
@@ -199,13 +216,13 @@ defineExpose({ scrollViewRef, queryScrollLeft })
 	line-height: 1.2;
 	white-space: nowrap;
 	flex-shrink: 0;
-	color: #7a6358;
+	color: var(--vus-text-muted);
 }
 
 .age-arrow-group {
 	flex: 0 0 auto;
 	min-width: 148rpx;
-	background: linear-gradient(135deg, #8a6d3b 0%, #6f5647 100%);
+	background: linear-gradient(135deg, var(--vus-primary) 0%, var(--vus-primary-dark) 100%);
 	border: none;
 	border-radius: 30rpx;
 	box-shadow: 0 6rpx 16rpx rgba(138, 109, 59, 0.16);
@@ -242,13 +259,13 @@ defineExpose({ scrollViewRef, queryScrollLeft })
 	display: block;
 	font-size: 30rpx;
 	font-weight: 700;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 }
 
 .granularity-tabs {
 	display: inline-flex;
 	align-items: center;
-	background: #efe4d1;
+	background: var(--vus-bg-deep);
 	border-radius: 999rpx;
 }
 
@@ -259,13 +276,13 @@ defineExpose({ scrollViewRef, queryScrollLeft })
 	align-items: center;
 	justify-content: center;
 	font-size: 22rpx;
-	color: #7a6358;
+	color: var(--vus-text-muted);
 	border-radius: 25rpx;
 	box-sizing: border-box;
 }
 
 .tab-btn.active {
-	background: linear-gradient(135deg, #8a6d3b 0%, #6f5647 100%);
+	background: linear-gradient(135deg, var(--vus-primary) 0%, var(--vus-primary-dark) 100%);
 	color: #ffffff;
 }
 
@@ -278,7 +295,7 @@ defineExpose({ scrollViewRef, queryScrollLeft })
 
 
 .calendar-mode-btn.active {
-	background: linear-gradient(135deg, #8a6d3b, #6f5647);
+	background: linear-gradient(135deg, var(--vus-primary), var(--vus-primary-dark));
 	color: #fff;
 }
 
@@ -314,11 +331,22 @@ defineExpose({ scrollViewRef, queryScrollLeft })
 
 .status-text {
 	font-size: 26rpx;
-	color: #7a6358;
+	color: var(--vus-text-muted);
 }
 
 .timeline-scroll-wrapper {
 	position: relative;
+}
+
+/* 空态提示叠加在时间轴之上，不阻断拖动 */
+.timeline-empty-overlay {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 24rpx;
+	text-align: center;
+	pointer-events: none;
+	z-index: 7;
 }
 
 .center-marker {
@@ -356,7 +384,7 @@ defineExpose({ scrollViewRef, queryScrollLeft })
 	top: 210rpx;
 	height: 8rpx;
 	border-radius: 999rpx;
-	background: linear-gradient(90deg, #cdb79d 0%, #8a6d3b 45%, #cdb79d 100%);
+	background: linear-gradient(90deg, #cdb79d 0%, var(--vus-primary) 45%, #cdb79d 100%);
 }
 
 .phase-events-container {
@@ -404,7 +432,7 @@ defineExpose({ scrollViewRef, queryScrollLeft })
 .mark-line.active {
 	width: 4rpx;
 	height: 72rpx;
-	background: linear-gradient(180deg, #8a6d3b 0%, #6f5647 100%);
+	background: linear-gradient(180deg, var(--vus-primary) 0%, var(--vus-primary-dark) 100%);
 	box-shadow: 0 0 10rpx rgba(138, 109, 59, 0.2);
 }
 
@@ -412,13 +440,13 @@ defineExpose({ scrollViewRef, queryScrollLeft })
 	display: block;
 	margin-top: 40rpx;
 	font-size: 20rpx;
-	color: #7a6358;
+	color: var(--vus-text-muted);
 	text-align: center;
 }
 
 .mark-year.active {
 	font-weight: 700;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 }
 
 .year-month-ruler {
@@ -438,7 +466,7 @@ defineExpose({ scrollViewRef, queryScrollLeft })
 .month-mark-line.active {
 	width: 2rpx;
 	height: 30rpx;
-	background: #8a6d3b;
+	background: var(--vus-primary);
 }
 
 .month-mark-text {
@@ -449,7 +477,7 @@ defineExpose({ scrollViewRef, queryScrollLeft })
 }
 
 .month-mark-text.active {
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 	font-weight: 600;
 }
 
@@ -501,7 +529,7 @@ defineExpose({ scrollViewRef, queryScrollLeft })
 	width: 16rpx;
 	height: 16rpx;
 	border-radius: 50%;
-	background: #8a6d3b;
+	background: var(--vus-primary);
 	transition: all 0.22s ease;
 }
 

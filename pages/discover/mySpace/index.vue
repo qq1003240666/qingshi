@@ -1,5 +1,6 @@
 <template>
 	<view class="myspace-root">
+	<h5-back-btn />
 	<scroll-view
 		scroll-y
 		class="myspace-page"
@@ -308,7 +309,7 @@ onShow(() => {
 	box-sizing: border-box;
 	background:
 		radial-gradient(circle at top right, rgba(214, 170, 122, 0.22), transparent 30%),
-		linear-gradient(180deg, #f8efe4 0%, #f5f4f8 36%, #f7f8fb 100%);
+		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f5f4f8 36%, #f7f8fb 100%);
 }
 
 .myspace-hero,
@@ -327,12 +328,18 @@ onShow(() => {
 	position: relative;
 	overflow: hidden;
 	padding: 40rpx 34rpx;
-	background: linear-gradient(135deg, #fffaf3 0%, #f5e6d7 56%, #ecd7c2 100%);
+	background: linear-gradient(135deg, #fffaf4 0%, #f5e6d7 56%, #ecd7c2 100%);
 	margin-bottom: 24rpx;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: 20rpx;
+	animation: hero-fade-in 0.5s ease-out;
+}
+
+@keyframes hero-fade-in {
+	from { opacity: 0; transform: translateY(12rpx); }
+	to   { opacity: 1; transform: translateY(0); }
 }
 
 .myspace-hero-main {
@@ -373,7 +380,7 @@ onShow(() => {
 	width: 104rpx;
 	height: 104rpx;
 	border-radius: 24rpx;
-	background: linear-gradient(135deg, #8a5a39 0%, #b4764a 100%);
+	background: linear-gradient(135deg, var(--vus-accent) 0%, #b4764a 100%);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -392,14 +399,14 @@ onShow(() => {
 
 .myspace-eyebrow {
 	letter-spacing: 4rpx;
-	color: #9d7250;
+	color: var(--vus-primary);
 }
 
 .myspace-title {
 	font-size: 44rpx;
 	line-height: 1.25;
 	letter-spacing: 2rpx;
-	color: #4f3528;
+	color: var(--vus-primary-dark);
 }
 
 .myspace-desc,
@@ -408,7 +415,7 @@ onShow(() => {
 .myspace-card-meta,
 .myspace-empty-desc {
 	line-height: 1.7;
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .myspace-quota-card {
@@ -430,7 +437,7 @@ onShow(() => {
 	display: flex;
 	flex-direction: column;
 	gap: 8rpx;
-	color: #4f3528;
+	color: var(--vus-primary-dark);
 }
 
 .myspace-quota-track {
@@ -443,7 +450,7 @@ onShow(() => {
 .myspace-quota-fill {
 	height: 100%;
 	border-radius: 999rpx;
-	background: linear-gradient(90deg, #b98a5e 0%, #8a5a39 100%);
+	background: linear-gradient(90deg, #b98a5e 0%, var(--vus-accent) 100%);
 	box-shadow: 0 2rpx 8rpx rgba(126, 82, 52, 0.28);
 	transition: width 0.3s ease;
 }
@@ -459,11 +466,11 @@ onShow(() => {
 	width: 6rpx;
 	height: 26rpx;
 	border-radius: 6rpx;
-	background: linear-gradient(180deg, #c99a6b 0%, #8a5a39 100%);
+	background: linear-gradient(180deg, #c99a6b 0%, var(--vus-accent) 100%);
 }
 
 .myspace-section-title {
-	color: #4f3528;
+	color: var(--vus-primary-dark);
 	letter-spacing: 1rpx;
 }
 
@@ -497,14 +504,14 @@ onShow(() => {
 }
 
 .myspace-create-btn {
-	background: linear-gradient(135deg, #7e5234 0%, #a96b3e 100%);
-	color: #fff8f2;
+	background: linear-gradient(135deg, var(--vus-accent) 0%, var(--vus-accent) 100%);
+	color: var(--vus-bg-card);
 	box-shadow: 0 12rpx 24rpx rgba(126, 82, 52, 0.2);
 }
 
 .myspace-admin-btn {
 	background: #f2e3d7;
-	color: #8a5c3a;
+	color: var(--vus-accent);
 }
 
 .myspace-status-block,
@@ -518,7 +525,7 @@ onShow(() => {
 }
 
 .myspace-empty-title {
-	color: #4f3528;
+	color: var(--vus-primary-dark);
 }
 
 .myspace-secondary-btn {
@@ -528,7 +535,7 @@ onShow(() => {
 	border-radius: 999rpx;
 	background: #fff7f0;
 	color: #7a5032;
-	border: 2rpx solid #e5cfbe;
+	border: 2rpx solid var(--vus-border-base);
 	margin-top: 12rpx;
 }
 
@@ -565,7 +572,7 @@ onShow(() => {
 .myspace-card-cover-text {
 	font-size: 34rpx;
 	font-weight: 700;
-	color: #7e5234;
+	color: var(--vus-accent);
 	line-height: 1;
 }
 
@@ -593,7 +600,7 @@ onShow(() => {
 .myspace-empty-icon-text {
 	font-size: 44rpx;
 	font-weight: 700;
-	color: #8a5a39;
+	color: var(--vus-accent);
 	line-height: 1;
 }
 
@@ -607,7 +614,7 @@ onShow(() => {
 .myspace-card-title {
 	flex: 1;
 	min-width: 0;
-	color: #4f3528;
+	color: var(--vus-primary-dark);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -649,12 +656,12 @@ onShow(() => {
 }
 
 .myspace-owner-initial {
-	color: #7e5234;
+	color: var(--vus-accent);
 	line-height: 1;
 }
 
 .myspace-owner-name {
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .myspace-card-meta {
@@ -685,7 +692,7 @@ onShow(() => {
 	max-width: calc(100vw - 72rpx);
 	max-height: 84vh;
 	border-radius: 28rpx;
-	background: linear-gradient(180deg, #fff9f0 0%, #fbf3ea 100%);
+	background: linear-gradient(180deg, var(--vus-bg-card) 0%, #fbf3ea 100%);
 	box-shadow: 0 24rpx 56rpx rgba(63, 47, 31, 0.18);
 	border: 2rpx solid rgba(208, 184, 156, 0.32);
 	display: flex;
@@ -701,7 +708,7 @@ onShow(() => {
 	align-items: center;
 	justify-content: space-between;
 	gap: 16rpx;
-	color: #4f3528;
+	color: var(--vus-primary-dark);
 }
 
 .myspace-dialog-close {
@@ -713,7 +720,7 @@ onShow(() => {
 	align-items: center;
 	justify-content: center;
 	font-size: 34rpx;
-	color: #5f2e18;
+	color: var(--qs-brand-deep);
 	flex-shrink: 0;
 }
 
@@ -730,14 +737,14 @@ onShow(() => {
 
 .myspace-agreement-text {
 	line-height: 1.9;
-	color: #5a4030;
+	color: var(--vus-primary-dark);
 	white-space: pre-wrap;
 	word-break: break-all;
 }
 
 .myspace-agreement-meta {
 	line-height: 1.6;
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .myspace-dialog-actions {
@@ -756,16 +763,101 @@ onShow(() => {
 }
 
 .myspace-dialog-btn.primary {
-	background: linear-gradient(135deg, #7e5234 0%, #a96b3e 100%);
-	color: #fff8f2;
+	background: linear-gradient(135deg, var(--vus-accent) 0%, var(--vus-accent) 100%);
+	color: var(--vus-bg-card);
 }
 
 .myspace-dialog-btn.secondary {
 	background: rgba(211, 174, 127, 0.16);
-	color: #8b5e34;
+	color: var(--vus-accent);
 }
 
 .myspace-dialog-btn.disabled {
 	opacity: 0.6;
 }
+
+/* #ifdef H5 */
+@media screen and (min-width: 768px) {
+	.myspace-page {
+		width: 100%;
+		max-width: 960px;
+		margin: 0 auto;
+		padding: 24px 32px;
+		box-sizing: border-box;
+	}
+
+	.myspace-hero {
+		padding: 28px 32px;
+		border-radius: 16px;
+	}
+
+	.myspace-quota-card {
+		padding: 20px 24px;
+		border-radius: 16px;
+	}
+
+	.myspace-secondary-btn {
+		width: 160px;
+		height: 48px;
+		line-height: 48px;
+	}
+
+	.myspace-page :deep(.uni-scroll-view-content > *:has(.myspace-section-head)) {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+		gap: 16px;
+	}
+
+	.myspace-page :deep(.uni-scroll-view-content > *:has(.myspace-section-head) > .myspace-section-head) {
+		grid-column: 1 / -1;
+	}
+
+	.myspace-card {
+		height: 100%;
+		margin-bottom: 0;
+		padding: 16px;
+		gap: 12px;
+		border-radius: 16px;
+		align-items: flex-start;
+	}
+
+	.myspace-card-cover {
+		width: 56px;
+		height: 56px;
+		border-radius: 12px;
+	}
+
+	.myspace-card-cover-text {
+		font-size: 20px;
+	}
+
+	.myspace-card-head {
+		justify-content: flex-start;
+		flex-wrap: wrap;
+	}
+
+	.myspace-card-meta {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 4px;
+	}
+
+	.myspace-mask {
+		padding: 24px;
+		box-sizing: border-box;
+	}
+
+	.myspace-dialog {
+		width: 640px;
+		max-width: 640px;
+		margin: 0 auto;
+		padding: 24px;
+		border-radius: 16px;
+	}
+
+	.myspace-agreement-body {
+		height: 420px;
+	}
+}
+/* #endif */
 </style>

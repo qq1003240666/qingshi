@@ -46,6 +46,29 @@ def get_userinfo_by_uid(uid: str, include_invite_fields: bool = False) -> Dict[s
     return {}
 
 
+def get_userinfos_by_uids(uids: List[str]) -> Dict[str, Dict[str, Any]]:
+    """批量查询用户信息（user_profile 优先，缺失的再从 tmp_user_profile 补齐）
+
+    返回 {uid: userinfo}，一次查询可替代 N 次单条查询，供族谱称谓批量计算使用。
+    """
+    safe_uids = [str(uid or '').strip() for uid in (uids or []) if str(uid or '').strip()]
+    if not safe_uids:
+        return {}
+    result_map: Dict[str, Dict[str, Any]] = {}
+    for collection_name in ('user_profile', 'tmp_user_profile'):
+        query = {'uid': {'$in': [uid for uid in safe_uids if uid not in result_map]}}
+        if not query['uid']['$in']:
+            break
+        query_result = db_operator.find_many(collection_name, query)
+        for document in (query_result.get('data') or []):
+            if not isinstance(document, dict):
+                continue
+            uid = str(document.get('uid', '')).strip()
+            if uid and uid not in result_map:
+                result_map[uid] = document
+    return result_map
+
+
 def get_userinfo_by_phone(phone: str, include_invite_fields: bool = False) -> Dict[str, Any]:
     result = db_operator.find_one('user_profile', {'phone': str(phone or '').strip()})
     if result['success'] and result['data']:
@@ -83,6 +106,8 @@ def format_userinfo_manage_data(userinfo: Dict[str, Any], current_uid: str = '')
         result['manage'] = True
         return result
     result.pop('manage_uids', None)
+    # 手机号仅本人或代管者可见：非本人/非代管一律剔除，防止任意登录用户通过 uid/手机号查询拿到他人手机号
+    result.pop('phone', None)
     return result
 
 

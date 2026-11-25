@@ -1,5 +1,6 @@
 <template>
 	<view class="orgtree-page" :style="isStarryMode ? 'background:#050810' : ''">
+		<h5-back-btn />
 		<FamilyCanvasBoard
 			:canvas-container-style="canvasContainerStyle"
 			:starry-bg-src="isStarryMode ? starryBgSrc : ''"
@@ -33,6 +34,38 @@
 			<uni-icons type="color-filled" size="22" color="#7b5636"></uni-icons>
 		</view>
 
+		<!-- 组织分享按钮：右上角控件区，点击生成分享二维码 -->
+		<view class="org-share-btn" @click="openOrgShareQrcode">
+			<uni-icons type="redo" size="22" color="#7b5636"></uni-icons>
+		</view>
+
+		<!-- 组织分享二维码弹窗 -->
+		<view v-if="orgShareVisible" class="org-share-mask" @click="closeOrgShareQrcode">
+			<view class="org-share-dialog" @click.stop>
+				<view class="org-share-title">分享组织</view>
+				<view class="org-share-desc">{{ orgName }} · 扫码进入组织页面</view>
+				<view class="org-share-body">
+					<view v-if="orgShareLoading" class="org-share-loading vus-text-center">二维码生成中...</view>
+					<view v-else-if="orgShareQrcode && orgShareH5Qrcode" class="org-share-codes">
+						<view class="org-share-code-item">
+							<text class="org-share-code-title">小程序码</text>
+							<image class="org-share-qrcode" :src="orgShareQrcode" mode="aspectFit" />
+							<text class="org-share-code-desc">扫码进入小程序组织页面</text>
+						</view>
+						<view class="org-share-code-item">
+							<text class="org-share-code-title">H5 网页二维码</text>
+							<image class="org-share-qrcode" :src="orgShareH5Qrcode" mode="aspectFit" />
+							<text class="org-share-code-desc">扫码进入 H5 组织页面</text>
+						</view>
+					</view>
+					<view v-else class="org-share-loading error vus-text-center">{{ orgShareError || '二维码生成失败，请重新生成' }}</view>
+				</view>
+				<view class="org-share-tip">仅当组织开启「所有人可搜索」时，其他用户扫码可直接进入</view>
+				<view v-if="!orgShareLoading && (!orgShareQrcode || !orgShareH5Qrcode)" class="org-share-retry" @click="openOrgShareQrcode">重新生成</view>
+				<view class="org-share-close" @click="closeOrgShareQrcode">关闭</view>
+			</view>
+		</view>
+
 		<!-- 组织悬浮入口：固定在屏幕左上，点击打开组织详情 -->
 		<view class="org-float-entry" @click="openOrgInfo">
 			<image class="org-float-avatar" :src="orgAvatar" mode="aspectFill"></image>
@@ -53,6 +86,7 @@
 			@open-ai-avatar="handleOpenAiAvatar"
 			@edit-relation="handleEditRelation"
 			@open-privacy-popup="handleOpenPrivacyPopup"
+			@open-member-tag-manager="handleOpenMemberTagManager"
 		/>
 
 		<!-- 组织隐私设置弹窗（个人信息/生涯 访客与成员两维度 + 生涯跳转方式，对齐族谱隐私设置） -->
@@ -65,6 +99,16 @@
 			@submit-scope="handleSubmitPrivacyScope"
 			@submit-share-mode="handleSubmitShareMode"
 			@open-share-picker="openCareerSharePopup"
+		/>
+
+		<!-- 设置成员标签弹窗（仅组织管理员可打开，只针对当前点开右侧菜单的成员） -->
+		<OrgMemberTagManager
+			:visible="tagManagerVisible"
+			:org-id="orgId"
+			:member="tagManagerMember"
+			:tag-options="orgProfile.tag_options || []"
+			@update:visible="(v) => (tagManagerVisible = v)"
+			@saved="handleMemberTagsSaved"
 		/>
 
 		<!-- 生涯分享选择弹窗（复用族谱组件，指定分享模式下选择具体分享） -->
@@ -89,6 +133,15 @@
 			:org-id="orgId"
 			@close="avatarEntryPickerVisible = false"
 			@select="onSelectAvatarEntry"
+		/>
+
+		<!-- AI分身对话弹窗（与 list.vue 复用同一组件） -->
+		<AiAvatarFloatingAssistant
+			:visible="aiChatVisible"
+			:avatar-id="aiChatAvatarId"
+			:target-uid="aiChatTargetUid"
+			@update:visible="aiChatVisible = $event"
+			@close="aiChatVisible = false"
 		/>
 
 		<OrgInfoDialog
@@ -162,6 +215,7 @@
 	import FamilyCanvasBoard from '@/pages/familytree/components/canvas/FamilyCanvasBoard.vue'
 	import FamilyCanvasControls from '@/pages/familytree/components/canvas/FamilyCanvasControls.vue'
 	import TreeStyleSwitcher from '@/components/tree-style-switcher/tree-style-switcher.vue'
+	import AiAvatarFloatingAssistant from '@/components/AiAvatarFloatingAssistant/AiAvatarFloatingAssistant.vue'
 	import { useCanvasViewport } from '@/composables/useCanvasViewport'
 	import { useFamilyInteraction } from '@/pages/familytree/composables/useFamilyInteraction'
 	import { useLineStyles, DEFAULT_CANVAS_STYLE_ID, STARRY_STYLE_ID, generateStarryBgImage } from '@/pages/familytree/styles/lineStyles'
@@ -175,6 +229,7 @@
 	import OrgEditRelationPopup from './components/OrgEditRelationPopup.vue'
 	import OrgAddMemberPopup from './components/OrgAddMemberPopup.vue'
 	import OrgPrivacyPopup from './components/OrgPrivacyPopup.vue'
+	import OrgMemberTagManager from '../components/OrgMemberTagManager.vue'
 	import CareerSharePopup from '@/pages/familytree/components/popup/CareerSharePopup.vue'
 	import { getOrgInfo, getCachedOrgInfo } from '@/utils/orgCache'
 	import {
@@ -193,6 +248,13 @@
 	const ORG_TREE_LINE_KEY = 'org-tree-line-list'
 
 	const orgId = ref('')
+	// 组织分享二维码弹窗状态
+	const orgShareVisible = ref(false)
+	const orgShareQrcode = ref('')
+	const orgShareH5Qrcode = ref('')
+	const orgShareH5ShareUrl = ref('')
+	const orgShareLoading = ref(false)
+	const orgShareError = ref('')
 	const rootUid = ref('')
 	const orgProfile = ref({})
 	const cardList = ref([])
@@ -210,6 +272,9 @@
 	const orgInfoVisible = ref(false)
 	const orgEditVisible = ref(false)
 	const editRelationVisible = ref(false)
+	const tagManagerVisible = ref(false)
+	// 当前点开右侧菜单的成员（设置成员标签弹窗只作用于该成员）
+	const tagManagerMember = ref({})
 	const styleSwitcherVisible = ref(false)
 	const canvasStyleId = ref(DEFAULT_CANVAS_STYLE_ID)
 	const cardStyleId = ref(DEFAULT_CARD_STYLE_ID)
@@ -217,6 +282,8 @@
 
 	// ── 成员隐私设置与生涯可见性（仿 familytree useFamilyPrivacy） ──────────
 	const privacySettingLoading = ref(false)
+	// 隐私设置读取失败时的响应码（400 = 仅本人/该成员的替身管理员可读）
+	const privacySettingLoadCode = ref(0)
 	const privacyPopupVisible = ref(false)
 	// 当前选中卡片成员的组织隐私设置（org_uid_collation_layer.privacy_setting）
 	// share_title 仅前端展示用（从分享列表按 share_id 解析），不入库
@@ -239,6 +306,10 @@
 	// ── AI 分身入口（组织树菜单触发，复用全局 AvatarEntryPicker） ──────────
 	const avatarEntryPickerVisible = ref(false)
 	const avatarEntryTargetUid = ref('')
+	// AI 分身对话弹窗（复用全局 AiAvatarFloatingAssistant，与 list.vue 一致）
+	const aiChatVisible = ref(false)
+	const aiChatAvatarId = ref('')
+	const aiChatTargetUid = ref('')
 
 	// ── 画布/卡片样式（与 familytree 同一套预设） ──────────────────────────
 	const { isStarryMode, canvasContainerStyle, canvasLineColor, setCanvasStyle: setCanvasStyleBase } = useLineStyles({
@@ -744,6 +815,7 @@
 			return false
 		}
 		privacySettingLoading.value = true
+		privacySettingLoadCode.value = 0
 		try {
 			const response = await requestGetOrgMemberPrivacySetting({ org_id: orgId.value, uid: safeUid })
 			if (response?.code === 200) {
@@ -764,7 +836,9 @@
 				}
 				return true
 			}
+			privacySettingLoadCode.value = Number(response?.code || 0)
 		} catch (error) {
+			privacySettingLoadCode.value = 500
 			logInfo('orgtree loadPrivacySetting failed', { error: String(error) })
 		} finally {
 			privacySettingLoading.value = false
@@ -786,12 +860,43 @@
 		}
 	}
 
-	function handleViewUserinfo() {
+	// 查看此人信息：走组织隐私权限校验（本人/替身管理员/组织管理员直通，其余按成员/访客开关）
+	async function handleViewUserinfo() {
 		const safeUid = String(currentCard.value?.uid || '').trim()
 		if (!safeUid) {
 			return
 		}
-		uni.navigateTo({ url: `/pages/profile/sub/viewUserinfo/viewUserinfo?uid=${safeUid}` })
+		const navigate = () => uni.navigateTo({ url: `/pages/profile/sub/viewUserinfo/viewUserinfo?uid=${safeUid}` })
+		if (Boolean(currentCardUserinfo.value?.manage)) {
+			navigate()
+			return
+		}
+		uni.showLoading({ title: '正在验证访问权限', mask: true })
+		try {
+			const response = await httpRequest('/organization/get_org_userinfo_access', {
+				org_id: orgId.value,
+				target_uid: safeUid,
+			}, { method: 'POST', needToken: true, showErrorToast: false })
+			if (response?.code === 200 && response?.data?.allowed) {
+				navigate()
+				return
+			}
+			// 兼容旧服务端：接口尚未部署时（HTTP 404）降级为直接查看，避免功能不可用
+			if (response?.code === 404) {
+				logInfo('orgtree get_org_userinfo_access not deployed, fallback to direct view')
+				navigate()
+				return
+			}
+			uni.showToast({
+				title: String(response?.data?.message || response?.message || '').trim() || '该用户隐私设置不允许查看相关内容',
+				icon: 'none',
+			})
+		} catch (error) {
+			logInfo('orgtree handleViewUserinfo failed', { error: String(error) })
+			uni.showToast({ title: '网络错误，请重试', icon: 'none' })
+		} finally {
+			uni.hideLoading()
+		}
 	}
 
 	// 查看此人生涯：点击时才请求后端隐私设置做验证，再决定跳转
@@ -800,13 +905,20 @@
 		if (!safeUid) {
 			return
 		}
-		// 组织管理员直接查看完整生涯，无需验证
+		// 组织管理员直接查看完整生涯，但仍需带组织入口，后端按 org 管理者放行
 		if (canEditRelation.value) {
-			uni.navigateTo({ url: `/pages/career/sub/careerDetail?uid=${safeUid}&type=user` })
+			uni.navigateTo({ url: `/pages/career/sub/careerDetail?uid=${safeUid}&type=user&entry=org&org_id=${encodeURIComponent(orgId.value)}` })
 			return
 		}
 		// 拉取该成员最新隐私设置：组织成员看 member_show_career，访客看 guest_show_career
 		const loaded = await loadPrivacySetting()
+		if (!loaded) {
+			// 400「没有修改该成员隐私设置的权限」：非本人/非该成员的替身管理员，直接视为不允许查看，不跳转
+			if (privacySettingLoadCode.value === 400) {
+				uni.showToast({ title: '该成员隐私设置不允许查看', icon: 'none' })
+				return
+			}
+		}
 		if (loaded) {
 			const setting = privacySettingState.value || {}
 			const visible = orgProfile.value.is_member
@@ -824,8 +936,8 @@
 				}
 			}
 		}
-		// 设置拉取失败（如无权限）时兜底进生涯详情
-		uni.navigateTo({ url: `/pages/career/sub/careerDetail?uid=${safeUid}&type=user` })
+		// 只有非权限类失败（网络/服务异常）才兜底进生涯详情，并保留组织上下文供后端鉴权
+		uni.navigateTo({ url: `/pages/career/sub/careerDetail?uid=${safeUid}&type=user&entry=org&org_id=${encodeURIComponent(orgId.value)}` })
 	}
 
 	function handleOpenAiAvatar() {
@@ -838,7 +950,10 @@
 		if (!item?.avatar_id) {
 			return
 		}
-		uni.navigateTo({ url: `/pages/aiAvatar/chat?avatar_id=${encodeURIComponent(item.avatar_id)}` })
+		// 聊天是弹窗组件，不跳转页面（原 /pages/aiAvatar/chat 路径不存在）
+		aiChatAvatarId.value = String(item.avatar_id || '').trim()
+		aiChatTargetUid.value = String(item.target_uid || avatarEntryTargetUid.value || '').trim()
+		aiChatVisible.value = true
 	}
 
 	async function handleOpenPrivacyPopup() {
@@ -1056,6 +1171,47 @@
 	}
 
 	// ── 关系层维护 ──────────────────────────────────────────────────────────
+	function handleOpenMemberTagManager() {
+		if (!canEditRelation.value) {
+			uni.showToast({ title: '仅组织管理员可设置成员标签', icon: 'none' })
+			return
+		}
+		const uid = String(currentCard.value?.uid || '').trim()
+		if (!uid) {
+			uni.showToast({ title: '未获取到成员信息', icon: 'none' })
+			return
+		}
+		// 只针对当前打开右侧菜单的成员设置标签
+		tagManagerMember.value = {
+			uid,
+			nickname: String(currentCard.value?.nickname || '').trim(),
+			avatar: String(currentCard.value?.avatar || '').trim(),
+			role: String(currentCard.value?.role || currentCard.value?.relationship || '').trim(),
+		}
+		cardMenuVisible.value = false
+		tagManagerVisible.value = true
+	}
+
+	function handleMemberTagsSaved({ uid, tag } = {}) {
+		const safeUid = String(uid || '').trim()
+		if (!safeUid) {
+			return
+		}
+		const nextTag = String(tag || '').trim()
+		// 卡片右下角展示取 appellation（组织节点 appellation = 标签，空标签回退「成员」）
+		const nextAppellation = nextTag || '成员'
+		// 就地更新卡片：role/relationship 为标签值，appellation 为卡片展示值
+		updateCard(safeUid, { role: nextTag, relationship: nextTag, appellation: nextAppellation })
+		// 同步落盘画布缓存，重新进入页面无需重新展开即可看到新标签
+		saveCanvasData()
+		if (String(currentCard.value?.uid || '').trim() === safeUid) {
+			currentCard.value = { ...currentCard.value, role: nextTag, relationship: nextTag, appellation: nextAppellation }
+		}
+		if (String(tagManagerMember.value?.uid || '').trim() === safeUid) {
+			tagManagerMember.value = { ...tagManagerMember.value, role: nextTag }
+		}
+	}
+
 	function handleEditRelation() {
 		const anchorCard = getCardByUid(currentCard.value?.uid)
 		if (!anchorCard?.uid) {
@@ -1308,6 +1464,61 @@
 
 	// ── 数据加载 / 缓存 ─────────────────────────────────────────────────────
 	// 进入组织：请求组织基本信息并写入 orgCache（头像/名称/组织ID/根用户uid/组织标签/成员标签），失败时回退缓存
+	function getClientPlatform() {
+		// #ifdef MP-WEIXIN
+		return 'mp-weixin'
+		// #endif
+		// #ifdef MP-TOUTIAO
+		return 'mp-toutiao'
+		// #endif
+		return 'mp-weixin'
+	}
+
+	function closeOrgShareQrcode() {
+		orgShareVisible.value = false
+		orgShareQrcode.value = ''
+		orgShareH5Qrcode.value = ''
+		orgShareH5ShareUrl.value = ''
+		orgShareLoading.value = false
+		orgShareError.value = ''
+	}
+
+	// 生成组织分享二维码：后端校验管理员身份与「所有人可搜索」开关
+	async function openOrgShareQrcode() {
+		if (!orgId.value || orgShareLoading.value) {
+			return
+		}
+		orgShareVisible.value = true
+		orgShareQrcode.value = ''
+		orgShareH5Qrcode.value = ''
+		orgShareH5ShareUrl.value = ''
+		orgShareError.value = ''
+		orgShareLoading.value = true
+		try {
+			const res = await httpRequest('/organization/get_org_share_qrcode', {
+				org_id: orgId.value,
+				client_platform: getClientPlatform(),
+			}, { method: 'POST', showErrorToast: false })
+			const data = res?.data || {}
+			const miniQrcode = String(data.qrcode_base64 || '').trim()
+			const h5Qrcode = String(data.h5_qrcode_base64 || '').trim()
+			orgShareH5ShareUrl.value = String(data.h5_share_url || '').trim()
+			if (res?.code === 200 && miniQrcode && h5Qrcode) {
+				orgShareQrcode.value = miniQrcode
+				orgShareH5Qrcode.value = h5Qrcode
+			} else {
+				orgShareError.value = res?.code === 200
+					? '二维码数据不完整，请重新生成'
+					: String(res?.message || '二维码生成失败，请重新生成').trim()
+			}
+		} catch (error) {
+			logRequestError('OrgTree', 'openOrgShareQrcode', error)
+			orgShareError.value = '网络异常，二维码生成失败，请重新生成'
+		} finally {
+			orgShareLoading.value = false
+		}
+	}
+
 	async function loadOrgDetail() {
 		try {
 			let profile = await getOrgInfo(orgId.value, true)
@@ -1315,7 +1526,7 @@
 				profile = getCachedOrgInfo(orgId.value)
 			}
 			if (!profile?.org_id) {
-				uni.showToast({ title: '获取组织信息失败', icon: 'none' })
+				uni.showToast({ title: '无法访问该组织（可能未开放陌生人访问）', icon: 'none' })
 				return
 			}
 			orgProfile.value = profile
@@ -1494,7 +1705,17 @@
 
 	// ── 生命周期 ────────────────────────────────────────────────────────────
 	onLoad(options => {
-		orgId.value = String(options?.org_id || '').trim()
+		// 支持小程序码 scene 携带的 org_id（扫码直接进入组织页面）
+		const rawScene = String(options?.scene || '').trim()
+		let sceneOrgId = ''
+		if (rawScene) {
+			try {
+				sceneOrgId = decodeURIComponent(rawScene)
+			} catch (e) {
+				sceneOrgId = rawScene
+			}
+		}
+		orgId.value = String(options?.org_id || sceneOrgId || '').trim()
 		if (!orgId.value) {
 			uni.showToast({ title: '缺少组织 ID', icon: 'none' })
 			setTimeout(() => uni.navigateBack(), 600)
@@ -1514,10 +1735,12 @@
 	onUnload(() => {
 		orgInfoVisible.value = false
 		orgEditVisible.value = false
+		closeOrgShareQrcode()
 		editRelationVisible.value = false
 		privacyPopupVisible.value = false
 		careerSharePopupVisible.value = false
 		avatarEntryPickerVisible.value = false
+		aiChatVisible.value = false
 		cardMenuVisible.value = false
 		if (orgId.value) {
 			saveCanvasData()
@@ -1567,7 +1790,7 @@
 	.org-float-name {
 		font-size: 26rpx;
 		font-weight: 600;
-		color: #5d4037;
+		color: var(--vus-primary-dark);
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
@@ -1589,5 +1812,166 @@
 		justify-content: center;
 		z-index: 20;
 	}
+
+	/* ===== 组织分享按钮 + 二维码弹窗 ===== */
+	.org-share-btn {
+		position: fixed;
+		right: 24rpx;
+		top: 460rpx;
+		width: 78rpx;
+		height: 78rpx;
+		border-radius: 24rpx;
+		background: rgba(255, 250, 243, 0.96);
+		border: 2rpx solid rgba(138, 109, 59, 0.14);
+		box-shadow: 0 12rpx 28rpx rgba(93, 64, 55, 0.08);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		z-index: 20;
+	}
+
+	.org-share-mask {
+		position: fixed;
+		left: 0;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		padding: 24rpx;
+		box-sizing: border-box;
+		background: rgba(10, 18, 28, 0.45);
+		z-index: 60;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.org-share-dialog {
+		width: 680rpx;
+		max-width: 100%;
+		max-height: 90vh;
+		overflow-y: auto;
+		box-sizing: border-box;
+		padding: 36rpx 32rpx;
+		border-radius: 28rpx;
+		background: linear-gradient(180deg, #fffbf4, #f7efe3);
+		box-shadow: 0 20rpx 48rpx rgba(39, 25, 17, 0.24);
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+	}
+
+	.org-share-title {
+		font-size: 32rpx;
+		font-weight: 700;
+		color: #5b3a22;
+	}
+
+	.org-share-desc {
+		margin-top: 10rpx;
+		font-size: 24rpx;
+		color: #8a6d4b;
+		text-align: center;
+	}
+
+	.org-share-body {
+		width: 100%;
+		min-height: 320rpx;
+		margin: 24rpx 0;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.org-share-codes {
+		width: 100%;
+		display: flex;
+		align-items: stretch;
+		justify-content: center;
+		gap: 16rpx;
+	}
+
+	.org-share-code-item {
+		flex: 1;
+		min-width: 0;
+		padding: 16rpx 8rpx;
+		border-radius: 20rpx;
+		background: rgba(138, 109, 59, 0.05);
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 12rpx;
+	}
+
+	.org-share-code-title {
+		font-size: 26rpx;
+		font-weight: 600;
+		color: #5b3a22;
+	}
+
+	.org-share-qrcode {
+		width: 260rpx;
+		height: 260rpx;
+		flex-shrink: 0;
+	}
+
+	.org-share-code-desc {
+		font-size: 20rpx;
+		line-height: 1.5;
+		color: #8a6d4b;
+		text-align: center;
+	}
+
+	.org-share-loading {
+		width: 100%;
+		min-height: 280rpx;
+		padding: 0 20rpx;
+		box-sizing: border-box;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		font-size: 24rpx;
+		line-height: 1.7;
+		color: #9a8b76;
+	}
+
+	.org-share-loading.error {
+		color: #a0533b;
+	}
+
+	.org-share-retry {
+		margin-top: 20rpx;
+		padding: 14rpx 36rpx;
+		border-radius: 999rpx;
+		background: rgba(138, 75, 42, 0.12);
+		color: #724929;
+		font-size: 24rpx;
+	}
+
+	.org-share-tip {
+		font-size: 22rpx;
+		line-height: 1.5;
+		color: #9a8b76;
+		text-align: center;
+	}
+
+	.org-share-close {
+		margin-top: 24rpx;
+		width: 100%;
+		height: 76rpx;
+		line-height: 76rpx;
+		text-align: center;
+		border-radius: 18rpx;
+		background: rgba(138, 75, 42, 0.1);
+		color: #724929;
+		font-size: 26rpx;
+		font-weight: 600;
+	}
+
+	/* #ifdef H5 */
+	/* H5 下有原生导航栏（约 44px = 88rpx），悬浮入口需要下移避免遮挡 */
+	.org-float-entry {
+		top: 112rpx;
+	}
+	/* #endif */
 
 </style>

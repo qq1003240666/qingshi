@@ -1,5 +1,6 @@
 <template>
 	<view class="qs-page">
+		<h5-back-btn />
 		<view class="qs-panel agreement-panel vus-box column">
 			<text class="qs-title">{{ pageTitle }}</text>
 			<!-- <text class="qs-subtitle">当前内容来自新的后端协议接口；如果接口未启动，会先显示本地占位提示。</text> -->
@@ -130,4 +131,26 @@ onLoad(async options => {
 	width: 0;
 	height: 0;
 }
+
+/* #ifdef H5 */
+@media screen and (min-width: 768px) {
+	.agreement-panel {
+		max-width: 760px;
+		margin: 0 auto;
+		padding: 32px;
+		box-sizing: border-box;
+	}
+
+	.agreement-scroll {
+		padding: 16px 36px 16px 16px;
+	}
+
+	.agreement-content {
+		max-width: 760px;
+		margin: 0 auto;
+		font-size: 16px;
+		line-height: 1.8;
+	}
+}
+/* #endif */
 </style>

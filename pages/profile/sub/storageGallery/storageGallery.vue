@@ -1,5 +1,6 @@
 <template>
 	<view class="qs-page">
+		<h5-back-btn />
 		<view class="qs-panel quota-panel">
 			<view class="quota-head">
 				<view class="quota-copy">
@@ -463,7 +464,7 @@ onShareAppMessage(() => {
 .quota-kicker {
 	font-size: 20rpx;
 	letter-spacing: 6rpx;
-	color: #a07f57;
+	color: var(--vus-primary);
 }
 
 .quota-badge {
@@ -476,7 +477,7 @@ onShareAppMessage(() => {
 .quota-badge-text {
 	font-size: 32rpx;
 	font-weight: 700;
-	color: #8a4b2a;
+	color: var(--vus-accent);
 }
 
 .quota-progress-track {
@@ -490,7 +491,7 @@ onShareAppMessage(() => {
 .quota-progress-fill {
 	height: 100%;
 	border-radius: 999rpx;
-	background: linear-gradient(90deg, #d79a42 0%, #b66234 45%, #8a4b2a 100%);
+	background: linear-gradient(90deg, var(--qs-accent) 0%, var(--vus-accent) 45%, var(--vus-accent) 100%);
 }
 
 .quota-grid {
@@ -517,14 +518,14 @@ onShareAppMessage(() => {
 .quota-value {
 	font-size: 30rpx;
 	font-weight: 700;
-	color: #5f2e18;
+	color: var(--qs-brand-deep);
 }
 
 .progress-text,
 .state-text {
 	font-size: 25rpx;
 	line-height: 1.7;
-	color: #6f6255;
+	color: var(--qs-subtle);
 }
 
 .quota-action-button {
@@ -544,7 +545,7 @@ onShareAppMessage(() => {
 
 .secondary-action-button {
 	background: rgba(255, 255, 255, 0.72);
-	color: #8a4b2a;
+	color: var(--vus-accent);
 	border: 2rpx solid rgba(138, 75, 42, 0.14);
 }
 
@@ -589,8 +590,28 @@ onShareAppMessage(() => {
 	width: 100%;
 	height: 280rpx;
 	display: block;
-	background: #eadcc8;
+	background: var(--vus-bg-deep);
 }
+
+/* #ifdef H5 */
+/* H5 桌面宽屏：限制内容宽度并改为自适应多列 + 固定封面比例，避免图片被撑得过宽 */
+@media screen and (min-width: 768px) {
+	.qs-page {
+		max-width: 1000px;
+		margin: 0 auto;
+	}
+
+	.gallery-grid {
+		grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+		gap: 16px;
+	}
+
+	.gallery-cover {
+		height: auto;
+		aspect-ratio: 4 / 3;
+	}
+}
+/* #endif */
 
 .locked-cover,
 .invalid-cover,
@@ -658,7 +679,7 @@ onShareAppMessage(() => {
 .owner-name {
 	font-size: 24rpx;
 	font-weight: 600;
-	color: #5f2e18;
+	color: var(--qs-brand-deep);
 	line-height: 1.4;
 	white-space: nowrap;
 	overflow: hidden;
@@ -677,12 +698,12 @@ onShareAppMessage(() => {
 }
 
 .owner-tag-user {
-	color: #8a4b2a;
+	color: var(--vus-accent);
 	background: rgba(138, 75, 42, 0.06);
 }
 
 .owner-tag-tmp {
-	color: #a07f57;
+	color: var(--vus-primary);
 	background: rgba(160, 127, 87, 0.08);
 }
 
@@ -710,7 +731,7 @@ onShareAppMessage(() => {
 .invite-guide-icon {
 	flex-shrink: 0;
 	font-size: 28rpx;
-	color: #a07f57;
+	color: var(--vus-primary);
 	line-height: 1.6;
 }
 
@@ -718,12 +739,12 @@ onShareAppMessage(() => {
 	flex: 1;
 	font-size: 22rpx;
 	line-height: 1.7;
-	color: #8a6d3b;
+	color: var(--vus-primary);
 }
 
 .invite-guide-arrow {
 	flex-shrink: 0;
 	font-size: 28rpx;
-	color: #a07f57;
+	color: var(--vus-primary);
 }
 </style>

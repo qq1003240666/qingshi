@@ -1,5 +1,6 @@
 <template>
 	<view class="invite-accept-page">
+		<h5-back-btn />
 		<view class="invite-card">
 			<!-- 加载中 -->
 			<view v-if="loading" class="invite-state">
@@ -69,6 +70,7 @@
 			:anchor-uid="String(inviteInfo?.anchor_uid || '')"
 			:org-info="inviteKind === 'org' ? inviteInfo : null"
 			:members="Array.isArray(inviteInfo?.members) ? inviteInfo.members : []"
+			:my-uid="myUid"
 			:confirm-text="isLoggedIn ? acceptButtonText : '去登录 / 注册'"
 			:confirm-tip="isLoggedIn ? '请确认下面的家庭关系正确，确认后同意加入家庭' : '请确认下面的家庭关系正确，确认后继续登录注册'"
 			@update:visible="(v) => (previewVisible = v)"
@@ -95,14 +97,37 @@ const recordId = ref('')
 const rawScene = ref('')
 const inviteInfo = ref({})
 
+// 当前登录用户 uid：体验登录不算已注册，按未登录处理（关系图中心卡显示"您"）
+const myUid = computed(() => {
+	const uid = String(uni.getStorageSync(APP_CONFIG.storageKeys.myUid) || '').trim()
+	const experienceUid = String(APP_CONFIG.experienceUser?.uid || '').trim()
+	return uid && uid !== experienceUid ? uid : ''
+})
+
 const isLoggedIn = computed(() => {
 	const token = String(uni.getStorageSync(APP_CONFIG.storageKeys.accessToken) || '').trim()
-	const myUid = String(uni.getStorageSync(APP_CONFIG.storageKeys.myUid) || '').trim()
-	return Boolean(token && myUid)
+	return Boolean(token && myUid.value)
+})
+
+// 邀请相关成员公开摘要 → uid 索引（未登录、本地无缓存时兜底头像与昵称）
+const memberInfoMap = computed(() => {
+	const map = {}
+	const members = Array.isArray(inviteInfo.value?.members) ? inviteInfo.value.members : []
+	members.forEach((item) => {
+		const uid = String(item?.uid || '').trim()
+		if (uid) map[uid] = item
+	})
+	return map
 })
 
 const inviterUid = computed(() => String(inviteInfo.value?.inviter_uid || '').trim())
-const inviterInfo = computed(() => (inviterUid.value ? getCachedUser(inviterUid.value) || {} : {}))
+const inviterInfo = computed(() => {
+	const uid = inviterUid.value
+	if (!uid) return {}
+	const cached = getCachedUser(uid) || {}
+	if (cached.uid) return cached
+	return memberInfoMap.value[uid] || {}
+})
 const inviterName = computed(() => String(inviterInfo.value?.nickname || inviterInfo.value?.username || '').trim() || (inviteKind.value === 'org' ? '组织管理员' : '你的家人'))
 const inviterAvatar = computed(() => String(inviterInfo.value?.avatar || inviterInfo.value?.avatar_url || '').trim())
 
@@ -198,11 +223,10 @@ onLoad(async (options = {}) => {
 		return
 	}
 	inviteInfo.value = response.data || {}
-	// 已登录时预取邀请人/锚点成员信息用于展示
-	if (isLoggedIn.value) {
-		if (inviterUid.value) getUserinfo(inviterUid.value).catch(() => {})
-		if (inviteKind.value === 'org' && anchorUid.value) getUserinfo(anchorUid.value).catch(() => {})
-	}
+	// 预取邀请人/锚点/本人信息用于关系图展示（get_invite_info 免登录，未登录同样可拉取）
+	if (inviterUid.value) getUserinfo(inviterUid.value).catch(() => {})
+	if (anchorUid.value && anchorUid.value !== inviterUid.value) getUserinfo(anchorUid.value).catch(() => {})
+	if (myUid.value) getUserinfo(myUid.value).catch(() => {})
 	// 加载完成自动打开关系预览弹窗（与登录页同一弹窗组件）
 	previewVisible.value = true
 })
@@ -258,7 +282,7 @@ function goLogin() {
 <style scoped>
 .invite-accept-page {
 	min-height: 100vh;
-	background: #f5f0e8;
+	background: var(--vus-bg-panel);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -270,7 +294,7 @@ function goLogin() {
 	width: 100%;
 	max-width: 640rpx;
 	border-radius: 28rpx;
-	background: linear-gradient(180deg, #fffaf3 0%, #f7efe2 100%);
+	background: linear-gradient(180deg, var(--vus-text-inverse) 0%, #f7efe2 100%);
 	box-shadow: 0 24rpx 60rpx rgba(39, 25, 17, 0.18);
 	border: 2rpx solid rgba(138, 109, 59, 0.12);
 	padding: 48rpx 36rpx;
@@ -292,12 +316,12 @@ function goLogin() {
 .invite-state-title {
 	font-size: 32rpx;
 	font-weight: 700;
-	color: #5f3621;
+	color: var(--vus-primary-dark);
 }
 
 .invite-state-text {
 	font-size: 24rpx;
-	color: #9c7f65;
+	color: var(--vus-primary);
 	text-align: center;
 }
 
@@ -325,19 +349,19 @@ function goLogin() {
 .invite-avatar-placeholder-text {
 	font-size: 48rpx;
 	font-weight: 700;
-	color: #8a4b2a;
+	color: var(--vus-accent);
 }
 
 .invite-title {
 	font-size: 32rpx;
 	font-weight: 700;
-	color: #5f3621;
+	color: var(--vus-primary-dark);
 	text-align: center;
 }
 
 .invite-role {
 	font-size: 26rpx;
-	color: #8a4b2a;
+	color: var(--vus-accent);
 	text-align: center;
 }
 
@@ -351,14 +375,14 @@ function goLogin() {
 
 .invite-family-text {
 	font-size: 24rpx;
-	color: #6f4528;
+	color: var(--vus-primary-dark);
 	text-align: center;
 	display: block;
 }
 
 .invite-login-tip {
 	font-size: 22rpx;
-	color: #9c7f65;
+	color: var(--vus-primary);
 	text-align: center;
 }
 
@@ -372,7 +396,7 @@ function goLogin() {
 }
 
 .invite-btn.primary {
-	background: linear-gradient(180deg, #9a5a33 0%, #8a4b2a 100%);
+	background: linear-gradient(180deg, #9a5a33 0%, var(--vus-accent) 100%);
 	box-shadow: 0 10rpx 24rpx rgba(138, 75, 42, 0.3);
 }
 
@@ -387,10 +411,66 @@ function goLogin() {
 .invite-btn-text {
 	font-size: 28rpx;
 	font-weight: 700;
-	color: #fffaf2;
+	color: var(--qs-panel);
 }
 
 .invite-btn-text.secondary {
-	color: #6f4528;
+	color: var(--vus-primary-dark);
 }
+
+/* #ifdef H5 */
+@media screen and (min-width: 768px) {
+	.invite-accept-page {
+		padding: 40px 32px;
+		box-sizing: border-box;
+	}
+
+	.invite-card {
+		max-width: 720px;
+		margin: 0 auto;
+		padding: 24px 32px;
+		border-radius: 20px;
+		box-sizing: border-box;
+	}
+
+	.invite-avatar {
+		width: 72px;
+		height: 72px;
+		border-width: 2px;
+	}
+
+	.invite-avatar-placeholder-text {
+		font-size: 28px;
+	}
+
+	.invite-title,
+	.invite-state-title {
+		font-size: 20px;
+	}
+
+	.invite-role,
+	.invite-state-text {
+		font-size: 15px;
+	}
+
+	.invite-family-preview {
+		padding: 14px 20px;
+		border-radius: 12px;
+	}
+
+	.invite-family-text,
+	.invite-login-tip {
+		font-size: 14px;
+	}
+
+	.invite-btn {
+		padding: 14px 0;
+		max-width: 320px;
+	}
+
+	.invite-btn-text {
+		font-size: 16px;
+	}
+}
+/* #endif */
 </style>

@@ -15,7 +15,7 @@ from config import (
 from shared.response import build_api_response
 from shared.auth_deps import oauth2_scheme, require_valid_token, ensure_experience_user_action_allowed
 from shared.file_lifecycle import get_storage_quota, get_upload_file_by_id
-from shared.time_utils import build_future_time_text, format_time_text, now_ts, parse_time_text_to_ts
+from shared.time_utils import build_future_datetime, format_time_text, now_ts, parse_time_text_to_ts
 from shared.uid_utils import generate_upload_file_id
 from shared.user_lookup import format_userinfo_manage_data, get_user_auth_by_field, get_userinfo_by_phone, get_userinfo_by_uid
 from utils.jwt_utils import generate_jwt_token
@@ -96,7 +96,8 @@ async def get_token(token: Optional[str] = Depends(oauth2_scheme)):
             return build_api_response(500, 'refresh_token 缺少 uid')
         if not get_user_auth_by_field('uid', uid):
             return build_api_response(403, '用户不存在或登录已失效')
-        new_expires_at = build_future_time_text(minutes=REFRESH_TOKEN_EXPIRE_MINUTES)
+        # 与创建时保持同一类型（Date），否则 TTL 索引失效
+        new_expires_at = build_future_datetime(minutes=REFRESH_TOKEN_EXPIRE_MINUTES)
         if not db_operator.update_one('refresh_tokens', {'refresh_token_hash': refresh_token_hash}, {'expires_at': new_expires_at}, upsert=False, use_set=True)['success']:
             return build_api_response(500, '更新 refresh_token 失败')
         access_token_result = generate_jwt_token(uid, expire_minutes=ACCESS_TOKEN_EXPIRE_MINUTES)

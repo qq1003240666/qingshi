@@ -77,11 +77,16 @@ def parse_flexible_date_tuple(date_value: Any, use_period_end: bool = False) -> 
     if not isinstance(date_value, str) or not date_value.strip():
         return ()
     safe_value = date_value.strip().replace('/', '-').split(' ')[0]
+    # 保留开头的负号（支持公元前年份 "-551-1-1"）
+    neg = 1
+    if safe_value.startswith('-'):
+        neg = -1
+        safe_value = safe_value[1:]
     date_parts = [part for part in safe_value.split('-') if part != '']
     if not date_parts:
         return ()
     try:
-        year = int(date_parts[0])
+        year = neg * int(date_parts[0])
         month = int(date_parts[1]) if len(date_parts) >= 2 else (12 if use_period_end else 1)
         day = int(date_parts[2]) if len(date_parts) >= 3 else (31 if use_period_end else 1)
         month = min(max(month, 1), 12)

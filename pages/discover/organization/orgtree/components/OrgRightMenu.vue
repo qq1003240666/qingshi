@@ -19,6 +19,8 @@
 				<button v-if="canEditRelation" class="org-menu-button" @click.stop="$emit('edit-relation')">修改关系</button>
 				<!-- 组织隐私设置：仅当前选中成员的管理员可见（与族谱 canManage 一致，取 userinfo.manage） -->
 				<button v-if="canManagePrivacy" class="org-menu-button" @click.stop="$emit('open-privacy-popup')">组织隐私设置</button>
+				<!-- 设置成员标签：仅组织管理员可见，只设置当前这个菜单对应的成员 -->
+				<button v-if="canEditRelation" class="org-menu-button" @click.stop="$emit('open-member-tag-manager')">设置成员标签</button>
 			</view>
 		</view>
 	</view>
@@ -44,6 +46,7 @@
 		'open-ai-avatar',
 		'edit-relation',
 		'open-privacy-popup',
+		'open-member-tag-manager',
 	])
 
 	// 与族谱 MainMenu 一致的显隐条件：根据卡片最近展开方向隐藏另一个方向的展开/收缩
@@ -90,6 +93,17 @@
 	from { transform: translateX(100%); }
 	to { transform: translateX(0); }
 }
+
+/* #ifdef H5 */
+/* H5 端顶部有 44px 原生导航栏，遮罩和侧边栏需从其下方开始，避免被标题栏遮挡 */
+.org-right-menu-mask {
+	top: 44px;
+}
+
+.org-right-menu-popup {
+	height: 100%;
+}
+/* #endif */
 
 .org-menu-buttons-group {
 	margin-top: 18rpx;

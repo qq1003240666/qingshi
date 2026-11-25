@@ -1,5 +1,6 @@
 <template>
 	<view class="vus-page complete-page">
+		<h5-back-btn />
 		<view class="page-bg-deco">
 			<view class="deco-blob deco-blob-a"></view>
 			<view class="deco-blob deco-blob-b"></view>
@@ -79,12 +80,18 @@
 			<template v-else>
 				<text class="vus-text-xl vus-font-bold vus-color--brown step-title">你的生日是哪天？</text>
 				<text class="vus-text-sm vus-color--gray step-desc">生日将用于年龄计算和时间轴展示</text>
-				<picker mode="date" :value="birthdayPickerValue" start="1900-01-01" end="2030-12-31" fields="day" @change="handleChangeBirthday">
+				<HistoryDatePicker
+					v-model="formState.birthday"
+					:max="todayDate"
+					:clearable="false"
+					title="选择生日"
+					@change="handleChangeBirthday"
+				>
 					<view class="picker-display" :class="{ filled: formState.birthday }">
 						<text class="picker-icon">🎂</text>
-						<text class="picker-text">{{ formState.birthday || '点击选择生日日期' }}</text>
+						<text class="picker-text">{{ formState.birthday ? formatHistoryDate(formState.birthday) : '点击输入生日日期' }}</text>
 					</view>
-				</picker>
+				</HistoryDatePicker>
 			</template>
 		</view>
 
@@ -106,6 +113,8 @@ import { httpRequest } from '@/utils/request'
 import { chooseLocalImagesForPreview, uploadFilesWithOss } from '@/utils/upload'
 import { getUserinfo } from '@/utils/userCache'
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
+import HistoryDatePicker from '@/components/history-date-picker/HistoryDatePicker.vue'
+import { formatHistoryDate, getTodayHistoryDate } from '@/utils/historyDate'
 
 const uid = ref('')
 const currentStepIndex = ref(0)
@@ -133,7 +142,7 @@ const formState = reactive({
 const currentStep = computed(() => stepList[currentStepIndex.value] || stepList[0])
 const isLastStep = computed(() => currentStepIndex.value >= stepList.length - 1)
 const avatarPreviewUrl = computed(() => formState.avatarLocalPath || formState.avatarUrl || defaultAvatar)
-const birthdayPickerValue = computed(() => String(formState.birthday || '').trim())
+const todayDate = getTodayHistoryDate()
 
 function normalizeNickname(value) {
 	return String(value || '').trim()
@@ -175,8 +184,8 @@ function handleChooseWechatAvatar(event) {
 	formState.avatarLocalPath = nextAvatarPath
 }
 
-function handleChangeBirthday(event) {
-	formState.birthday = String(event?.detail?.value || '').trim()
+function handleChangeBirthday(value) {
+	formState.birthday = String(value || '').trim()
 }
 
 function validateCurrentStep() {
@@ -724,4 +733,116 @@ onLoad(async (options) => {
 	z-index: 1;
 	padding-bottom: calc(env(safe-area-inset-bottom) + 16rpx);
 }
+
+/* #ifdef H5 */
+@media screen and (min-width: 768px) {
+	.complete-page {
+		max-width: 720px;
+		margin: 0 auto;
+		padding: 32px;
+		box-sizing: border-box;
+	}
+
+	.hero-card {
+		padding: 32px 32px 28px;
+		margin-bottom: 24px;
+		border-radius: 20px;
+	}
+
+	.hero-icon {
+		width: 64px;
+		height: 64px;
+		border-radius: 16px;
+	}
+
+	.hero-icon-text {
+		font-size: 28px;
+	}
+
+	.hero-title {
+		font-size: 26px;
+	}
+
+	.hero-desc,
+	.step-desc {
+		font-size: 14px;
+		max-width: 100%;
+	}
+
+	.progress-bar {
+		padding: 8px 0 32px;
+	}
+
+	.progress-circle {
+		width: 32px;
+		height: 32px;
+	}
+
+	.progress-line {
+		top: 15px;
+		width: calc(100% - 32px);
+		height: 2px;
+	}
+
+	.step-card {
+		padding: 32px 24px 28px;
+		border-radius: 18px;
+	}
+
+	.step-title {
+		font-size: 20px;
+	}
+
+	.input-wrapper,
+	.picker-display {
+		height: 48px;
+		padding: 0 16px;
+	}
+
+	.text-input {
+		height: 48px;
+		font-size: 15px;
+	}
+
+	.picker-text {
+		font-size: 15px;
+	}
+
+	.avatar-preview {
+		width: 140px;
+		height: 140px;
+		border-width: 6px;
+	}
+
+	.gender-grid {
+		gap: 16px;
+	}
+
+	.gender-grid.two-column {
+		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+	}
+
+	.gender-item {
+		padding: 24px 16px;
+		border-radius: 16px;
+	}
+
+	.gender-icon-wrap {
+		width: 56px;
+		height: 56px;
+	}
+
+	.gender-symbol {
+		font-size: 28px;
+	}
+
+	.footer-bar {
+		max-width: 720px;
+		margin: 0 auto;
+		left: 0;
+		right: 0;
+		padding-bottom: 16px;
+	}
+}
+/* #endif */
 </style>

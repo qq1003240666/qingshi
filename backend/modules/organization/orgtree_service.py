@@ -8,6 +8,8 @@ import secrets
 import time
 from typing import Any, Dict, List
 
+from pymongo.errors import DuplicateKeyError
+
 from shared.audit_trigger import audit_text_fields_before_save
 from shared.wechat_openapi import generate_platform_qrcode
 from shared.time_utils import format_time_text
@@ -782,8 +784,21 @@ def validate_org_relation_member_can_delete(org_id: str, target_uid: str, layer_
 	relation_document = get_org_user_relation_document(safe_org_id, safe_target_uid)
 	if not relation_document:
 		return {'success': False, 'message': '目标成员组织索引不存在', 'data': {}}
-	parent_layer_ids = normalize_uid_list(relation_document.get('parent_layer_ids'))
-	child_layer_ids = normalize_uid_list(relation_document.get('child_layer_ids'))
+	# 实时清洗：过滤掉指向已被删除的 org_layer 文档的脏 layer_id，并写回 DB，防止残留脏数据持续阻挡删除
+	raw_parent_layer_ids = normalize_uid_list(relation_document.get('parent_layer_ids'))
+	raw_child_layer_ids = normalize_uid_list(relation_document.get('child_layer_ids'))
+	all_candidate_layer_ids = list(dict.fromkeys(raw_parent_layer_ids + raw_child_layer_ids))
+	layer_map = get_org_relation_layer_map(safe_org_id, all_candidate_layer_ids) if all_candidate_layer_ids else {}
+	parent_layer_ids = [lid for lid in raw_parent_layer_ids if layer_map.get(lid)]
+	child_layer_ids = [lid for lid in raw_child_layer_ids if layer_map.get(lid)]
+	now_text = format_time_text()
+	if len(parent_layer_ids) != len(raw_parent_layer_ids) or len(child_layer_ids) != len(raw_child_layer_ids):
+		db_operator.update_one(
+			'org_uid_collation_layer',
+			{'org_id': safe_org_id, 'uid': safe_target_uid},
+			{'parent_layer_ids': parent_layer_ids, 'child_layer_ids': child_layer_ids, 'updated_at': now_text},
+			use_set=True,
+		)
 	if safe_layer_id:
 		if safe_layer_id not in parent_layer_ids and safe_layer_id not in child_layer_ids:
 			return {'success': False, 'message': '目标成员不在当前关系层中', 'data': {}}
@@ -1023,6 +1038,64 @@ def _resolve_anchor_org_layer_id(org_id: str, anchor_uid: str, layer_type: str) 
 	return 'new_parent' if safe_layer_type == 'parent' else 'new_child'
 
 
+def _release_stale_org_invite_key(unique_key: str, now_unix: int) -> None:
+	"""清理占用 unique_key 的失效组织邀请记录，避免再次生成二维码时唯一键冲突。
+
+	已过期且未被扫码使用 → 直接删除记录；历史遗留已消费但 unique_key 未释放 → 仅置空 unique_key。
+	"""
+	safe_key = str(unique_key or '').strip()
+	if not safe_key:
+		return
+	try:
+		existing = db_operator.find_one('org_invite_records', {'unique_key': safe_key})
+		rec = (existing.get('data') or {}) if existing.get('success') else {}
+		record_id = str(rec.get('record_id', '') or '').strip()
+		if not record_id:
+			return
+		is_consumed = bool(str(rec.get('consumed_uid', '') or '').strip() or str(rec.get('consumed_at', '') or '').strip())
+		is_expired = int(rec.get('expires_at_ts') or 0) <= now_unix
+		if is_expired and not is_consumed:
+			deleted = db_operator.delete_one('org_invite_records', {
+				'record_id': record_id,
+				'unique_key': safe_key,
+				'consumed_at': {'$in': ['', None]},
+				'consumed_uid': {'$in': ['', None]},
+			})
+			log_info('删除过期未使用的组织邀请记录', {
+				'record_id': record_id,
+				'unique_key': safe_key,
+				'expires_at_ts': rec.get('expires_at_ts', 0),
+				'deleted_count': deleted.get('data', {}).get('deleted_count', 0),
+			}, logger_name='ORGANIZATION_TREE')
+		elif is_consumed:
+			db_operator.update_one('org_invite_records', {
+				'record_id': record_id,
+				'unique_key': safe_key,
+			}, {
+				'unique_key': '',
+			}, upsert=False, use_set=True)
+			log_info('释放已消费组织邀请记录的 unique_key', {
+				'record_id': record_id,
+				'unique_key': safe_key,
+			}, logger_name='ORGANIZATION_TREE')
+	except Exception:
+		logger.exception('清理失效组织邀请记录失败 | unique_key=%s', safe_key)
+
+
+def _insert_org_invite_record(invite_record: Dict[str, Any], unique_key: str, now_unix: int) -> Dict[str, Any]:
+	"""写入组织邀请记录；并发场景撞唯一键时清理失效占用后重试一次。"""
+	try:
+		return db_operator.insert_one('org_invite_records', invite_record)
+	except DuplicateKeyError:
+		log_info('组织邀请记录 unique_key 冲突，清理失效占用后重试', {'unique_key': unique_key}, logger_name='ORGANIZATION_TREE')
+		_release_stale_org_invite_key(unique_key, now_unix)
+		try:
+			return db_operator.insert_one('org_invite_records', invite_record)
+		except DuplicateKeyError:
+			log_error('组织邀请记录写入唯一键冲突', {'unique_key': unique_key}, exc_info=True, logger_name='ORGANIZATION_TREE')
+			return {'success': False, 'data': {}, 'message': '邀请记录写入失败'}
+
+
 def generate_org_invite_qrcode(current_uid: str, request_data: Dict[str, Any]) -> Dict[str, Any]:
 	"""生成组织邀请二维码（scene=oir={record_id}，落地页 pages/profile/inviteAccept/inviteAccept）。
 
@@ -1073,12 +1146,16 @@ def generate_org_invite_qrcode(current_uid: str, request_data: Dict[str, Any]) -
 					'success': True,
 					'data': {
 						'qr_code_base64': result.get('data', {}).get('qr_code_base64', ''),
+						'h5_qrcode_base64': result.get('data', {}).get('h5_qrcode_base64', ''),
+						'h5_share_url': result.get('data', {}).get('h5_share_url', ''),
 						'scene': scene,
 						'record_id': rec.get('record_id', ''),
 						'reused': True,
 					},
 					'message': '邀请已生成，请扫码加入',
 				}
+			# 旧记录已过期或已被使用：先清理其 unique_key 占用，避免插入新记录时触发唯一键冲突
+			_release_stale_org_invite_key(unique_key, now_unix)
 	except Exception:
 		logger.exception('查询复用组织邀请记录失败 | unique_key=%s', unique_key)
 
@@ -1098,7 +1175,7 @@ def generate_org_invite_qrcode(current_uid: str, request_data: Dict[str, Any]) -
 		'consumed_at': '',
 		'consumed_uid': '',
 	}
-	insert_result = db_operator.insert_one('org_invite_records', invite_record)
+	insert_result = _insert_org_invite_record(invite_record, unique_key, now_unix)
 	if not insert_result.get('success'):
 		return {'success': False, 'data': {}, 'message': '邀请记录写入失败'}
 
@@ -1118,6 +1195,8 @@ def generate_org_invite_qrcode(current_uid: str, request_data: Dict[str, Any]) -
 		'success': True,
 		'data': {
 			'qr_code_base64': result.get('data', {}).get('qr_code_base64', ''),
+			'h5_qrcode_base64': result.get('data', {}).get('h5_qrcode_base64', ''),
+			'h5_share_url': result.get('data', {}).get('h5_share_url', ''),
 			'scene': scene,
 			'record_id': record_id,
 		},

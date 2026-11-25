@@ -1,4 +1,5 @@
 <template>
+	<h5-back-btn />
 	<scroll-view scroll-y class="time-capsule-page" show-scrollbar="false" enhanced>
 		<view class="capsule-hero">
 			<text class="capsule-eyebrow vus-fs-10">CREATE CAPSULE</text>
@@ -94,7 +95,14 @@
 			<view class="capsule-section-head">
 				<text class="capsule-section-title vus-fs-13 vus-fw-700">解锁时间</text>
 			</view>
-			<picker mode="date" :value="form.unlockDate" :start="minUnlockDate" end="2099-12-31" fields="day" @change="onUnlockDateChange">
+			<HistoryDatePicker
+				:model-value="form.unlockDate"
+				:min="minUnlockDate"
+				max="2099-12-31"
+				:clearable="false"
+				title="选择解锁日期"
+				@change="onUnlockDateChange"
+			>
 				<view class="capsule-selector-box">
 					<view>
 						<text class="capsule-user-name vus-fs-13 vus-fw-600">{{ form.unlockDate }}</text>
@@ -102,7 +110,7 @@
 					</view>
 					<text class="capsule-selector-arrow">›</text>
 				</view>
-			</picker>
+			</HistoryDatePicker>
 		</view>
 
 		<button class="capsule-primary-btn vus-fs-13 vus-fw-700" :loading="submitting || mediaUploading" @click="submitCapsule">{{ submitButtonText }}</button>
@@ -135,6 +143,7 @@
 	import { onLoad, onShow } from '@dcloudio/uni-app'
 	import UserPickerPopup from '@/components/user-picker-popup/user-picker-popup.vue'
 	import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
+	import HistoryDatePicker from '@/components/history-date-picker/HistoryDatePicker.vue'
 	import { getCurrentUid } from '@/utils/request'
 	import { getCachedUser, getUserinfo } from '@/utils/userCache'
 	import { previewCachedImageUrls } from '@/utils/previewImageCache'
@@ -207,8 +216,8 @@
 		form.textContent = event.detail.value || ''
 	}
 
-	function onUnlockDateChange(event) {
-		form.unlockDate = event.detail.value
+	function onUnlockDateChange(value) {
+		form.unlockDate = String(value || '')
 	}
 
 	function getMediaTypeByContentType(contentType = '', fallbackPath = '') {
@@ -425,7 +434,7 @@
 	background:
 		radial-gradient(circle at top right, rgba(214, 170, 122, 0.22), transparent 30%),
 		radial-gradient(circle at left center, rgba(119, 147, 122, 0.12), transparent 28%),
-		linear-gradient(180deg, #f8efe4 0%, #f5f4f8 36%, #f7f8fb 100%);
+		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f5f4f8 36%, #f7f8fb 100%);
 }
 
 .capsule-hero,
@@ -441,7 +450,7 @@
 	position: relative;
 	overflow: hidden;
 	padding: 36rpx 30rpx;
-	background: linear-gradient(135deg, #fff9f0 0%, #f4e4d6 56%, #ead5c2 100%);
+	background: linear-gradient(135deg, var(--vus-bg-card) 0%, #f4e4d6 56%, #ead5c2 100%);
 	margin-bottom: 22rpx;
 	display: flex;
 	flex-direction: column;
@@ -464,7 +473,7 @@
 	position: relative;
 	z-index: 1;
 	letter-spacing: 4rpx;
-	color: #9d7250;
+	color: var(--vus-primary);
 }
 
 .capsule-title {
@@ -472,7 +481,7 @@
 	z-index: 1;
 	font-size: 42rpx;
 	line-height: 1.3;
-	color: #4f3528;
+	color: var(--vus-primary-dark);
 }
 
 .capsule-desc,
@@ -480,7 +489,7 @@
 .capsule-hint,
 .capsule-input-count {
 	line-height: 1.7;
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .capsule-desc {
@@ -522,7 +531,7 @@
 
 .capsule-title-placeholder,
 .capsule-textarea-placeholder {
-	color: #b39d90;
+	color: var(--vus-text-placeholder);
 }
 
 .capsule-textarea {
@@ -622,7 +631,7 @@
 	gap: 10rpx;
 	padding: 10rpx 14rpx;
 	border-radius: 999rpx;
-	background: #f7efe7;
+	background: var(--vus-bg-hover);
 	color: #725846;
 }
 
@@ -635,7 +644,7 @@
 
 .capsule-selector-arrow {
 	font-size: 32rpx;
-	color: #b39d90;
+	color: var(--vus-text-placeholder);
 }
 
 .capsule-user-name {
@@ -647,7 +656,7 @@
 	line-height: 92rpx;
 	border-radius: 999rpx;
 	background: linear-gradient(135deg, #7b5033 0%, #b17645 100%);
-	color: #fff7ef;
+	color: var(--vus-bg-card);
 	box-shadow: 0 16rpx 28rpx rgba(123, 80, 51, 0.22);
 	margin-top: 10rpx;
 }
@@ -696,4 +705,44 @@
 	margin-top: 14rpx;
 	color: #7e6958;
 }
+
+/* #ifdef H5 */
+@media screen and (min-width: 768px) {
+	.time-capsule-page {
+		max-width: 960px;
+		margin: 0 auto;
+		padding: 24px 32px 40px;
+		box-sizing: border-box;
+	}
+
+	.capsule-hero,
+	.capsule-panel {
+		width: 100%;
+		max-width: 760px;
+		margin-left: auto;
+		margin-right: auto;
+	}
+
+	.capsule-primary-btn {
+		display: block;
+		width: 100%;
+		max-width: 760px;
+		margin-left: auto;
+		margin-right: auto;
+	}
+
+	.capsule-selected-image,
+	.capsule-upload-add {
+		height: auto;
+		aspect-ratio: 4 / 3;
+	}
+
+	.capsule-uploading-dialog {
+		width: 100%;
+		max-width: 640px;
+		margin: 0 auto;
+		border-radius: 16px;
+	}
+}
+/* #endif */
 </style>

@@ -73,6 +73,7 @@
 								<text v-else-if="getTtsState(item.audioId) === 'playing'" class="tts-icon">⏸</text>
 								<text v-else class="tts-icon">🔊</text>
 							</view>
+							<text v-if="getTtsError(item.audioId)" class="tts-error-text">{{ getTtsError(item.audioId) }}</text>
 						</view>
 					</view>
 
@@ -215,6 +216,7 @@ const {
 	loadingText,
 	voiceEnabled,
 	getTtsState,
+	getTtsError,
 	handleSpeakerClick,
 	toggleVoiceEnabled,
 	isRecording,
@@ -285,7 +287,7 @@ function handleClose() {
 .avatar-chat-window {
 	width: 100%;
 	height: 85vh;
-	background: linear-gradient(180deg, #f5f0e8 0%, #fffaf4 100%);
+	background: linear-gradient(180deg, #fbf6ea 0%, #fffaf4 100%);
 	border-radius: 32rpx;
 	display: flex;
 	flex-direction: column;
@@ -904,6 +906,14 @@ function handleClose() {
 
 .tts-replay-btn.tts-replay-error {
 	opacity: 0.5;
+}
+
+.tts-error-text {
+	display: block;
+	margin-top: 8rpx;
+	font-size: 20rpx;
+	line-height: 1.5;
+	color: #c45745;
 }
 
 .tts-icon {

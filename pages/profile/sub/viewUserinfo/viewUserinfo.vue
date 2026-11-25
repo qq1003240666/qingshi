@@ -1,5 +1,6 @@
 <template>
 	<view class="vus-page vus-pa-16" style="padding-bottom: 120rpx;">
+		<h5-back-btn />
 		<view class="vus-panel vus-radius-base vus-mb-16 vus-overflow-hidden">
 			<view class="vus-pa-24 vus-bg--brown3">
 				<text class="vus-color--brown vus-text-base vus-font-semibold">基本信息</text>
@@ -27,7 +28,7 @@
 				</view>
 
 				<view class="menu-item" :class="{ 'vus-disabled': !canManageCurrentUser, 'vus-disabled-opacity': !canManageCurrentUser }">
-				<picker mode="selector" :range="genderLabels" :value="genderPickerIndex" @change="handleChangeGender" :disabled="!canManageCurrentUser">
+				<picker class="menu-picker" mode="selector" :range="genderLabels" :value="genderPickerIndex" @change="handleChangeGender" :disabled="!canManageCurrentUser">
 						<view class="vus-flex-between vus-w-full">
 							<view class="menu-label-wrap">
 								<text class="menu-label">性别</text>
@@ -41,7 +42,16 @@
 				</view>
 
 				<view class="menu-item" :class="{ 'vus-disabled': !canManageCurrentUser, 'vus-disabled-opacity': !canManageCurrentUser }">
-				<picker mode="date" :value="birthdayPickerValue" start="1000-01-01" end="2030-12-31" fields="day" @change="handleChangeBirthday" :disabled="!canManageCurrentUser">
+					<HistoryDatePicker
+						class="menu-date-picker"
+						:model-value="currentUserinfo.birthday || ''"
+						:max="currentUserinfo.deathday || ''"
+						:allow-b-c="allowBC"
+						:clearable="false"
+						:disabled="!canManageCurrentUser"
+						title="选择生日"
+						@change="handleChangeBirthday"
+					>
 						<view class="vus-flex-between vus-w-full">
 							<view class="menu-label-wrap">
 								<text class="menu-label">生日</text>
@@ -51,7 +61,7 @@
 								<uni-icons type="arrowright" size="16" color="#999"></uni-icons>
 							</view>
 						</view>
-					</picker>
+					</HistoryDatePicker>
 				</view>
 
 				<view class="menu-item" :class="{ 'vus-disabled': !canManageCurrentUser, 'vus-disabled-opacity': !canManageCurrentUser }" @click="openLabelEditor">
@@ -98,7 +108,16 @@
 				</view>
 
 				<view v-if="hasDeathday" class="menu-item" :class="{ 'vus-disabled': !canManageCurrentUser, 'vus-disabled-opacity': !canManageCurrentUser }">
-					<picker mode="date" :value="deathdayPickerValue" start="1000-01-01" end="2030-12-31" fields="day" @change="handleChangeDeathday" :disabled="!canManageCurrentUser">
+					<HistoryDatePicker
+						class="menu-date-picker"
+						:model-value="currentUserinfo.deathday || ''"
+						:min="currentUserinfo.birthday || ''"
+						:allow-b-c="allowBC"
+						:clearable="false"
+						:disabled="!canManageCurrentUser"
+						title="选择去世时间"
+						@change="handleChangeDeathday"
+					>
 						<view class="vus-flex-between vus-w-full">
 							<view class="menu-label-wrap">
 								<text class="menu-label">去世时间</text>
@@ -108,7 +127,7 @@
 								<uni-icons type="arrowright" size="16" color="#999"></uni-icons>
 							</view>
 						</view>
-					</picker>
+					</HistoryDatePicker>
 				</view>
 			</view>
 		</view>
@@ -297,6 +316,8 @@
 import { computed, ref, onUnmounted } from 'vue'
 import { onLoad,onShow } from '@dcloudio/uni-app'
 import UserPickerPopup from '@/components/user-picker-popup/user-picker-popup.vue'
+import HistoryDatePicker from '@/components/history-date-picker/HistoryDatePicker.vue'
+import { formatHistoryDate, getTodayHistoryDate } from '@/utils/historyDate'
 import { httpRequest } from '@/utils/request'
 import { previewCachedImageUrls } from '@/utils/previewImageCache'
 import { clearUserCache, getUserinfo, userCache } from '@/utils/userCache'
@@ -341,16 +362,18 @@ const currentUserinfo = computed(() => {
 const canManageCurrentUser = computed(() => uid.value && (uid.value === myUid.value || !!currentUserinfo.value.manage))
 const displayAvatar = computed(() => currentUserinfo.value.avatar || defaultAvatar)
 const displayNickname = computed(() => currentUserinfo.value.nickname || '未设置')
-const displayBirthday = computed(() => currentUserinfo.value.birthday || '未设置')
+const displayBirthday = computed(() => formatHistoryDate(currentUserinfo.value.birthday))
 const displayLabelList = computed(() => {
 	const labelList = currentUserinfo.value.label || []
 	return Array.isArray(labelList)
 		? labelList.map(item => String(item || '').trim()).filter(Boolean)
 		: []
 })
-const displayDeathday = computed(() => currentUserinfo.value.deathday || '未设置')
+const displayDeathday = computed(() => formatHistoryDate(currentUserinfo.value.deathday))
 const hasDeathday = computed(() => !!currentUserinfo.value.deathday)
 const isFormalUser = computed(() => uid.value && uid.value.startsWith('1'))
+// 虚拟用户（uid 以 2 开头）才允许选择公元前生日/忌日
+const allowBC = computed(() => String(uid.value || '').startsWith('2'))
 const displayPhone = computed(() => {
 	const phone = String(currentUserinfo.value.phone || '').trim()
 	if (!phone) return ''
@@ -363,8 +386,6 @@ const genderPickerIndex = computed(() => {
 	if (currentGender === 2) return 1
 	return 0
 })
-const birthdayPickerValue = computed(() => currentUserinfo.value.birthday || '2000-01-01')
-const deathdayPickerValue = computed(() => currentUserinfo.value.deathday || getTodayDateString())
 const displayGender = computed(() => {
 	const genderValue = Number(currentUserinfo.value.gender)
 	if (genderValue === 1) return '男'
@@ -457,11 +478,7 @@ async function updateUserinfoField(editDict, successTitle = '') {
 }
 
 function getTodayDateString() {
-	const now = new Date()
-	const year = now.getFullYear()
-	const month = String(now.getMonth() + 1).padStart(2, '0')
-	const day = String(now.getDate()).padStart(2, '0')
-	return `${year}-${month}-${day}`
+	return getTodayHistoryDate()
 }
 
 async function handleAvatarClick() {
@@ -602,11 +619,9 @@ async function handleChangeGender(event) {
 	await updateUserinfoField({ gender: nextGender }, '性别修改成功')
 }
 
-async function handleChangeBirthday(event) {
-	const nextBirthday = String(event.detail.value || '')
-	if (!nextBirthday) {
-		return
-	}
+async function handleChangeBirthday(value) {
+	const nextBirthday = String(value || '')
+	if (!nextBirthday) return
 	await updateUserinfoField({ birthday: nextBirthday }, '生日修改成功')
 }
 
@@ -616,11 +631,9 @@ async function handleChangeDeathStatus(event) {
 	await updateUserinfoField({ deathday: nextDeathday }, isDead ? '已设置去世状态' : '已取消去世状态')
 }
 
-async function handleChangeDeathday(event) {
-	const nextDeathday = String(event.detail.value || '')
-	if (!nextDeathday) {
-		return
-	}
+async function handleChangeDeathday(value) {
+	const nextDeathday = String(value || '')
+	if (!nextDeathday) return
 	await updateUserinfoField({ deathday: nextDeathday }, '去世时间修改成功')
 }
 
@@ -823,7 +836,7 @@ onLoad(async options => {
 }
 /* 左侧标签：比区块标题色浅，常规字重，区分标题/不可点击区 */
 .menu-label {
-	color: #8a6d3b;
+	color: var(--vus-primary);
 	font-size: 28rpx;
 	font-weight: 400;
 	white-space: nowrap;
@@ -857,8 +870,13 @@ onLoad(async options => {
 	width: 32rpx;
 	height: 32rpx;
 }
-/* picker 作为 menu-item 的 flex 子项，需拉伸至全宽，否则内部 label/value 与其他行不对齐 */
-.menu-item picker {
+.menu-date-picker {
+	width: 100%;
+}
+/* 原生 picker 默认按内容收缩，需占满整行才能与其它菜单行右对齐 */
+.menu-picker {
+	flex: 1;
+	min-width: 0;
 	width: 100%;
 }
 .vus-disabled {
@@ -914,7 +932,7 @@ onLoad(async options => {
 /* ========== 弹窗通用 ========== */
 .modal-card {
 	width: 640rpx;
-	background: #fffaf4;
+	background: var(--vus-bg-card);
 	border-radius: 28rpx;
 	border: 2rpx solid rgba(138, 109, 59, 0.12);
 	box-shadow: 0 16rpx 48rpx rgba(103, 65, 35, 0.14);
@@ -932,7 +950,7 @@ onLoad(async options => {
 .modal-title {
 	font-size: 34rpx;
 	font-weight: 700;
-	color: #3e2317;
+	color: var(--vus-text-title);
 	letter-spacing: 1rpx;
 }
 .modal-close {
@@ -947,7 +965,7 @@ onLoad(async options => {
 .modal-close text {
 	font-size: 36rpx;
 	line-height: 1;
-	color: #7d6a58;
+	color: var(--vus-text-secondary);
 }
 
 /* 输入框 */
@@ -958,7 +976,7 @@ onLoad(async options => {
 	border-radius: 16rpx;
 	padding: 0 24rpx;
 	font-size: 28rpx;
-	color: #4b2f1d;
+	color: var(--vus-text-body);
 	box-sizing: border-box;
 }
 
@@ -972,7 +990,7 @@ onLoad(async options => {
 .modal-tip-text {
 	font-size: 23rpx;
 	line-height: 1.7;
-	color: #7d6a58;
+	color: var(--vus-text-secondary);
 }
 
 /* 主按钮 */
@@ -981,8 +999,8 @@ onLoad(async options => {
 	height: 88rpx;
 	line-height: 88rpx;
 	border-radius: 999rpx;
-	background: linear-gradient(135deg, #8a6d3b 0%, #6f5647 100%);
-	color: #fffaf3;
+	background: linear-gradient(135deg, var(--vus-primary) 0%, var(--vus-primary-dark) 100%);
+	color: var(--vus-text-inverse);
 	font-size: 30rpx;
 	font-weight: 600;
 	text-align: center;
@@ -1029,7 +1047,7 @@ onLoad(async options => {
 }
 .tag-text {
 	font-size: 26rpx;
-	color: #6f5647;
+	color: var(--vus-primary-dark);
 	margin-right: 8rpx;
 }
 .tag-remove {
@@ -1061,7 +1079,7 @@ onLoad(async options => {
 }
 .modal-btn-code-text {
 	font-size: 25rpx;
-	color: #6f5647;
+	color: var(--vus-primary-dark);
 	white-space: nowrap;
 }
 
@@ -1076,12 +1094,93 @@ onLoad(async options => {
 }
 .phone-display-label {
 	font-size: 26rpx;
-	color: #7d6a58;
+	color: var(--vus-text-secondary);
 }
 .phone-display-number {
 	font-size: 32rpx;
 	font-weight: 600;
-	color: #3e2317;
+	color: var(--vus-text-title);
 	letter-spacing: 2rpx;
 }
+
+/* #ifdef H5 */
+@media screen and (min-width: 768px) {
+	.vus-page {
+		max-width: 720px;
+		margin: 0 auto;
+		padding-left: 32px;
+		padding-right: 32px;
+		box-sizing: border-box;
+	}
+
+	.menu-item {
+		padding: 18px 24px;
+	}
+
+	.menu-label-wrap {
+		width: 120px;
+	}
+
+	.menu-label {
+		font-size: 16px;
+	}
+
+	.avatar {
+		width: 44px;
+		height: 44px;
+		border-width: 2px;
+	}
+
+	.avatar-sm {
+		width: 32px;
+		height: 32px;
+		border-width: 1px;
+	}
+
+	.logout-btn {
+		margin: 20px auto 32px;
+		height: 48px;
+		line-height: 48px;
+	}
+
+	.mask-layer {
+		padding: 24px;
+	}
+
+	.modal-card {
+		width: 100%;
+		max-width: 640px;
+		padding: 28px 24px 24px;
+		border-radius: 16px;
+	}
+
+	.modal-title {
+		font-size: 18px;
+	}
+
+	.modal-input,
+	.modal-btn-add,
+	.modal-btn-code {
+		height: 48px;
+	}
+
+	.modal-input {
+		font-size: 15px;
+	}
+
+	.modal-btn-primary {
+		height: 48px;
+		line-height: 48px;
+		font-size: 16px;
+	}
+
+	.modal-tip-text {
+		font-size: 13px;
+	}
+
+	.label-box {
+		min-height: 96px;
+	}
+}
+/* #endif */
 </style>

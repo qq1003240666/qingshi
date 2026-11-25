@@ -1,5 +1,6 @@
 <template>
 	<view class="share-create-container">
+		<h5-back-btn />
 		<!-- 头部信息（原生导航栏已含返回按钮，此处显示头像+名字+确认按钮） -->
 		<view class="share-navbar">
 			<view class="share-navbar-left">
@@ -20,19 +21,35 @@
 				<view class="privacy-section vus-radius-16">
 					<view class="privacy-row">
 						<text class="privacy-label vus-fw-600">不显示年龄</text>
-						<switch :checked="hideAge" color="#8a6d3b" @change="hideAge = $event.detail.value" />
+						<switch :checked="hideAge" color="var(--vus-primary)" @change="hideAge = $event.detail.value" />
 					</view>
 					<view class="privacy-row">
 						<text class="privacy-label vus-fw-600">限定时间轴范围</text>
 					</view>
 					<view class="privacy-range-row">
-						<picker mode="date" :value="rangeStart" :start="startDate" :end="rangeEnd || endDate" fields="day" @change="onRangeStartChange">
+						<HistoryDatePicker
+							:model-value="rangeStart"
+							:min="startDate"
+							:max="rangeEnd || endDate"
+							:allow-b-c="true"
+							:clearable="false"
+							title="分享开始日期"
+							@change="onRangeStartChange"
+						>
 							<view class="range-chip">{{ rangeStart ? formatRangeDate(rangeStart) : '开始日期' }}</view>
-						</picker>
+						</HistoryDatePicker>
 						<text class="range-separator vus-fw-700">~</text>
-						<picker mode="date" :value="rangeEnd" :start="rangeStart || startDate" :end="endDate" fields="day" @change="onRangeEndChange">
+						<HistoryDatePicker
+							:model-value="rangeEnd"
+							:min="rangeStart || startDate"
+							:max="endDate"
+							:allow-b-c="true"
+							:clearable="false"
+							title="分享结束日期"
+							@change="onRangeEndChange"
+						>
 							<view class="range-chip">{{ rangeEnd ? formatRangeDate(rangeEnd) : '结束日期' }}</view>
-						</picker>
+						</HistoryDatePicker>
 						<view v-if="rangeStart || rangeEnd" class="range-clear" @click="clearRange">清除</view>
 					</view>
 				</view>
@@ -152,10 +169,11 @@ import { httpRequest } from '@/utils/request'
 import { getUserinfo } from '@/utils/userCache'
 import { getOrgInfo } from '@/utils/orgCache'
 import { useCareerDateTools } from '../useCareerDateTools.js'
-import { CAREER_EVENT_TYPE_OPTIONS, getCareerLabelIcon, getCareerLabelText, getCareerLabelTheme, getCareerLabelOpaqueBg, getCareerPhaseColor } from '../useCareerDisplay.js'
+import { CAREER_EVENT_TYPE_OPTIONS, getCareerLabelIcon, getCareerLabelText, getCareerLabelTheme, getCareerLabelOpaqueBg, getCareerPhaseColor, formatCareerDate } from '../useCareerDisplay.js'
 import { useCareerTimelineScroll2 } from '../useCareerTimelineScroll2.js'
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 import CareerTimeline from '../components/CareerTimeline.vue'
+import HistoryDatePicker from '@/components/history-date-picker/HistoryDatePicker.vue'
 
 const CONSTS = {
 	SCROLL_DEBOUNCE_TIME: 5,
@@ -232,15 +250,15 @@ function isEventInRange(exp) {
 	const rs = rangeStart.value
 	const re = rangeEnd.value
 	if (!rs && !re) return true
-	const start = exp.start_date || exp.date || ''
-	const end = exp.end_date || exp.date || start
-	if (rs && end < rs) return false
-	if (re && start > re) return false
+	const start = toDateNumber(exp.start_date || exp.date)
+	const end = toDateNumber(exp.end_date || exp.date) || start
+	if (rs && end < toDateNumber(rs)) return false
+	if (re && start > toDateNumber(re)) return false
 	return true
 }
 const rangeExperiences = computed(() => lifeExperiences.value.filter(e => isEventInRange(e)))
 
-const { parseDate, getTotalMonthsBetweenDates, addMonthsToDate, calculateAge, addYearsToDate, getCurrentDateStr } = useCareerDateTools()
+const { parseDate, toDateNumber, getTotalMonthsBetweenDates, addMonthsToDate, calculateAge, addYearsToDate, getCurrentDateStr } = useCareerDateTools()
 
 const monthUnitWidth = computed(() => timelineViewportWidth.value / (currentGranularity.value * 12))
 const timelineStartDate = computed(() => {
@@ -293,7 +311,7 @@ const groupedExperiences = computed(() => {
 		if (!map[dk]) map[dk] = { dateKey: dk, experiences: [] }
 		map[dk].experiences.push(e)
 	})
-	return Object.values(map).sort((a, b) => a.dateKey.localeCompare(b.dateKey))
+	return Object.values(map).sort((a, b) => toDateNumber(a.dateKey) - toDateNumber(b.dateKey))
 })
 // 中心光标最近的事件节点：随滚动实时变化，只放大距离中心最近的那一个
 const nearestEventDateKey = computed(() => {
@@ -312,7 +330,7 @@ const nearestEventDateKey = computed(() => {
 	})
 	return nearestKey
 })
-const displayExperiences = computed(() => rangeExperiences.value.sort((a, b) => (a.date || '').localeCompare(b.date || '')))
+const displayExperiences = computed(() => rangeExperiences.value.sort((a, b) => toDateNumber(a.date) - toDateNumber(b.date)))
 const currentAge = computed(() => {
 	if (!currentLeftYear.value || !character.value.birthYear) return 0
 	return currentLeftYear.value - character.value.birthYear
@@ -322,18 +340,20 @@ const totalCount = computed(() => rangeExperiences.value.length)
 const selectedCount = computed(() => selectedEventIds.value.size)
 
 function getYearFromDate(d) {
-	const y = parseInt(String(d || '').split('-')[0] || 0, 10)
-	return Number.isNaN(y) ? 0 : y
+	return parseDate(d).year || 0
 }
 function getMonthFromDate(d) {
-	const m = parseInt(String(d || '').split('-')[1] || 0, 10)
-	return Number.isNaN(m) ? 0 : m
+	// 只有年份的事件按 1 月处理，保证时间轴与日历中可见
+	return parseDate(d).month || 1
 }
 function getDateGroupKey(d) {
-	const [y, m, day] = String(d || '').split('-')
+	const { year, month, day } = parseDate(d)
+	const yearText = String(year)
+	const monthText = String(month || 1).padStart(2, '0')
+	const dayText = String(day || 1).padStart(2, '0')
 	// 按月视图按“日”分组，让同月不同日期的事件在月份宽度内按日期分散显示；按年视图仍按月聚合
-	if (currentGranularity.value === 1 && day) return `${y}-${m}-${day}`
-	return `${y}-${m}`
+	if (currentGranularity.value === 1 && day) return `${yearText}-${monthText}-${dayText}`
+	return `${yearText}-${monthText}`
 }
 function getLabelText(l) { return getCareerLabelText(l) }
 function getLabelIcon(l) { return getCareerLabelIcon(l) }
@@ -373,19 +393,24 @@ function getYearRulerLeft(year) {
 }
 function getExperienceNodeLeft(dk) {
 	if (!timelineStartDate.value || !dk) return 0
-	const [yearText, monthText, dayText] = String(dk).split('-')
-	const monthOffset = getTotalMonthsBetweenDates(timelineStartDate.value, `${yearText}-${monthText}-01`)
-	const day = Number(dayText || 0)
+	const { year: yearNumber, month: monthNumber, day } = parseDate(dk)
+	const monthOffset = getTotalMonthsBetweenDates(timelineStartDate.value, `${yearNumber}-${String(monthNumber || 1).padStart(2, '0')}-01`)
 	if (!day) return monthOffset * monthUnitWidth.value
 	// 同一月内按日期在月份宽度内偏移，避免所有事件都堆在月份起点
-	const daysInMonth = new Date(Number(yearText), Number(monthText), 0).getDate()
+	const daysInMonth = createCalendarDate(yearNumber, monthNumber || 1, 0).getDate()
 	const dayRatio = daysInMonth > 1 ? (day - 1) / daysInMonth : 0
 	return (monthOffset + dayRatio) * monthUnitWidth.value
 }
+// 一次性设置年月日，兼容公元前年份、0-99 年被 Date 映射到 1900+ 以及跨年月份溢出
+function createCalendarDate(year, monthIndex, day) {
+	const date = new Date(2000, 0, 1)
+	date.setFullYear(Number(year) || 0, monthIndex, day)
+	return date
+}
 function getExperienceDateDesc(exp) {
 	if (!exp) return ''
-	if (exp.is_phase_event) return `${exp.start_date || ''} - ${exp.end_date || ''}`
-	return exp.date || ''
+	if (exp.is_phase_event) return `${formatCareerDate(exp.start_date)} - ${formatCareerDate(exp.end_date)}`
+	return formatCareerDate(exp.date)
 }
 
 function setFilterLabel(label) {
@@ -437,7 +462,7 @@ function processPhaseExperiences() {
 	}
 	const phaseExps = filteredLifeExperiences.value
 		.filter(e => e.is_phase_event && e.start_date && e.end_date)
-		.sort((a, b) => new Date(a.start_date) - new Date(b.start_date))
+		.sort((a, b) => toDateNumber(a.start_date) - toDateNumber(b.start_date))
 	const ph = CONSTS.PHASE_EVENT_HEIGHT * rpxToPxRatio
 	const pg = CONSTS.PHASE_EVENT_GAP * rpxToPxRatio
 	const bt = CONSTS.PHASE_EVENT_BASE_TOP * rpxToPxRatio
@@ -513,16 +538,15 @@ function clearRange() {
 }
 function formatRangeDate(dateStr) {
 	if (!dateStr) return ''
-	const [y, m, d] = dateStr.split('-')
-	return `${y}年${m}月${d}日`
+	return formatCareerDate(dateStr)
 }
-function onRangeStartChange(e) {
-	rangeStart.value = e.detail.value
+function onRangeStartChange(value) {
+	rangeStart.value = String(value || '')
 	uncheckOutOfRange()
 	processPhaseExperiences()
 }
-function onRangeEndChange(e) {
-	rangeEnd.value = e.detail.value
+function onRangeEndChange(value) {
+	rangeEnd.value = String(value || '')
 	uncheckOutOfRange()
 	processPhaseExperiences()
 }
@@ -605,7 +629,9 @@ function initCharacterInfo() {
 		avatar_url: rawCharacter.value.avatar_url || defaultAvatar,
 		introduction: rawCharacter.value.introduction || '',
 		birthday: bday, deathday: origDeath, isDead: false, age: 0,
-		birthYear: 0, birthMonth: 0, deathYear: 0, deathMonth: 0, endYear: 0, endMonth: 0
+		birthYear: 0, birthMonth: 0, deathYear: 0, deathMonth: 0, endYear: 0, endMonth: 0,
+		entity_type: String(rawCharacter.value.entity_type || ''),
+		org_id: String(rawCharacter.value.org_id || '')
 	}
 	const bd = parseDate(bday)
 	character.value.birthYear = bd.year
@@ -622,7 +648,8 @@ function initCharacterInfo() {
 	} else {
 		const today = getCurrentDateStr()
 		const ca = calculateAge(bday, today)
-		if (ca <= CONSTS.MAX_AGE) {
+		const isOrganization = character.value.entity_type === 'organization'
+		if (ca <= CONSTS.MAX_AGE || isOrganization) {
 			character.value.isDead = false
 			character.value.age = ca
 			character.value.deathday = today
@@ -736,7 +763,7 @@ onLoad(async (options) => {
 	height: 100vh;
 	display: flex;
 	flex-direction: column;
-	background: linear-gradient(180deg, #f8f3ea 0%, #efe4d1 100%);
+	background: linear-gradient(180deg, var(--vus-bg-panel) 0%, var(--vus-bg-deep) 100%);
 }
 
 .share-navbar {
@@ -768,7 +795,7 @@ onLoad(async (options) => {
 
 .nav-name {
 	font-size: 30rpx;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -783,7 +810,7 @@ onLoad(async (options) => {
 }
 
 .share-nav-btn.confirm {
-	background: linear-gradient(135deg, #8a6d3b, #6f5647);
+	background: linear-gradient(135deg, var(--vus-primary), var(--vus-primary-dark));
 	color: #fff;
 	box-shadow: 0 4rpx 12rpx rgba(138, 109, 59, 0.22);
 }
@@ -804,7 +831,7 @@ onLoad(async (options) => {
 
 .name-dialog {
 	width: 560rpx;
-	background: #faf8f3;
+	background: var(--vus-bg-card);
 	padding: 36rpx;
 	display: flex;
 	flex-direction: column;
@@ -813,7 +840,7 @@ onLoad(async (options) => {
 
 .name-dialog-title {
 	font-size: 30rpx;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 }
 
 .name-dialog-input {
@@ -826,7 +853,7 @@ onLoad(async (options) => {
 	background: rgba(255, 251, 244, 0.96);
 	border: 1rpx solid rgba(138, 109, 59, 0.15);
 	font-size: 28rpx;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 }
 
 .name-dialog-btns {
@@ -844,11 +871,11 @@ onLoad(async (options) => {
 
 .name-dialog-btn.cancel {
 	background: rgba(138, 109, 59, 0.08);
-	color: #8a6d3b;
+	color: var(--vus-primary);
 }
 
 .name-dialog-btn.confirm {
-	background: linear-gradient(135deg, #8a6d3b 0%, #6f5647 100%);
+	background: linear-gradient(135deg, var(--vus-primary) 0%, var(--vus-primary-dark) 100%);
 	color: #fff;
 }
 
@@ -866,7 +893,7 @@ onLoad(async (options) => {
 	padding: 14rpx;
 	background: rgba(138, 109, 59, 0.08);
 	font-size: 26rpx;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 	box-shadow: 0 4rpx 12rpx rgba(93, 64, 55, 0.06);
 }
 
@@ -887,7 +914,7 @@ onLoad(async (options) => {
 
 .privacy-label {
 	font-size: 26rpx;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 }
 
 .privacy-range-row {
@@ -903,13 +930,13 @@ onLoad(async (options) => {
 	background: #f8f2e7;
 	border: 1rpx solid rgba(138, 109, 59, 0.12);
 	font-size: 24rpx;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 	white-space: nowrap;
 }
 
 .range-separator {
 	font-size: 26rpx;
-	color: #8a6d3b;
+	color: var(--vus-primary);
 }
 
 .range-clear {
@@ -953,7 +980,7 @@ onLoad(async (options) => {
 
 .filter-tag.active {
 	background: #fff8ef;
-	border-color: #8a6d3b;
+	border-color: var(--vus-primary);
 }
 
 .filter-tag-icon {
@@ -1009,8 +1036,8 @@ onLoad(async (options) => {
 }
 
 .event-check-box.checked {
-	background: #8a6d3b;
-	border-color: #8a6d3b;
+	background: var(--vus-primary);
+	border-color: var(--vus-primary);
 }
 
 .check-mark {
@@ -1046,7 +1073,7 @@ onLoad(async (options) => {
 
 .event-label-name {
 	font-size: 22rpx;
-	color: #7a6358;
+	color: var(--vus-text-muted);
 }
 
 .event-privacy-tag {
@@ -1060,7 +1087,7 @@ onLoad(async (options) => {
 
 .event-select-title {
 	font-size: 26rpx;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 	flex: 1;
 	min-width: 0;
 	overflow: hidden;
@@ -1070,8 +1097,43 @@ onLoad(async (options) => {
 
 .event-select-date {
 	font-size: 22rpx;
-	color: #9a7d63;
+	color: var(--vus-text-secondary);
 	display: block;
 	margin-top: 4rpx;
 }
+/* #ifdef H5 */
+@media screen and (min-width: 768px) {
+	.share-create-container {
+		width: 100%;
+	}
+
+	.share-navbar {
+		width: 100%;
+		max-width: 960px;
+		margin: 0 auto;
+		padding: 16px 32px;
+		box-sizing: border-box;
+	}
+
+	.share-inner {
+		max-width: 960px;
+		margin: 0 auto;
+		padding: 24px 32px;
+		box-sizing: border-box;
+	}
+
+	.event-select-list {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+		gap: 16px;
+		padding-bottom: 24px;
+	}
+
+	.name-dialog {
+		width: 100%;
+		max-width: 640px;
+		border-radius: 16px;
+	}
+}
+/* #endif */
 </style>

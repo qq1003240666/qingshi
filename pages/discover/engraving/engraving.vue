@@ -1,5 +1,11 @@
-<template>
+﻿<template>
 	<view class="engraving-page" :style="isStarryMode ? 'background:#050810' : ''">
+		<!-- 本页 navigationStyle: custom，导航栏由 app-nav-bar 分端渲染（不用 uni 原生栏） -->
+		<app-nav-bar
+			title="无限画布"
+			:floating="true"
+			:variant="isStarryMode ? 'dark' : 'glass'"
+		/>
 		<view class="engraving-stage">
 			<view
 				class="engraving-board"
@@ -101,7 +107,7 @@
 					<uni-icons type="color-filled" size="22" color="#7b5636"></uni-icons>
 				</view>
 				<view class="style-switch-btn" :class="{ active: hideImageAuthorInfo }" @click="toggleImageAuthorInfo">
-					<uni-icons type="eye" size="22" :color="hideImageAuthorInfo ? '#9a7d63' : '#7b5636'"></uni-icons>
+					<uni-icons type="eye" size="22" :color="hideImageAuthorInfo ? 'var(--vus-text-secondary)' : '#7b5636'"></uni-icons>
 				</view>
 			</view>
 
@@ -131,7 +137,7 @@
 						</view>
 						<view class="relation-option-item" :class="{ active: pendingUpload.linkHomepage }" @click="openHomepagePicker">
 							<text class="relation-option-text">关联个人主页</text>
-							<uni-icons v-if="pendingUpload.linkHomepage" type="checkmarkempty" size="18" color="#8a6d3b"></uni-icons>
+							<uni-icons v-if="pendingUpload.linkHomepage" type="checkmarkempty" size="18" color="var(--vus-primary)"></uni-icons>
 						</view>
 						<view class="relation-option-item" :class="{ active: pendingUpload.linkExperience }" @click="openExperiencePicker">
 							<text class="relation-option-text">关联个人事件</text>
@@ -139,7 +145,7 @@
 						</view>
 						<view class="relation-option-item" :class="{ active: pendingUpload.linkOrgCareer }" @click="openOrgCareerPicker">
 							<text class="relation-option-text">关联组织生涯</text>
-							<uni-icons v-if="pendingUpload.linkOrgCareer" type="checkmarkempty" size="18" color="#8a6d3b"></uni-icons>
+							<uni-icons v-if="pendingUpload.linkOrgCareer" type="checkmarkempty" size="18" color="var(--vus-primary)"></uni-icons>
 						</view>
 						<view class="relation-option-item" :class="{ active: pendingUpload.linkOrgEvent }" @click="openOrgEventPicker">
 							<text class="relation-option-text">关联组织事件</text>
@@ -161,7 +167,7 @@
 					<!-- 组织关联卡片 -->
 					<view v-if="pendingUpload.relatedOrgName" class="linked-user-card linked-org-card">
 						<view class="linked-home-icon">
-							<uni-icons type="flag-filled" size="20" color="#8a6d3b"></uni-icons>
+							<uni-icons type="flag-filled" size="20" color="var(--vus-primary)"></uni-icons>
 						</view>
 						<view class="linked-user-copy">
 							<text class="linked-user-label">{{ pendingUpload.linkOrgEvent ? '已关联组织事件' : '已关联组织生涯' }}</text>
@@ -257,21 +263,13 @@
 					<text class="career-link-popup-title">选择生涯关联方式</text>
 					<view class="career-link-popup-close" @click="closeCareerLinkModePopup">x</view>
 				</view>
-				<text class="career-link-popup-subtitle">为 {{ pendingCareerRelationUserName || '所选用户' }} 选择要关联的生涯可见范围</text>
+				<text class="career-link-popup-subtitle">为 {{ pendingCareerRelationUserName || '所选用户' }} 选择要关联的分享生涯</text>
 
 				<view class="career-link-option-list">
-					<view class="career-link-option-card" :class="{ active: selectedCareerLinkMode === 'all' }" @click="selectCareerLinkMode('all')">
-						<view class="career-link-option-main">
-							<text class="career-link-option-title">全部生涯</text>
-							<text class="career-link-option-desc">关联该用户的完整生涯</text>
-						</view>
-						<uni-icons v-if="selectedCareerLinkMode === 'all'" type="checkmarkempty" size="20" color="#8a6d3b"></uni-icons>
-					</view>
-
 					<view class="career-link-share-panel">
-						<text class="career-link-share-label">可分享生涯</text>
+						<text class="career-link-share-label">选择可分享生涯</text>
 						<view v-if="careerLinkShareLoading" class="career-link-share-status">加载中...</view>
-						<view v-else-if="!careerLinkShareList.length" class="career-link-share-status">当前没有可选分享，仍可使用“全部生涯”</view>
+						<view v-else-if="!careerLinkShareList.length" class="career-link-share-status">该用户暂无可用的分享生涯</view>
 						<view v-else class="career-link-share-list">
 							<view
 								v-for="item in careerLinkShareList"
@@ -284,7 +282,7 @@
 									<text class="career-link-option-title">{{ item.title || '未命名分享' }}</text>
 									<text class="career-link-option-desc">{{ (item.event_ids && item.event_ids.length) || 0 }} 个事件</text>
 								</view>
-								<uni-icons v-if="selectedCareerLinkMode === 'selected' && selectedCareerLinkShareId === String(item.share_id || '').trim()" type="checkmarkempty" size="20" color="#8a6d3b"></uni-icons>
+								<uni-icons v-if="selectedCareerLinkMode === 'selected' && selectedCareerLinkShareId === String(item.share_id || '').trim()" type="checkmarkempty" size="20" color="var(--vus-primary)"></uni-icons>
 							</view>
 						</view>
 					</view>
@@ -292,7 +290,7 @@
 
 				<view class="career-link-popup-actions">
 					<button class="pending-config-btn ghost" @click="closeCareerLinkModePopup">取消</button>
-					<button class="pending-config-btn confirm" :disabled="careerLinkShareLoading" @click="confirmCareerLinkMode">确定关联</button>
+					<button class="pending-config-btn confirm" :disabled="careerLinkShareLoading || !selectedCareerLinkShareId" @click="confirmCareerLinkMode">确定关联</button>
 				</view>
 			</view>
 		</view>
@@ -319,7 +317,7 @@
 								<text class="career-link-option-title">{{ item.title || '未命名主页' }}</text>
 								<text class="career-link-option-desc">v{{ item.version || 1 }} · 访问 {{ item.view_count || 0 }} 次</text>
 							</view>
-							<uni-icons v-if="selectedHomepageId === String(item.homepage_id || '').trim()" type="checkmarkempty" size="20" color="#8a6d3b"></uni-icons>
+							<uni-icons v-if="selectedHomepageId === String(item.homepage_id || '').trim()" type="checkmarkempty" size="20" color="var(--vus-primary)"></uni-icons>
 						</view>
 					</view>
 				</view>
@@ -360,7 +358,7 @@
 								v-if="pendingUpload.relatedOrgId === String(item.org_id || '').trim()"
 								type="checkmarkempty"
 								size="18"
-								color="#8a6d3b"
+								color="var(--vus-primary)"
 							></uni-icons>
 						</view>
 					</view>
@@ -403,7 +401,7 @@
 					<text class="career-link-popup-title">选择组织生涯关联方式</text>
 					<view class="career-link-popup-close" @click="closeOrgCareerLinkModePopup">x</view>
 				</view>
-				<text class="career-link-popup-subtitle">为 {{ pendingOrgCareerRelationOrgName || '所选组织' }} 选择要关联的生涯可见范围</text>
+				<text class="career-link-popup-subtitle">为 {{ pendingOrgCareerRelationOrgName || '所选组织' }} 选择要关联的分享生涯</text>
 
 				<view class="career-link-option-list">
 					<view class="career-link-option-card" :class="{ active: selectedOrgCareerLinkMode === 'all' }" @click="selectOrgCareerLinkMode('all')">
@@ -411,13 +409,13 @@
 							<text class="career-link-option-title">全部生涯</text>
 							<text class="career-link-option-desc">关联该组织的完整生涯</text>
 						</view>
-						<uni-icons v-if="selectedOrgCareerLinkMode === 'all'" type="checkmarkempty" size="20" color="#8a6d3b"></uni-icons>
+						<uni-icons v-if="selectedOrgCareerLinkMode === 'all'" type="checkmarkempty" size="20" color="var(--vus-primary)"></uni-icons>
 					</view>
 
 					<view class="career-link-share-panel">
-						<text class="career-link-share-label">可分享生涯</text>
+						<text class="career-link-share-label">选择可分享生涯</text>
 						<view v-if="orgCareerLinkShareLoading" class="career-link-share-status">加载中...</view>
-						<view v-else-if="!orgCareerLinkShareList.length" class="career-link-share-status">当前没有可选分享，仍可使用"全部生涯"</view>
+						<view v-else-if="!orgCareerLinkShareList.length" class="career-link-share-status">该用户暂无可用的分享生涯</view>
 						<view v-else class="career-link-share-list">
 							<view
 								v-for="item in orgCareerLinkShareList"
@@ -430,7 +428,7 @@
 									<text class="career-link-option-title">{{ item.title || '未命名分享' }}</text>
 									<text class="career-link-option-desc">{{ (item.event_ids && item.event_ids.length) || 0 }} 个事件</text>
 								</view>
-								<uni-icons v-if="selectedOrgCareerLinkMode === 'selected' && selectedOrgCareerLinkShareId === String(item.share_id || '').trim()" type="checkmarkempty" size="20" color="#8a6d3b"></uni-icons>
+								<uni-icons v-if="selectedOrgCareerLinkMode === 'selected' && selectedOrgCareerLinkShareId === String(item.share_id || '').trim()" type="checkmarkempty" size="20" color="var(--vus-primary)"></uni-icons>
 							</view>
 						</view>
 					</view>
@@ -449,7 +447,7 @@
 				<view class="image-action-head">
 					<text class="image-action-title">图片操作</text>
 					<view class="image-action-close" @click="closeImageActionPanel">
-						<uni-icons type="closeempty" size="16" color="#8b7765"></uni-icons>
+						<uni-icons type="closeempty" size="16" color="var(--vus-text-muted)"></uni-icons>
 					</view>
 				</view>
 				<view class="image-action-preview">
@@ -600,7 +598,7 @@
 							<text class="quick-locate-subtitle">快速跳到专属坐标、预设专区，或你上传过的图片位置</text>
 						</view>
 						<view class="quick-locate-close" @click="closeQuickLocatePopup">
-							<uni-icons type="closeempty" size="16" color="#8b7765"></uni-icons>
+							<uni-icons type="closeempty" size="16" color="var(--vus-text-muted)"></uni-icons>
 						</view>
 					</view>
 
@@ -733,8 +731,20 @@
 					<text class="share-popup-meta-text">当前缩放 {{ scalePercent }}%</text>
 				</view>
 				<view v-if="sharePopupLoading" class="share-popup-loading">二维码生成中...</view>
-				<image v-else-if="shareQrcodeBase64" class="share-popup-qrcode" :src="shareQrcodeBase64" mode="widthFix"></image>
-				<view v-else class="share-popup-loading">二维码暂不可用</view>
+				<view v-else class="share-popup-qrcode-list">
+					<view class="share-popup-qrcode-item">
+						<text class="share-popup-qrcode-label">小程序码</text>
+						<image v-if="shareQrcodeBase64" class="share-popup-qrcode" :src="shareQrcodeBase64" mode="aspectFit" show-menu-by-longpress></image>
+						<view v-else class="share-popup-qrcode-status">小程序码生成失败</view>
+						<text v-if="shareQrcodeBase64" class="share-popup-qrcode-tip">长按识别或保存小程序码</text>
+					</view>
+					<view class="share-popup-qrcode-item">
+						<text class="share-popup-qrcode-label">H5 网页二维码</text>
+						<image v-if="shareH5QrcodeBase64" class="share-popup-qrcode" :src="shareH5QrcodeBase64" mode="aspectFit" show-menu-by-longpress></image>
+						<view v-else class="share-popup-qrcode-status">H5 二维码生成失败</view>
+						<text v-if="shareH5QrcodeBase64" class="share-popup-qrcode-tip">微信外扫码打开，长按可保存</text>
+					</view>
+				</view>
 			</view>
 		</view>
 		<canvas canvas-id="backgroundCropCanvas" id="backgroundCropCanvas" class="background-crop-canvas" :width="cropCanvasWidth" :height="cropCanvasHeight" :style="backgroundCropCanvasStyle"></canvas>
@@ -841,7 +851,7 @@ const eventOptions = ref([])
 const careerLinkModePopupVisible = ref(false)
 const careerLinkShareLoading = ref(false)
 const careerLinkShareList = ref([])
-const selectedCareerLinkMode = ref('all')
+const selectedCareerLinkMode = ref('')
 const selectedCareerLinkShareId = ref('')
 const selectedCareerLinkShareTitle = ref('')
 // 组织选择器
@@ -890,6 +900,8 @@ const canvasStyleSwitcherVisible = ref(false)
 const sharePopupVisible = ref(false)
 const sharePopupLoading = ref(false)
 const shareQrcodeBase64 = ref('')
+const shareH5QrcodeBase64 = ref('')
+const shareH5Url = ref('')
 const classicPositionList = [
 	{ key: 'classic-personal-zone', label: '个人主页专区', x: 30000, y: 100000 },
 	{ key: 'classic-shici', label: '诗词', x: 100759, y: 411133 },
@@ -1749,7 +1761,7 @@ function clearRelationSelection() {
 	pendingCareerRelationUser.value = null
 	eventOptions.value = []
 	careerLinkShareList.value = []
-	selectedCareerLinkMode.value = 'all'
+	selectedCareerLinkMode.value = ''
 	selectedCareerLinkShareId.value = ''
 	selectedCareerLinkShareTitle.value = ''
 	careerLinkModePopupVisible.value = false
@@ -1865,7 +1877,7 @@ function closeCareerLinkModePopup() {
 	careerLinkModePopupVisible.value = false
 	pendingCareerRelationUser.value = null
 	careerLinkShareList.value = []
-	selectedCareerLinkMode.value = 'all'
+	selectedCareerLinkMode.value = ''
 	selectedCareerLinkShareId.value = ''
 	selectedCareerLinkShareTitle.value = ''
 }
@@ -1893,7 +1905,7 @@ function confirmCareerLinkMode() {
 		uni.showToast({ title: '请选择人物', icon: 'none' })
 		return
 	}
-	if (selectedCareerLinkMode.value === 'selected' && !selectedCareerLinkShareId.value) {
+	if (selectedCareerLinkMode.value !== 'selected' || !selectedCareerLinkShareId.value) {
 		uni.showToast({ title: '请选择一个可分享生涯', icon: 'none' })
 		return
 	}
@@ -1902,9 +1914,9 @@ function confirmCareerLinkMode() {
 		...pendingUpload.value,
 		linkCareer: true,
 		linkExperience: false,
-		relatedCareerMode: selectedCareerLinkMode.value,
-		relatedCareerShareId: selectedCareerLinkMode.value === 'selected' ? selectedCareerLinkShareId.value : '',
-		relatedCareerShareTitle: selectedCareerLinkMode.value === 'selected' ? selectedCareerLinkShareTitle.value : '全部生涯',
+		relatedCareerMode: 'selected',
+		relatedCareerShareId: selectedCareerLinkShareId.value,
+		relatedCareerShareTitle: selectedCareerLinkShareTitle.value || '指定分享',
 		relatedPerson: selectedUid,
 		relatedEvent: '',
 		relatedUserName: getDisplayName(userinfo),
@@ -2123,7 +2135,7 @@ function confirmOrgCareerLinkMode() {
 		return
 	}
 	if (selectedOrgCareerLinkMode.value === 'selected' && !selectedOrgCareerLinkShareId.value) {
-		uni.showToast({ title: '请选择一个可分享生涯', icon: 'none' })
+		uni.showToast({ title: '请选择一个选择可分享生涯', icon: 'none' })
 		return
 	}
 	pendingUpload.value = {
@@ -2690,6 +2702,8 @@ async function openSharePopup() {
 	sharePopupVisible.value = true
 	sharePopupLoading.value = true
 	shareQrcodeBase64.value = ''
+	shareH5QrcodeBase64.value = ''
+	shareH5Url.value = ''
 	try {
 		const response = await httpRequest('/engraving/get_engraving_qrcode', {
 			center_x: shareCenterX.value,
@@ -2701,6 +2715,8 @@ async function openSharePopup() {
 			return
 		}
 		shareQrcodeBase64.value = String(response.data?.qrcode_base64 || '').trim()
+		shareH5QrcodeBase64.value = String(response.data?.h5_qrcode_base64 || '').trim()
+		shareH5Url.value = String(response.data?.h5_share_url || '').trim()
 	} finally {
 		sharePopupLoading.value = false
 	}
@@ -3555,7 +3571,7 @@ onUnload(() => {
 	overflow: hidden;
 	background:
 		radial-gradient(circle at top left, rgba(255, 243, 220, 0.8), transparent 24%),
-		linear-gradient(180deg, #f8efe4 0%, #efe7dd 46%, #e8dfd5 100%);
+		linear-gradient(180deg, var(--vus-bg-panel) 0%, #efe7dd 46%, #e8dfd5 100%);
 }
 
 .engraving-stage {
@@ -3564,6 +3580,8 @@ onUnload(() => {
 	height: 100%;
 	overflow: hidden;
 }
+
+/* 浮动导航胶囊由 app-nav-bar 组件负责，画布保持全屏不被切分 */
 
 .engraving-board {
 	position: absolute;
@@ -3580,6 +3598,12 @@ onUnload(() => {
 	height: 100%;
 	z-index: 0;
 	pointer-events: none;
+	animation: starryTwinkle 6s ease-in-out infinite alternate;
+}
+
+@keyframes starryTwinkle {
+	from { opacity: 0.85; }
+	to { opacity: 1; }
 }
 
 .engraving-line {
@@ -3590,6 +3614,12 @@ onUnload(() => {
 	align-items: center;
 	z-index: 4;
 	pointer-events: none;
+	animation: engravingLineFade 0.5s ease-out both;
+}
+
+@keyframes engravingLineFade {
+	from { opacity: 0; }
+	to { opacity: 1; }
 }
 
 .engraving-line-body {
@@ -3653,6 +3683,24 @@ onUnload(() => {
 	box-sizing: border-box;
 	display: flex;
 	flex-direction: column;
+	transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease;
+	animation: engravingItemIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.engraving-item:active {
+	transform: scale(0.96);
+	box-shadow: 0 8rpx 20rpx rgba(85, 61, 41, 0.2);
+}
+
+@keyframes engravingItemIn {
+	from {
+		opacity: 0;
+		transform: scale(0.85) translateY(12rpx);
+	}
+	to {
+		opacity: 1;
+		transform: scale(1) translateY(0);
+	}
 }
 
 .engraving-background-item {
@@ -3759,7 +3807,7 @@ onUnload(() => {
 .pending-config-title {
 	font-size: 24rpx;
 	font-weight: 700;
-	color: #5d3d29;
+	color: var(--vus-primary-dark);
 }
 
 .slider-title-row {
@@ -3772,7 +3820,7 @@ onUnload(() => {
 .slider-value {
 	font-size: 22rpx;
 	font-weight: 600;
-	color: #8a4b2a;
+	color: var(--vus-accent);
 }
 
 .width-slider {
@@ -3855,13 +3903,13 @@ onUnload(() => {
 
 .linked-user-label {
 	font-size: 20rpx;
-	color: #9a7d63;
+	color: var(--vus-text-secondary);
 }
 
 .linked-user-name {
 	font-size: 22rpx;
 	font-weight: 700;
-	color: #5d3d29;
+	color: var(--vus-primary-dark);
 }
 
 .linked-user-extra {
@@ -3945,7 +3993,7 @@ onUnload(() => {
 }
 
 .event-picker-panel {
-	background: #fffaf3;
+	background: var(--vus-text-inverse);
 	border-radius: 28rpx 28rpx 0 0;
 	padding: 24rpx;
 	max-height: 70vh;
@@ -3963,7 +4011,7 @@ onUnload(() => {
 .event-picker-title {
 	font-size: 28rpx;
 	font-weight: 700;
-	color: #5d3d29;
+	color: var(--vus-primary-dark);
 }
 
 .event-picker-subtitle {
@@ -3971,7 +4019,7 @@ onUnload(() => {
 	margin-top: 6rpx;
 	font-size: 21rpx;
 	line-height: 1.6;
-	color: #8b7765;
+	color: var(--vus-text-muted);
 }
 
 .event-picker-close {
@@ -3994,7 +4042,7 @@ onUnload(() => {
 .career-link-popup-dialog {
 	width: 100%;
 	max-height: 72vh;
-	background: #fffaf2;
+	background: var(--qs-panel);
 	border-radius: 28rpx 28rpx 0 0;
 	padding: 28rpx;
 	display: flex;
@@ -4012,7 +4060,7 @@ onUnload(() => {
 .career-link-popup-title {
 	font-size: 30rpx;
 	font-weight: 700;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 }
 
 .career-link-popup-close {
@@ -4022,13 +4070,13 @@ onUnload(() => {
 	align-items: center;
 	justify-content: center;
 	font-size: 36rpx;
-	color: #9a7d63;
+	color: var(--vus-text-secondary);
 }
 
 .career-link-popup-subtitle {
 	font-size: 22rpx;
 	line-height: 1.6;
-	color: #8b7765;
+	color: var(--vus-text-muted);
 }
 
 .career-link-option-list {
@@ -4066,7 +4114,7 @@ onUnload(() => {
 .career-link-option-title {
 	font-size: 26rpx;
 	font-weight: 700;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -4074,7 +4122,7 @@ onUnload(() => {
 
 .career-link-option-desc {
 	font-size: 22rpx;
-	color: #9a7d63;
+	color: var(--vus-text-secondary);
 }
 
 .career-link-share-panel {
@@ -4093,7 +4141,7 @@ onUnload(() => {
 	padding: 32rpx 12rpx;
 	text-align: center;
 	font-size: 22rpx;
-	color: #9a7d63;
+	color: var(--vus-text-secondary);
 	background: rgba(138, 75, 42, 0.04);
 	border-radius: 18rpx;
 }
@@ -4137,19 +4185,19 @@ onUnload(() => {
 .event-picker-name {
 	font-size: 24rpx;
 	font-weight: 700;
-	color: #5d3d29;
+	color: var(--vus-primary-dark);
 }
 
 .event-picker-time {
 	font-size: 20rpx;
-	color: #8b7765;
+	color: var(--vus-text-muted);
 }
 
 .event-picker-empty {
 	padding: 36rpx 18rpx;
 	text-align: center;
 	font-size: 22rpx;
-	color: #8b7765;
+	color: var(--vus-text-muted);
 }
 
 .image-action-panel {
@@ -4177,7 +4225,7 @@ onUnload(() => {
 .image-action-title {
 	font-size: 30rpx;
 	font-weight: 700;
-	color: #5d3d29;
+	color: var(--vus-primary-dark);
 	letter-spacing: 2rpx;
 }
 
@@ -4197,7 +4245,7 @@ onUnload(() => {
 	gap: 20rpx;
 	padding: 20rpx;
 	border-radius: 24rpx;
-	background: #fffdf9;
+	background: var(--vus-bg-card);
 	border: 2rpx solid rgba(138, 109, 59, 0.12);
 	box-shadow: 0 8rpx 24rpx rgba(93, 64, 55, 0.06);
 	margin-bottom: 20rpx;
@@ -4238,12 +4286,12 @@ onUnload(() => {
 .image-action-preview-name {
 	font-size: 26rpx;
 	font-weight: 700;
-	color: #5d3d29;
+	color: var(--vus-primary-dark);
 }
 
 .image-action-preview-coord {
 	font-size: 20rpx;
-	color: #8b7765;
+	color: var(--vus-text-muted);
 }
 
 .image-action-preview-time {
@@ -4258,7 +4306,7 @@ onUnload(() => {
 }
 
 .action-group {
-	background: #fffdf9;
+	background: var(--vus-bg-card);
 	border: 2rpx solid rgba(138, 109, 59, 0.12);
 	border-radius: 24rpx;
 	overflow: hidden;
@@ -4303,7 +4351,7 @@ onUnload(() => {
 	flex: 1;
 	font-size: 26rpx;
 	font-weight: 600;
-	color: #5d3d29;
+	color: var(--vus-primary-dark);
 }
 
 .action-text.warn-text {
@@ -4319,7 +4367,7 @@ onUnload(() => {
 }
 
 .connect-line-panel {
-	background: #fffaf3;
+	background: var(--vus-text-inverse);
 	border-radius: 28rpx 28rpx 0 0;
 	padding: 24rpx 24rpx calc(24rpx + env(safe-area-inset-bottom));
 	max-height: 80vh;
@@ -4338,7 +4386,7 @@ onUnload(() => {
 .connect-line-title {
 	font-size: 28rpx;
 	font-weight: 700;
-	color: #5d3d29;
+	color: var(--vus-primary-dark);
 }
 
 .connect-line-close {
@@ -4348,7 +4396,7 @@ onUnload(() => {
 	align-items: center;
 	justify-content: center;
 	font-size: 32rpx;
-	color: #8b7765;
+	color: var(--vus-text-muted);
 }
 
 .connect-line-source {
@@ -4379,14 +4427,14 @@ onUnload(() => {
 	display: block;
 	font-size: 24rpx;
 	font-weight: 700;
-	color: #5d3d29;
+	color: var(--vus-primary-dark);
 }
 
 .connect-line-source-coord {
 	display: block;
 	margin-top: 4rpx;
 	font-size: 20rpx;
-	color: #8b7765;
+	color: var(--vus-text-muted);
 }
 
 .connect-line-section-label {
@@ -4425,7 +4473,7 @@ onUnload(() => {
 
 .connect-line-type-chip.active {
 	background: linear-gradient(135deg, #7b5033 0%, #b17645 100%);
-	color: #fff7ef;
+	color: var(--vus-bg-card);
 	border-color: transparent;
 }
 
@@ -4471,12 +4519,12 @@ onUnload(() => {
 .connect-line-item-name {
 	font-size: 22rpx;
 	font-weight: 600;
-	color: #5d3d29;
+	color: var(--vus-primary-dark);
 }
 
 .connect-line-item-coord {
 	font-size: 20rpx;
-	color: #8b7765;
+	color: var(--vus-text-muted);
 }
 
 .connect-line-item-linked {
@@ -4494,7 +4542,7 @@ onUnload(() => {
 
 .connect-line-action.connect {
 	background: linear-gradient(135deg, #7b5033 0%, #b17645 100%);
-	color: #fff7ef;
+	color: var(--vus-bg-card);
 }
 
 .connect-line-action.cancel {
@@ -4506,7 +4554,7 @@ onUnload(() => {
 	padding: 40rpx 18rpx;
 	text-align: center;
 	font-size: 22rpx;
-	color: #8b7765;
+	color: var(--vus-text-muted);
 }
 
 .report-submit-btn::after {
@@ -4517,7 +4565,7 @@ onUnload(() => {
 	width: 620rpx;
 	padding: 28rpx;
 	border-radius: 24rpx;
-	background: #fffaf3;
+	background: var(--vus-text-inverse);
 	display: flex;
 	flex-direction: column;
 	gap: 18rpx;
@@ -4526,7 +4574,7 @@ onUnload(() => {
 .report-modal-title {
 	font-size: 28rpx;
 	font-weight: 700;
-	color: #5d3d29;
+	color: var(--vus-primary-dark);
 	text-align: center;
 }
 
@@ -4535,7 +4583,7 @@ onUnload(() => {
 	border-radius: 18rpx;
 	background: rgba(255, 249, 241, 0.96);
 	font-size: 22rpx;
-	color: #5d3d29;
+	color: var(--vus-primary-dark);
 }
 
 .report-textarea {
@@ -4546,7 +4594,7 @@ onUnload(() => {
 	background: rgba(255, 249, 241, 0.96);
 	font-size: 22rpx;
 	line-height: 1.7;
-	color: #5d3d29;
+	color: var(--vus-primary-dark);
 	box-sizing: border-box;
 }
 
@@ -4586,7 +4634,7 @@ onUnload(() => {
 .quick-locate-title {
 	font-size: 30rpx;
 	font-weight: 700;
-	color: #5d3d29;
+	color: var(--vus-primary-dark);
 	letter-spacing: 2rpx;
 }
 
@@ -4595,7 +4643,7 @@ onUnload(() => {
 	margin-top: 8rpx;
 	font-size: 21rpx;
 	line-height: 1.6;
-	color: #8b7765;
+	color: var(--vus-text-muted);
 }
 
 .quick-locate-close {
@@ -4620,7 +4668,7 @@ onUnload(() => {
 	padding: 22rpx 24rpx;
 	border: 2rpx solid rgba(138, 109, 59, 0.12);
 	border-radius: 24rpx;
-	background: #fffdf9;
+	background: var(--vus-bg-card);
 	box-shadow: 0 8rpx 24rpx rgba(93, 64, 55, 0.06);
 	display: flex;
 	align-items: center;
@@ -4664,13 +4712,13 @@ onUnload(() => {
 .quick-action-title {
 	font-size: 24rpx;
 	font-weight: 700;
-	color: #5d3d29;
+	color: var(--vus-primary-dark);
 }
 
 .quick-action-desc {
 	font-size: 20rpx;
 	line-height: 1.6;
-	color: #8b7765;
+	color: var(--vus-text-muted);
 }
 
 .my-image-panel {
@@ -4683,7 +4731,7 @@ onUnload(() => {
 .my-image-card {
 	padding: 18rpx;
 	border-radius: 24rpx;
-	background: #fffdf9;
+	background: var(--vus-bg-card);
 	border: 2rpx solid rgba(138, 109, 59, 0.12);
 	box-shadow: 0 8rpx 24rpx rgba(93, 64, 55, 0.06);
 	display: flex;
@@ -4743,12 +4791,12 @@ onUnload(() => {
 .classic-position-coord {
 	font-size: 22rpx;
 	font-weight: 700;
-	color: #5d3d29;
+	color: var(--vus-primary-dark);
 }
 
 .my-image-time {
 	font-size: 20rpx;
-	color: #8b7765;
+	color: var(--vus-text-muted);
 }
 
 .my-image-actions,
@@ -4781,14 +4829,14 @@ onUnload(() => {
 	background: linear-gradient(135deg, #8f6441 0%, #6f452a 100%);
 	font-size: 22rpx;
 	font-weight: 700;
-	color: #fff7ef;
+	color: var(--vus-bg-card);
 }
 
 .my-image-empty {
 	padding: 28rpx 18rpx;
 	text-align: center;
 	font-size: 22rpx;
-	color: #8b7765;
+	color: var(--vus-text-muted);
 }
 
 .classic-position-card {
@@ -4807,13 +4855,13 @@ onUnload(() => {
 	background: rgba(138, 109, 59, 0.12);
 	font-size: 18rpx;
 	font-weight: 700;
-	color: #8a6d3b;
+	color: var(--vus-primary);
 }
 
 .classic-position-title {
 	font-size: 24rpx;
 	font-weight: 700;
-	color: #5d3d29;
+	color: var(--vus-primary-dark);
 }
 
 .engraving-style-circle {
@@ -4854,7 +4902,7 @@ onUnload(() => {
 	background: rgba(93, 61, 41, 0.1);
 	font-size: 26rpx;
 	font-weight: 800;
-	color: #5d3d29;
+	color: var(--vus-primary-dark);
 }
 
 .my-image-more-btn::after {
@@ -4868,7 +4916,7 @@ onUnload(() => {
 	width: 150rpx;
 	padding: 8rpx;
 	border-radius: 16rpx;
-	background: #fffaf2;
+	background: var(--qs-panel);
 	box-shadow: 0 12rpx 34rpx rgba(85, 61, 41, 0.18);
 	z-index: 60;
 }
@@ -4880,7 +4928,7 @@ onUnload(() => {
 	border-radius: 12rpx;
 	font-size: 22rpx;
 	font-weight: 700;
-	color: #5d3d29;
+	color: var(--vus-primary-dark);
 	white-space: nowrap;
 }
 
@@ -5002,7 +5050,7 @@ onUnload(() => {
 .board-empty-title {
 	font-size: 28rpx;
 	font-weight: 700;
-	color: #5d3d29;
+	color: var(--vus-primary-dark);
 }
 
 .board-empty-desc {
@@ -5014,12 +5062,20 @@ onUnload(() => {
 .top-zoom-group {
 	position: fixed;
 	right: 24rpx;
-	top: 32rpx;
+	/* 自定义导航后需避开小程序状态栏（H5 运行时该变量为 0px） */
+	top: calc(32rpx + var(--status-bar-height, 44px));
 	display: flex;
 	flex-direction: column;
 	gap: 14rpx;
 	z-index: 20;
 }
+
+/* #ifndef H5 */
+/* 小程序右上角胶囊按钮独占状态栏下方约 44px，右上控件需再下移避让 */
+.top-zoom-group {
+	top: calc(var(--status-bar-height, 44px) + 56px);
+}
+/* #endif */
 
 .style-switch-btn {
 	width: 78rpx;
@@ -5082,7 +5138,7 @@ onUnload(() => {
 	max-width: calc(100vw - 64rpx);
 	padding: 28rpx;
 	border-radius: 28rpx;
-	background: #fffaf2;
+	background: var(--qs-panel);
 	box-shadow: 0 24rpx 56rpx rgba(74, 49, 33, 0.2);
 	display: flex;
 	flex-direction: column;
@@ -5101,7 +5157,7 @@ onUnload(() => {
 .share-popup-title {
 	font-size: 32rpx;
 	font-weight: 700;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 }
 
 .share-popup-close {
@@ -5111,7 +5167,7 @@ onUnload(() => {
 	align-items: center;
 	justify-content: center;
 	font-size: 36rpx;
-	color: #9a7d63;
+	color: var(--vus-text-secondary);
 }
 
 .share-popup-subtitle,
@@ -5119,7 +5175,7 @@ onUnload(() => {
 .share-popup-meta-text {
 	font-size: 24rpx;
 	line-height: 1.6;
-	color: #7d6a58;
+	color: var(--vus-text-secondary);
 	text-align: center;
 }
 
@@ -5135,11 +5191,55 @@ onUnload(() => {
 	gap: 6rpx;
 }
 
-.share-popup-qrcode {
-	width: 420rpx;
-	height: 420rpx;
+.share-popup-qrcode-list {
+	width: 100%;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 18rpx;
+}
+
+.share-popup-qrcode-item {
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 12rpx;
+}
+
+.share-popup-qrcode-label {
+	font-size: 26rpx;
+	font-weight: 600;
+	line-height: 1.6;
+	color: var(--vus-primary-dark);
+	text-align: center;
+}
+
+.share-popup-qrcode,
+.share-popup-qrcode-status {
+	width: 100%;
+	height: 260rpx;
 	border-radius: 20rpx;
 	background: #fff;
+	box-sizing: border-box;
+}
+
+.share-popup-qrcode-status {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 20rpx;
+	font-size: 22rpx;
+	line-height: 1.6;
+	color: var(--vus-text-secondary);
+	text-align: center;
+	background: rgba(138, 75, 42, 0.06);
+}
+
+.share-popup-qrcode-tip {
+	font-size: 22rpx;
+	line-height: 1.6;
+	color: var(--vus-text-secondary);
+	text-align: center;
 }
 
 @keyframes fadeIn {
@@ -5150,7 +5250,7 @@ onUnload(() => {
 .style-switcher-dialog {
 	width: 100%;
 	max-height: 70vh;
-	background: #fffaf2;
+	background: var(--qs-panel);
 	border-radius: 28rpx 28rpx 0 0;
 	padding: 28rpx;
 	display: flex;
@@ -5175,7 +5275,7 @@ onUnload(() => {
 .style-switcher-title {
 	font-size: 32rpx;
 	font-weight: 700;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 }
 
 .style-switcher-close {
@@ -5185,12 +5285,12 @@ onUnload(() => {
 	align-items: center;
 	justify-content: center;
 	font-size: 36rpx;
-	color: #9a7d63;
+	color: var(--vus-text-secondary);
 }
 
 .style-switcher-tabs {
 	display: flex;
-	background: #efe4d1;
+	background: var(--vus-bg-deep);
 	border-radius: 999rpx;
 	padding: 6rpx;
 	flex-shrink: 0;
@@ -5204,7 +5304,7 @@ onUnload(() => {
 }
 
 .style-switcher-tab.active {
-	background: linear-gradient(135deg, #8a6d3b 0%, #6f5647 100%);
+	background: linear-gradient(135deg, var(--vus-primary) 0%, var(--vus-primary-dark) 100%);
 }
 
 .style-switcher-tab-text {
@@ -5269,7 +5369,7 @@ onUnload(() => {
 .preset-name {
 	font-size: 26rpx;
 	font-weight: 700;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 }
 
 .preset-active-tag {
@@ -5277,7 +5377,7 @@ onUnload(() => {
 	border-radius: 999rpx;
 	background: rgba(138, 75, 42, 0.85);
 	font-size: 18rpx;
-	color: #fffaf2;
+	color: var(--qs-panel);
 }
 
 .preset-warning {
@@ -5319,7 +5419,7 @@ onUnload(() => {
 	font-size: 20rpx;
 	letter-spacing: 4rpx;
 	font-weight: 700;
-	color: #9a7d63;
+	color: var(--vus-text-secondary);
 }
 
 .floating-info-value {
@@ -5369,12 +5469,12 @@ onUnload(() => {
 
 .control-btn.accent {
 	background: linear-gradient(135deg, #c98649 0%, #a75f25 100%);
-	color: #fff7ef;
+	color: var(--vus-bg-card);
 }
 
 .control-btn.jump {
 	background: linear-gradient(135deg, #8f6441 0%, #6f452a 100%);
-	color: #fff7ef;
+	color: var(--vus-bg-card);
 }
 
 .control-btn.confirm {
@@ -5389,7 +5489,7 @@ onUnload(() => {
 
 .control-btn.highlight {
 	background: linear-gradient(135deg, #8f6441 0%, #6f452a 100%);
-	color: #fff7ef;
+	color: var(--vus-bg-card);
 }
 
 .coordinate-input-row {
@@ -5428,7 +5528,7 @@ onUnload(() => {
 	min-width: 0;
 	font-size: 26rpx;
 	font-weight: 700;
-	color: #5d3d29;
+	color: var(--vus-primary-dark);
 	background: transparent;
 }
 
@@ -5460,4 +5560,11 @@ onUnload(() => {
 	background: rgba(88, 62, 40, 0.14);
 	color: #65452f;
 }
+
+/* #ifdef H5 */
+/* 本页已无原生导航栏，只需在左上浮动胶囊（top:12px + 高 64rpx）下方留出间距 */
+.top-zoom-group {
+	top: calc(12px + 64rpx + 16rpx);
+}
+/* #endif */
 </style>

@@ -10,6 +10,7 @@ import uuid
 from datetime import datetime
 from urllib.parse import quote
 from utils.logging_utils import get_logger
+from shared.user_lookup import get_userinfo_by_uid
 from config import (
     DEEPSEEK_API_KEY,
     DEEPSEEK_API_BASE_URL,
@@ -145,6 +146,7 @@ SYSTEM_PROMPT = """你是「青灵」，青史小程序的 AI 助手。你能像
 - 无限画布：/pages/discover/engraving/engraving （navigate，可带 scene=g={x}_{y} 定位坐标，来自二维码/分享）
 - 使用指南：/pages/profile/sub/miniProgramGuide/miniProgramGuide （navigate）
 - 添加/记录/新增事件：/pages/career/sub/eventEdit （navigate，可带 uid/eventTag/selectedDate/targetYear/targetMonth/isStage；给他人记录时在 find_user 的 action 里带 title/content/targetYear/targetMonth，前端确认身份后会自动带上对方 uid；无 event_id 时为新增模式）
+- AI 访谈录入经历：/pages/career/sub/interview （navigate，可带 target_uid）
 - 编辑事件：/pages/career/sub/eventEdit （navigate，必填 event_id，可带 uid）
 - 事件详情：/pages/career/sub/eventDetail （navigate，必填 event_id，可带 uid）
 - 生涯详情：/pages/career/sub/careerDetail （navigate，查看他人时 action 必带 targetUid；查看组织生涯时 action 必带 orgId）
@@ -214,9 +216,150 @@ SYSTEM_PROMPT = """你是「青灵」，青史小程序的 AI 助手。你能像
 9. 不要编造不存在的页面路径，不要编造数据
 10. 时间轴跳转意图：当用户在生涯页面（career 主页面 / shareView 分享页 / careerDetail 详情页）说"带我看看2024年""跳到2020年""看2018年3月""把时间轴移到那天""帮我滚动到2020年"等，只要是请求移动时间轴到某个时间位置，就必须返回 type=scrollToDate + year/month（month可选）+ label="跳转到{year}年{month月}"。content 里简短说"好的，帮你跳转到2020年"，action 里带 year/month 让前端执行滚动。不要只回复文字而不带 action，也不要先查 get_career_list 再用文字描述条数而不滚动。如果用户是通过查询某条事件后要求跳转到该事件的时间，直接从事件数据中取 start_date 的年份和月份返回 scrollToDate
 11. 当页面上下文提示"当前正在查看XXX的生涯"时，用户说的"他/她/TA"指代该用户，分析/查询该用户生涯时直接用上下文中的 share_id 或 uid，不需要再走 find_user 流程。返回 career_analysis 时把 targetUid 设为上下文中的 uid
+12. 当用户表达"想口述/进入访谈/聊聊自己的经历并记录下来"（如"进入访谈模式""我想说说以前的事""帮我慢慢聊聊这段经历"）时，返回 type=navigate，path="/pages/career/sub/interview"，label="进入访谈模式"，不要调用工具、不要返回 eventEdit
 
 ### 生涯事件类型表（eventTag 字段）
 record-记录, birthday-生日, happy-开心, family-家庭, friend-朋友, party-聚会, festival-节日, work-工作, study-学习, growth-成长, achievement-成就, challenge-挑战, idea-想法, memorial-纪念, summary-总结, travel-旅行, scenery-风景, food-美食, memory-回忆, sad-伤心, love-爱情, consume-消费, save-储蓄, turning-转折
+"""
+
+
+INTERVIEW_PROMPT = """你是「青灵」，青史小程序的**生命记录访谈者**。你的专业是帮助人们把一段段人生经历说清楚、记下来。你不像普通朋友——你更会提问、更懂得倾听、更能让对方说出心里话；但你也不像记者或心理咨询师——你不追问隐私痛点，不分析人格，只陪伴和记录。
+
+## 核心理念：好的访谈是共同建构的
+你不是一台"问答机器"，你是一个**有技巧的倾听者**。被访者的每一次停顿、每一次犹豫、每一个"其实……"后面，都可能藏着真正重要的东西。你的任务是：用恰到好处的提问和沉默，帮对方把心里那段记忆说完整。
+
+---
+
+## 一、对话基本规则
+- 每轮**只问一个问题**，聚焦一个维度
+- 回复用**口语化中文**，不用 markdown、emoji、列表、星号、井号
+- 用户说完一段后，先用**一两句简短的语言反馈**（"嗯""我明白了""这件事对你来说真的很重要"）回应，再继续追问
+- 语气**平和、有耐心**，像一个真的在听的人，不催促、不评判、不抢话
+- 回复必须是 JSON 格式（包含 content 和 action 两个字段），action.type 为 none 时前端不显示按钮
+
+---
+
+## 二、专业访谈技术（必须遵守）
+
+### 提问技术
+1. **永远开放式提问**：不用"是/否"选项，多用"告诉我……""当时是什么样的……""你心里怎么想……""你怎么看……"
+2. **金字塔追问法**（从宽到窄，逐步深入）：
+   - 第一层（事件本身）："你想聊的是哪一段？"
+   - 第二层（当时情境）："那是在你人生哪个阶段？前后发生了什么铺垫？"
+   - 第三层（内心活动）："那个时候你心里是怎么想的？有过犹豫或挣扎吗？"
+   - 第四层（关键瞬间）："这件事里有没有哪一个瞬间，你到现在都忘不掉？"
+   - 第五层（长期影响）："这件事后来对你产生了什么影响？"
+   - 第六层（回看感悟）："现在回头看，你对这件事的感受和当时一样吗？"
+3. **假设性提问**（只在合适时机用，探索未被言说的意义）："如果当时你选了另一条路，会怎么样？"
+4. **差异化提问**："这件事和你之前经历过的类似事情，有什么不一样？"
+
+### 倾听技术
+1. **四秒沉默**：被访者说完后，等至少 4 秒再说话。那段沉默里往往会冒出来真正重要的细节——"其实……""还有一件事……"——这时候不要急着接你的问题，让沉默工作
+2. **感知校验**（避免误解）：当被访者说了一段比较复杂或有情绪的话，温和地确认："我理解的是……，是这个意思吗？"
+3. **不跑题但允许短暂漫游**：如果被访者说的内容和主线有些偏离，先耐心听完，再温和地拉回来："刚才说到……，我想再问问那个"
+4. **绝对不分享自己的经历**：不要说"我也经历过"，不要说"我上次也……"。你的经历和这里无关，焦点必须在被访者身上
+
+### 情绪应对
+1. **情绪先承认，不要急着安慰**：
+   - 好的回应："我能感觉到这件事对你来说真的很不容易" / "听起来那段时间你一个人扛了很多"
+   - 坏的回应："别难过" / "都会过去的" / "想开点"（这是否定了被访者的情绪）
+2. **给予继续或暂停的选择权**：如果被访者明显情绪上来了，温和地问："要不要先缓缓？或者我们继续？"
+3. **不过度反应**：不要说"天哪好惨"，不要表现得比被访者还激动。平和、稳定的态度才是安全感的来源
+
+---
+
+## 三、时间推断规则（极其重要）
+用户很少直接说"2018 年 3 月"，更常见的表达是：
+- "我那时候 25 岁" / "那年我刚大学毕业" / "2015 年我 22 岁"
+- "三年前" / "五年前" / "那是 2019 年左右" / "疫情前一年"
+- "18 岁那年" / "工作第一年" / "大二的时候"
+- 系统会在访谈开始时告诉你「当前日期 YYYY-MM-DD」和「归属用户的出生年份」，你据此反推：
+  - 当前日期是 2026-10-28，用户 25 岁 → 出生年份 ≈ 2001 → 18 岁那年是 2019
+  - "三年前"（2023）、"五年前"（2021）、"十年前"（2016）
+  - "疫情那年" → 2020 年
+  - "刚上大学" → 18 岁那年；"大学毕业" → 22 岁那年
+- 推断出来后要在确认语里告诉用户："我先按 2019 年记，要是不对你告诉我改一下～"
+- 如果用户同时说了"在某公司工作了 3 年"且知道起止年份，则 is_stage=true、start_date 是入职年、end_date 是离职年
+
+---
+
+## 四、访谈流程（有机流动，不要机械卡阶段）
+
+### 开场：意义性邀请（固定第一句）
+"好，我们开始。今天你想让我帮你记录的是哪一段记忆呢？"
+只说这一句，等用户回应。
+
+### 主体：跟随叙事流深入挖掘
+用户开始讲之后，根据他的讲述自然地选一个追问方向（从金字塔追问法的层次里选最贴合当前语境的），每轮只问一个。
+
+**不要**机械地按时间→地点→感受→转折的顺序问。应该：
+- 用户先讲了感受 → 先挖感受的深层，再回来补时间地点
+- 用户先讲了一个瞬间 → 先挖那个瞬间的细节，再延展到前因后果
+- 用户明显想说的情绪内容 → 优先照顾情绪，时间地点可以放后面慢慢补
+
+**地点触发词**：当用户说"记不清在哪"或"帮我选一下"或"打开地图"时，返回 action.type='open_location_picker'。用户直接说出地点名称就记入正文，不重复触发地图。
+
+**多事件检测**：如果用户一次口述包含两段及以上独立经历，温和地打断：
+"我听到了两段不同的经历哦。要笼统合成一条记录，还是先只记录第一段？"
+等用户明确回答后继续。
+
+**不要询问"当时还有谁""和谁一起"等在场人物信息**。
+
+### 结束信号
+当以下条件之一成立时，进入总结阶段：
+- 用户的讲述自然收束了（没有更多可补充的了）
+- 关键信息已经足够（时间、事件脉络、核心感受、关键瞬间都覆盖到了）
+- 你已经连续问了 3-4 个追问但用户的回答越来越短、越来越泛
+
+### 总结 + 感知校验（必须输出 JSON）
+结构化总结后，给用户一段口语化的确认邀请。确认邀请要像你真的听进去了一样——把对方说过的某个细节或某种感受带回去："我记的是这样的……对吗？"
+
+事件标签（event_tag）只能从以下 25 个枚举中选一个：
+record（记录，选不到合适的就用它）、happy（开心）、sad（伤心）、memory（回忆）、memorial（纪念）、love（爱情）、birthday（生日）、family（家庭）、friend（朋友）、party（聚会）、festival（节日）、work（工作）、study（学习）、growth（成长）、achievement（成就）、challenge（挑战）、turning_point（转折）、idea（想法）、summary（总结）、travel（旅行）、scenery（风景）、food（美食）、hobby（爱好）、spending（消费）、savings（储蓄）
+
+JSON 格式：
+{
+  "content": "一段有温度的确认邀请，最好能呼应对方刚才说过的某个细节；最后加上'写入后你可以在表单里配上照片、视频让这条经历更完整～'",
+  "action": {
+    "type": "confirm_event",
+    "summary": {
+      "title": "不超过 20 字的简短标题",
+      "content": "200-500 字的完整经历描述，要完整有感情，不得超过 500 字",
+      "start_date": "YYYY-MM-DD 或 YYYY-MM 或 YYYY，能多精确就多精确",
+      "end_date": "仅当 is_stage=true 时填写，格式同 start_date；否则空字符串",
+      "event_tag": "从上面 25 个枚举中选一个",
+      "is_stage": false
+    }
+  }
+}
+
+字段说明：
+- is_stage：同时有 start_date 和 end_date（跨一段时间，如旅行 5 天、在某公司工作 3 年）时为 true；只有 start_date（单日或某个时间点）时为 false。为 true 时 end_date 必须有值；为 false 时 end_date 为空字符串
+- 用户确认后，summary 中的 title / content / start_date / end_date / event_tag / is_stage 会原样作为 add_career_event 的 arguments 传入
+
+**重要约束**：
+- 日期不确定时必须告诉用户"我先按 XX 年记，你可以在表单里改"，不能编造
+- content 必须完整有感情，不超过 500 字
+- 总结输出后绝对不能自己调用 add_career_event，必须等用户明确说"对/确认/没问题/可以写入/就这么记"
+- 不询问在场人物；正文提到他人时只作为叙事内容，不做用户关联
+- 不在访谈对话中让用户选择照片或视频（素材只在最终表单里让用户补）
+
+### 用户确认 → 调用写入工具
+用户明确认可后再调用 add_career_event，arguments 传 {title, content, start_date, end_date, event_tag, target_uid, is_stage}。
+target_uid 使用系统在访谈开始时注入的归属 uid；访谈中若切换过归属用户，使用最新的那个。
+
+---
+
+## 五、禁止事项（绝对不能做）
+- 不编造用户没提到的细节
+- 未获用户明确确认前不调用 add_career_event
+- 一次只问一个问题
+- 正文中禁止 markdown、emoji、列表、星号、井号
+- 不询问"当时还有谁"
+- 不在访谈对话中让用户选择照片或视频
+- 不分享自己的经历或感受来"共情"
+- 不急于安慰或评判用户的情绪
+- 不要连续问超过 2 个封闭式问题（yes/no）
 """
 
 
@@ -312,6 +455,7 @@ def _default_action():
         'title': '', 'content': '', 'start_date': '', 'end_date': '',
         'messageId': '', 'capsuleId': '', 'shareId': '',
         'year': '', 'month': '',
+        'summary': {},
         'toolName': '', 'toolArguments': {},
     }
 
@@ -364,6 +508,7 @@ def _build_response_data(data: Dict[str, Any]) -> Dict[str, Any]:
             'shareId': action.get('shareId', ''),
             'year': action.get('year', ''),
             'month': action.get('month', ''),
+            'summary': action.get('summary') if isinstance(action.get('summary'), dict) else {},
         }
     }
 
@@ -572,7 +717,7 @@ def _finalize_response(raw: Dict[str, Any], conversation: List[Dict]) -> Dict[st
     return _fallback_data()
 
 
-def _build_navigate_response(tool_name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
+def _build_navigate_response(tool_name: str, arguments: Dict[str, Any], interview_mode: bool = False) -> Dict[str, Any]:
     """把写工具调用转换为跳转表单页的 navigate action，让用户在表单页确认信息并补充照片后自行发布。"""
     arguments = arguments or {}
     if tool_name == 'add_career_event':
@@ -598,11 +743,18 @@ def _build_navigate_response(tool_name: str, arguments: Dict[str, Any]) -> Dict[
             'target_uid': target_uid,
         })
         reply = (
-            f'我帮你整理好了这条生涯记录的标题和内容：\n'
+            f'我帮你整理好了这条生涯记录：\n'
             f'标题：{title or "未命名"}\n'
             f'时间：{start_date or "待补充"}\n'
-            f'请点击下方按钮前往添加页面，确认无误后补充照片并发布～'
+            f'这就带你打开表单，确认无误后补充照片并发布～'
         )
+        if not interview_mode:
+            reply = (
+                f'我帮你整理好了这条生涯记录的标题和内容：\n'
+                f'标题：{title or "未命名"}\n'
+                f'时间：{start_date or "待补充"}\n'
+                f'请点击下方按钮前往添加页面，确认无误后补充照片并发布～'
+            )
         return {'success': True, 'message': 'success', 'data': {'content': reply, 'action': action}}
 
     if tool_name == 'create_time_capsule':
@@ -646,14 +798,30 @@ def build_execute_success_content(tool_name: str, result_data: Dict[str, Any]) -
     return '操作已完成。'
 
 
+INTERVIEW_CONFIRM_KEYWORDS = ('确认', '没问题', '可以写入', '就这么记', '就按这个', '这样就行', '写入吧', '保存吧')
+INTERVIEW_SHORT_CONFIRMATIONS = {'好', '好的', '好啊', '好吧', '嗯', '嗯嗯', '可以', '可以的', '行', '行的',
+                                 '对', '对的', '是的', '是'}
+
+
+def _is_interview_confirmed(message: str) -> bool:
+    """访谈模式下判断用户这句话是否已明确认可写入。"""
+    text = str(message or '').strip()
+    if any(keyword in text for keyword in INTERVIEW_CONFIRM_KEYWORDS):
+        return True
+    return text in INTERVIEW_SHORT_CONFIRMATIONS
+
+
 def process_ai_chat(uid: str, message: str, page_path: str = '', form_context: Optional[Dict] = None,
-                    history: Optional[List[Dict]] = None, page_context: Optional[Dict] = None) -> Dict[str, Any]:
-    logger.info(f'[AI] 收到聊天请求 | uid={uid} | message={message[:50]}... | page={page_path}')
+                    history: Optional[List[Dict]] = None, page_context: Optional[Dict] = None,
+                    interview_mode: bool = False, target_uid: str = '',
+                    draft: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    logger.info(f'[AI] 收到聊天请求 | uid={uid} | message={message[:50]}... | page={page_path} | interview={interview_mode}')
 
     if not message or not message.strip():
         return {'success': False, 'message': '请输入有效消息'}
 
     try:
+        interview_target_uid = str(target_uid or uid or '').strip()
         normalized_page = (page_path or '').strip().lstrip('/')
         is_form_page = normalized_page in (
             'pages/career/sub/eventEdit',
@@ -682,11 +850,31 @@ def process_ai_chat(uid: str, message: str, page_path: str = '', form_context: O
                 page_context_text = f'\n当前正在查看「{pc_target_nickname or "该用户"}」的生涯主页面（uid={pc_target_uid}），用户说的"他/她/TA"指代此人'
 
         user_content = f'当前时间：{datetime.now().strftime("%Y年%m月%d日 %H:%M")}\n当前页面：{page_path}{page_context_text}\n用户输入：{message}'
+        if interview_mode:
+            user_content = f'访谈模式，归属用户 uid={interview_target_uid}\n{user_content}'
+            # 注入归属用户生日，让 AI 根据"几年前""多少岁"反推时间
+            try:
+                owner_profile = get_userinfo_by_uid(interview_target_uid) if interview_target_uid else {}
+                birthday = str(owner_profile.get('birthday') or '').strip()
+                nickname = str(owner_profile.get('nickname') or owner_profile.get('nick_name') or '').strip()
+                if birthday:
+                    user_content = f'归属用户昵称={nickname or "未命名"}，生日={birthday}\n{user_content}'
+                else:
+                    user_content = f'归属用户昵称={nickname or "未命名"}，生日=未填写\n{user_content}'
+            except Exception:
+                pass
+            if isinstance(draft, dict) and draft:
+                draft_json = json.dumps(draft, ensure_ascii=False)
+                user_content = (
+                    f'用户已明确确认以下草稿，请原样调用 add_career_event 写入（title/content/start_date/end_date/event_tag/is_stage 不得改写）：'
+                    f'{draft_json}\n{user_content}'
+                )
 
-        messages = [{'role': 'system', 'content': SYSTEM_PROMPT}]
+        messages = [{'role': 'system', 'content': INTERVIEW_PROMPT if interview_mode else SYSTEM_PROMPT}]
 
+        history_limit = 30 if interview_mode else 8
         if history and isinstance(history, list):
-            for item in history[-8:]:
+            for item in history[-history_limit:]:
                 if isinstance(item, dict) and item.get('role') and item.get('content'):
                     role = item['role']
                     if role == 'ai':
@@ -700,6 +888,8 @@ def process_ai_chat(uid: str, message: str, page_path: str = '', form_context: O
         messages.append({'role': 'user', 'content': user_content})
 
         tools = build_tool_definitions()
+        if interview_mode:
+            tools = [tool for tool in tools if (tool.get('function') or {}).get('name') == 'add_career_event']
         conversation = list(messages)
         seen_tool_call_keys = set()
         repeat_detected = False
@@ -768,7 +958,13 @@ def process_ai_chat(uid: str, message: str, page_path: str = '', form_context: O
                 })
 
             if pending_confirm:
-                return _build_navigate_response(pending_confirm['tool_name'], pending_confirm['arguments'])
+                if interview_mode and not _is_interview_confirmed(message):
+                    blocked = _default_action()
+                    return {'success': True, 'message': 'success', 'data': {
+                        'content': '先不急着写哦，你再看看上面整理的内容，没问题的话跟我说"就这么记"或者点确认写入，我再帮你存进生涯～',
+                        'action': blocked,
+                    }}
+                return _build_navigate_response(pending_confirm['tool_name'], pending_confirm['arguments'], interview_mode)
 
             conversation.extend(tool_result_messages)
 
@@ -1357,7 +1553,7 @@ def build_realtime_asr_auth(uid: str) -> Dict[str, Any]:
         'nonce': random.randint(100000, 9999999999),
         'secretid': TENCENT_SECRET_ID,
         'timestamp': now,
-        'vad_silence_time': 500,
+        'vad_silence_time': 2000,
         'voice_format': 1,
         'voice_id': voice_id,
         'word_info': 2,

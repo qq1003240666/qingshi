@@ -18,7 +18,7 @@
  */
 
 import { ref, reactive, computed } from 'vue'
-import { httpRequest } from '@/utils/request.js'
+import { httpStreamRequest } from '@/utils/request.js'
 import ttsFileCache from '@/utils/ttsFileCache.js'
 
 /**
@@ -60,6 +60,8 @@ export function useTtsPlayer(options = {}) {
         totalSegments: 0,
         currentIndex: 0,
         errorMsg: '',
+        failedSegments: [],
+        synthesisDone: false,
       }
     }
     return states[audioId]
@@ -73,8 +75,9 @@ export function useTtsPlayer(options = {}) {
     audioId: '',
     ctx: null, // InnerAudioContext 实例
     segments: [], // [{ savedPath }]
-    segIndex: 0,
+    segIndex: 0, // 下一段的真实分段序号（允许中间有失败段）
     stopped: false,
+    waiting: false,
   })
 
   // -------------------------------------------------------------------------
@@ -83,65 +86,185 @@ export function useTtsPlayer(options = {}) {
   async function synthesize(audioId, text, { force = false } = {}) {
     if (!audioId) return null
     const info = _ensure(audioId)
+    const cached = ttsFileCache.getAudioInfo(audioId)
 
-    if (!force) {
-      // 已经缓存直接返回
-      const cached = ttsFileCache.hasAudio(audioId)
-      if (cached) {
-        const segs = ttsFileCache.getAudioSegments(audioId) || []
-        info.totalSegments = segs.length
-        info.state = info.state === TTS_STATE.SYNTHESIZING ? TTS_STATE.IDLE : info.state
-        return { fromCache: true, segments: segs }
+    if (cached) {
+      info.totalSegments = cached.totalSegments
+      info.failedSegments = cached.failedSegments.slice()
+      info.synthesisDone = cached.complete
+    } else {
+      info.totalSegments = 0
+      info.failedSegments = []
+      info.synthesisDone = false
+    }
+
+    if (!force && cached && cached.complete && cached.segments.length > 0) {
+      if (info.state === TTS_STATE.SYNTHESIZING) info.state = TTS_STATE.IDLE
+      return { fromCache: true, segments: cached.segments }
+    }
+    if (synthPromises.has(audioId)) return synthPromises.get(audioId)
+
+    const cachedIndexes = new Set((cached ? cached.segments : []).map((seg) => seg.index))
+    let retryIndexes = null
+    if (cached && cached.totalSegments > 0) {
+      retryIndexes = []
+      for (let index = 0; index < cached.totalSegments; index++) {
+        if (force || !cachedIndexes.has(index)) retryIndexes.push(index)
       }
-      // 正在合成则复用
-      if (synthPromises.has(audioId)) {
-        return synthPromises.get(audioId)
+      if (retryIndexes.length === 0) {
+        info.synthesisDone = true
+        info.failedSegments = []
+        ttsFileCache.updateAudioMeta(audioId, { complete: true, failedSegments: [] })
+        return { fromCache: true, segments: cached.segments }
       }
     }
 
-    info.state = TTS_STATE.SYNTHESIZING
+    if (info.state !== TTS_STATE.PLAYING && info.state !== TTS_STATE.PAUSED) {
+      info.state = TTS_STATE.SYNTHESIZING
+    }
     info.errorMsg = ''
+    info.synthesisDone = false
 
     const promise = (async () => {
-      try {
-        const resp = await httpRequest(ttsEndpoint, buildTtsPayload(String(text || '')), {
-          timeout: 120000, // 长文本合成可能比较慢，给 120s
-          showErrorToast: false,
+      const failed = new Set(info.failedSegments || [])
+      let fatalEvent = null
+      let receivedDone = false
+      const syncFailed = () => {
+        info.failedSegments = Array.from(failed).sort((a, b) => a - b)
+        ttsFileCache.updateAudioMeta(audioId, {
+          totalSegments: info.totalSegments,
+          complete: false,
+          failedSegments: info.failedSegments,
         })
-        if (!resp || resp.code !== 200 || !resp.data) {
-          const msg = (resp && resp.message) ? resp.message : '语音合成失败'
-          info.state = TTS_STATE.ERROR
-          info.errorMsg = msg
-          // 识别额度用尽：直接持久化关闭语音开关，并通过全局事件通知 UI 刷新
-          const errCode = resp && resp.data && resp.data.error_code
-          if (errCode === 'tts_quota_exhausted' || msg === '语音合成额度用尽') {
-            try {
-              uni.setStorageSync('aiTtsVoiceEnabled', false)
-              uni.$emit('tts:quota-exhausted', { message: msg, data: resp && resp.data })
-            } catch (_) {}
+      }
+      const fail = (message, errorData = null) => {
+        const latest = ttsFileCache.getAudioInfo(audioId)
+        const segments = latest ? latest.segments : []
+        const savedIndexes = new Set(segments.map((seg) => seg.index))
+        if (info.totalSegments > 0) {
+          for (let index = 0; index < info.totalSegments; index++) {
+            if (!savedIndexes.has(index)) failed.add(index)
           }
-          throw new Error(msg)
         }
-        const data = resp.data || {}
-        const segsIn = Array.isArray(data.segments) ? data.segments : []
-        const toSave = segsIn.map((seg) => ({
-          index: typeof seg.index === 'number' ? seg.index : 0,
-          base64: seg.audio,
-          sizeBytes: Number(seg.size_bytes) || 0,
-        }))
-        const saved = ttsFileCache.saveAudioFiles(audioId, toSave)
-        if (!saved.success) {
+        info.synthesisDone = true
+        syncFailed()
+        info.errorMsg = segments.length > 0
+          ? `${message}，成功分段已保留，点击喇叭可重试`
+          : message
+        if (info.state !== TTS_STATE.PLAYING && info.state !== TTS_STATE.PAUSED) {
           info.state = TTS_STATE.ERROR
-          info.errorMsg = '音频本地缓存失败'
-          throw new Error(info.errorMsg)
         }
-        info.totalSegments = saved.segments.length
-        info.state = TTS_STATE.IDLE
-        return { fromCache: false, segments: saved.segments }
+        const errCode = errorData && errorData.error_code
+        if (errCode === 'tts_quota_exhausted' || message === '语音合成额度用尽') {
+          try {
+            uni.setStorageSync('aiTtsVoiceEnabled', false)
+            uni.$emit('tts:quota-exhausted', { message, data: errorData })
+          } catch (_) {}
+        }
+        _onSegmentsReady(audioId, segments)
+        return new Error(message)
+      }
+
+      try {
+        const payload = {
+          ...buildTtsPayload(String(text || '')),
+          stream: true,
+        }
+        if (retryIndexes !== null) payload.segment_indexes = retryIndexes
+        const resp = await httpStreamRequest(ttsEndpoint, payload, {
+          timeout: 600000,
+          showErrorToast: false,
+          onEvent: (event) => {
+            if (!event || typeof event !== 'object') return
+            if (event.type === 'start') {
+              info.totalSegments = Number(event.total_segments) || info.totalSegments
+              info.synthesisDone = false
+              syncFailed()
+              return
+            }
+            if (event.type === 'segment') {
+              const index = Number(event.index)
+              if (!Number.isInteger(index) || !event.audio) {
+                if (Number.isInteger(index)) failed.add(index)
+                syncFailed()
+                return
+              }
+              const saved = ttsFileCache.saveAudioFiles(audioId, [{
+                index,
+                base64: event.audio,
+                sizeBytes: Number(event.size_bytes) || 0,
+              }], {
+                totalSegments: info.totalSegments,
+                complete: false,
+                failedSegments: Array.from(failed),
+              })
+              if (!saved.success) {
+                failed.add(index)
+                syncFailed()
+                return
+              }
+              failed.delete(index)
+              info.totalSegments = Math.max(info.totalSegments, saved.segments.length)
+              syncFailed()
+              _onSegmentsReady(audioId, saved.segments)
+              return
+            }
+            if (event.type === 'segment_error') {
+              const index = Number(event.index)
+              if (Number.isInteger(index)) failed.add(index)
+              info.errorMsg = event.message || '部分语音合成失败'
+              syncFailed()
+              return
+            }
+            if (event.type === 'fatal') {
+              fatalEvent = event
+              return
+            }
+            if (event.type === 'done') {
+              receivedDone = true
+              info.totalSegments = Number(event.total_segments) || info.totalSegments
+              ;(Array.isArray(event.failed_segments) ? event.failed_segments : []).forEach((index) => failed.add(Number(index)))
+            }
+          },
+        })
+
+        if (fatalEvent) {
+          throw fail(fatalEvent.message || '语音合成失败', fatalEvent.data || null)
+        }
+        if (!resp || resp.code !== 200) {
+          const message = resp && resp.message ? resp.message : '语音合成失败'
+          throw fail(message, resp && resp.data)
+        }
+        if (!receivedDone) throw fail('语音合成响应中断')
+
+        const latest = ttsFileCache.getAudioInfo(audioId)
+        const segments = latest ? latest.segments : []
+        const savedIndexes = new Set(segments.map((seg) => seg.index))
+        for (let index = 0; index < info.totalSegments; index++) {
+          if (!savedIndexes.has(index)) failed.add(index)
+        }
+        info.synthesisDone = true
+        info.failedSegments = Array.from(failed).sort((a, b) => a - b)
+        const complete = info.totalSegments > 0 && segments.length >= info.totalSegments && info.failedSegments.length === 0
+        ttsFileCache.updateAudioMeta(audioId, {
+          totalSegments: info.totalSegments,
+          complete,
+          failedSegments: info.failedSegments,
+        })
+        if (!complete) {
+          info.errorMsg = `${info.failedSegments.length}段语音合成失败，点击喇叭可重试`
+          if (info.state !== TTS_STATE.PLAYING && info.state !== TTS_STATE.PAUSED) info.state = TTS_STATE.ERROR
+        } else {
+          info.errorMsg = ''
+          if (info.state === TTS_STATE.SYNTHESIZING) info.state = TTS_STATE.IDLE
+        }
+        _onSegmentsReady(audioId, segments)
+        if (segments.length === 0 && info.failedSegments.length > 0) throw new Error(info.errorMsg)
+        return { fromCache: false, segments, partial: !complete, failedSegments: info.failedSegments }
       } catch (e) {
-        if (info.state === TTS_STATE.SYNTHESIZING) {
-          info.state = TTS_STATE.ERROR
-          info.errorMsg = e && e.message ? e.message : '合成异常'
+        if (!info.synthesisDone) {
+          const message = e && e.message ? e.message : '语音合成异常'
+          throw fail(message)
         }
         throw e
       } finally {
@@ -174,6 +297,7 @@ export function useTtsPlayer(options = {}) {
       currentCtx.ctx = null
       currentCtx.segments = []
       currentCtx.segIndex = 0
+      currentCtx.waiting = false
       // 把对应状态设为暂停或闲置
       if (keepPauseState && id && states[id]) {
         if (states[id].state === TTS_STATE.PLAYING) states[id].state = TTS_STATE.PAUSED
@@ -232,20 +356,43 @@ export function useTtsPlayer(options = {}) {
     // #endif
   }
 
+  function _onSegmentsReady(audioId, segments) {
+    if (currentCtx.audioId !== audioId || currentCtx.stopped) return
+    currentCtx.segments = Array.isArray(segments) ? segments : []
+    const hasNext = currentCtx.segments.some((seg) => seg.index >= currentCtx.segIndex)
+    if (currentCtx.waiting || (!currentCtx.ctx && hasNext)) {
+      currentCtx.waiting = false
+      states[audioId].state = TTS_STATE.PLAYING
+      _playNext()
+    }
+  }
+
   function _playNext() {
     if (currentCtx.stopped) return
     const id = currentCtx.audioId
     const info = states[id]
     if (!info) { stopCurrent(); return }
-    if (currentCtx.segIndex >= currentCtx.segments.length) {
-      // 全部播完
-      info.state = TTS_STATE.IDLE
+    const seg = currentCtx.segments.find((item) => item.index >= currentCtx.segIndex)
+    if (!seg) {
+      // 流式合成仍在继续时等待下一段；收到新段或 done 后会再次唤醒。
+      if (!info.synthesisDone || synthPromises.has(id)) {
+        currentCtx.waiting = true
+        info.state = TTS_STATE.PLAYING
+        return
+      }
+      currentCtx.waiting = false
       info.currentIndex = 0
+      if (info.failedSegments.length > 0) {
+        info.state = TTS_STATE.ERROR
+        if (!info.errorMsg) info.errorMsg = '部分语音合成失败，点击喇叭可重试'
+      } else {
+        info.state = TTS_STATE.IDLE
+      }
       stopCurrent()
       return
     }
-    info.currentIndex = currentCtx.segIndex
-    const seg = currentCtx.segments[currentCtx.segIndex]
+    currentCtx.waiting = false
+    info.currentIndex = seg.index
     // 建一个新的 context 以避免小程序上偶发段间不播放的问题
     try { if (currentCtx.ctx && typeof currentCtx.ctx.destroy === 'function') currentCtx.ctx.destroy() } catch (_) {}
     const ctx = _createCtx()
@@ -258,14 +405,14 @@ export function useTtsPlayer(options = {}) {
     ctx.src = seg.savedPath
     ctx.onEnded(() => {
       if (currentCtx.stopped || currentCtx.audioId !== id) return
-      currentCtx.segIndex += 1
+      currentCtx.segIndex = seg.index + 1
       _playNext()
     })
     ctx.onError((err) => {
-      console.warn('[TTS-Player] 播放段异常', err, id, currentCtx.segIndex)
-      // 单段失败时跳过继续（不整体中断），若最后一段则结束
-      currentCtx.segIndex += 1
-      if (currentCtx.segIndex >= currentCtx.segments.length) {
+      console.warn('[TTS-Player] 播放段异常', err, id, seg.index)
+      currentCtx.segIndex = seg.index + 1
+      const hasNext = currentCtx.segments.some((item) => item.index >= currentCtx.segIndex)
+      if (!hasNext && info.synthesisDone) {
         info.state = TTS_STATE.ERROR
         info.errorMsg = (err && err.errMsg) ? err.errMsg : '音频播放异常'
         stopCurrent()
@@ -279,10 +426,7 @@ export function useTtsPlayer(options = {}) {
       if (r && typeof r.catch === 'function') {
         r.catch((err) => {
           console.warn('[TTS-Player] 自动播放被拦截或失败', err)
-          // 浏览器自动播放策略拦截：不算错误，仅置为暂停
-          if (info.state === TTS_STATE.PLAYING) {
-            info.state = TTS_STATE.PAUSED
-          }
+          if (info.state === TTS_STATE.PLAYING) info.state = TTS_STATE.PAUSED
         })
       }
     } catch (e) {
@@ -293,45 +437,62 @@ export function useTtsPlayer(options = {}) {
   async function play(audioId, text, { fromPause = false } = {}) {
     if (!audioId) return
     const info = _ensure(audioId)
-    if (info.state === TTS_STATE.SYNTHESIZING) return // 合成中不重复启动
+    if (info.state === TTS_STATE.SYNTHESIZING) return
 
-    // 1) 如果缓存中不存在，则先合成
-    if (!ttsFileCache.hasAudio(audioId)) {
-      info.state = TTS_STATE.SYNTHESIZING
-      try {
-        await synthesize(audioId, text)
-      } catch (e) {
-        // synthesize 内部已改 state 为 ERROR
-        return
-      }
-    } else {
-      // 刷新 lastUsedAt
-      ttsFileCache.getAudioSegments(audioId)
-    }
-
-    // 此时缓存必有
-    const segments = ttsFileCache.getAudioSegments(audioId) || []
-    if (segments.length === 0) {
+    const cached = ttsFileCache.getAudioInfo(audioId)
+    const cachedSegments = cached ? cached.segments : []
+    const needsSynthesis = !cached || !cached.complete || cached.failedSegments.length > 0
+    if (!needsSynthesis && cachedSegments.length === 0) {
       info.state = TTS_STATE.ERROR
       info.errorMsg = '音频段为空'
       return
     }
-    info.totalSegments = segments.length
 
-    // 如果当前在播放其他 audioId，则按方案约定**不打断**；直接把新的排到自己的上下文
     stopCurrent()
-
-    // 继续播放支持：暂停时从 currentIndex 继续
     let startIdx = 0
-    if (fromPause && info.currentIndex > 0 && info.currentIndex < segments.length) {
+    if (fromPause && info.currentIndex > 0 && (!cached || info.currentIndex < cached.totalSegments)) {
       startIdx = info.currentIndex
     }
     currentCtx.audioId = audioId
-    currentCtx.segments = segments
+    currentCtx.segments = cachedSegments
     currentCtx.segIndex = startIdx
     currentCtx.stopped = false
-    info.state = TTS_STATE.PLAYING
-    _playNext()
+    currentCtx.waiting = false
+    info.totalSegments = cached ? cached.totalSegments : 0
+    info.failedSegments = cached ? cached.failedSegments.slice() : []
+    info.synthesisDone = cached ? cached.complete : false
+
+    // 已有成功段时先播放，同时在后台补齐失败/缺失段。
+    if (cachedSegments.length > 0) {
+      info.state = TTS_STATE.PLAYING
+      _playNext()
+    } else if (needsSynthesis) {
+      info.state = TTS_STATE.SYNTHESIZING
+    }
+
+    if (needsSynthesis) {
+      try {
+        await synthesize(audioId, text)
+      } catch (e) {
+        // synthesize 已保留成功段并设置可重试状态
+        return
+      }
+    }
+
+    const latest = ttsFileCache.getAudioInfo(audioId)
+    const segments = latest ? latest.segments : []
+    if (segments.length === 0) {
+      info.state = TTS_STATE.ERROR
+      if (!info.errorMsg) info.errorMsg = '音频段为空'
+      return
+    }
+    if (currentCtx.audioId === audioId && !currentCtx.stopped) {
+      currentCtx.segments = segments
+      if (currentCtx.waiting || !currentCtx.ctx) {
+        info.state = TTS_STATE.PLAYING
+        _playNext()
+      }
+    }
   }
 
   function togglePlay(audioId, text) {
@@ -370,7 +531,9 @@ export function useTtsPlayer(options = {}) {
         currentIndex: s.currentIndex,
         totalSegments: s.totalSegments,
         errorMsg: s.errorMsg,
-      } : { state: TTS_STATE.IDLE, currentIndex: 0, totalSegments: 0, errorMsg: '' }
+        failedSegments: s.failedSegments,
+        synthesisDone: s.synthesisDone,
+      } : { state: TTS_STATE.IDLE, currentIndex: 0, totalSegments: 0, errorMsg: '', failedSegments: [], synthesisDone: false }
     })
   }
 

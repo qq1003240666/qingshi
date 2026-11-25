@@ -1,3 +1,5 @@
+import { formatHistoryDate } from '@/utils/historyDate'
+
 export const CAREER_EVENT_TAG_OPTIONS = [
 	// 记录类
 	{ value: 'record', label: '记录', icon: '/static/event/记录.png' },
@@ -124,16 +126,17 @@ export function getCareerVisibilityText(visibility) {
 	return '所有人可见'
 }
 
-export function formatCareerDate(dateText = '') {
-	const safeText = String(dateText || '').trim()
-	if (!safeText) {
+// 年份展示：负数（公元前）统一显示为“公元前551”，正数显示“551”
+export function formatCareerYear(year) {
+	const numericYear = Number(year)
+	if (!Number.isFinite(numericYear) || numericYear === 0) {
 		return '未设置'
 	}
-	const [year = '', month = '', day = ''] = safeText.split('-')
-	if (!year || !month || !day) {
-		return safeText
-	}
-	return `${year}年${month}月${day}日`
+	return numericYear < 0 ? `公元前${-numericYear}` : `${numericYear}`
+}
+
+export function formatCareerDate(dateText = '') {
+	return formatHistoryDate(dateText)
 }
 
 export function formatCareerDateRange(startDate = '', endDate = '', isStage = false) {

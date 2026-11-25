@@ -1,5 +1,6 @@
 <template>
 	<view class="webview-page">
+		<h5-back-btn />
 		<web-view v-if="webviewUrl" :src="webviewUrl"></web-view>
 
 		<view v-else class="webview-error">
@@ -75,6 +76,11 @@ onLoad((options) => {
 		webviewUrl.value = previewToken.value
 			? `${baseUrl}?preview_token=${encodeURIComponent(previewToken.value)}`
 			: baseUrl
+		// #ifdef H5
+		// H5 扫码落地直接打开静态主页，避免目标页面的嵌套限制导致 iframe 空白。
+		window.location.replace(webviewUrl.value)
+		return
+		// #endif
 	}
 })
 
@@ -113,7 +119,7 @@ onShareTimeline(() => {
 	justify-content: center;
 	background:
 		radial-gradient(circle at top right, rgba(214, 170, 122, 0.22), transparent 30%),
-		linear-gradient(180deg, #f8efe4 0%, #f5f4f8 36%, #f7f8fb 100%);
+		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f5f4f8 36%, #f7f8fb 100%);
 }
 
 .webview-orb {
@@ -169,7 +175,7 @@ onShareTimeline(() => {
 .webview-error-icon-text {
 	font-size: 48rpx;
 	font-weight: 700;
-	color: #8a5a39;
+	color: var(--vus-accent);
 	line-height: 1;
 }
 
@@ -177,11 +183,11 @@ onShareTimeline(() => {
 	font-size: 32rpx;
 	line-height: 1.4;
 	letter-spacing: 1rpx;
-	color: #4f3528;
+	color: var(--vus-primary-dark);
 }
 
 .webview-error-reason {
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 	text-align: center;
 	line-height: 1.7;
 }
@@ -194,8 +200,8 @@ onShareTimeline(() => {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: linear-gradient(135deg, #7e5234 0%, #a96b3e 100%);
-	color: #fff8f2;
+	background: linear-gradient(135deg, var(--vus-accent) 0%, var(--vus-accent) 100%);
+	color: var(--vus-bg-card);
 	line-height: 1;
 	box-shadow: 0 12rpx 24rpx rgba(126, 82, 52, 0.2);
 }
@@ -204,4 +210,23 @@ onShareTimeline(() => {
 	transform: scale(0.98);
 	opacity: 0.92;
 }
+
+/* #ifdef H5 */
+@media screen and (min-width: 768px) {
+	.webview-error {
+		padding: 48px 32px;
+	}
+
+	.webview-error-card {
+		max-width: 520px;
+		margin: 0 auto;
+		padding: 40px 32px;
+		border-radius: 16px;
+	}
+
+	.webview-error-btn {
+		height: 48px;
+	}
+}
+/* #endif */
 </style>

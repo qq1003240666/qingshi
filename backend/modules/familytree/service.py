@@ -21,19 +21,20 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import requests
+from pymongo.errors import DuplicateKeyError
 
 from config import *
 from shared.response import build_api_response
 from shared.time_utils import now_ts, now_ms, format_time_text, format_ymdhms_for_id, parse_time_text_to_ts, parse_request_int_field, parse_request_number_field, parse_flexible_date_tuple, build_future_time_text
 from shared.uid_utils import generate_uid, generate_tmp_user_uid, generate_upload_file_id, generate_career_event_id, generate_family_layer_id, generate_message_id, generate_time_capsule_id, generate_time_capsule_receiver_record_id, generate_storage_quota_pay_order_no, generate_storage_quota_pay_log_id, generate_engraving_image_id, generate_engraving_report_id, is_tmp_user_uid, is_normal_user_uid, is_valid_user_uid, ensure_existing_user_uid
-from shared.user_lookup import get_user_profile, get_tmp_user_profile, get_userinfo_by_uid, get_userinfo_by_phone, get_user_auth_by_field, get_user_auth_by_uid, update_user_login_time, format_userinfo_manage_data, can_manage_target_user, ensure_existing_user_uid
+from shared.user_lookup import get_user_profile, get_tmp_user_profile, get_userinfo_by_uid, get_userinfos_by_uids, get_userinfo_by_phone, get_user_auth_by_field, get_user_auth_by_uid, update_user_login_time, format_userinfo_manage_data, can_manage_target_user, ensure_existing_user_uid
 from shared.auth_deps import require_valid_token, ensure_experience_user_action_allowed, build_experience_user_forbidden_response
 from shared.file_lifecycle import get_or_init_user_storage_quota, update_upload_file_lifecycle, update_upload_file_audit_fields, batch_set_upload_files_usage_status, cleanup_upload_files_and_release_quota, resolve_upload_file_usage_status, resolve_upload_file_audit_status, build_upload_file_status, build_upload_file_status_query, get_upload_file_by_id
 from shared.media_utils import normalize_media_type
 from shared.audit_trigger import audit_text_fields_before_save
 from utils.mongodb_utils import db_operator
 from utils.jwt_utils import generate_jwt_token, verify_jwt_token
-from utils.logging_utils import get_logger, get_rotating_file_logger
+from utils.logging_utils import get_logger, get_rotating_file_logger, log_info, log_warning, log_error
 
 try:
     from cryptography import x509
@@ -53,8 +54,8 @@ content_audit_logger = get_rotating_file_logger('CONTENT_AUDIT', 'content_audit.
 # ── dynamic import for calculate_kinship ──────────────────────────────
 calculate_kinship = None
 for _candidate_path in [
+    Path(__file__).resolve().parent.parent.parent / 'shared' / 'calculate_appellation.py',
     Path(__file__).resolve().parent.parent.parent / 'utils' / 'calculate_appellation.py',
-    Path(__file__).resolve().parent.parent.parent.parent / 'oldbackend' / 'utils' / 'calculate_appellation.py',
 ]:
     if not _candidate_path.exists():
         continue
@@ -230,71 +231,162 @@ def get_selected_family_layer_id(family_uid_document: Dict[str, Any], select_fam
     return child_layer_ids[safe_index]
 
 
-def get_family_member_birthday(uid: str) -> str:
-    userinfo = get_userinfo_by_uid(uid)
+_FAMILY_SIBLING_RELATIONS = ('bigbrother', 'smallbrother', 'bigsister', 'smallsister')
+
+
+def get_family_member_birthday(uid: str, userinfo_map: Optional[Dict[str, Dict[str, Any]]] = None) -> str:
+    safe_uid = str(uid or '').strip()
+    if userinfo_map is not None:
+        return str((userinfo_map.get(safe_uid) or {}).get('birthday', '')).strip()
+    userinfo = get_userinfo_by_uid(safe_uid)
     return str(userinfo.get('birthday', '')).strip() if isinstance(userinfo, dict) else ''
 
 
-def get_family_member_gender(uid: str) -> int:
-    userinfo = get_userinfo_by_uid(uid)
+def get_family_member_gender(uid: str, userinfo_map: Optional[Dict[str, Dict[str, Any]]] = None) -> int:
+    safe_uid = str(uid or '').strip()
+    if userinfo_map is not None:
+        userinfo = userinfo_map.get(safe_uid) or {}
+    else:
+        userinfo = get_userinfo_by_uid(safe_uid)
     try:
-        return int(userinfo.get('gender', 0) or 0) if isinstance(userinfo, dict) else 0
+        return int(userinfo.get('gender', userinfo.get('gender_index', 0)) or 0) if isinstance(userinfo, dict) else 0
     except Exception:
         return 0
 
 
-def get_sibling_relation_key(select_uid: str, sibling_uid: str) -> str:
-    select_birthday = get_family_member_birthday(select_uid)
-    sibling_birthday = get_family_member_birthday(sibling_uid)
-    sibling_gender = get_family_member_gender(sibling_uid)
+def get_sibling_relation_key(select_uid: str, sibling_uid: str, userinfo_map: Optional[Dict[str, Dict[str, Any]]] = None) -> str:
+    select_birthday = get_family_member_birthday(select_uid, userinfo_map)
+    sibling_birthday = get_family_member_birthday(sibling_uid, userinfo_map)
+    sibling_gender = get_family_member_gender(sibling_uid, userinfo_map)
     is_older = False
     if select_birthday and sibling_birthday:
-        is_older = sibling_birthday < select_birthday
+        select_date = parse_flexible_date_tuple(select_birthday)
+        sibling_date = parse_flexible_date_tuple(sibling_birthday)
+        if select_date and sibling_date:
+            is_older = sibling_date < select_date
+        else:
+            is_older = sibling_birthday < select_birthday
     if sibling_gender == 2:
         return 'bigsister' if is_older else 'smallsister'
     return 'bigbrother' if is_older else 'smallbrother'
 
 
-def build_next_relation_chain(select_family_type: str, select_uid: str, member_uid: str, member_role: str, current_relation_chain: Any) -> list:
+def _build_birthday_sort_key(birthday_value: Any) -> tuple:
+    text = str(birthday_value or '').strip()
+    for ch in ('年', '月', '日'):
+        text = text.replace(ch, '-')
+    return parse_flexible_date_tuple(text) or (9999, 99, 99)
+
+
+def build_sibling_rank_map(child_uids: Any, userinfo_map: Optional[Dict[str, Dict[str, Any]]] = None) -> Dict[str, int]:
+    """按生日生成同一家庭层子女的排行（1 起），用于 大姨/三姨/三姨父 等排行称谓
+
+    排行按性别分组排序：姐妹按姐妹、兄弟按兄弟，避免舅舅/叔叔影响姨/姑的排行。
+    """
+    safe_uids = [str(uid or '').strip() for uid in (child_uids or []) if str(uid or '').strip()]
+    if not safe_uids:
+        return {}
+    entries = []
+    for index, uid in enumerate(safe_uids):
+        entries.append((_build_birthday_sort_key(get_family_member_birthday(uid, userinfo_map)), index, uid))
+    entries.sort()
+    rank_map: Dict[str, int] = {}
+    gender_counter: Dict[int, int] = {}
+    for _, _, uid in entries:
+        gender = get_family_member_gender(uid, userinfo_map)
+        bucket = gender if gender in (1, 2) else 0
+        gender_counter[bucket] = gender_counter.get(bucket, 0) + 1
+        rank_map[uid] = gender_counter[bucket]
+    return rank_map
+
+
+def normalize_relation_ranks(relation_ranks: Any, chain_length: int) -> list:
+    result = []
+    for item in (relation_ranks or [])[:max(int(chain_length or 0), 0)]:
+        try:
+            result.append(int(item or 0))
+        except (TypeError, ValueError):
+            result.append(0)
+    result.extend([0] * max(int(chain_length or 0) - len(result), 0))
+    return result
+
+
+def get_chain_sibling_rank(relation_chain: Any, relation_ranks: Any) -> Optional[int]:
+    """取关系链中最后一个兄弟/姐妹关系对应的排行数字"""
+    safe_chain = [str(item).strip() for item in (relation_chain or []) if str(item).strip()]
+    ranks = normalize_relation_ranks(relation_ranks, len(safe_chain))
+    for index in range(len(safe_chain) - 1, -1, -1):
+        if safe_chain[index] in _FAMILY_SIBLING_RELATIONS:
+            return ranks[index] or None
+    return None
+
+
+def _drop_sibling_tail(chain: list) -> list:
+    if chain and chain[-1] in _FAMILY_SIBLING_RELATIONS:
+        return chain[:-1]
+    return chain
+
+
+def build_next_relation_chain(select_family_type: str, select_uid: str, member_uid: str, member_role: str, current_relation_chain: Any, userinfo_map: Optional[Dict[str, Dict[str, Any]]] = None) -> list:
     base_chain = [str(item).strip() for item in (current_relation_chain or []) if str(item).strip()]
     if member_uid == select_uid:
         return base_chain
     if select_family_type == 'parent':
         if member_role == 'man':
-            return base_chain + ['father']
+            return _drop_sibling_tail(base_chain) + ['father']
         if member_role == 'woman':
-            return base_chain + ['mother']
+            return _drop_sibling_tail(base_chain) + ['mother']
         if member_role == 'child':
-            return base_chain + [get_sibling_relation_key(select_uid, member_uid)]
+            return base_chain + [get_sibling_relation_key(select_uid, member_uid, userinfo_map)]
     if select_family_type == 'child':
         if member_role in {'man', 'woman'}:
             return base_chain + ['spouse']
-        member_gender = get_family_member_gender(member_uid)
+        member_gender = get_family_member_gender(member_uid, userinfo_map)
         return base_chain + ['daughter' if member_gender == 2 else 'son']
     return base_chain
 
 
-def get_appellation_by_relation_chain(relation_chain: Any, select_uid: str = '', member_uid: str = '') -> str:
+def build_next_relation_ranks(select_family_type: str, select_uid: str, member_uid: str, member_role: str, current_relation_chain: Any, current_relation_ranks: Any, sibling_rank_map: Optional[Dict[str, int]] = None) -> list:
+    base_chain = [str(item).strip() for item in (current_relation_chain or []) if str(item).strip()]
+    base_ranks = normalize_relation_ranks(current_relation_ranks, len(base_chain))
+    if member_uid == select_uid:
+        return base_ranks
+    if select_family_type == 'parent':
+        if member_role in {'man', 'woman'}:
+            # 父/母的父家庭：去掉关系链末尾的兄弟/姐妹节点（兄弟姐妹共享同一对父母）
+            if base_chain and base_chain[-1] in _FAMILY_SIBLING_RELATIONS:
+                base_ranks = base_ranks[:-1]
+            return base_ranks + [0]
+        if member_role == 'child':
+            return base_ranks + [int((sibling_rank_map or {}).get(member_uid, 0) or 0)]
+    if select_family_type == 'child':
+        return base_ranks + [0]
+    return base_ranks
+
+
+def build_slim_userinfo(userinfo: Any) -> Dict[str, Any]:
+    """只保留称谓计算需要的字段，避免 base64 等大字段在内存中流转"""
+    safe_userinfo = userinfo if isinstance(userinfo, dict) else {}
+    try:
+        gender = int(safe_userinfo.get('gender', safe_userinfo.get('gender_index', 0)) or 0)
+    except (TypeError, ValueError):
+        gender = 0
+    return {
+        'birthday': str(safe_userinfo.get('birthday', '')).strip(),
+        'gender': gender,
+    }
+
+
+def get_appellation_by_relation_chain(relation_chain: Any, root_userinfo: Any = None, member_userinfo: Any = None, relation_ranks: Any = None) -> str:
     safe_chain = [str(item).strip() for item in (relation_chain or []) if str(item).strip()]
     if not safe_chain:
         return '我'
-    if calculate_kinship and select_uid and member_uid:
-        select_userinfo = get_userinfo_by_uid(select_uid)
-        member_userinfo = get_userinfo_by_uid(member_uid)
-        if isinstance(select_userinfo, dict) and isinstance(member_userinfo, dict) and select_userinfo and member_userinfo:
-            # calculate_kinship 只需要 birthday 和 gender_index，构建精简文档避免 base64 等大字段在内存中流转
-            slim_select_userinfo = {
-                'birthday': str(select_userinfo.get('birthday', '')).strip(),
-                'gender_index': select_userinfo.get('gender', select_userinfo.get('gender_index', 0)),
-            }
-            slim_member_userinfo = {
-                'birthday': str(member_userinfo.get('birthday', '')).strip(),
-                'gender_index': member_userinfo.get('gender', member_userinfo.get('gender_index', 0)),
-            }
-            try:
-                return str(calculate_kinship(safe_chain, slim_select_userinfo, slim_member_userinfo) or '').strip() or '亲属'
-            except Exception:
-                logger.exception('旧版称谓计算失败: select_uid=%s member_uid=%s relation_chain=%s', select_uid, member_uid, safe_chain)
+    if calculate_kinship:
+        sibling_rank = get_chain_sibling_rank(safe_chain, relation_ranks)
+        try:
+            return str(calculate_kinship(safe_chain, build_slim_userinfo(root_userinfo), build_slim_userinfo(member_userinfo), sibling_rank) or '').strip() or '亲属'
+        except Exception:
+            logger.exception('称谓计算失败: relation_chain=%s relation_ranks=%s', safe_chain, relation_ranks)
     if safe_chain == ['father']:
         return '父亲'
     if safe_chain == ['mother']:
@@ -338,16 +430,20 @@ def get_member_of_direction(select_family_type: str, member_uid: str, select_uid
     return 'root'
 
 
-def build_family_member_output(select_family_type: str, select_uid: str, member_uid: str, member_role: str, current_distance: int, relation_chain: Any) -> Dict[str, Any]:
+def build_family_member_output(select_family_type: str, select_uid: str, member_uid: str, member_role: str, current_distance: int, relation_chain: Any, relation_ranks: Any = None, root_userinfo: Any = None, member_userinfo: Any = None, sibling_rank_map: Optional[Dict[str, int]] = None, userinfo_map: Optional[Dict[str, Dict[str, Any]]] = None) -> Dict[str, Any]:
     if not member_uid:
         return {}
-    next_relation_chain = build_next_relation_chain(select_family_type, select_uid, member_uid, member_role, relation_chain)
+    next_relation_chain = build_next_relation_chain(select_family_type, select_uid, member_uid, member_role, relation_chain, userinfo_map)
+    next_relation_ranks = build_next_relation_ranks(select_family_type, select_uid, member_uid, member_role, relation_chain, relation_ranks, sibling_rank_map)
     next_distance = get_next_family_distance(select_family_type, current_distance, member_uid, select_uid, member_role)
+    if member_userinfo is None and userinfo_map is not None:
+        member_userinfo = userinfo_map.get(member_uid)
     return {
         'uid': member_uid,
-        'appellation': get_appellation_by_relation_chain(next_relation_chain, select_uid, member_uid),
+        'appellation': get_appellation_by_relation_chain(next_relation_chain, root_userinfo, member_userinfo, next_relation_ranks),
         'current_distance': next_distance,
         'relation_chain': next_relation_chain,
+        'relation_ranks': next_relation_ranks,
         'of_direction': get_member_of_direction(select_family_type, member_uid, select_uid, member_role)
     }
 
@@ -1534,6 +1630,64 @@ def _check_invite_manage_permission(inviter_uid: str, family_id: str) -> Dict[st
     return {'success': True}
 
 
+def _release_stale_family_invite_key(unique_key: str, now_unix: int) -> None:
+    """清理占用 unique_key 的失效邀请记录，避免再次生成二维码时唯一键冲突。
+
+    已过期且未被扫码使用 → 直接删除记录；历史遗留已消费但 unique_key 未释放 → 仅置空 unique_key。
+    """
+    safe_key = str(unique_key or '').strip()
+    if not safe_key:
+        return
+    try:
+        existing = db_operator.find_one('family_invite_records', {'unique_key': safe_key})
+        rec = (existing.get('data') or {}) if existing.get('success') else {}
+        record_id = str(rec.get('record_id', '') or '').strip()
+        if not record_id:
+            return
+        is_consumed = bool(str(rec.get('consumed_uid', '') or '').strip() or str(rec.get('consumed_at', '') or '').strip())
+        is_expired = int(rec.get('expires_at_ts') or 0) <= now_unix
+        if is_expired and not is_consumed:
+            deleted = db_operator.delete_one('family_invite_records', {
+                'record_id': record_id,
+                'unique_key': safe_key,
+                'consumed_at': {'$in': ['', None]},
+                'consumed_uid': {'$in': ['', None]},
+            })
+            log_info('删除过期未使用的家庭邀请记录', {
+                'record_id': record_id,
+                'unique_key': safe_key,
+                'expires_at_ts': rec.get('expires_at_ts', 0),
+                'deleted_count': deleted.get('data', {}).get('deleted_count', 0),
+            }, logger_name='FAMILY')
+        elif is_consumed:
+            db_operator.update_one('family_invite_records', {
+                'record_id': record_id,
+                'unique_key': safe_key,
+            }, {
+                'unique_key': '',
+            }, upsert=False, use_set=True)
+            log_info('释放已消费家庭邀请记录的 unique_key', {
+                'record_id': record_id,
+                'unique_key': safe_key,
+            }, logger_name='FAMILY')
+    except Exception:
+        logger.exception('清理失效家庭邀请记录失败 | unique_key=%s', safe_key)
+
+
+def _insert_family_invite_record(invite_record: Dict[str, Any], unique_key: str, now_unix: int) -> Dict[str, Any]:
+    """写入邀请记录；并发场景撞唯一键时清理失效占用后重试一次。"""
+    try:
+        return db_operator.insert_one('family_invite_records', invite_record)
+    except DuplicateKeyError:
+        log_warning('家庭邀请记录 unique_key 冲突，清理失效占用后重试', {'unique_key': unique_key}, logger_name='FAMILY')
+        _release_stale_family_invite_key(unique_key, now_unix)
+        try:
+            return db_operator.insert_one('family_invite_records', invite_record)
+        except DuplicateKeyError:
+            log_error('家庭邀请记录写入唯一键冲突', {'unique_key': unique_key}, exc_info=True, logger_name='FAMILY')
+            return {'success': False, 'data': {}, 'message': '邀请记录写入失败'}
+
+
 def generate_family_invite_qrcode(inviter_uid: str, anchor_uid: str, family_id: str, family_type: str, role: str, client_platform: str = 'mp-weixin') -> Dict[str, Any]:
     """生成家庭邀请二维码，扫码后可注册并加入对应家庭角色
 
@@ -1601,12 +1755,16 @@ def generate_family_invite_qrcode(inviter_uid: str, anchor_uid: str, family_id: 
                     'success': True,
                     'data': {
                         'qr_code_base64': result.get('data', {}).get('qr_code_base64', ''),
+                        'h5_qrcode_base64': result.get('data', {}).get('h5_qrcode_base64', ''),
+                        'h5_share_url': result.get('data', {}).get('h5_share_url', ''),
                         'scene': scene,
                         'record_id': rec.get('record_id', ''),
                         'reused': True,
                     },
                     'message': '邀请已生成，请扫码加入',
                 }
+            # 旧记录已过期或已被使用：先清理其 unique_key 占用，避免插入新记录时触发唯一键冲突
+            _release_stale_family_invite_key(unique_key, now_unix)
     except Exception:
         logger.exception('查询复用邀请记录失败 | unique_key=%s', unique_key)
 
@@ -1632,7 +1790,7 @@ def generate_family_invite_qrcode(inviter_uid: str, anchor_uid: str, family_id: 
         'consumed_at': '',
         'consumed_uid': '',
     }
-    insert_result = db_operator.insert_one('family_invite_records', invite_record)
+    insert_result = _insert_family_invite_record(invite_record, unique_key, now_unix)
     if not insert_result.get('success'):
         return {'success': False, 'data': {}, 'message': '邀请记录写入失败'}
 
@@ -1654,6 +1812,8 @@ def generate_family_invite_qrcode(inviter_uid: str, anchor_uid: str, family_id: 
         'success': True,
         'data': {
             'qr_code_base64': result.get('data', {}).get('qr_code_base64', ''),
+            'h5_qrcode_base64': result.get('data', {}).get('h5_qrcode_base64', ''),
+            'h5_share_url': result.get('data', {}).get('h5_share_url', ''),
             'scene': scene,
             'record_id': record_id,
             'invite_info': {
@@ -1814,6 +1974,8 @@ def generate_family_replace_invite_qrcode(current_uid: str, tmp_uid: str, client
                     'success': True,
                     'data': {
                         'qr_code_base64': result.get('data', {}).get('qr_code_base64', ''),
+                        'h5_qrcode_base64': result.get('data', {}).get('h5_qrcode_base64', ''),
+                        'h5_share_url': result.get('data', {}).get('h5_share_url', ''),
                         'scene': scene,
                         'record_id': rec.get('record_id', ''),
                         'tmp_uid': safe_tmp_uid,
@@ -1825,6 +1987,8 @@ def generate_family_replace_invite_qrcode(current_uid: str, tmp_uid: str, client
                     },
                     'message': '替换邀请已生成，请扫码注册',
                 }
+            # 旧记录已过期或已被使用：先清理其 unique_key 占用，避免插入新记录时触发唯一键冲突
+            _release_stale_family_invite_key(unique_key, now_unix)
     except Exception:
         logger.exception('查询复用虚拟用户替换邀请记录失败 | unique_key=%s', unique_key)
 
@@ -1851,7 +2015,7 @@ def generate_family_replace_invite_qrcode(current_uid: str, tmp_uid: str, client
         'consumed_at': '',
         'consumed_uid': '',
     }
-    insert_result = db_operator.insert_one('family_invite_records', invite_record)
+    insert_result = _insert_family_invite_record(invite_record, unique_key, now_unix)
     if not insert_result.get('success'):
         return {'success': False, 'data': {}, 'message': '替换邀请记录写入失败'}
 
@@ -1871,6 +2035,8 @@ def generate_family_replace_invite_qrcode(current_uid: str, tmp_uid: str, client
         'success': True,
         'data': {
             'qr_code_base64': result.get('data', {}).get('qr_code_base64', ''),
+            'h5_qrcode_base64': result.get('data', {}).get('h5_qrcode_base64', ''),
+            'h5_share_url': result.get('data', {}).get('h5_share_url', ''),
             'scene': scene,
             'record_id': record_id,
             'tmp_uid': safe_tmp_uid,

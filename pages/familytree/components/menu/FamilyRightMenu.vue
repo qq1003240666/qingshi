@@ -120,4 +120,15 @@ defineEmits([
 	from { transform: translateX(100%); }
 	to { transform: translateX(0); }
 }
+
+/* #ifdef H5 */
+/* H5 端顶部有 44px 原生导航栏，遮罩和侧边栏需从其下方开始，避免被标题栏遮挡 */
+.tree-right-menu-mask {
+	top: 44px;
+}
+
+.tree-right-menu-popup {
+	height: 100%;
+}
+/* #endif */
 </style>

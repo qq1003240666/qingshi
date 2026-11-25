@@ -241,7 +241,7 @@ export function useFamilyPrivacy(store) {
 		})
 		const mode = response?.code === 200 ? String(response?.data?.mode || 'denied') : 'denied'
 		if (mode === 'manage' || mode === 'full') {
-			uni.navigateTo({ url: `/pages/career/sub/careerDetail?uid=${safeUid}&type=user` })
+			uni.navigateTo({ url: `/pages/career/sub/careerDetail?uid=${safeUid}&type=user&entry=family` })
 			return
 		}
 		if (mode === 'shared') {

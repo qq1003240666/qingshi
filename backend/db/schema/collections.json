@@ -23,16 +23,17 @@
     },
     {
       "name": "refresh_tokens",
-      "desc": "刷新令牌：存储每个用户的 refresh_token（哈希），用于 token 续期",
+      "desc": "刷新令牌：按用户+客户端平台存储 refresh_token（哈希），用于 token 续期，支持多端同时登录",
       "fields": [
         {"name": "uid", "type": "string", "required": true, "desc": "用户 ID"},
+        {"name": "client_platform", "type": "string", "required": false, "desc": "客户端平台（mp-weixin/mp-toutiao/h5/app-plus/unknown）"},
         {"name": "refresh_token", "type": "string", "required": false, "desc": "明文 refresh_token（兼容旧数据）"},
         {"name": "refresh_token_hash", "type": "string", "required": false, "desc": "SHA-256 哈希后的 refresh_token"},
         {"name": "created_at", "type": "string", "required": false, "desc": "创建时间"},
         {"name": "expires_at", "type": "date", "required": false, "desc": "过期时间（TTL 索引自动删除）"}
       ],
       "indexes": [
-        {"name": "uid_unique", "keys": [["uid", "ASC"]], "unique": true, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "uid 唯一索引"},
+        {"name": "uid_unique", "keys": [["uid", "ASC"], ["client_platform", "ASC"]], "unique": true, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "uid+客户端平台复合唯一索引（同端登录覆盖旧会话，不同端并行共存）"},
         {"name": "refresh_token_hash_unique", "keys": [["refresh_token_hash", "ASC"]], "unique": true, "sparse": true, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "refresh_token_hash 稀疏唯一索引"},
         {"name": "expires_at_ttl", "keys": [["expires_at", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": 0, "desc": "expires_at TTL 索引（按字段值过期）"}
       ]
@@ -273,8 +274,7 @@
         {"name": "uid", "type": "string", "required": false, "desc": "用户 ID（稀疏唯一）"},
         {"name": "of_type", "type": "string", "required": false, "desc": "归属类型（user/org）"},
         {"name": "of_id", "type": "string", "required": false, "desc": "归属 ID"},
-        {"name": "event_ids", "type": "array", "required": false, "desc": "事件 ID 列表"},
-        {"name": "privacy", "type": "object", "required": false, "desc": "隐私设置"}
+        {"name": "event_list", "type": "array", "required": false, "desc": "事件链接项列表：[{event_id, privacy_setting（all/private/selected）, designated_uid[]}]"}
       ],
       "indexes": [
         {"name": "uid_unique", "keys": [["uid", "ASC"]], "unique": true, "sparse": true, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "uid 稀疏唯一索引"},
@@ -286,20 +286,23 @@
       "desc": "生涯事件：记录单个生涯事件的详细信息",
       "fields": [
         {"name": "event_id", "type": "string", "required": true, "desc": "事件 ID"},
-        {"name": "uid", "type": "string", "required": false, "desc": "所属用户"},
-        {"name": "of_type", "type": "string", "required": false, "desc": "归属类型"},
-        {"name": "of_id", "type": "string", "required": false, "desc": "归属 ID"},
+        {"name": "uid", "type": "string", "required": false, "desc": "创建者 uid"},
+        {"name": "of_type", "type": "string", "required": false, "desc": "归属类型（user/organization）"},
+        {"name": "of_id", "type": "string", "required": false, "desc": "归属 ID（个人为 uid，组织为 org_id）"},
+        {"name": "of_uid", "type": "string", "required": false, "desc": "归属用户 uid（组织生涯时为组织 ID）"},
         {"name": "title", "type": "string", "required": false, "desc": "标题"},
         {"name": "content", "type": "string", "required": false, "desc": "内容"},
+        {"name": "location", "type": "object", "required": false, "desc": "地址信息 {text, coords?}"},
         {"name": "media_list", "type": "array", "required": false, "desc": "媒体资源列表"},
-        {"name": "start_time", "type": "string", "required": false, "desc": "开始时间"},
-        {"name": "end_time", "type": "string", "required": false, "desc": "结束时间"},
-        {"name": "is_phase", "type": "bool", "required": false, "desc": "是否阶段性事件"},
-        {"name": "tags", "type": "array", "required": false, "desc": "事件标签"},
-        {"name": "location", "type": "object", "required": false, "desc": "地址信息"},
-        {"name": "participant_uids", "type": "array<string>", "required": false, "desc": "共同参与人"},
-        {"name": "inviting_uids", "type": "array<string>", "required": false, "desc": "正在邀请参与人"},
-        {"name": "owner_uid", "type": "string", "required": false, "desc": "创建事件的第一个归属 uid"}
+        {"name": "is_Stage", "type": "bool", "required": false, "desc": "是否阶段性事件"},
+        {"name": "start_date", "type": "string", "required": false, "desc": "开始日期（YYYY-MM-DD）"},
+        {"name": "end_date", "type": "string", "required": false, "desc": "结束日期（阶段性事件才填）"},
+        {"name": "event_tag", "type": "string", "required": false, "desc": "事件类型标签（record/happy/work/... 共 25 个）"},
+        {"name": "share_uids", "type": "array<string>", "required": false, "desc": "共同参与者（已同意共同经历）"},
+        {"name": "invite_uids", "type": "array<string>", "required": false, "desc": "正在邀请的共同参与者（待响应）"},
+        {"name": "comment_count", "type": "int", "required": false, "desc": "未删除评论及回复总数，旧事件缺省为 0"},
+        {"name": "like_count", "type": "int", "required": false, "desc": "事件累计点赞次数，旧事件缺省为 0"},
+        {"name": "created_at", "type": "string", "required": false, "desc": "创建时间"}
       ],
       "indexes": [
         {"name": "event_id_unique", "keys": [["event_id", "ASC"]], "unique": true, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "事件 ID 唯一索引"},
@@ -310,23 +313,58 @@
       ]
     },
     {
+      "name": "career_event_comments",
+      "desc": "生涯事件评论：仅两层结构——顶层评论与其下全部回复；回复统一挂在顶层评论下，删除为物理删除",
+      "fields": [
+        {"name": "comment_id", "type": "string", "required": true, "desc": "评论唯一 ID"},
+        {"name": "event_id", "type": "string", "required": true, "desc": "所属生涯事件 ID"},
+        {"name": "parent_comment_id", "type": "string", "required": true, "desc": "所属顶层评论 ID，顶层评论为空字符串"},
+        {"name": "root_comment_id", "type": "string", "required": true, "desc": "所属顶层评论 ID，顶层评论指向自身"},
+        {"name": "reply_to_uid", "type": "string", "required": true, "desc": "被回复用户 uid，仅回复回复时写入，顶层评论与直接回复顶层评论为空字符串"},
+        {"name": "uid", "type": "string", "required": true, "desc": "评论作者 uid"},
+        {"name": "content", "type": "string", "required": true, "desc": "trim 后评论正文"},
+        {"name": "like_count", "type": "int", "required": true, "desc": "评论累计点赞次数"},
+        {"name": "created_at", "type": "string", "required": true, "desc": "创建时间"}
+      ],
+      "indexes": [
+        {"name": "comment_id_unique", "keys": [["comment_id", "ASC"]], "unique": true, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "评论 ID 唯一索引"},
+        {"name": "event_parent_created_idx", "keys": [["event_id", "ASC"], ["parent_comment_id", "ASC"], ["created_at", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "事件+父评论+创建时间索引"},
+        {"name": "event_root_created_idx", "keys": [["event_id", "ASC"], ["root_comment_id", "ASC"], ["created_at", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "事件+顶层评论+创建时间索引"}
+      ]
+    },
+    {
+      "name": "user_daily_limits",
+      "desc": "用户每日互动额度：按上海自然日分别限制评论和点赞次数，到期由 TTL 自动清理",
+      "fields": [
+        {"name": "uid", "type": "string", "required": true, "desc": "用户 uid"},
+        {"name": "date", "type": "string", "required": true, "desc": "Asia/Shanghai 自然日，YYYY-MM-DD"},
+        {"name": "comment_count", "type": "int", "required": true, "desc": "当日已预留评论额度，上限 30"},
+        {"name": "like_count", "type": "int", "required": true, "desc": "当日已预留点赞额度，上限 30"},
+        {"name": "created_at", "type": "string", "required": true, "desc": "创建时间"},
+        {"name": "updated_at", "type": "string", "required": true, "desc": "最近额度变化时间"},
+        {"name": "expire_at", "type": "date", "required": true, "desc": "当日结束后 24 小时的 BSON UTC datetime，TTL 过期点"}
+      ],
+      "indexes": [
+        {"name": "uid_date_unique", "keys": [["uid", "ASC"], ["date", "ASC"]], "unique": true, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "用户+日期唯一索引"},
+        {"name": "expire_at_ttl", "keys": [["expire_at", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": 0, "desc": "每日额度 TTL 索引"}
+      ]
+    },
+    {
       "name": "share_career",
       "desc": "分享生涯：记录用户分享生涯事件生成的链接与统计",
       "fields": [
         {"name": "share_id", "type": "string", "required": true, "desc": "分享 ID"},
-        {"name": "uid", "type": "string", "required": false, "desc": "分享人 uid"},
-        {"name": "of_type", "type": "string", "required": false, "desc": "归属类型（user/org）"},
-        {"name": "of_id", "type": "string", "required": false, "desc": "归属 ID"},
+        {"name": "uid", "type": "string", "required": false, "desc": "分享归属 uid"},
+        {"name": "title", "type": "string", "required": false, "desc": "分享标题"},
         {"name": "event_ids", "type": "array", "required": false, "desc": "分享的事件 ID 列表"},
-        {"name": "payload", "type": "object", "required": false, "desc": "分享快照内容"},
-        {"name": "status", "type": "string", "required": false, "desc": "状态（active/invalid）"},
+        {"name": "hide_age", "type": "bool", "required": false, "desc": "是否隐藏年龄"},
+        {"name": "time_range", "type": "object", "required": false, "desc": "限定时间范围 {start_date?, end_date?}"},
         {"name": "created_at", "type": "string", "required": false, "desc": "创建时间"},
         {"name": "updated_at", "type": "string", "required": false, "desc": "更新时间"}
       ],
       "indexes": [
         {"name": "share_id_unique", "keys": [["share_id", "ASC"]], "unique": true, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "分享 ID 唯一索引"},
-        {"name": "uid_created_at", "keys": [["uid", "ASC"], ["created_at", "DESC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "分享人+创建时间倒序索引"},
-        {"name": "uid_status", "keys": [["uid", "ASC"], ["status", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "分享人+状态复合索引（筛选有效分享）"}
+        {"name": "uid_created_at", "keys": [["uid", "ASC"], ["created_at", "DESC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "分享人+创建时间倒序索引"}
       ]
     },
     {
@@ -356,12 +394,12 @@
         {"name": "career_scope", "type": "string", "required": false, "desc": "生涯读取范围：full / shared"},
         {"name": "shared_id", "type": "string", "required": false, "desc": "分享型生涯范围的 share_id"},
         {"name": "permission", "type": "object", "required": false, "desc": "权限对象：visibility / designated_uids / entries / stranger_access / visible_entries"},
-        {"name": "tts_char_count", "type": "number", "required": false, "desc": "该分身累计 TTS 字符数（统计用，配额按 uid 走 ai_tts_usage）"},
+        {"name": "tts_char_count", "type": "number", "required": false, "desc": "预留字段：当前代码未写入（配额按 uid 走 ai_tts_usage）"},
         {"name": "created_at", "type": "string", "required": false, "desc": "创建时间"},
         {"name": "updated_at", "type": "string", "required": false, "desc": "更新时间"}
       ],
       "indexes": [
-        {"name": "avatar_id_unique", "keys": [["avatar_id", "ASC"]], "unique": true, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "分身 ID 唯一索引"},
+        {"name": "avatar_id_unique", "keys": [["avatar_id", "ASC"]], "unique": true, "sparse": false, "partialFilterExpression": {"avatar_id": {"$type": "string"}}, "expireAfterSeconds": null, "desc": "分身 ID 唯一索引（仅对字符串 avatar_id 生效，避免历史缺失/为 null 的文档触发 E11000）"},
         {"name": "target_uid_status", "keys": [["target_uid", "ASC"], ["status", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "目标 uid+状态复合索引（用于 visible 查询）"},
         {"name": "owner_uid_status", "keys": [["owner_uid", "ASC"], ["status", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "创建者 uid+状态复合索引（用于 list_my_avatars 查询）"},
         {"name": "updated_at_desc", "keys": [["updated_at", "DESC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "更新时间倒序索引"}
@@ -524,6 +562,8 @@
         {"name": "is_dissolved", "type": "bool", "required": false, "desc": "是否已解散"},
         {"name": "dissolved_at", "type": "string", "required": false, "desc": "解散时间"},
         {"name": "tag_options", "type": "array<string>", "required": false, "desc": "组织成员角色选项列表"},
+        {"name": "career_visibility", "type": "string", "required": false, "desc": "组织生涯可见范围（public/members_only/manage_only；新建组织默认 public，历史无该字段按 members_only）"},
+        {"name": "searchable", "type": "bool", "required": false, "desc": "是否允许陌生人搜索到本组织（默认 true）"},
         {"name": "member_count", "type": "int", "required": false, "desc": "成员数量"},
         {"name": "favorite_count", "type": "int", "required": false, "desc": "收藏数量"},
         {"name": "created_at", "type": "string", "required": false, "desc": "创建时间"},

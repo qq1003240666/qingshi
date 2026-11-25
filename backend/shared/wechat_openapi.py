@@ -9,7 +9,18 @@ from utils.logging_utils import get_logger
 logger = get_logger('WECHAT_OPENAPI')
 
 
-def generate_wechat_unlimited_qrcode(scene: str, page: str, width: int = 430, is_hyaline: bool = True, check_path: bool = False, timeout: int = 15) -> Dict[str, Any]:
+def _attach_h5_qrcode(result: Dict[str, Any], scene: str, page: str) -> Dict[str, Any]:
+    """小程序码生成成功后，附带同 scene 的 H5 二维码。"""
+    from shared.h5_qrcode import generate_h5_page_qrcode
+
+    h5_result = generate_h5_page_qrcode(scene, page)
+    if not h5_result.get('success'):
+        return h5_result
+    result.setdefault('data', {}).update(h5_result.get('data', {}))
+    return result
+
+
+def generate_wechat_unlimited_qrcode(scene: str, page: str, width: int = 430, is_hyaline: bool = True, check_path: bool = False, timeout: int = 15, env_version: str = 'release') -> Dict[str, Any]:
     """统一封装微信不限制小程序码生成。"""
     from modules.profile.service import get_wechat_access_token
 
@@ -31,6 +42,7 @@ def generate_wechat_unlimited_qrcode(scene: str, page: str, width: int = 430, is
         'width': int(width or 430),
         'is_hyaline': bool(is_hyaline),
         'check_path': bool(check_path),
+        'env_version': str(env_version or 'release').strip(),
     }
     try:
         response = requests.post(request_url, json=request_body, timeout=timeout)
@@ -42,7 +54,8 @@ def generate_wechat_unlimited_qrcode(scene: str, page: str, width: int = 430, is
     if 'image' in content_type:
         qr_code_base64 = f"data:image/png;base64,{base64.b64encode(response.content).decode('utf-8')}"
         logger.info('微信小程序码生成成功 | page=%s | scene=%s | status=%s', page, scene, response.status_code)
-        return {'success': True, 'data': {'qr_code_base64': qr_code_base64}, 'message': '微信小程序码生成成功'}
+        result = {'success': True, 'data': {'qr_code_base64': qr_code_base64}, 'message': '微信小程序码生成成功'}
+        return _attach_h5_qrcode(result, scene, page)
 
     try:
         response_data = response.json()
@@ -89,7 +102,8 @@ def generate_douyin_qrcode(scene: str, page: str, width: int = 430, timeout: int
     if 'image' in content_type:
         qr_code_base64 = f"data:image/png;base64,{base64.b64encode(response.content).decode('utf-8')}"
         logger.info('抖音小程序码生成成功 | page=%s | scene=%s | status=%s', page, scene, response.status_code)
-        return {'success': True, 'data': {'qr_code_base64': qr_code_base64}, 'message': '抖音小程序码生成成功'}
+        result = {'success': True, 'data': {'qr_code_base64': qr_code_base64}, 'message': '抖音小程序码生成成功'}
+        return _attach_h5_qrcode(result, scene, page)
 
     try:
         response_data = response.json()
@@ -102,8 +116,8 @@ def generate_douyin_qrcode(scene: str, page: str, width: int = 430, timeout: int
         return {'success': False, 'data': {}, 'message': '抖音小程序码生成失败'}
 
 
-def generate_platform_qrcode(client_platform: str, scene: str, page: str, width: int = 430, is_hyaline: bool = True, check_path: bool = False, timeout: int = 15) -> Dict[str, Any]:
+def generate_platform_qrcode(client_platform: str, scene: str, page: str, width: int = 430, is_hyaline: bool = True, check_path: bool = False, timeout: int = 15, env_version: str = 'release') -> Dict[str, Any]:
     """根据平台生成对应的小程序二维码"""
     if str(client_platform or '').strip() == 'mp-toutiao':
         return generate_douyin_qrcode(scene, page, width, timeout)
-    return generate_wechat_unlimited_qrcode(scene, page, width, is_hyaline, check_path, timeout)
+    return generate_wechat_unlimited_qrcode(scene, page, width, is_hyaline, check_path, timeout, env_version)

@@ -109,7 +109,7 @@ const showInviteReplaceButton = computed(() => {
 .inline-sibling-text {
 	font-size: 15rpx;
 	line-height: 1;
-	color: #8e745d;
+	color: var(--vus-primary);
 	display: block;
 	text-align: center;
 	margin: 0;

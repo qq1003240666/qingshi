@@ -12,14 +12,14 @@
 ## 关键现状（已核实，改动依据）
 
 - 通用签名/确认：`backend/modules/common/router.py` L149 `/get_oss_upload_signature`（预占配额）、L212 `/confirm_oss_upload`（转配额）；`common/service.py` 的 OSS 函数全部硬编码全局 `OSS_BUCKET`。
-- homepage 私有 OSS 工具：[service.py](file:///e:/Desktop/项目/青史重构版本2/青史2/backend/modules/homepage/service.py) L155-243（`_get_oss_host`/`_build_oss_auth_header`/`download_oss_object`/`upload_oss_object`，硬编码 `config.OSS_BUCKET`）；list/delete 复用 common 的 `list_oss_objects`/`delete_oss_object`。
+- homepage 私有 OSS 工具：[service.py](file:///E:/Desktop/项目2/青史/核心代码/backend/modules/homepage/service.py) L155-243（`_get_oss_host`/`_build_oss_auth_header`/`download_oss_object`/`upload_oss_object`，硬编码 `config.OSS_BUCKET`）；list/delete 复用 common 的 `list_oss_objects`/`delete_oss_object`。
 - `_HOMEPAGE_OSS_HOST`（L65-69）唯一用途是静态扫描外链白名单 `HOMEPAGE_ALLOWED_EXTERNAL_DOMAINS`（L389 附近）——必须追加新 bucket host。
 - `submit_audit` L1087 / `resubmit_audit` L1210：均依赖 upload_files 记录校验来源 ZIP。
 - `process_one_unpack_task` L868：下载源 zip → 解压扫描 → `repack_and_upload`（L616，含汇总 upload_files + used_bytes 累加）→ 成功后 `cleanup_upload_files_and_release_quota` 清源 zip；L895 失效放弃分支、`_fail_unpack_task` L820 超限分支也引用 upload_files 清源 zip。
 - `_cleanup_version_assets` L731：list/delete（旧 bucket）+ 删汇总记录 + 退配额，`exclude_prefix` 防旧版根目录误删嵌套 v{n}/。
 - entry_url 三处走 common `build_oss_public_url`（`OSS_PUBLIC_BASE_URL=https://oss.iyouwc.cn` 绑旧 bucket）：`get_published` L1713、`proxy_entry` L1832、**`get_detail` L1413（易漏）**。
 - Viewer.jsx L391 用 iframe src=entry_url，静态资源相对路径直接从 OSS 公网域名加载 → 新 bucket 必须公共读。
-- 前端仅两处用 biz_type=homepage：[create.vue](file:///e:/Desktop/项目/青史重构版本2/青史2/pages/discover/mySpace/create.vue) L687、`detail.vue` L683，均 `uploadFilesWithOss` → 拿 upload_file_id → 提交。
+- 前端仅两处用 biz_type=homepage：[create.vue](file:///E:/Desktop/项目2/青史/核心代码/pages/discover/mySpace/create.vue) L687、`detail.vue` L683，均 `uploadFilesWithOss` → 拿 upload_file_id → 提交。
 
 ## 改动清单
 

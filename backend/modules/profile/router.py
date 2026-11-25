@@ -16,9 +16,22 @@ router = APIRouter()
 from modules.profile.service import *
 from modules.common.service import build_upload_file_status as build_profile_upload_file_status
 from modules.common.service import normalize_media_type as normalize_profile_media_type
+from shared.user_lookup import can_manage_target_user, get_user_auth_by_uid
+
+
+def resolve_client_platform_from_request(request: Request, request_data: Optional[dict] = None) -> str:
+    """解析客户端平台，用于按平台隔离 refresh_token（多端同时登录）。
+
+    优先级：请求头 X-Client-Platform > 请求体 client_platform/platform > unknown。
+    """
+    header_platform = str(request.headers.get('x-client-platform', '') or '').strip()
+    body_data = request_data or {}
+    body_platform = str(body_data.get('client_platform', '') or body_data.get('platform', '')).strip()
+    return normalize_client_platform(header_platform or body_platform)
+
 
 @router.post('/login/wxlogin')
-async def wx_login(request_data: dict = Body(...)):
+async def wx_login(request: Request, request_data: dict = Body(...)):
     try:
         session_result = get_wechat_session(request_data.get('code', ''))
         if not session_result['success']:
@@ -29,13 +42,14 @@ async def wx_login(request_data: dict = Body(...)):
         replace_uid = str(request_data.get('replace_uid', '')).strip()
         replace_secret = str(request_data.get('replace_secret', '')).strip()
         family_invite = str(request_data.get('family_invite', '')).strip()
-        return handle_third_party_login('wx_mini', 'wx_openid', session_result['data']['openid'], invite_code, parent_layer_ids, child_layer_ids, replace_uid, replace_secret, family_invite)
+        client_platform = resolve_client_platform_from_request(request, request_data)
+        return handle_third_party_login('wx_mini', 'wx_openid', session_result['data']['openid'], invite_code, parent_layer_ids, child_layer_ids, replace_uid, replace_secret, family_invite, client_platform)
     except Exception:
         logger.exception('微信登录接口执行失败')
         return build_api_response(500, '内部错误')
 
 @router.post('/login/dylogin')
-async def dy_login(request_data: dict = Body(...)):
+async def dy_login(request: Request, request_data: dict = Body(...)):
     try:
         session_result = get_toutiao_session(request_data.get('code', ''), request_data.get('anonymous_code', ''))
         if not session_result['success']:
@@ -46,7 +60,8 @@ async def dy_login(request_data: dict = Body(...)):
         replace_uid = str(request_data.get('replace_uid', '')).strip()
         replace_secret = str(request_data.get('replace_secret', '')).strip()
         family_invite = str(request_data.get('family_invite', '')).strip()
-        return handle_third_party_login('dy_mini', 'dy_openid', session_result['data']['openid'], invite_code, parent_layer_ids, child_layer_ids, replace_uid, replace_secret, family_invite)
+        client_platform = resolve_client_platform_from_request(request, request_data)
+        return handle_third_party_login('dy_mini', 'dy_openid', session_result['data']['openid'], invite_code, parent_layer_ids, child_layer_ids, replace_uid, replace_secret, family_invite, client_platform)
     except Exception:
         logger.exception('抖音登录接口执行失败')
         return build_api_response(500, '内部错误')
@@ -67,20 +82,20 @@ async def sms_send(request_data: dict = Body(...)):
         return build_api_response(500, '内部错误')
 
 @router.post('/login/sms_login')
-async def sms_login(request_data: dict = Body(...)):
+async def sms_login(request: Request, request_data: dict = Body(...)):
     try:
         phone = str(request_data.get('phone', '')).strip()
         code = str(request_data.get('code', '')).strip()
         verify_result = verify_sms_code(phone, code, SMS_SCENE_LOGIN)
         if not verify_result.get('success'):
             return build_api_response(400, verify_result.get('message', '验证码校验失败'))
-        return handle_phone_login(phone)
+        return handle_phone_login(phone, client_platform=resolve_client_platform_from_request(request, request_data))
     except Exception:
         logger.exception('短信登录接口执行失败')
         return build_api_response(500, '内部错误')
 
 @router.post('/login/sms_register')
-async def sms_register(request_data: dict = Body(...)):
+async def sms_register(request: Request, request_data: dict = Body(...)):
     try:
         phone = str(request_data.get('phone', '')).strip()
         code = str(request_data.get('code', '')).strip()
@@ -89,7 +104,7 @@ async def sms_register(request_data: dict = Body(...)):
             return build_api_response(400, verify_result.get('message', '验证码校验失败'))
         invite_code = str(request_data.get('invite_code', '')).strip()
         family_invite = str(request_data.get('family_invite', '')).strip()
-        return handle_phone_register(phone, invite_code, family_invite)
+        return handle_phone_register(phone, invite_code, family_invite, client_platform=resolve_client_platform_from_request(request, request_data))
     except Exception:
         logger.exception('短信注册接口执行失败')
         return build_api_response(500, '内部错误')
@@ -108,6 +123,8 @@ async def sms_bind(request_data: dict = Body(...), token: Optional[str] = Depend
             return build_api_response(400, '参数不完整')
         if not target_uid.startswith('1'):
             return build_api_response(400, '仅正式用户可绑定手机号')
+        if target_uid != operator_uid and not can_manage_target_user(operator_uid, target_uid):
+            return build_api_response(400, '无权操作该账号')
         verify_result = verify_sms_code(phone, code, SMS_SCENE_BIND)
         if not verify_result.get('success'):
             return build_api_response(400, verify_result.get('message', '验证码校验失败'))
@@ -130,6 +147,11 @@ async def sms_unbind(request_data: dict = Body(...), token: Optional[str] = Depe
             return build_api_response(400, '参数不完整')
         if not target_uid.startswith('1'):
             return build_api_response(400, '仅正式用户可解绑手机号')
+        if target_uid != operator_uid and not can_manage_target_user(operator_uid, target_uid):
+            return build_api_response(400, '无权操作该账号')
+        target_auth_data = get_user_auth_by_uid(target_uid) or {}
+        if str(target_auth_data.get('phone', '')).strip() != phone:
+            return build_api_response(400, '手机号与当前绑定不一致')
         verify_result = verify_sms_code(phone, code, SMS_SCENE_UNBIND)
         if not verify_result.get('success'):
             return build_api_response(400, verify_result.get('message', '验证码校验失败'))
@@ -425,7 +447,7 @@ async def create_storage_quota_pay_order(request_data: dict = Body(...), token: 
             return build_api_response(404, '套餐不存在或已下架')
         auth_document = get_user_auth_by_uid(current_uid)
         if not auth_document:
-            return build_api_response(403, '用户认证信息不存在')
+            return build_api_response(400, '用户认证信息不存在')
         pay_plan = resolve_storage_quota_pay_plan(client_platform, auth_document)
         if not pay_plan.get('success'):
             return build_api_response(400, pay_plan.get('message', '支付通道不可用'))

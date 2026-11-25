@@ -170,8 +170,12 @@ export function useCareerTimelineScroll2(options) {
 	const onDateChange = (e) => {
 		isArrowClicking.value = true
 		const selectedDate = String(e?.detail?.value || '').trim()
-		const [year, month] = selectedDate.split('-').map(Number)
-		if (Number.isNaN(year) || Number.isNaN(month)) {
+		// 兼容公元前日期，例如 '-551-09'
+		const isBC = selectedDate.startsWith('-')
+		const [yearText, monthText] = (isBC ? selectedDate.slice(1) : selectedDate).split('-')
+		const year = Number(yearText) * (isBC ? -1 : 1)
+		const month = Number(monthText)
+		if (!year || !month) {
 			isArrowClicking.value = false
 			return
 		}

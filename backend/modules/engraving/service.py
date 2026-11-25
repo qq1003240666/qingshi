@@ -292,9 +292,11 @@ def flatten_engraving_related_group(related_group: Dict[str, Any]) -> Dict[str, 
 
 
 def build_engraving_relation_fields(request_data: Dict[str, Any]) -> Dict[str, Any]:
+    related_person_career = str(request_data.get('related_person_career', '')).strip()
+    if related_person_career:
+        raise ValueError('关联全部个人生涯已关闭，请使用关联个人事件或关联组织生涯')
     related_person = str(request_data.get('related_person', '')).strip()
     related_event = str(request_data.get('related_event', '')).strip()
-    related_person_career = str(request_data.get('related_person_career', '')).strip()
     related_person_event = str(request_data.get('related_person_event', '')).strip()
     related_share_id = str(request_data.get('related_share_id', '')).strip()
     related_share_password = str(request_data.get('related_share_password', '')).strip()
@@ -1152,6 +1154,8 @@ def generate_engraving_qrcode(center_x: Any, center_y: Any, client_platform: str
         return build_api_response(500, result.get('message') or '二维码生成失败', result.get('data', {}))
     return build_api_response(200, '二维码生成成功', {
         'qrcode_base64': result.get('data', {}).get('qr_code_base64', ''),
+        'h5_qrcode_base64': result.get('data', {}).get('h5_qrcode_base64', ''),
+        'h5_share_url': result.get('data', {}).get('h5_share_url', ''),
         'scene': scene,
         'center_x': int(safe_center_x),
         'center_y': int(safe_center_y),

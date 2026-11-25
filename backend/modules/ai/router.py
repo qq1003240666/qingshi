@@ -1,11 +1,14 @@
 import datetime as _dt
+import json
 
 from fastapi import APIRouter, Request, Depends
+from fastapi.responses import StreamingResponse
 from fastapi.concurrency import run_in_threadpool
 
 import config
 from shared.response import build_api_response
 from shared.auth_deps import require_valid_token, ensure_experience_user_action_allowed
+from shared.tts_synthesis import iter_tts_events, resolve_tts_segments, _TTS_STREAM_FIRST_MAX_CHARS
 from utils.mongodb_utils import db_operator
 from modules.ai.service import build_realtime_asr_auth, process_ai_chat, process_career_analysis, find_managed_users, process_polish, match_user_by_ai, find_user_by_appellation, build_execute_success_content, process_family_question, synthesize_tts
 from modules.ai.tools import execute_write_tool, WRITE_TOOLS
@@ -31,8 +34,11 @@ async def api_ai_chat(request: Request, token: dict = Depends(require_valid_toke
     form_context = body.get('formContext')
     history = body.get('history')
     page_context = body.get('pageContext')
+    interview_mode = bool(body.get('interview') or False)
+    target_uid = str(body.get('target_uid') or '').strip()
+    draft = body.get('draft') if isinstance(body.get('draft'), dict) else None
     
-    result = await run_in_threadpool(process_ai_chat, uid, message, page_path, form_context, history, page_context)
+    result = await run_in_threadpool(process_ai_chat, uid, message, page_path, form_context, history, page_context, interview_mode, target_uid, draft)
     if result.get('success'):
         return build_api_response(200, 'success', result.get('data'))
     return build_api_response(400, result.get('message', '请求失败'))
@@ -238,10 +244,10 @@ async def api_ai_tts(request: Request, token: dict = Depends(require_valid_token
       }
     }
 
-    限额：每用户每月 TTS_MONTHLY_CHAR_LIMIT 字（默认 5000），每月 1 号由 worker.py.py 自动重置；
-    接口内还做「月份不一致则懒重置」的兜底，避免 worker 没跑时额度卡死。
+    限额：每用户每月 TTS_MONTHLY_CHAR_LIMIT 字（默认 5000）；
+    重置机制：接口内「月份不一致则懒重置」，无 worker 定时重置任务。
     体验用户（未登录）使用固定 EXPERIENCE_USER_UID，因此所有游客共享同一额度，无需特殊适配。
-    超限返回 429，data 中附带本月用量与剩余字数。
+    超限返回 500，error_code='tts_quota_exhausted'，data 中附带本月用量与剩余字数。
     """
     if token.get('code') != 200:
         return build_api_response(401, token.get('message', '登录已失效，请重新登录'))
@@ -258,18 +264,27 @@ async def api_ai_tts(request: Request, token: dict = Depends(require_valid_token
     if len(text) > 3000:
         text = text[:3000]
 
-    # ---- 限额检查 ----
+    stream = bool(body.get('stream'))
+    segment_indexes = body.get('segment_indexes')
+    if segment_indexes is not None and not isinstance(segment_indexes, list):
+        return build_api_response(400, 'segment_indexes 必须是数组')
+    first_max = _TTS_STREAM_FIRST_MAX_CHARS if stream else None
+    sentences, selected_indexes = resolve_tts_segments(text, segment_indexes, first_max_chars=first_max) if stream else ([], [])
+    if stream and not selected_indexes:
+        return build_api_response(400, '没有可合成的分段')
+
+    # ---- 限额检查：流式重试只计算本次缺失分段，避免重复扣完整文本 ----
     current_month = _dt.datetime.now().strftime('%Y-%m')
     usage_doc = db_operator.find_one(config.TTS_USAGE_COLLECTION, {'uid': uid}) or {}
     usage_data = usage_doc.get('data') or {}
     chars_used = int(usage_data.get('chars_used', 0) or 0)
     record_month = str(usage_data.get('month', '') or '')
 
-    # 月份不一致：执行懒重置（兜底 worker.py.py 月初重置未跑的场景）
+    # 月份不一致：执行懒重置（这是 TTS 用量唯一的重置机制，worker 无月初重置任务）
     if record_month and record_month != current_month:
         chars_used = 0
 
-    request_chars = len(text)
+    request_chars = sum(len(sentences[i]) for i in selected_indexes) if stream else len(text)
     limit = config.TTS_MONTHLY_CHAR_LIMIT
     if chars_used + request_chars > limit:
         remaining = max(0, limit - chars_used)
@@ -285,7 +300,44 @@ async def api_ai_tts(request: Request, token: dict = Depends(require_valid_token
             },
         )
 
-    # ---- 合成 ----
+    if stream:
+        def generate_ndjson():
+            completed_chars = 0
+            for event in iter_tts_events(text, segment_indexes=segment_indexes, first_max_chars=_TTS_STREAM_FIRST_MAX_CHARS):
+                if event.get('type') == 'segment':
+                    # 每段成功后立即记账；后续段失败或客户端断开不会误扣失败文本。
+                    completed_chars += len(str(event.get('text', '') or ''))
+                    try:
+                        db_operator.update_one(
+                            config.TTS_USAGE_COLLECTION,
+                            {'uid': uid},
+                            {
+                                'uid': uid,
+                                'month': current_month,
+                                'chars_used': chars_used + completed_chars,
+                                'updated_at': _dt.datetime.now(),
+                            },
+                            upsert=True,
+                        )
+                    except Exception:
+                        pass
+                elif event.get('type') == 'done':
+                    new_usage = chars_used + completed_chars
+                    event['usage'] = {
+                        'chars_used': new_usage,
+                        'limit': limit,
+                        'remaining': max(0, limit - new_usage),
+                        'month': current_month,
+                    }
+                yield json.dumps(event, ensure_ascii=False) + '\n'
+
+        return StreamingResponse(
+            generate_ndjson(),
+            media_type='application/x-ndjson',
+            headers={'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no'},
+        )
+
+    # ---- 非流式合成（保留给旧客户端）----
     result = await run_in_threadpool(synthesize_tts, text)
     if not result.get('success'):
         return build_api_response(500, result.get('message', '语音合成失败'))

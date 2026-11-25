@@ -46,21 +46,35 @@
 		<!-- 用户列表弹窗 -->
 		<uni-popup ref="tmpUserManagerPopupRef" type="bottom" :mask-click="true" :safeArea="false">
 			<view class="tmp-user-panel">
-				<view class="tmp-user-header">
-					<view class="tmp-user-header-text">
-						<text class="tmp-user-title">用户管理</text>
-						<text class="tmp-user-subtitle">展示当前账号可管理的全部用户（虚拟用户与正式用户）</text>
-					</view>
+				<view class="tmp-user-header-row">
+					<text class="tmp-user-title">用户管理</text>
 					<view class="tmp-user-header-actions">
+						<view class="tmp-user-search">
+							<input
+								v-model="tmpUserSearchKeyword"
+								class="tmp-user-search-input"
+								type="text"
+								placeholder="搜姓名或标签"
+								confirm-type="search"
+								@confirm="onTmpUserSearchConfirm"
+							/>
+							<view
+								v-if="tmpUserSearchKeyword"
+								class="tmp-user-search-clear"
+								@click="tmpUserSearchKeyword = ''"
+							>×</view>
+						</view>
 						<view class="tmp-user-create-btn" @click="openCreateTmpUserPopup">添加</view>
 						<view class="tmp-user-close" @click="closeTmpUserManagerPopup">×</view>
 					</view>
 				</view>
+				<text class="tmp-user-subtitle">展示当前账号可管理的全部用户（虚拟用户与正式用户）</text>
 				<scroll-view scroll-y class="tmp-user-scroll">
 					<view v-if="tmpUserListLoading" class="tmp-user-empty">正在加载用户列表...</view>
-					<view v-else-if="tmpUserList.length" class="tmp-user-list">
+					<view v-else-if="!filteredTmpUserList.length" class="tmp-user-empty">{{ tmpUserSearchKeyword ? `没有匹配「${tmpUserSearchKeyword}」的用户` : '暂无可管理的用户' }}</view>
+					<view v-else class="tmp-user-list">
 						<view
-							v-for="item in tmpUserList"
+							v-for="item in filteredTmpUserList"
 							:key="item.uid"
 							class="tmp-user-item"
 							:class="{ removing: deletingTmpUserListUid === item.uid }"
@@ -84,7 +98,6 @@
 							</view>
 						</view>
 					</view>
-					<view v-else class="tmp-user-empty">暂无可管理的用户</view>
 				</scroll-view>
 			</view>
 		</uni-popup>
@@ -166,9 +179,9 @@
 				</view>
 				<view class="tmp-user-form-item">
 					<text class="tmp-user-form-label">生日</text>
-					<picker mode="date" :value="createTmpUserForm.birthday" @change="handleCreateTmpUserBirthdayChange">
-						<view class="tmp-user-picker-box">{{ createTmpUserForm.birthday || '请选择生日，可不填' }}</view>
-					</picker>
+					<HistoryDatePicker v-model="createTmpUserForm.birthday" :allow-b-c="true" title="选择生日">
+						<view class="tmp-user-picker-box">{{ createTmpUserForm.birthday ? formatHistoryDate(createTmpUserForm.birthday) : '请选择生日，可不填' }}</view>
+					</HistoryDatePicker>
 				</view>
 				<view class="tmp-user-create-actions">
 					<view class="tmp-user-create-action secondary" @click="closeCreateTmpUserPopup">取消</view>
@@ -176,6 +189,14 @@
 				</view>
 			</view>
 		</uni-popup>
+
+		<AiAvatarFloatingAssistant
+			:key="aiChatAvatarId"
+			:visible="aiChatVisible"
+			:avatar-id="aiChatAvatarId"
+			@update:visible="aiChatVisible = $event"
+			@close="aiChatVisible = false"
+		/>
 	</view>
 </template>
 
@@ -188,6 +209,9 @@ import { getOrgInfo } from '@/utils/orgCache'
 import { httpRequest } from '@/utils/request'
 import { chooseLocalImagesForPreview, deleteUploadedOssFile, uploadFilesWithOss } from '@/utils/upload'
 import { logInfo } from '@/utils/logger'
+import HistoryDatePicker from '@/components/history-date-picker/HistoryDatePicker.vue'
+import AiAvatarFloatingAssistant from '@/components/AiAvatarFloatingAssistant/AiAvatarFloatingAssistant.vue'
+import { calculateHistoryAge, compareHistoryDateTimes, formatHistoryDate, parseHistoryDate } from '@/utils/historyDate'
 
 const defaultAvatar = '/static/navigationbar/profile.png'
 const tmpUserManagerPopupRef = ref(null)
@@ -215,6 +239,40 @@ const tmpGenderOptions = [
 	{ label: '女', value: 2 },
 ]
 const currentMyUid = ref('')
+const tmpUserSearchKeyword = ref('')
+const PENDING_AVATAR_SHARE_KEY = 'pending_ai_avatar_share_id'
+const aiChatVisible = ref(false)
+const aiChatAvatarId = ref('')
+
+function consumePendingAvatarShare() {
+	const pendingAvatarId = String(uni.getStorageSync(PENDING_AVATAR_SHARE_KEY) || '').trim()
+	if (!pendingAvatarId || !currentMyUid.value) return
+	// 先移除再打开，避免每次返回发现页都重复弹窗
+	uni.removeStorageSync(PENDING_AVATAR_SHARE_KEY)
+	aiChatAvatarId.value = pendingAvatarId
+	aiChatVisible.value = true
+}
+
+function onTmpUserSearchConfirm() {
+	// 前端实时筛选无需额外动作，留钩子兼容确认型输入
+}
+
+const filteredTmpUserList = computed(() => {
+	const keyword = String(tmpUserSearchKeyword.value || '').trim().toLowerCase()
+	const baseList = Array.isArray(tmpUserList.value) ? tmpUserList.value : []
+	if (!keyword) {
+		return baseList
+	}
+	return baseList.filter(item => {
+		const nickname = String(item?.nickname || '').toLowerCase()
+		const username = String(item?.username || '').toLowerCase()
+		const labels = Array.isArray(item?.label) ? item.label.map(labelItem => String(labelItem || '').toLowerCase()) : []
+		if (nickname.includes(keyword) || username.includes(keyword)) {
+			return true
+		}
+		return labels.some(labelItem => labelItem.includes(keyword))
+	})
+})
 
 const createTmpUserAvatarPreview = computed(() => String(createTmpUserForm.value.avatarLocalPath || createTmpUserForm.value.avatar || defaultAvatar).trim() || defaultAvatar)
 
@@ -254,30 +312,18 @@ function normalizeTmpUserItem(item = {}) {
 }
 
 function sortTmpUserListByCreatedAtDesc(list = []) {
-	const getCreatedAtTime = (item = {}) => {
-		const safeCreatedAt = String(item?.created_at || '').trim()
-		if (!safeCreatedAt) return 0
-		const normalizedText = safeCreatedAt.replace(/-/g, '/')
-		const timestamp = new Date(normalizedText).getTime()
-		return Number.isFinite(timestamp) ? timestamp : 0
-	}
-	return [...list].sort((left, right) => getCreatedAtTime(right) - getCreatedAtTime(left))
+	return [...list].sort((left, right) => {
+		const result = compareHistoryDateTimes(right?.created_at, left?.created_at)
+		if (result !== null) return result
+		return String(right?.created_at || '').localeCompare(String(left?.created_at || ''))
+	})
 }
 
 function calculateAge(birthday, deathday) {
 	const safeBirthday = String(birthday || '').trim()
-	if (!safeBirthday) return ''
-	const birthDate = new Date(safeBirthday.replace(/-/g, '/'))
-	if (Number.isNaN(birthDate.getTime())) return ''
 	const safeDeathday = String(deathday || '').trim()
-	const endDate = safeDeathday ? new Date(safeDeathday.replace(/-/g, '/')) : new Date()
-	if (Number.isNaN(endDate.getTime())) return ''
-	let age = endDate.getFullYear() - birthDate.getFullYear()
-	const monthDiff = endDate.getMonth() - birthDate.getMonth()
-	if (monthDiff < 0 || (monthDiff === 0 && endDate.getDate() < birthDate.getDate())) {
-		age -= 1
-	}
-	return age >= 0 ? String(age) : ''
+	if (!parseHistoryDate(safeBirthday) || (safeDeathday && !parseHistoryDate(safeDeathday))) return ''
+	return String(calculateHistoryAge(safeBirthday, safeDeathday))
 }
 
 function buildUserMeta(item = {}) {
@@ -466,10 +512,6 @@ function closeCreateTmpUserPopup() {
 	createTmpUserPopupRef.value?.close?.()
 }
 
-function handleCreateTmpUserBirthdayChange(event) {
-	createTmpUserForm.value.birthday = String(event?.detail?.value || '').trim()
-}
-
 async function handleChooseTmpUserAvatar() {
 	if (uploadingTmpUserAvatar.value) {
 		return
@@ -622,12 +664,23 @@ function viewTmpUserProfile(item = {}) {
 	})
 }
 
-onLoad(() => {
+onLoad((options) => {
+	// H5 分享链接通过 hash 路由 query 携带分身 ID，新链接统一复用 scene
+	let sharedAvatarId = String(options?.avatar_share_id || '').trim()
+	if (!sharedAvatarId) {
+		let scene = String(options?.scene || '').trim()
+		try { scene = decodeURIComponent(scene) } catch (e) {}
+		if (scene.startsWith('a_')) sharedAvatarId = scene.slice(2).trim()
+	}
+	if (sharedAvatarId) {
+		uni.setStorageSync(PENDING_AVATAR_SHARE_KEY, sharedAvatarId)
+	}
 	syncCurrentMyUid()
 })
 
 onShow(() => {
 	syncCurrentMyUid()
+	consumePendingAvatarShare()
 })
 </script>
 
@@ -887,16 +940,11 @@ onShow(() => {
 	gap: 24rpx;
 }
 
-.tmp-user-header {
+.tmp-user-header-row {
 	display: flex;
-	align-items: flex-start;
+	align-items: center;
 	justify-content: space-between;
 	gap: 16rpx;
-}
-
-.tmp-user-header-text {
-	flex: 1;
-	min-width: 0;
 }
 
 .tmp-user-header-actions {
@@ -940,6 +988,44 @@ onShow(() => {
 	font-weight: 600;
 	color: #fff;
 	background: linear-gradient(135deg, #0f766e 0%, #14b8a6 100%);
+	flex-shrink: 0;
+}
+
+.tmp-user-search {
+	display: flex;
+	align-items: center;
+	gap: 8rpx;
+	padding: 0 16rpx;
+	height: 52rpx;
+	border-radius: 999rpx;
+	background: rgba(248, 241, 232, 0.92);
+	min-width: 240rpx;
+	max-width: 320rpx;
+	flex-shrink: 0;
+}
+
+.tmp-user-search-input {
+	flex: 1;
+	min-width: 0;
+	height: 44rpx;
+	line-height: 44rpx;
+	font-size: 24rpx;
+	color: #2f241d;
+	background: transparent;
+}
+
+.tmp-user-search-clear {
+	width: 36rpx;
+	height: 36rpx;
+	border-radius: 50%;
+	background: rgba(95, 46, 24, 0.1);
+	color: #5f2e18;
+	font-size: 24rpx;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	line-height: 1;
 }
 
 .tmp-user-scroll {

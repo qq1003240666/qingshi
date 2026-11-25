@@ -1,5 +1,6 @@
 <template>
 	<view class="detail-root">
+	<h5-back-btn />
 	<scroll-view scroll-y class="detail-page" show-scrollbar="false" enhanced>
 		<view v-if="loading" class="detail-status-block">
 			<text class="vus-fs-13">正在加载主页详情...</text>
@@ -94,7 +95,7 @@
 						<text class="detail-section-toggle-count vus-fs-10">{{ auditLogs.length }} 条</text>
 					</view>
 					<view class="detail-section-toggle-arrow" :class="{ expanded: auditExpanded }">
-						<uni-icons type="down" size="16" color="#8a7a70"></uni-icons>
+						<uni-icons type="down" size="16" color="var(--vus-text-secondary)"></uni-icons>
 					</view>
 				</view>
 				<view v-if="auditExpanded" class="detail-timeline">
@@ -149,11 +150,24 @@
 			</view>
 			<view class="detail-qrcode-body">
 				<text v-if="qrcodeLoading" class="vus-fs-12">正在生成二维码...</text>
-				<template v-else-if="qrcodeImage">
-					<image class="detail-qrcode-image" :src="qrcodeImage" mode="aspectFit" show-menu-by-longpress></image>
-					<text class="detail-qrcode-tip vus-fs-10">长按识别小程序码，或保存后分享给好友</text>
-				</template>
-				<text v-else class="vus-fs-12">二维码生成失败，请稍后重试</text>
+				<view v-else class="detail-qrcode-list">
+					<view class="detail-qrcode-item">
+						<text class="detail-qrcode-label vus-fs-12 vus-fw-600">小程序码</text>
+						<image v-if="qrcodeImage" class="detail-qrcode-image" :src="qrcodeImage" mode="aspectFit" show-menu-by-longpress></image>
+						<view v-else class="detail-qrcode-status">
+							<text class="vus-fs-10">小程序码生成失败</text>
+						</view>
+						<text v-if="qrcodeImage" class="detail-qrcode-tip vus-fs-10">长按识别或保存小程序码</text>
+					</view>
+					<view class="detail-qrcode-item">
+						<text class="detail-qrcode-label vus-fs-12 vus-fw-600">H5 网页二维码</text>
+						<image v-if="h5QrcodeImage" class="detail-qrcode-image" :src="h5QrcodeImage" mode="aspectFit" show-menu-by-longpress></image>
+						<view v-else class="detail-qrcode-status">
+							<text class="vus-fs-10">H5 二维码生成失败</text>
+						</view>
+						<text v-if="h5QrcodeImage" class="detail-qrcode-tip vus-fs-10">微信外扫码打开，长按可保存</text>
+					</view>
+				</view>
 			</view>
 		</view>
 	</view>
@@ -316,6 +330,8 @@ const ownerInfo = ref({})
 const qrcodeVisible = ref(false)
 const qrcodeLoading = ref(false)
 const qrcodeImage = ref('')
+const h5QrcodeImage = ref('')
+const h5ShareUrl = ref('')
 
 const bindShareVisible = ref(false)
 const bindShareList = ref([])
@@ -420,12 +436,16 @@ async function openQrcodePopup() {
 	qrcodeVisible.value = true
 	qrcodeLoading.value = true
 	qrcodeImage.value = ''
+	h5QrcodeImage.value = ''
+	h5ShareUrl.value = ''
 	try {
 		const response = await httpRequest('/homepage/get_share_qrcode', { homepage_id: homepageId.value })
 		if (response?.code !== 200) {
 			return
 		}
 		qrcodeImage.value = String(response?.data?.qr_code_base64 || '').trim()
+		h5QrcodeImage.value = String(response?.data?.h5_qrcode_base64 || '').trim()
+		h5ShareUrl.value = String(response?.data?.h5_share_url || '').trim()
 	} finally {
 		qrcodeLoading.value = false
 	}
@@ -790,7 +810,7 @@ onLoad((options) => {
 	box-sizing: border-box;
 	background:
 		radial-gradient(circle at top right, rgba(214, 170, 122, 0.22), transparent 30%),
-		linear-gradient(180deg, #f8efe4 0%, #f5f4f8 36%, #f7f8fb 100%);
+		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f5f4f8 36%, #f7f8fb 100%);
 }
 
 .detail-hero,
@@ -811,7 +831,7 @@ onLoad((options) => {
 	position: relative;
 	overflow: hidden;
 	padding: 40rpx 34rpx;
-	background: linear-gradient(135deg, #fffaf3 0%, #f5e6d7 56%, #ecd7c2 100%);
+	background: linear-gradient(135deg, var(--vus-text-inverse) 0%, #f5e6d7 56%, #ecd7c2 100%);
 	margin-bottom: 24rpx;
 }
 
@@ -858,7 +878,7 @@ onLoad((options) => {
 	font-size: 44rpx;
 	line-height: 1.25;
 	letter-spacing: 2rpx;
-	color: #4f3528;
+	color: var(--vus-primary-dark);
 }
 
 .detail-status-tag {
@@ -900,18 +920,18 @@ onLoad((options) => {
 }
 
 .detail-owner-initial {
-	color: #7e5234;
+	color: var(--vus-accent);
 	line-height: 1;
 }
 
 .detail-owner-name {
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .detail-status-block {
 	padding: 80rpx 28rpx;
 	text-align: center;
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .detail-reason-card {
@@ -930,7 +950,7 @@ onLoad((options) => {
 
 .detail-reason-tip {
 	line-height: 1.7;
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .detail-processing-card {
@@ -939,12 +959,12 @@ onLoad((options) => {
 	display: flex;
 	flex-direction: column;
 	gap: 12rpx;
-	color: #6a4b32;
+	color: var(--vus-primary-dark);
 }
 
 .detail-processing-tip {
 	line-height: 1.7;
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .detail-refresh-btn {
@@ -955,7 +975,7 @@ onLoad((options) => {
 	padding: 12rpx 28rpx;
 	border-radius: 999rpx;
 	background: rgba(211, 174, 127, 0.16);
-	color: #8b5e34;
+	color: var(--vus-accent);
 	line-height: 1;
 }
 
@@ -966,7 +986,7 @@ onLoad((options) => {
 	flex-direction: column;
 	gap: 12rpx;
 	border-color: rgba(169, 107, 62, 0.28);
-	background: linear-gradient(160deg, #fffaf3 0%, #f8ecdf 100%);
+	background: linear-gradient(160deg, var(--vus-text-inverse) 0%, #f8ecdf 100%);
 }
 
 .detail-release-head {
@@ -974,12 +994,12 @@ onLoad((options) => {
 	align-items: center;
 	justify-content: space-between;
 	gap: 16rpx;
-	color: #4f3528;
+	color: var(--vus-primary-dark);
 }
 
 .detail-release-tip {
 	line-height: 1.7;
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .detail-panel {
@@ -991,7 +1011,7 @@ onLoad((options) => {
 }
 
 .detail-section-head {
-	color: #4f3528;
+	color: var(--vus-primary-dark);
 }
 
 .detail-section-toggle {
@@ -1010,7 +1030,7 @@ onLoad((options) => {
 	padding: 4rpx 14rpx;
 	border-radius: 999rpx;
 	background: rgba(169, 107, 62, 0.1);
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .detail-section-toggle-arrow {
@@ -1042,11 +1062,11 @@ onLoad((options) => {
 }
 
 .detail-info-value {
-	color: #5a4030;
+	color: var(--vus-primary-dark);
 }
 
 .detail-info-label {
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .detail-meta-list {
@@ -1057,7 +1077,7 @@ onLoad((options) => {
 
 .detail-meta-line {
 	line-height: 1.7;
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .detail-timeline {
@@ -1075,7 +1095,7 @@ onLoad((options) => {
 	width: 16rpx;
 	height: 16rpx;
 	border-radius: 50%;
-	background: #a96b3e;
+	background: var(--vus-accent);
 	margin-top: 8rpx;
 	flex-shrink: 0;
 }
@@ -1086,13 +1106,13 @@ onLoad((options) => {
 	display: flex;
 	flex-direction: column;
 	gap: 6rpx;
-	color: #5a4030;
+	color: var(--vus-primary-dark);
 }
 
 .detail-timeline-remark,
 .detail-timeline-time {
 	line-height: 1.7;
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .detail-action-panel {
@@ -1110,7 +1130,7 @@ onLoad((options) => {
 	align-items: center;
 	justify-content: center;
 	background: rgba(211, 174, 127, 0.16);
-	color: #8b5e34;
+	color: var(--vus-accent);
 	line-height: 1;
 	transition: transform 0.2s ease, opacity 0.2s ease;
 }
@@ -1121,8 +1141,8 @@ onLoad((options) => {
 }
 
 .detail-action-btn.primary {
-	background: linear-gradient(135deg, #7e5234 0%, #a96b3e 100%);
-	color: #fff8f2;
+	background: linear-gradient(135deg, var(--vus-accent) 0%, var(--vus-accent) 100%);
+	color: var(--vus-bg-card);
 	box-shadow: 0 12rpx 24rpx rgba(126, 82, 52, 0.2);
 }
 
@@ -1157,7 +1177,7 @@ onLoad((options) => {
 	max-width: calc(100vw - 72rpx);
 	max-height: 84vh;
 	border-radius: 28rpx;
-	background: linear-gradient(180deg, #fff9f0 0%, #fbf3ea 100%);
+	background: linear-gradient(180deg, var(--vus-bg-card) 0%, #fbf3ea 100%);
 	box-shadow: 0 24rpx 56rpx rgba(63, 47, 31, 0.18);
 	border: 2rpx solid rgba(208, 184, 156, 0.32);
 	display: flex;
@@ -1173,7 +1193,7 @@ onLoad((options) => {
 	align-items: center;
 	justify-content: space-between;
 	gap: 16rpx;
-	color: #4f3528;
+	color: var(--vus-primary-dark);
 }
 
 .detail-dialog-close {
@@ -1185,7 +1205,7 @@ onLoad((options) => {
 	align-items: center;
 	justify-content: center;
 	font-size: 34rpx;
-	color: #5f2e18;
+	color: var(--qs-brand-deep);
 	flex-shrink: 0;
 }
 
@@ -1200,7 +1220,7 @@ onLoad((options) => {
 	padding: 10rpx 20rpx;
 	border-radius: 999rpx;
 	background: rgba(211, 174, 127, 0.16);
-	color: #8b5e34;
+	color: var(--vus-accent);
 	line-height: 1;
 	white-space: nowrap;
 }
@@ -1222,7 +1242,7 @@ onLoad((options) => {
 	align-items: center;
 	gap: 10rpx;
 	padding: 60rpx 20rpx;
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .detail-share-item {
@@ -1252,14 +1272,14 @@ onLoad((options) => {
 }
 
 .detail-share-title {
-	color: #4f3528;
+	color: var(--vus-primary-dark);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
 .detail-share-meta {
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .detail-share-radio {
@@ -1271,11 +1291,11 @@ onLoad((options) => {
 	align-items: center;
 	justify-content: center;
 	flex-shrink: 0;
-	color: #fff8f2;
+	color: var(--vus-bg-card);
 }
 
 .detail-share-radio.active {
-	background: linear-gradient(135deg, #7e5234 0%, #a96b3e 100%);
+	background: linear-gradient(135deg, var(--vus-accent) 0%, var(--vus-accent) 100%);
 	border-color: transparent;
 }
 
@@ -1283,7 +1303,7 @@ onLoad((options) => {
 	display: flex;
 	flex-direction: column;
 	gap: 12rpx;
-	color: #6a4b32;
+	color: var(--vus-primary-dark);
 }
 
 .detail-dialog-input {
@@ -1291,7 +1311,7 @@ onLoad((options) => {
 	padding: 0 24rpx;
 	border-radius: 22rpx;
 	background: rgba(248, 241, 232, 0.92);
-	color: #2f241d;
+	color: var(--qs-ink);
 	box-sizing: border-box;
 }
 
@@ -1300,7 +1320,7 @@ onLoad((options) => {
 	padding: 20rpx 24rpx;
 	border-radius: 22rpx;
 	background: rgba(248, 241, 232, 0.92);
-	color: #2f241d;
+	color: var(--qs-ink);
 	box-sizing: border-box;
 	width: 100%;
 	line-height: 1.7;
@@ -1322,13 +1342,13 @@ onLoad((options) => {
 }
 
 .detail-dialog-btn.primary {
-	background: linear-gradient(135deg, #7e5234 0%, #a96b3e 100%);
-	color: #fff8f2;
+	background: linear-gradient(135deg, var(--vus-accent) 0%, var(--vus-accent) 100%);
+	color: var(--vus-bg-card);
 }
 
 .detail-dialog-btn.secondary {
 	background: rgba(211, 174, 127, 0.16);
-	color: #8b5e34;
+	color: var(--vus-accent);
 }
 
 .detail-dialog-btn.disabled {
@@ -1341,24 +1361,59 @@ onLoad((options) => {
 	align-items: center;
 	gap: 18rpx;
 	padding: 20rpx 0;
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
+	width: 100%;
+	box-sizing: border-box;
 }
 
-.detail-qrcode-image {
-	width: 420rpx;
-	height: 420rpx;
+.detail-qrcode-list {
+	width: 100%;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 18rpx;
+}
+
+.detail-qrcode-item {
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 12rpx;
+}
+
+.detail-qrcode-label {
+	color: var(--vus-primary-dark);
+	text-align: center;
+}
+
+.detail-qrcode-image,
+.detail-qrcode-status {
+	width: 100%;
+	height: 260rpx;
 	border-radius: 20rpx;
 	background: #fff;
+	box-sizing: border-box;
+}
+
+.detail-qrcode-status {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 20rpx;
+	text-align: center;
+	color: var(--vus-text-secondary);
+	background: rgba(211, 174, 127, 0.1);
 }
 
 .detail-qrcode-tip {
 	line-height: 1.7;
+	text-align: center;
 }
 
 .detail-action-btn.resubmit {
 	grid-column: span 2;
 	background: linear-gradient(135deg, rgba(169, 107, 62, 0.18) 0%, rgba(214, 170, 122, 0.26) 100%);
-	color: #7e5234;
+	color: var(--vus-accent);
 	border: 2rpx solid rgba(169, 107, 62, 0.34);
 	box-shadow: inset 0 0 0 1rpx rgba(255, 250, 243, 0.6);
 }
@@ -1387,11 +1442,11 @@ onLoad((options) => {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-	color: #4f3528;
+	color: var(--vus-primary-dark);
 }
 
 .detail-dialog-file-size {
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 	flex-shrink: 0;
 }
 
@@ -1402,7 +1457,7 @@ onLoad((options) => {
 	text-align: center;
 	border-radius: 50%;
 	background: rgba(95, 46, 24, 0.08);
-	color: #5f2e18;
+	color: var(--qs-brand-deep);
 	font-size: 28rpx;
 	flex-shrink: 0;
 }
@@ -1415,19 +1470,19 @@ onLoad((options) => {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	color: #8b5e34;
+	color: var(--vus-accent);
 }
 
 .detail-dialog-hint {
 	line-height: 1.7;
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .detail-dialog-progress {
 	padding: 12rpx 20rpx;
 	border-radius: 16rpx;
 	background: rgba(169, 107, 62, 0.1);
-	color: #8b5e34;
+	color: var(--vus-accent);
 	line-height: 1.6;
 }
 
@@ -1448,12 +1503,12 @@ onLoad((options) => {
 	align-items: center;
 	justify-content: center;
 	flex-shrink: 0;
-	color: #fff8f2;
+	color: var(--vus-bg-card);
 	background: rgba(255, 255, 255, 0.9);
 }
 
 .detail-agree-box.checked {
-	background: linear-gradient(135deg, #7e5234 0%, #a96b3e 100%);
+	background: linear-gradient(135deg, var(--vus-accent) 0%, var(--vus-accent) 100%);
 	border-color: transparent;
 }
 
@@ -1462,7 +1517,7 @@ onLoad((options) => {
 }
 
 .detail-agree-link {
-	color: #8b5e34;
+	color: var(--vus-accent);
 	text-decoration: underline;
 }
 
@@ -1477,8 +1532,90 @@ onLoad((options) => {
 
 .detail-agreement-text {
 	line-height: 1.9;
-	color: #5a4030;
+	color: var(--vus-primary-dark);
 	white-space: normal;
 	word-break: break-all;
 }
+
+/* #ifdef H5 */
+@media screen and (min-width: 768px) {
+	.detail-page {
+		width: 100%;
+		max-width: 820px;
+		margin: 0 auto;
+		padding: 24px 32px;
+		box-sizing: border-box;
+	}
+
+	.detail-hero {
+		display: flex;
+		align-items: center;
+		height: auto;
+		aspect-ratio: 16 / 9;
+		padding: 32px 36px;
+		border-radius: 16px;
+	}
+
+	.detail-hero-content {
+		width: 100%;
+	}
+
+	.detail-panel,
+	.detail-reason-card,
+	.detail-processing-card,
+	.detail-release-card,
+	.detail-action-panel {
+		padding: 24px 28px;
+		border-radius: 16px;
+	}
+
+	.detail-info-grid {
+		gap: 12px;
+	}
+
+	.detail-action-btn {
+		min-height: 48px;
+		border-radius: 14px;
+	}
+
+	.detail-mask {
+		padding: 24px;
+		box-sizing: border-box;
+	}
+
+	.detail-dialog {
+		width: 640px;
+		max-width: 640px;
+		margin: 0 auto;
+		padding: 24px;
+		border-radius: 16px;
+	}
+
+	.detail-dialog-input {
+		min-height: 44px;
+	}
+
+	.detail-dialog-textarea {
+		min-height: 110px;
+	}
+
+	.detail-dialog-btn {
+		min-height: 48px;
+		border-radius: 12px;
+	}
+
+	.detail-share-scroll {
+		height: 320px;
+	}
+
+	.detail-agreement-scroll {
+		height: 420px;
+	}
+
+	.detail-qrcode-image,
+	.detail-qrcode-status {
+		height: 220px;
+	}
+}
+/* #endif */
 </style>

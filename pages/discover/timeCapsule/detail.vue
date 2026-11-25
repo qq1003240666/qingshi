@@ -181,7 +181,7 @@ function getContentImageUrl(url = '') {
 	return getOptimizedImageUrl(url, { width: 400, quality: 70, format: 'webp' })
 }
 
-function goBack() { uni.navigateBack() }
+function goBack() { uni.navigateBack({ fail: () => uni.switchTab({ url: '/pages/discover/discover' }) }) }
 
 function onSwiperChange(e) {
 	const current = e.detail.current
@@ -311,7 +311,7 @@ onLoad(async options => {
 .detail-page {
 	width: 100vw;
 	min-height: 100vh;
-	background: linear-gradient(180deg, #f8f3ea 0%, #efe4d1 100%);
+	background: linear-gradient(180deg, var(--vus-bg-panel) 0%, var(--vus-bg-deep) 100%);
 	position: relative;
 }
 
@@ -358,7 +358,7 @@ onLoad(async options => {
 }
 
 .nav-name {
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -501,7 +501,7 @@ onLoad(async options => {
 .event-title {
 	display: block;
 	font-size: 36rpx;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 	line-height: 1.4;
 	margin-bottom: 20rpx;
 }
@@ -516,7 +516,7 @@ onLoad(async options => {
 
 .body-text {
 	line-height: 1.8;
-	color: #7a6358;
+	color: var(--vus-text-muted);
 }
 
 .sealed-body {
@@ -529,8 +529,8 @@ onLoad(async options => {
 	text-align: center;
 }
 
-.sealed-title { color: #5d4037; }
-.sealed-desc { line-height: 1.7; color: #8a7a70; }
+.sealed-title { color: var(--vus-primary-dark); }
+.sealed-desc { line-height: 1.7; color: var(--vus-text-secondary); }
 
 .info-card {
 	padding: 24rpx;
@@ -542,7 +542,7 @@ onLoad(async options => {
 
 .section-title {
 	display: block;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 	margin-bottom: 18rpx;
 }
 
@@ -568,7 +568,7 @@ onLoad(async options => {
 	flex: 1;
 	min-width: 0;
 	line-height: 1.6;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 	word-break: break-all;
 }
 
@@ -599,4 +599,40 @@ onLoad(async options => {
 	color: #c0392b;
 	border: 1rpx solid rgba(192, 57, 43, 0.12);
 }
+
+/* #ifdef H5 */
+@media screen and (min-width: 768px) {
+	.detail-page {
+		width: 100%;
+		max-width: 960px;
+		margin: 0 auto;
+		box-sizing: border-box;
+	}
+
+	.top-nav {
+		left: 0;
+		right: 0;
+		max-width: 960px;
+		margin: 0 auto;
+		padding-left: 32px;
+		padding-right: 32px;
+		box-sizing: border-box;
+	}
+
+	.media-area {
+		width: 100%;
+		height: 420px;
+		max-width: 960px;
+		margin: 0 auto;
+	}
+
+	.content-area {
+		width: 100%;
+		max-width: 760px;
+		margin: 0 auto;
+		padding: 24px 32px 40px;
+		box-sizing: border-box;
+	}
+}
+/* #endif */
 </style>

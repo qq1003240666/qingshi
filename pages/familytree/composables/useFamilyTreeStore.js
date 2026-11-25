@@ -101,7 +101,7 @@ const careerSharePopupVisible = ref(false)
 const careerSharePopupTab = ref(0)
 
 // ── 替换邀请 ────────────────────────────────────────────────────────────
-const replaceInviteData = ref({ invite_code: '', qr_code_base64: '', target_uid: '' })
+const replaceInviteData = ref({ invite_code: '', qr_code_base64: '', h5_qrcode_base64: '', h5_share_url: '', target_uid: '' })
 const replaceInvitePopupVisible = ref(false)
 
 // ── 计算属性 ────────────────────────────────────────────────────────────

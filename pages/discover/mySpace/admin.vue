@@ -1,4 +1,5 @@
 <template>
+	<h5-back-btn />
 	<scroll-view scroll-y class="admin-page" show-scrollbar="false" enhanced>
 		<view class="admin-hero">
 			<view class="admin-hero-orb admin-hero-orb-a"></view>
@@ -221,7 +222,7 @@ onShow(async () => {
 	box-sizing: border-box;
 	background:
 		radial-gradient(circle at top right, rgba(214, 170, 122, 0.22), transparent 30%),
-		linear-gradient(180deg, #f8efe4 0%, #f5f4f8 36%, #f7f8fb 100%);
+		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f5f4f8 36%, #f7f8fb 100%);
 }
 
 .admin-hero,
@@ -238,7 +239,7 @@ onShow(async () => {
 	position: relative;
 	overflow: hidden;
 	padding: 40rpx 34rpx;
-	background: linear-gradient(135deg, #fffaf3 0%, #f5e6d7 56%, #ecd7c2 100%);
+	background: linear-gradient(135deg, var(--vus-text-inverse) 0%, #f5e6d7 56%, #ecd7c2 100%);
 	margin-bottom: 22rpx;
 	display: flex;
 	align-items: center;
@@ -284,7 +285,7 @@ onShow(async () => {
 	width: 100rpx;
 	height: 100rpx;
 	border-radius: 50%;
-	background: linear-gradient(135deg, #8a5a39 0%, #b4764a 100%);
+	background: linear-gradient(135deg, var(--vus-accent) 0%, #b4764a 100%);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -301,21 +302,21 @@ onShow(async () => {
 
 .admin-eyebrow {
 	letter-spacing: 4rpx;
-	color: #9d7250;
+	color: var(--vus-primary);
 }
 
 .admin-title {
 	font-size: 44rpx;
 	line-height: 1.25;
 	letter-spacing: 2rpx;
-	color: #4f3528;
+	color: var(--vus-primary-dark);
 }
 
 .admin-desc,
 .admin-card-uid,
 .admin-card-meta {
 	line-height: 1.7;
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .admin-card-owner {
@@ -339,7 +340,7 @@ onShow(async () => {
 }
 
 .admin-owner-initial {
-	color: #7e5234;
+	color: var(--vus-accent);
 	line-height: 1;
 }
 
@@ -368,8 +369,8 @@ onShow(async () => {
 }
 
 .admin-tab.active {
-	background: linear-gradient(135deg, #7e5234 0%, #a96b3e 100%);
-	color: #fff8f2;
+	background: linear-gradient(135deg, var(--vus-accent) 0%, var(--vus-accent) 100%);
+	color: var(--vus-bg-card);
 	border-color: transparent;
 	box-shadow: 0 10rpx 20rpx rgba(126, 82, 52, 0.2);
 }
@@ -377,7 +378,7 @@ onShow(async () => {
 .admin-status-block {
 	padding: 80rpx 28rpx;
 	text-align: center;
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .admin-card {
@@ -409,7 +410,7 @@ onShow(async () => {
 .admin-card-cover-text {
 	font-size: 34rpx;
 	font-weight: 700;
-	color: #7e5234;
+	color: var(--vus-accent);
 	line-height: 1;
 }
 
@@ -432,7 +433,7 @@ onShow(async () => {
 .admin-card-title {
 	flex: 1;
 	min-width: 0;
-	color: #4f3528;
+	color: var(--vus-primary-dark);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -459,4 +460,65 @@ onShow(async () => {
 	color: #b0413e;
 	font-weight: 600;
 }
+
+/* #ifdef H5 */
+@media screen and (min-width: 768px) {
+	.admin-page {
+		width: 100%;
+		max-width: 960px;
+		margin: 0 auto;
+		padding: 24px 32px;
+		box-sizing: border-box;
+	}
+
+	.admin-hero {
+		padding: 28px 32px;
+		border-radius: 16px;
+	}
+
+	.admin-page :deep(.uni-scroll-view-content > *:has(.admin-card)) {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+		gap: 16px;
+	}
+
+	.admin-status-block {
+		border-radius: 16px;
+	}
+
+	.admin-card {
+		height: 100%;
+		margin-bottom: 0;
+		padding: 16px;
+		gap: 12px;
+		border-radius: 16px;
+		align-items: flex-start;
+	}
+
+	.admin-card-cover {
+		width: 56px;
+		height: 56px;
+		border-radius: 12px;
+	}
+
+	.admin-card-cover-text {
+		font-size: 20px;
+	}
+
+	.admin-card-head {
+		justify-content: flex-start;
+		flex-wrap: wrap;
+	}
+
+	.admin-card-meta {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 4px;
+	}
+
+	.admin-tab {
+		padding: 10px 18px;
+	}
+}
+/* #endif */
 </style>

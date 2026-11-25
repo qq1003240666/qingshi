@@ -88,7 +88,7 @@ const hintText = computed(() => isInviterNotify.value
 	gap: 10rpx;
 	font-size: 24rpx;
 	line-height: 1.7;
-	color: #7d6a58;
+	color: var(--vus-text-secondary);
 }
 .inline-user-avatar {
 	width: 42rpx;
@@ -98,7 +98,7 @@ const hintText = computed(() => isInviterNotify.value
 }
 .inline-user-name {
 	font-weight: 600;
-	color: #4a2818;
+	color: var(--vus-text-title);
 }
 .payload-box {
 	margin-top: 18rpx;
@@ -129,11 +129,11 @@ const hintText = computed(() => isInviterNotify.value
 .member-name {
 	font-size: 26rpx;
 	font-weight: 600;
-	color: #4a2818;
+	color: var(--vus-text-title);
 }
 .member-label {
 	font-size: 20rpx;
-	color: #a07f57;
+	color: var(--vus-primary);
 }
 .meta-row {
 	display: flex;
@@ -148,13 +148,13 @@ const hintText = computed(() => isInviterNotify.value
 }
 .meta-label {
 	font-size: 22rpx;
-	color: #a07f57;
+	color: var(--vus-primary);
 	flex-shrink: 0;
 }
 .meta-value {
 	font-size: 24rpx;
 	line-height: 1.6;
-	color: #4a2818;
+	color: var(--vus-text-title);
 	text-align: right;
 }
 .action-hint-row {
@@ -163,6 +163,6 @@ const hintText = computed(() => isInviterNotify.value
 .action-hint-text {
 	font-size: 22rpx;
 	line-height: 1.6;
-	color: #7d6a58;
+	color: var(--vus-text-secondary);
 }
 </style>

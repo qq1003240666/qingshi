@@ -2,10 +2,12 @@
 
 路由前缀：/ai_avatar
 """
+import json
 import os
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, UploadFile, File
+from fastapi.responses import StreamingResponse
 from fastapi.concurrency import run_in_threadpool
 from fastapi import Body
 
@@ -32,7 +34,9 @@ from .service import (
     get_visible_avatars,
     chat_with_avatar,
     synthesize_avatar_tts_with_quota,
+    stream_avatar_tts_with_quota,
     get_tts_usage,
+    get_avatar_share_qrcode,
 )
 
 router = APIRouter(prefix='/ai_avatar', tags=['AI Avatar'])
@@ -194,9 +198,30 @@ async def api_set_permission(request: Request, token: dict = Depends(require_val
     return build_api_response(400, result.get('message', '激活失败'))
 
 
+@router.post('/get_share_qrcode')
+async def api_get_avatar_share_qrcode(request_data: dict = Body(...), token: dict = Depends(require_valid_token)):
+    """同时生成 AI 分身小程序码和 H5 二维码；仅所有人可见且已激活的分身可分享。"""
+    if token.get('code') != 200:
+        return build_api_response(token.get('code', 401), token.get('message', '登录已失效，请重新登录'))
+    uid = str(token.get('uid', '')).strip()
+    result = await run_in_threadpool(
+        get_avatar_share_qrcode,
+        uid,
+        str(request_data.get('avatar_id', '')).strip(),
+        str(request_data.get('client_platform', '') or 'mp-weixin').strip(),
+        str(request_data.get('env_version', '') or 'release').strip(),
+    )
+    if result.get('success'):
+        return build_api_response(200, 'success', result.get('data'))
+    return build_api_response(400, result.get('message', '二维码生成失败'))
+
+
 @router.get('/list')
 async def api_list_my_avatars(token: dict = Depends(require_valid_token)):
     """当前用户创建的所有分身（按 target_type 分组）。"""
+    # token 无效/过期时直接返回 401/403，让前端触发自动刷新 token，而不是被 service 当成"参数不完整"
+    if token.get('code') != 200:
+        return build_api_response(token.get('code', 401), token.get('message', '登录已失效，请重新登录'))
     uid = str(token.get('uid', '')).strip()
     result = await run_in_threadpool(list_my_avatars, uid)
     if result.get('success'):
@@ -365,6 +390,21 @@ async def api_tts(request: Request, token: dict = Depends(require_valid_token)):
     text = str(body.get('text', '')).strip()
     if not avatar_id or not text:
         return build_api_response(400, '参数不完整')
+    if body.get('stream'):
+        segment_indexes = body.get('segment_indexes')
+        if segment_indexes is not None and not isinstance(segment_indexes, list):
+            return build_api_response(400, 'segment_indexes 必须是数组')
+
+        def generate_ndjson():
+            for event in stream_avatar_tts_with_quota(uid, avatar_id, text, segment_indexes):
+                yield json.dumps(event, ensure_ascii=False) + '\n'
+
+        return StreamingResponse(
+            generate_ndjson(),
+            media_type='application/x-ndjson',
+            headers={'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no'},
+        )
+
     result = await run_in_threadpool(synthesize_avatar_tts_with_quota, uid, avatar_id, text)
     code = int(result.get('code', 200) or 200)
     if result.get('success'):

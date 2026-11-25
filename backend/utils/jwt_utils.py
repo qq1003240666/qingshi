@@ -1,13 +1,27 @@
 import datetime
-import os
 from typing import Any, Dict, Optional
 
 import jwt
 
+# 从 config 导入可确保 .env 已在取值前加载，避免导入顺序不同导致读到空值
+from config import JWT_SECRET_KEY
+
 
 APP_TIMEZONE = datetime.timezone(datetime.timedelta(hours=8), name='Asia/Shanghai')
-JWT_SECRET_KEY = os.getenv('JWT_SECRET_KEY', 'replace_me_with_a_real_secret_key_32+')
 ALGORITHM = 'HS256'
+
+# 占位符/弱密钥直接拒绝启动：默认密钥是公开的，等于任何人都能伪造 token
+_PLACEHOLDER_SECRETS = {
+    'replace_me_with_a_real_secret_key_32+',
+    'change_me',
+    'secret',
+    'test',
+    'jwt_secret',
+}
+if not JWT_SECRET_KEY or len(JWT_SECRET_KEY) < 32 or JWT_SECRET_KEY.lower() in _PLACEHOLDER_SECRETS:
+    raise RuntimeError(
+        'JWT_SECRET_KEY 未配置或强度不足：请在 backend/.env 中设置至少 32 位的随机字符串'
+    )
 
 
 def build_result(code: int, message: str, data: Any = None) -> Dict[str, Any]:

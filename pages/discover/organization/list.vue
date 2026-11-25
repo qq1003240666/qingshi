@@ -1,5 +1,6 @@
 <template>
 	<view class="org-list-wrap">
+		<h5-back-btn />
 		<scroll-view
 			scroll-y
 			class="org-page"
@@ -110,7 +111,7 @@
 
 		<!-- 新建组织悬浮按钮（原 org-hero 内按钮迁移至此） -->
 		<view class="org-create-fab" @click="openCreateDialog">
-			<uni-icons type="plusempty" size="20" color="#fff8f2"></uni-icons>
+			<uni-icons type="plusempty" size="20" color="var(--vus-bg-card)"></uni-icons>
 			<text class="vus-fs-12 vus-fw-700">新建组织</text>
 		</view>
 
@@ -131,6 +132,7 @@
 	import { onPullDownRefresh, onShow } from '@dcloudio/uni-app'
 	import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 	import { logInfo } from '@/utils/logger'
+	import { formatHistoryDate } from '@/utils/historyDate'
 	import { getCachedUser } from '@/utils/userCache'
 	import { APP_CONFIG } from '@/config/app'
 	import { requestGetMyOrgList, requestGetMyFavoriteOrgList, requestSearchOrgList, requestToggleOrgFavorite } from '@/pages/discover/organization/services/organizationApi'
@@ -200,15 +202,7 @@
 	}
 
 	function formatDateText(dateValue) {
-		const rawText = String(dateValue || '').trim()
-		if (!rawText) return '--'
-		if (/^\d{4}-\d{2}-\d{2}/.test(rawText)) return rawText.slice(0, 10)
-		const date = new Date(rawText)
-		if (Number.isNaN(date.getTime())) return '--'
-		const year = date.getFullYear()
-		const month = String(date.getMonth() + 1).padStart(2, '0')
-		const day = String(date.getDate()).padStart(2, '0')
-		return `${year}-${month}-${day}`
+		return formatHistoryDate(dateValue, '--')
 	}
 
 	async function loadMyOrgList() {
@@ -321,7 +315,7 @@
 	background:
 		radial-gradient(circle at top right, rgba(214, 170, 122, 0.22), transparent 30%),
 		radial-gradient(circle at left center, rgba(119, 147, 122, 0.12), transparent 28%),
-		linear-gradient(180deg, #f8efe4 0%, #f5f4f8 36%, #f7f8fb 100%);
+		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f5f4f8 36%, #f7f8fb 100%);
 }
 
 .org-hero,
@@ -338,23 +332,32 @@
 .org-hero {
 	position: relative;
 	overflow: hidden;
-	padding: 36rpx 30rpx;
-	background: linear-gradient(135deg, #fff9f0 0%, #f4e4d6 56%, #ead5c2 100%);
+	padding: 40rpx 30rpx;
+	background: linear-gradient(135deg, #f4f8f5 0%, #e8f0e9 48%, #dce7df 100%);
 	margin-bottom: 22rpx;
 	display: flex;
 	flex-direction: column;
 	gap: 10rpx;
+	animation: hero-fade-in 0.5s ease-out;
 }
 
+@keyframes hero-fade-in {
+	from { opacity: 0; transform: translateY(12rpx); }
+	to   { opacity: 1; transform: translateY(0); }
+}
+
+/* 松绿层叠方块装饰（与 discover.vue 入口 card-org 造型呼应） */
 .org-hero::after {
 	content: '';
 	position: absolute;
-	right: -36rpx;
-	top: -24rpx;
-	width: 180rpx;
-	height: 180rpx;
-	border-radius: 50%;
-	background: rgba(255, 255, 255, 0.18);
+	right: 24rpx;
+	top: -10rpx;
+	width: 120rpx;
+	height: 120rpx;
+	border-radius: 40rpx;
+	border: 2rpx solid rgba(79, 122, 99, 0.34);
+	background: rgba(79, 122, 99, 0.08);
+	box-shadow: 28rpx 28rpx 0 -2rpx rgba(79, 122, 99, 0.18);
 	pointer-events: none;
 }
 
@@ -362,7 +365,7 @@
 	position: relative;
 	z-index: 1;
 	letter-spacing: 4rpx;
-	color: #9d7250;
+	color: #4f7a63;
 }
 
 .org-title {
@@ -370,7 +373,7 @@
 	z-index: 1;
 	font-size: 42rpx;
 	line-height: 1.3;
-	color: #4f3528;
+	color: #2d4a3b;
 }
 
 .org-desc,
@@ -378,7 +381,7 @@
 .org-small-desc,
 .org-empty-desc {
 	line-height: 1.7;
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .org-desc {
@@ -392,6 +395,10 @@
 .org-status-block {
 	padding: 28rpx;
 	margin-bottom: 20rpx;
+	border-radius: 30rpx;
+	background: rgba(255, 255, 255, 0.94);
+	box-shadow: 0 16rpx 38rpx rgba(63, 47, 31, 0.07);
+	border: 2rpx solid rgba(208, 184, 156, 0.18);
 }
 
 .org-status-block,
@@ -417,9 +424,9 @@
 	height: 92rpx;
 	line-height: 92rpx;
 	border-radius: 999rpx;
-	background: #fff7f0;
-	color: #7a5032;
-	border: 2rpx solid #e5cfbe;
+	background: rgba(79, 122, 99, 0.08);
+	color: #4f7a63;
+	border: 2rpx solid rgba(79, 122, 99, 0.22);
 	margin-top: 12rpx;
 	text-align: center;
 }
@@ -445,33 +452,33 @@
 	gap: 10rpx;
 	padding: 10rpx;
 	border-radius: 999rpx;
-	background: linear-gradient(180deg, #f6ede4 0%, #efe2d5 100%);
-	box-shadow: inset 0 0 0 2rpx rgba(138, 93, 58, 0.08);
+	background: rgba(79, 122, 99, 0.08);
+	box-shadow: inset 0 0 0 2rpx rgba(79, 122, 99, 0.1);
 	margin-bottom: 20rpx;
 }
 
 .org-badge {
-	background: #f2e3d7;
-	color: #8a5c3a;
+	background: rgba(79, 122, 99, 0.12);
+	color: #4f7a63;
 }
 
 .org-status.warm-tag {
-	background: #f5ecdf;
-	color: #8a653b;
+	background: rgba(79, 122, 99, 0.1);
+	color: #4f7a63;
 }
 
 .org-filter {
 	flex: 1;
 	height: 82rpx;
 	background: transparent;
-	color: #8a786e;
+	color: #6a8879;
 	transition: all 0.2s ease;
 }
 
 .org-filter.active {
-	background: linear-gradient(135deg, #7e5234 0%, #a96b3e 100%);
-	color: #fff8f2;
-	box-shadow: 0 12rpx 24rpx rgba(126, 82, 52, 0.2);
+	background: linear-gradient(135deg, #4f7a63 0%, #6b9a80 100%);
+	color: #fff;
+	box-shadow: 0 12rpx 24rpx rgba(79, 122, 99, 0.22);
 }
 
 .org-search-row {
@@ -486,21 +493,22 @@
 	height: 82rpx;
 	padding: 0 24rpx;
 	border-radius: 999rpx;
-	background: #fbf6f0;
-	border: 2rpx solid #e5cfbe;
-	color: #4f3528;
+	background: rgba(79, 122, 99, 0.06);
+	border: 2rpx solid rgba(79, 122, 99, 0.16);
+	color: #2d4a3b;
 	box-sizing: border-box;
 }
 
 .org-search-placeholder {
-	color: #b8a596;
+	color: #9ab1a4;
 }
 
 .org-search-btn {
 	padding: 14rpx 28rpx;
 	border-radius: 999rpx;
-	background: linear-gradient(135deg, #7e5234 0%, #a96b3e 100%);
-	color: #fff8f2;
+	background: linear-gradient(135deg, #4f7a63 0%, #6b9a80 100%);
+	color: #fff;
+	box-shadow: 0 12rpx 24rpx rgba(79, 122, 99, 0.22);
 }
 
 .org-user-info {
@@ -528,13 +536,13 @@
 .org-mini-label {
 	padding: 4rpx 10rpx;
 	border-radius: 999rpx;
-	background: #f3e7d8;
-	color: #8a5c3a;
+	background: rgba(79, 122, 99, 0.12);
+	color: #4f7a63;
 }
 
 .org-intro {
 	line-height: 1.7;
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	display: -webkit-box;
@@ -545,8 +553,8 @@
 .org-stat-chip {
 	padding: 6rpx 14rpx;
 	border-radius: 999rpx;
-	background: #f5ede2;
-	color: #8a653b;
+	background: rgba(79, 122, 99, 0.1);
+	color: #4f7a63;
 }
 
 .org-stat-grid {
@@ -557,29 +565,35 @@
 
 .org-stat-item {
 	padding: 18rpx 14rpx;
-	border-radius: 20rpx;
-	background: #fbf7f2;
+	border-radius: 22rpx;
+	background: rgba(255, 255, 255, 0.94);
 	text-align: center;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	gap: 6rpx;
 	transition: all 0.2s ease;
+	box-shadow: 0 16rpx 38rpx rgba(63, 47, 31, 0.07);
+	border: 2rpx solid rgba(208, 184, 156, 0.18);
 }
 
 .org-stat-item.active {
-	background: linear-gradient(135deg, #fff3e6 0%, #f0dfcb 100%);
-	border: 2rpx solid rgba(138, 93, 58, 0.38);
-	box-shadow: inset 0 0 0 2rpx rgba(138, 93, 58, 0.12), 0 10rpx 22rpx rgba(138, 93, 58, 0.08);
+	background: linear-gradient(135deg, #eaf2ed 0%, #d5e4da 100%);
+	border: 2rpx solid rgba(79, 122, 99, 0.32);
+	box-shadow: 0 16rpx 38rpx rgba(79, 122, 99, 0.14);
 }
 
-.org-stat-value.warm { color: #aa6c38; }
+.org-stat-value.warm { color: #4f7a63; }
 .org-stat-value.green { color: #5c7d4b; }
-.org-stat-value { color: #5a4030; }
+.org-stat-value { color: #2d4a3b; }
 
 .org-list-card {
 	position: relative;
 	padding: 24rpx;
+	border-radius: 30rpx;
+	background: rgba(255, 255, 255, 0.94);
+	box-shadow: 0 16rpx 38rpx rgba(63, 47, 31, 0.07);
+	border: 2rpx solid rgba(208, 184, 156, 0.18);
 }
 
 .org-favorite-btn {
@@ -592,14 +606,14 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: #f7f1e8;
-	border: 2rpx solid #ecdccb;
+	background: rgba(79, 122, 99, 0.08);
+	border: 2rpx solid rgba(79, 122, 99, 0.2);
 	transition: all 0.2s ease;
 }
 
 .org-favorite-btn.active {
-	background: #fdf3dd;
-	border-color: #f0d9a8;
+	background: rgba(79, 122, 99, 0.22);
+	border-color: #4f7a63;
 }
 
 .org-create-fab {
@@ -612,9 +626,9 @@
 	gap: 10rpx;
 	padding: 20rpx 34rpx;
 	border-radius: 999rpx;
-	background: linear-gradient(135deg, #7e5234 0%, #a96b3e 100%);
-	color: #fff8f2;
-	box-shadow: 0 16rpx 32rpx rgba(126, 82, 52, 0.28);
+	background: linear-gradient(135deg, #4f7a63 0%, #6b9a80 100%);
+	color: #fff;
+	box-shadow: 0 16rpx 32rpx rgba(79, 122, 99, 0.3);
 }
 
 .org-cover-image {
@@ -624,4 +638,42 @@
 	background: #efe4d9;
 	flex-shrink: 0;
 }
+
+/* #ifdef H5 */
+@media screen and (min-width: 768px) {
+	.org-page {
+		max-width: 960px;
+		margin: 0 auto;
+		padding: 24px 32px 120px;
+		box-sizing: border-box;
+	}
+
+	.org-page :deep(.uni-scroll-view-content) {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+		gap: 16px;
+	}
+
+	/* 头部、筛选卡等非列表项占满整行，只有组织卡片参与多列 */
+	.org-page :deep(.uni-scroll-view-content > *:not(.org-list-card)) {
+		grid-column: 1 / -1;
+	}
+
+	.org-list-card {
+		margin-bottom: 0;
+	}
+
+	.org-cover-image {
+		width: 96px;
+		height: auto;
+		aspect-ratio: 4 / 3;
+		object-fit: cover;
+	}
+
+	.org-create-fab {
+		right: calc((100vw - 960px) / 2 + 32px);
+		bottom: 100px;
+	}
+}
+/* #endif */
 </style>

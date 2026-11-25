@@ -151,6 +151,13 @@
 
 		<experience-login-banner :visible="showExperienceLoginBanner" />
 		<AiFloatingAssistant ref="aiFabRef" />
+		<AiAvatarFloatingAssistant
+			:visible="aiAvatarChatVisible"
+			:avatar-id="aiAvatarChatId"
+			:target-uid="aiAvatarChatTargetUid"
+			@update:visible="aiAvatarChatVisible = $event"
+			@close="aiAvatarChatVisible = false"
+		/>
 	</view>
 </template>
 
@@ -178,6 +185,7 @@ import { useFamilyPrivacy } from './composables/useFamilyPrivacy'
 import { useCard } from './composables/useCard'
 import { bindFamilyTreeRefresh, normalizeFamilyTreeRefreshAction, unbindFamilyTreeRefresh } from './composables/useFamilyRefreshBridge'
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
+import AiAvatarFloatingAssistant from '@/components/AiAvatarFloatingAssistant/AiAvatarFloatingAssistant.vue'
 import AvatarEntryPicker from '@/components/AvatarEntryPicker/AvatarEntryPicker.vue'
 
 const store = useFamilyTreeStore()
@@ -190,6 +198,7 @@ onShow(() => {
 	store.closeAllPopups()
 	styleSwitcherVisible.value = false
 	avatarEntryPickerVisible.value = false
+	aiAvatarChatVisible.value = false
 	aiFabRef.value?.resetToInitial()
 	if (store.isStarryMode.value) store.refreshStarryBg()
 })
@@ -402,6 +411,9 @@ function handleSelectCard(id) {
 const avatarEntryPickerVisible = ref(false)
 const avatarEntryTargetUid = ref('')
 const avatarEntryPickerRef = ref(null)
+const aiAvatarChatVisible = ref(false)
+const aiAvatarChatId = ref('')
+const aiAvatarChatTargetUid = ref('')
 
 function handleOpenAiAvatar() {
 	const targetUid = String(currentSelectCard.value?.uid || '').trim()
@@ -412,9 +424,9 @@ function handleOpenAiAvatar() {
 function onSelectAvatarEntry(item) {
 	avatarEntryPickerVisible.value = false
 	if (!item?.avatar_id) return
-	uni.navigateTo({
-		url: `/pages/aiAvatar/chat?avatar_id=${encodeURIComponent(item.avatar_id)}`,
-	})
+	aiAvatarChatId.value = String(item.avatar_id || '').trim()
+	aiAvatarChatTargetUid.value = String(item.target_uid || avatarEntryTargetUid.value || '').trim()
+	aiAvatarChatVisible.value = true
 }
 
 /**

@@ -1,4 +1,5 @@
 <template>
+	<h5-back-btn />
 	<scroll-view scroll-y class="time-capsule-page" show-scrollbar="false" enhanced>
 		<view class="capsule-hero">
 			<text class="capsule-eyebrow vus-fs-10">TIME CAPSULE</text>
@@ -60,7 +61,7 @@ function goTo(url) {
 	background:
 		radial-gradient(circle at top right, rgba(214, 170, 122, 0.22), transparent 30%),
 		radial-gradient(circle at left center, rgba(119, 147, 122, 0.12), transparent 28%),
-		linear-gradient(180deg, #f8efe4 0%, #f5f4f8 36%, #f7f8fb 100%);
+		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f5f4f8 36%, #f7f8fb 100%);
 }
 
 .capsule-hero,
@@ -76,30 +77,42 @@ function goTo(url) {
 	position: relative;
 	overflow: hidden;
 	padding: 40rpx 30rpx;
-	background: linear-gradient(135deg, #fff9f0 0%, #f4e4d6 56%, #ead5c2 100%);
+	background: linear-gradient(135deg, #fdf6f3 0%, #f7e3dc 48%, #efd0c4 100%);
 	margin-bottom: 22rpx;
 	display: flex;
 	flex-direction: column;
 	gap: 10rpx;
+	animation: hero-fade-in 0.5s ease-out;
 }
 
+@keyframes hero-fade-in {
+	from { opacity: 0; transform: translateY(12rpx); }
+	to   { opacity: 1; transform: translateY(0); }
+}
+
+/* 朱砂时轮星装饰（与 discover.vue 入口 card-capsule 造型呼应 —— 十二芒星，十二时辰封存） */
 .capsule-hero::after {
 	content: '';
 	position: absolute;
-	right: -36rpx;
-	top: -24rpx;
+	right: -20rpx;
+	top: -16rpx;
 	width: 180rpx;
 	height: 180rpx;
-	border-radius: 50%;
-	background: rgba(255, 255, 255, 0.18);
-	pointer-events: none;
+	background-color: rgba(176, 87, 74, 0.28);
+	clip-path: polygon(50% 0%, 45.6% 33.6%, 25% 6.7%, 38% 38%, 6.7% 25%, 33.6% 45.6%, 0% 50%, 33.6% 54.4%, 6.7% 75%, 38% 62%, 25% 93.3%, 45.6% 66.4%, 50% 100%, 54.4% 66.4%, 75% 93.3%, 62% 62%, 93.3% 75%, 66.4% 54.4%, 100% 50%, 66.4% 45.6%, 93.3% 25%, 62% 38%, 75% 6.7%, 54.4% 33.6%);
+	animation: star-spin 30s linear infinite;
+}
+
+@keyframes star-spin {
+	from { transform: rotate(0deg); }
+	to   { transform: rotate(360deg); }
 }
 
 .capsule-eyebrow {
 	position: relative;
 	z-index: 1;
 	letter-spacing: 4rpx;
-	color: #9d7250;
+	color: var(--vus-primary);
 	margin-bottom: 6rpx;
 }
 
@@ -107,7 +120,7 @@ function goTo(url) {
 	position: relative;
 	z-index: 1;
 	line-height: 1.3;
-	color: #4f3528;
+	color: var(--vus-primary-dark);
 	font-size: 42rpx;
 }
 
@@ -116,7 +129,7 @@ function goTo(url) {
 	z-index: 1;
 	margin-top: 10rpx;
 	line-height: 1.7;
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .capsule-grid {
@@ -130,20 +143,20 @@ function goTo(url) {
 	position: relative;
 	overflow: hidden;
 	padding: 32rpx 28rpx;
-	border-radius: 28rpx;
+	border-radius: 30rpx;
 	color: #fffefb;
-	box-shadow: 0 20rpx 40rpx rgba(73, 54, 37, 0.14);
+	box-shadow: 0 16rpx 38rpx rgba(63, 47, 31, 0.14);
 	display: flex;
 	flex-direction: column;
 	gap: 18rpx;
 }
 
 .capsule-entry-card.create-theme {
-	background: linear-gradient(135deg, #885637 0%, #bb7a47 100%);
+	background: linear-gradient(135deg, #8a3f32 0%, #b0574a 100%);
 }
 
 .capsule-entry-card.mine-theme {
-	background: linear-gradient(135deg, #667760 0%, #90a57c 100%);
+	background: linear-gradient(135deg, #b87a68 0%, #d4a08c 100%);
 }
 
 .capsule-entry-icon {
@@ -198,12 +211,35 @@ function goTo(url) {
 .capsule-note-box {
 	margin-top: 18rpx;
 	padding: 22rpx;
-	border-radius: 22rpx;
-	background: #fcfaf8;
+	border-radius: 30rpx;
+	background: rgba(255, 255, 255, 0.94);
+	box-shadow: 0 16rpx 38rpx rgba(63, 47, 31, 0.07);
+	border: 2rpx solid rgba(208, 184, 156, 0.18);
 }
 
 .capsule-note-text {
 	line-height: 1.8;
 	color: #47362d;
 }
+
+/* #ifdef H5 */
+@media screen and (min-width: 768px) {
+	.time-capsule-page {
+		max-width: 960px;
+		margin: 0 auto;
+		padding: 24px 32px 40px;
+		box-sizing: border-box;
+	}
+
+	.capsule-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+		gap: 16px;
+	}
+
+	.capsule-card {
+		margin-top: 16px;
+	}
+}
+/* #endif */
 </style>

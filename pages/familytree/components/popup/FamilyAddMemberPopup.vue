@@ -26,14 +26,27 @@
 						<view class="scene-hint">
 							<text class="scene-hint-text">邀请尚未注册青史的家人，通过微信扫码完成注册并加入你的家庭。同意后建立家庭关系。</text>
 						</view>
-						<view class="qr-card">
+						<view class="qr-code-grid">
+							<view class="qr-card">
+								<text class="qr-title">微信小程序码</text>
 							<view class="qr-section">
 								<image v-if="qrCodeBase64" class="qr-image" :src="qrCodeBase64" mode="aspectFit" />
 								<view v-else class="qr-placeholder" :class="{ 'scan-error': scanErrorMsg }">
 									<text class="qr-placeholder-text">{{ qrLoading ? '二维码生成中...' : (scanErrorMsg || '二维码生成失败，请关闭重试') }}</text>
 								</view>
 							</view>
-							<text class="qr-hint" v-if="qrCodeBase64">对方扫码后可注册并加入你的家庭</text>
+							<text class="qr-hint" v-if="qrCodeBase64">微信扫码注册并加入家庭</text>
+						</view>
+						<view class="qr-card">
+								<text class="qr-title">H5 网页二维码</text>
+								<view class="qr-section">
+									<image v-if="h5QrCodeBase64" class="qr-image" :src="h5QrCodeBase64" mode="aspectFit" />
+									<view v-else class="qr-placeholder">
+										<text class="qr-placeholder-text">{{ qrLoading ? '二维码生成中...' : 'H5 二维码暂不可用' }}</text>
+									</view>
+								</view>
+								<text class="qr-hint" v-if="h5QrCodeBase64">扫码打开 H5 邀请页面</text>
+							</view>
 						</view>
 						<view v-if="inviteScene" class="invite-scene-row">
 							<text class="invite-scene-label">邀请码</text>
@@ -110,16 +123,14 @@
 					</view>
 					<view class="form-item">
 						<text class="form-label">出生日期</text>
-						<picker
-							mode="date"
-							:value="addTmpUserData.birthday || ''"
-							start="1000-01-01"
-							end="2249-12-31"
-							fields="day"
-							@change="emit('update-tmp-birthday', $event.detail.value || '')"
+						<HistoryDatePicker
+							:model-value="addTmpUserData.birthday || ''"
+							:allow-b-c="true"
+							title="选择出生日期"
+							@change="emit('update-tmp-birthday', $event)"
 						>
-							<view class="form-input birthday-picker">{{ addTmpUserData.birthday || '未设置' }}</view>
-						</picker>
+							<view class="form-input birthday-picker">{{ addTmpUserData.birthday ? formatHistoryDate(addTmpUserData.birthday) : '未设置' }}</view>
+						</HistoryDatePicker>
 					</view>
 					<button class="action-button confirm-button" @click="emit('confirm-tmp-user-add')">确认添加</button>
 				</view>
@@ -130,6 +141,8 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
+import HistoryDatePicker from '@/components/history-date-picker/HistoryDatePicker.vue'
+import { calculateHistoryAge, formatHistoryDate, parseHistoryDate } from '@/utils/historyDate'
 import { requestGenerateFamilyInviteQrcode } from '@/pages/familytree/adapters/familyTreeApi'
 
 const props = defineProps({
@@ -155,6 +168,8 @@ const emit = defineEmits([
 const popupRef = ref(null)
 const activeTab = ref('scan')
 const qrCodeBase64 = ref('')
+const h5QrCodeBase64 = ref('')
+const h5ShareUrl = ref('')
 const qrLoading = ref(false)
 const inviteScene = ref('')
 const scanErrorMsg = ref('')
@@ -220,22 +235,10 @@ function getGenderClass(gender) {
 	return 'gender-unknown'
 }
 
-// 由生日字符串（YYYY-MM-DD）计算周岁
 function calcAge(birthday) {
 	const text = String(birthday || '').trim()
-	if (!text) return ''
-	const match = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/)
-	if (!match) return ''
-	const birthYear = parseInt(match[1], 10)
-	const birthMonth = parseInt(match[2], 10)
-	const birthDay = parseInt(match[3], 10)
-	const now = new Date()
-	let age = now.getFullYear() - birthYear
-	const monthDiff = now.getMonth() + 1 - birthMonth
-	if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < birthDay)) {
-		age -= 1
-	}
-	return age >= 0 ? String(age) : ''
+	if (!parseHistoryDate(text)) return ''
+	return String(calculateHistoryAge(text))
 }
 
 function switchTab(key) {
@@ -264,6 +267,8 @@ async function generateQrcode() {
 	}
 	qrLoading.value = true
 	qrCodeBase64.value = ''
+	h5QrCodeBase64.value = ''
+	h5ShareUrl.value = ''
 	scanErrorMsg.value = ''
 	inviteScene.value = ''
 	try {
@@ -277,6 +282,8 @@ async function generateQrcode() {
 		if (res?.code === 200 || res?.success) {
 			const data = res.data || res
 			qrCodeBase64.value = data.qr_code_base64 || ''
+			h5QrCodeBase64.value = data.h5_qrcode_base64 || ''
+			h5ShareUrl.value = data.h5_share_url || ''
 			inviteScene.value = data.scene || ''
 		} else {
 			// 二维码位置显示详细原因，不再 toast（权限不足等长文案 toast 瞬间消失看不到）
@@ -305,6 +312,8 @@ watch(
 		if (next) {
 			popupRef.value?.open()
 			qrCodeBase64.value = ''
+			h5QrCodeBase64.value = ''
+			h5ShareUrl.value = ''
 			inviteScene.value = ''
 			scanErrorMsg.value = ''
 			activeTab.value = 'scan'
@@ -325,7 +334,7 @@ watch(
 	height: 80vh;
 	max-height: 85vh;
 	border-radius: 28rpx;
-	background: #fffaf3;
+	background: var(--vus-text-inverse);
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
@@ -343,12 +352,12 @@ watch(
 .popup-title {
 	font-size: 34rpx;
 	font-weight: 700;
-	color: #3a2a1a;
+	color: var(--vus-text-title);
 }
 
 .popup-close {
 	font-size: 44rpx;
-	color: #8a4b2a;
+	color: var(--vus-accent);
 	width: 56rpx;
 	height: 56rpx;
 	line-height: 50rpx;
@@ -358,7 +367,7 @@ watch(
 .tab-bar {
 	display: flex;
 	padding: 0 24rpx;
-	background: #fffaf3;
+	background: var(--vus-text-inverse);
 	border-bottom: 2rpx solid rgba(138, 109, 59, 0.1);
 }
 
@@ -367,13 +376,13 @@ watch(
 	text-align: center;
 	padding: 24rpx 0;
 	font-size: 28rpx;
-	color: #8e745d;
+	color: var(--vus-primary);
 	border-bottom: 4rpx solid transparent;
 	transition: all 0.2s;
 }
 
 .tab-item.active {
-	color: #8a4b2a;
+	color: var(--vus-accent);
 	font-weight: 600;
 	border-bottom-color: #c89665;
 }
@@ -405,10 +414,18 @@ watch(
 }
 
 /* 扫码 Tab */
+.qr-code-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 20rpx;
+	align-items: start;
+}
+
 .qr-card {
+	min-width: 0;
 	background: #fff;
 	border-radius: 20rpx;
-	padding: 40rpx;
+	padding: 24rpx 16rpx;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -416,9 +433,16 @@ watch(
 	box-shadow: 0 4rpx 16rpx rgba(138, 75, 42, 0.06);
 }
 
+.qr-title {
+	font-size: 24rpx;
+	font-weight: 600;
+	color: var(--vus-text-title);
+	text-align: center;
+}
+
 .qr-section {
-	width: 360rpx;
-	height: 360rpx;
+	width: 240rpx;
+	height: 240rpx;
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -427,8 +451,8 @@ watch(
 }
 
 .qr-image {
-	width: 340rpx;
-	height: 340rpx;
+	width: 220rpx;
+	height: 220rpx;
 }
 
 .qr-placeholder {
@@ -460,7 +484,7 @@ watch(
 
 .qr-hint {
 	font-size: 26rpx;
-	color: #8e745d;
+	color: var(--vus-primary);
 	text-align: center;
 }
 
@@ -475,13 +499,13 @@ watch(
 
 .invite-scene-label {
 	font-size: 24rpx;
-	color: #8e745d;
+	color: var(--vus-primary);
 	flex-shrink: 0;
 }
 
 .invite-scene-value {
 	font-size: 24rpx;
-	color: #3a2a1a;
+	color: var(--vus-text-title);
 	flex: 1;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -490,7 +514,7 @@ watch(
 
 .copy-btn {
 	font-size: 24rpx;
-	color: #8a4b2a;
+	color: var(--vus-accent);
 	padding: 8rpx 20rpx;
 	background: rgba(138, 75, 42, 0.1);
 	border-radius: 8rpx;
@@ -506,7 +530,7 @@ watch(
 .invite-way-tip-text {
 	font-size: 22rpx;
 	line-height: 1.7;
-	color: #8e745d;
+	color: var(--vus-primary);
 }
 
 /* 搜索 Tab */
@@ -565,7 +589,7 @@ watch(
 .result-name {
 	font-size: 28rpx;
 	font-weight: 600;
-	color: #3a2a1a;
+	color: var(--vus-text-title);
 }
 
 .result-meta {
@@ -574,7 +598,7 @@ watch(
 	gap: 12rpx;
 	flex-wrap: wrap;
 	font-size: 22rpx;
-	color: #8e745d;
+	color: var(--vus-primary);
 }
 
 .meta-gender {
@@ -595,7 +619,7 @@ watch(
 }
 
 .meta-gender.gender-unknown {
-	color: #8e745d;
+	color: var(--vus-primary);
 	background: rgba(142, 116, 93, 0.1);
 }
 
@@ -624,7 +648,7 @@ watch(
 
 .form-label {
 	font-size: 26rpx;
-	color: #8e745d;
+	color: var(--vus-primary);
 	font-weight: 600;
 }
 
@@ -647,11 +671,11 @@ watch(
 
 .radio-label {
 	font-size: 28rpx;
-	color: #3a2a1a;
+	color: var(--vus-text-title);
 }
 
 .birthday-picker {
-	color: #3a2a1a;
+	color: var(--vus-text-title);
 }
 
 .confirm-button {
@@ -660,7 +684,7 @@ watch(
 
 /* 通用按钮 */
 .action-button {
-	background: linear-gradient(135deg, #8a4b2a, #c89665);
+	background: linear-gradient(135deg, var(--vus-accent), #c89665);
 	color: #fff;
 	font-size: 28rpx;
 	border-radius: 12rpx;

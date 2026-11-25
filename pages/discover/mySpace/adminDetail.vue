@@ -1,5 +1,6 @@
 <template>
 	<view class="review-root">
+	<h5-back-btn />
 	<scroll-view scroll-y class="review-page" show-scrollbar="false" enhanced>
 		<view v-if="loading" class="review-status-block">
 			<text class="vus-fs-13">正在加载审核详情...</text>
@@ -416,7 +417,7 @@ onLoad((options) => {
 	box-sizing: border-box;
 	background:
 		radial-gradient(circle at top right, rgba(214, 170, 122, 0.22), transparent 30%),
-		linear-gradient(180deg, #f8efe4 0%, #f5f4f8 36%, #f7f8fb 100%);
+		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f5f4f8 36%, #f7f8fb 100%);
 }
 
 .review-hero,
@@ -434,7 +435,7 @@ onLoad((options) => {
 	position: relative;
 	overflow: hidden;
 	padding: 40rpx 34rpx;
-	background: linear-gradient(135deg, #fffaf3 0%, #f5e6d7 56%, #ecd7c2 100%);
+	background: linear-gradient(135deg, var(--vus-text-inverse) 0%, #f5e6d7 56%, #ecd7c2 100%);
 	margin-bottom: 22rpx;
 	display: flex;
 	align-items: center;
@@ -479,7 +480,7 @@ onLoad((options) => {
 	width: 100rpx;
 	height: 100rpx;
 	border-radius: 50%;
-	background: linear-gradient(135deg, #8a5a39 0%, #b4764a 100%);
+	background: linear-gradient(135deg, var(--vus-accent) 0%, #b4764a 100%);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -507,7 +508,7 @@ onLoad((options) => {
 	font-size: 44rpx;
 	line-height: 1.3;
 	letter-spacing: 2rpx;
-	color: #4f3528;
+	color: var(--vus-primary-dark);
 }
 
 .review-status-tag {
@@ -548,19 +549,19 @@ onLoad((options) => {
 }
 
 .review-owner-initial {
-	color: #7e5234;
+	color: var(--vus-accent);
 	line-height: 1;
 }
 
 .review-owner-name {
 	line-height: 1.7;
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .review-status-block {
 	padding: 80rpx 28rpx;
 	text-align: center;
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .review-panel {
@@ -573,14 +574,14 @@ onLoad((options) => {
 
 .review-pending-panel {
 	border-color: rgba(169, 107, 62, 0.34);
-	background: linear-gradient(160deg, #fffaf3 0%, #f8ecdf 100%);
+	background: linear-gradient(160deg, var(--vus-text-inverse) 0%, #f8ecdf 100%);
 }
 
 .review-section-head {
 	padding-left: 18rpx;
 	border-left: 6rpx solid #b98a5e;
 	border-radius: 4rpx;
-	color: #4f3528;
+	color: var(--vus-primary-dark);
 	letter-spacing: 1rpx;
 	line-height: 1.5;
 }
@@ -593,7 +594,7 @@ onLoad((options) => {
 
 .review-meta-line {
 	line-height: 1.7;
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 	word-break: break-all;
 }
 
@@ -615,7 +616,7 @@ onLoad((options) => {
 	display: flex;
 	flex-direction: column;
 	gap: 8rpx;
-	color: #5a4030;
+	color: var(--vus-primary-dark);
 }
 
 .review-report-head {
@@ -630,7 +631,7 @@ onLoad((options) => {
 }
 
 .review-report-content {
-	color: #5a4030;
+	color: var(--vus-primary-dark);
 	line-height: 1.7;
 	word-break: break-all;
 }
@@ -658,7 +659,7 @@ onLoad((options) => {
 
 .review-report-meta {
 	line-height: 1.7;
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .review-timeline {
@@ -676,7 +677,7 @@ onLoad((options) => {
 	width: 16rpx;
 	height: 16rpx;
 	border-radius: 50%;
-	background: #a96b3e;
+	background: var(--vus-accent);
 	margin-top: 8rpx;
 	flex-shrink: 0;
 }
@@ -687,13 +688,13 @@ onLoad((options) => {
 	display: flex;
 	flex-direction: column;
 	gap: 6rpx;
-	color: #5a4030;
+	color: var(--vus-primary-dark);
 }
 
 .review-timeline-remark,
 .review-timeline-time {
 	line-height: 1.7;
-	color: #8a7a70;
+	color: var(--vus-text-secondary);
 }
 
 .review-action-panel {
@@ -711,7 +712,7 @@ onLoad((options) => {
 	align-items: center;
 	justify-content: center;
 	background: rgba(211, 174, 127, 0.16);
-	color: #8b5e34;
+	color: var(--vus-accent);
 	line-height: 1;
 	transition: transform 0.2s ease, opacity 0.2s ease;
 }
@@ -723,7 +724,7 @@ onLoad((options) => {
 
 .review-action-btn.primary {
 	background: linear-gradient(135deg, #2f7c58 0%, #4c9c74 100%);
-	color: #fff8f2;
+	color: var(--vus-bg-card);
 	box-shadow: 0 12rpx 24rpx rgba(47, 124, 88, 0.2);
 }
 
@@ -757,7 +758,7 @@ onLoad((options) => {
 	max-width: calc(100vw - 72rpx);
 	max-height: 84vh;
 	border-radius: 28rpx;
-	background: linear-gradient(180deg, #fff9f0 0%, #fbf3ea 100%);
+	background: linear-gradient(180deg, var(--vus-bg-card) 0%, #fbf3ea 100%);
 	box-shadow: 0 24rpx 56rpx rgba(63, 47, 31, 0.18);
 	border: 2rpx solid rgba(208, 184, 156, 0.32);
 	display: flex;
@@ -773,7 +774,7 @@ onLoad((options) => {
 	align-items: center;
 	justify-content: space-between;
 	gap: 16rpx;
-	color: #4f3528;
+	color: var(--vus-primary-dark);
 }
 
 .review-dialog-close {
@@ -785,7 +786,7 @@ onLoad((options) => {
 	align-items: center;
 	justify-content: center;
 	font-size: 34rpx;
-	color: #5f2e18;
+	color: var(--qs-brand-deep);
 	flex-shrink: 0;
 }
 
@@ -800,7 +801,7 @@ onLoad((options) => {
 	padding: 20rpx 24rpx;
 	border-radius: 22rpx;
 	background: rgba(248, 241, 232, 0.92);
-	color: #2f241d;
+	color: var(--qs-ink);
 	box-sizing: border-box;
 	width: 100%;
 	line-height: 1.7;
@@ -822,16 +823,73 @@ onLoad((options) => {
 }
 
 .review-dialog-btn.primary {
-	background: linear-gradient(135deg, #7e5234 0%, #a96b3e 100%);
-	color: #fff8f2;
+	background: linear-gradient(135deg, var(--vus-accent) 0%, var(--vus-accent) 100%);
+	color: var(--vus-bg-card);
 }
 
 .review-dialog-btn.secondary {
 	background: rgba(211, 174, 127, 0.16);
-	color: #8b5e34;
+	color: var(--vus-accent);
 }
 
 .review-dialog-btn.disabled {
 	opacity: 0.6;
 }
+
+/* #ifdef H5 */
+@media screen and (min-width: 768px) {
+	.review-page {
+		width: 100%;
+		max-width: 960px;
+		margin: 0 auto;
+		padding: 24px 32px;
+		box-sizing: border-box;
+	}
+
+	.review-hero {
+		padding: 28px 32px;
+		border-radius: 16px;
+	}
+
+	.review-panel,
+	.review-action-panel,
+	.review-status-block {
+		padding: 24px 28px;
+		border-radius: 16px;
+	}
+
+	.review-report-list {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+		gap: 16px;
+	}
+
+	.review-action-btn {
+		min-height: 48px;
+		border-radius: 14px;
+	}
+
+	.review-mask {
+		padding: 24px;
+		box-sizing: border-box;
+	}
+
+	.review-dialog {
+		width: 640px;
+		max-width: 640px;
+		margin: 0 auto;
+		padding: 24px;
+		border-radius: 16px;
+	}
+
+	.review-dialog-textarea {
+		min-height: 110px;
+	}
+
+	.review-dialog-btn {
+		min-height: 48px;
+		border-radius: 12px;
+	}
+}
+/* #endif */
 </style>

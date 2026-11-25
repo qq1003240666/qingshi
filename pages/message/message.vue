@@ -1,5 +1,6 @@
 <template>
 	<view class="qs-page message-page">
+		<h5-back-btn />
 		<view class="qs-panel hero-panel">
 			<text class="hero-kicker">MESSAGE CENTER</text>
 			<text class="qs-title">消息中心</text>
@@ -303,7 +304,7 @@ onUnload(() => {
 	display: block;
 	font-size: 20rpx;
 	letter-spacing: 6rpx;
-	color: #a07f57;
+	color: var(--vus-primary);
 	margin-bottom: 0;
 }
 
@@ -358,7 +359,7 @@ onUnload(() => {
 
 .tab-chip-text {
 	font-size: 24rpx;
-	color: #5f2e18;
+	color: var(--qs-brand-deep);
 }
 
 .message-scroll {
@@ -418,7 +419,7 @@ onUnload(() => {
 .message-title {
 	font-size: 30rpx;
 	font-weight: 700;
-	color: #4a2818;
+	color: var(--vus-text-title);
 }
 
 .message-time,
@@ -428,7 +429,7 @@ onUnload(() => {
 .qs-subtitle {
 	font-size: 24rpx;
 	line-height: 1.7;
-	color: #7d6a58;
+	color: var(--vus-text-secondary);
 }
 
 .message-summary {
@@ -443,7 +444,7 @@ onUnload(() => {
 
 .status-chip-pending {
 	background: rgba(217, 164, 65, 0.14);
-	color: #8a6d3b;
+	color: var(--vus-primary);
 }
 
 .status-chip-approved {
@@ -463,4 +464,51 @@ onUnload(() => {
 .load-more-box {
 	padding-bottom: 20rpx;
 }
+
+/* #ifdef H5 */
+@media screen and (min-width: 768px) {
+	.message-page {
+		width: 100%;
+		max-width: 760px;
+		margin: 0 auto;
+		padding: 24px 32px;
+		box-sizing: border-box;
+	}
+
+	.hero-panel,
+	.status-card,
+	.message-card {
+		margin-bottom: 14px;
+		padding: 20px 24px;
+		border-radius: 16px;
+	}
+
+	.message-scroll {
+		height: calc(100vh - 340px);
+		min-height: 320px;
+	}
+
+	.message-list {
+		gap: 14px;
+	}
+
+	.message-card {
+		gap: 14px;
+	}
+
+	.message-avatar-box,
+	.message-avatar {
+		width: 44px;
+		height: 44px;
+	}
+
+	.message-title {
+		font-size: 18px;
+	}
+
+	.tab-chip {
+		padding: 8px 16px;
+	}
+}
+/* #endif */
 </style>

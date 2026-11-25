@@ -13,15 +13,29 @@
 import { buildParentFamilyCards, buildParentFamilyLine, buildChildFamilyCards, buildChildFamilyLine, mergeCardList, mergeLineList } from '../adapters/familyTreeNormalizer'
 import { TREE_CARD_SIZE } from '../constants'
 import { requestGetFamilyData } from '../adapters/familyTreeApi'
+import { getCachedUser } from '@/utils/userCache'
 
 export function useFamilyCanvas(store) {
 	const {
+		rootUid,
 		canvasWidth,
 		cardList,
 		lineList,
 		displaySiblings,
 		saveCanvasData,
 	} = store
+
+	function getRootUid() {
+		return String(rootUid?.value || '').trim()
+	}
+
+	function getRootBirthday() {
+		const safeUid = getRootUid()
+		if (!safeUid) {
+			return ''
+		}
+		return String(getCachedUser(safeUid)?.birthday || '').trim()
+	}
 
 	function getCardByUid(uid) {
 		const safeUid = String(uid || '').trim()
@@ -198,9 +212,12 @@ export function useFamilyCanvas(store) {
 		}
 		const response = await requestGetFamilyData({
 			select_uid: safeUid,
+			root_uid: getRootUid(),
+			root_birthday: getRootBirthday(),
 			select_family_type: 'parent',
 			current_distance: Number(cardInfo.current_distance || 0),
 			relation_chain: Array.isArray(cardInfo.relationChain) ? cardInfo.relationChain : [],
+			relation_ranks: Array.isArray(cardInfo.relationRanks) ? cardInfo.relationRanks : [],
 			display_siblings: displaySiblings.value,
 			select_child_family_index: Number(cardInfo.showChildFamilyIndex || 0),
 		})
@@ -260,9 +277,12 @@ export function useFamilyCanvas(store) {
 		}
 		const response = await requestGetFamilyData({
 			select_uid: safeUid,
+			root_uid: getRootUid(),
+			root_birthday: getRootBirthday(),
 			select_family_type: 'child',
 			current_distance: Number(cardInfo.current_distance || 0),
 			relation_chain: Array.isArray(cardInfo.relationChain) ? cardInfo.relationChain : [],
+			relation_ranks: Array.isArray(cardInfo.relationRanks) ? cardInfo.relationRanks : [],
 			display_siblings: displaySiblings.value,
 			select_child_family_index: Number(cardInfo.showChildFamilyIndex || 0),
 		})

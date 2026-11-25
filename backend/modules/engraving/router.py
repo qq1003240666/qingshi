@@ -102,6 +102,8 @@ async def save_engraving_image_api(request_data: dict = Body(...), token: Option
 			return blocked_response
 		current_uid = str(payload.get('uid', '')).strip()
 		return save_engraving_image(current_uid, request_data or {})
+	except ValueError as e:
+		return build_api_response(400, str(e))
 	except Exception:
 		logger.exception('保存雕刻内容接口执行失败')
 		return build_api_response(500, '内部错误')

@@ -143,18 +143,27 @@ function pruneAvatarCache() {
 		if (!localPath) {
 			continue
 		}
-		uni.removeSavedFile({ filePath: localPath, fail: () => {} })
+		try {
+			const fs = uni.getFileSystemManager ? uni.getFileSystemManager() : null
+			if (fs && typeof fs.removeSavedFile === 'function') {
+				fs.removeSavedFile({ filePath: localPath, fail: () => {} })
+			}
+		} catch (_) {
+			// 忽略
+		}
 	}
 	// #endif
 }
 
 function saveFilePromise(tempFilePath = '') {
 	return new Promise((resolve, reject) => {
-		uni.saveFile({
-			tempFilePath,
-			success: resolve,
-			fail: reject
-		})
+		// uni.saveFile / wx.saveFile 已废弃，改用 FileSystemManager.saveFile
+		const fs = uni.getFileSystemManager ? uni.getFileSystemManager() : null
+		if (fs && typeof fs.saveFile === 'function') {
+			fs.saveFile({ tempFilePath, success: resolve, fail: reject })
+			return
+		}
+		uni.saveFile({ tempFilePath, success: resolve, fail: reject })
 	})
 }
 

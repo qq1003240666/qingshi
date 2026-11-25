@@ -1,5 +1,6 @@
 <template>
 	<view class="life-container">
+		<h5-back-btn />
 		<scroll-view class="page-scroll" scroll-y="true" :show-scrollbar="false">
 			<view class="life-inner-wrapper">
 				<CareerAvatarBar
@@ -70,9 +71,9 @@
 
 				<view class="calendar-container" v-show="isCalendarMode">
 					<view class="calendar-header">
-						<view class="calendar-nav" @click="changeCalendarMonth(-1)"><uni-icons type="left" size="18" color="#8a6d3b"></uni-icons></view>
-						<text class="calendar-title vus-fw-700">{{ calendarYear }}年{{ calendarMonth }}月</text>
-					<view class="calendar-nav" @click="changeCalendarMonth(1)"><uni-icons type="right" size="18" color="#8a6d3b"></uni-icons></view>
+						<view class="calendar-nav" @click="changeCalendarMonth(-1)"><uni-icons type="left" size="18" color="var(--vus-primary)"></uni-icons></view>
+						<text class="calendar-title vus-fw-700">{{ formatCareerYear(calendarYear) }}年{{ calendarMonth }}月</text>
+					<view class="calendar-nav" @click="changeCalendarMonth(1)"><uni-icons type="right" size="18" color="var(--vus-primary)"></uni-icons></view>
 				</view>
 				<view class="calendar-weekday-row"><text v-for="wd in weekDays" :key="wd" class="calendar-weekday vus-text-center vus-fw-600">{{ wd }}</text></view>
 					<view class="calendar-grid">
@@ -86,7 +87,7 @@
 
 				<view class="nearest-event-box">
 					<text class="box-title vus-fw-700">
-						{{ isCalendarMode ? `【${calendarYear}年${calendarMonth}月】事件列表` : (currentGranularity === 1 ? `【${currentLeftYear}年${currentLeftMonth}月】事件列表` : `【${nearest5YearScale}年】事件列表`) }}
+						{{ isCalendarMode ? `【${formatCareerYear(calendarYear)}年${calendarMonth}月】事件列表` : (currentGranularity === 1 ? `【${formatCareerYear(currentLeftYear)}年${currentLeftMonth}月】事件列表` : `【${formatCareerYear(nearest5YearScale)}年】事件列表`) }}
 					</text>
 					<view v-if="nearestExperiences.length" class="event-list">
 						<template v-for="(experience, index) in nearestExperiences" :key="experience.id">
@@ -117,7 +118,7 @@
 						</template>
 					</view>
 					<view v-else class="empty-event-tip vus-text-center vus-fw-600">
-						<text>{{ isCalendarMode ? `暂无${calendarYear}年${calendarMonth}月的事件` : (currentGranularity === 1 ? `暂无${currentLeftYear}年${currentLeftMonth}月的事件` : `暂无${nearest5YearScale}年的事件`) }}</text>
+						<text>{{ isCalendarMode ? `暂无${formatCareerYear(calendarYear)}年${calendarMonth}月的事件` : (currentGranularity === 1 ? `暂无${formatCareerYear(currentLeftYear)}年${currentLeftMonth}月的事件` : `暂无${formatCareerYear(nearest5YearScale)}年的事件`) }}</text>
 					</view>
 				</view>
 			</view>
@@ -126,7 +127,7 @@
 		<view class="floating-btns">
 			<view class="fab-item" @click="handleAddEvent">
 				<view class="add-career-btn">
-					<uni-icons type="plus-filled" size="56" color="#8a6d3b"></uni-icons>
+					<uni-icons type="plus-filled" size="56" color="var(--vus-primary)"></uni-icons>
 				</view>
 				<text class="fab-label vus-fw-600 vus-text-center">添加</text>
 			</view>
@@ -172,8 +173,21 @@
 					<text class="share-detail-title vus-fw-700">{{ shareDetailItem.title || '未命名分享' }}</text>
 					<view class="share-detail-close" @click="shareDetailVisible = false">×</view>
 				</view>
-				<image v-if="shareDetailQrcode" class="share-detail-qrcode" :src="shareDetailQrcode" mode="aspectFit"></image>
-				<view v-else class="share-detail-loading vus-text-center">二维码加载中...</view>
+				<view class="share-detail-qrcodes">
+					<view class="share-detail-qrcode-item">
+						<text class="share-detail-qrcode-label vus-fw-600">小程序码</text>
+						<image v-if="shareDetailQrcode" class="share-detail-qrcode" :src="shareDetailQrcode" mode="aspectFit"></image>
+						<view v-else class="share-detail-loading vus-text-center">{{ shareDetailLoading ? '二维码加载中...' : '小程序码生成失败' }}</view>
+						<text class="share-detail-qrcode-desc">扫码进入小程序</text>
+					</view>
+					<view class="share-detail-qrcode-item">
+						<text class="share-detail-qrcode-label vus-fw-600">H5 网页二维码</text>
+						<image v-if="shareDetailH5Qrcode" class="share-detail-qrcode" :src="shareDetailH5Qrcode" mode="aspectFit"></image>
+						<view v-else class="share-detail-loading vus-text-center">{{ shareDetailLoading ? '二维码加载中...' : 'H5 二维码生成失败' }}</view>
+						<text class="share-detail-qrcode-desc">扫码进入网页</text>
+					</view>
+				</view>
+				<view v-if="shareDetailError" class="share-detail-error vus-text-center">{{ shareDetailError }}</view>
 				<view class="share-detail-btn vus-fw-600" @click="previewShare()">预览分享</view>
 			</view>
 		</view>
@@ -208,7 +222,7 @@ import { httpRequest } from '@/utils/request'
 import { previewCachedImageUrls } from '@/utils/previewImageCache'
 import { getCachedUser } from '@/utils/userCache'
 import { useCareerDateTools } from '../useCareerDateTools'
-import { CAREER_EVENT_TYPE_OPTIONS, getCareerLabelIcon, getCareerLabelText, getCareerLabelTheme, getCareerLabelOpaqueBg, getCareerPhaseColor, getCareerVisibilityText, formatCareerDate } from '../useCareerDisplay'
+import { CAREER_EVENT_TYPE_OPTIONS, getCareerLabelIcon, getCareerLabelText, getCareerLabelTheme, getCareerLabelOpaqueBg, getCareerPhaseColor, getCareerVisibilityText, formatCareerDate, formatCareerYear } from '../useCareerDisplay'
 import { useCareerPageLoader } from '../useCareerPageLoader'
 import { useCareerTimelineScroll2 } from '../useCareerTimelineScroll2'
 import ExperienceLoginBanner from '@/components/experience-login-banner/experience-login-banner.vue'
@@ -358,6 +372,9 @@ const shareListLoading = ref(false)
 const shareDetailVisible = ref(false)
 const shareDetailItem = ref({})
 const shareDetailQrcode = ref('')
+const shareDetailH5Qrcode = ref('')
+const shareDetailLoading = ref(false)
+const shareDetailError = ref('')
 const privacyPickerVisible = ref(false)
 const privacyDesignatedUids = ref([])
 const privacyEventId = ref('')
@@ -402,38 +419,39 @@ const calendarMonthEvents = computed(() => {
 const calendarMonthPhaseEvents = computed(() => {
 	const year = calendarYear.value
 	const month = calendarMonth.value
-	const monthStart = new Date(year, month - 1, 1)
-	const monthEnd = new Date(year, month, 0, 23, 59, 59)
+	const range = getMonthRangeNumber(year, month)
 	return filteredLifeExperiences.value.filter(experience => {
 		if (!experience.is_phase_event || !experience.start_date) return false
-		const phaseStart = new Date(experience.start_date)
-		const phaseEnd = new Date(experience.end_date || experience.start_date)
-		return phaseStart <= monthEnd && phaseEnd >= monthStart
+		const phaseStart = toDateNumber(experience.start_date)
+		const phaseEnd = toDateNumber(experience.end_date) || phaseStart
+		if (!phaseStart) return false
+		return !(range.end < phaseStart || range.start > phaseEnd)
 	})
 })
 const calendarDays = computed(() => {
 	const year = calendarYear.value
 	const month = calendarMonth.value
-	const firstDay = new Date(year, month - 1, 1)
-	const daysInMonth = new Date(year, month, 0).getDate()
+	const firstDay = createCalendarDate(year, month - 1, 1)
+	const daysInMonth = createCalendarDate(year, month, 0).getDate()
 	let startDow = firstDay.getDay()
 	if (startDow === 0) startDow = 7
 	startDow -= 1
 	const today = new Date()
 	const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
 	const days = []
-	const prevLast = new Date(year, month - 1, 0).getDate()
+	const prevLast = createCalendarDate(year, month - 1, 0).getDate()
 	for (let index = startDow - 1; index >= 0; index -= 1) {
 		days.push({ dayNum: prevLast - index, isCurrentMonth: false, isToday: false, events: [], dateKey: '', phaseEvents: [] })
 	}
 	for (let day = 1; day <= daysInMonth; day += 1) {
 		const dateKey = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
-		const dayEvents = calendarMonthEvents.value.filter(evt => String(evt.date || '').trim() === dateKey)
-		const dayDate = new Date(year, month - 1, day)
+		// 只有年份的事件（如 "-551"）归到 1 日，保证日历中可见
+		const dayEvents = calendarMonthEvents.value.filter(evt => (parseDate(evt.date).day || 1) === day)
+		const dayNumber = year * 10000 + month * 100 + day
 		const dayPhase = calendarMonthPhaseEvents.value.filter(phaseEvent => {
-			const phaseStart = new Date(phaseEvent.start_date)
-			const phaseEnd = new Date(phaseEvent.end_date || phaseEvent.start_date)
-			return dayDate >= phaseStart && dayDate <= phaseEnd
+			const phaseStart = toDateNumber(phaseEvent.start_date)
+			const phaseEnd = toDateNumber(phaseEvent.end_date) || phaseStart
+			return dayNumber >= phaseStart && dayNumber <= phaseEnd
 		})
 		days.push({ dayNum: day, isCurrentMonth: true, isToday: dateKey === todayKey, events: dayEvents, dateKey, phaseEvents: dayPhase })
 	}
@@ -453,6 +471,7 @@ const firstPhaseEventIndex = computed(() => nearestExperiences.value.findIndex(i
 
 const {
 	parseDate,
+	toDateNumber,
 	getTotalMonthsBetweenDates,
 	addMonthsToDate,
 	calculateAge,
@@ -492,19 +511,18 @@ const rulerYears = computed(() => {
 	if (!timelineStartDate.value) {
 		return years
 	}
-	for (let monthOffset = 0; monthOffset <= totalTimelineMonths.value; monthOffset += 1) {
-		const targetDate = addMonthsToDate(timelineStartDate.value, monthOffset)
-		if (!targetDate.year || !targetDate.month) {
-			continue
-		}
-		if (monthOffset === 0 || Number(targetDate.month) === 1) {
-			years.push(Number(targetDate.year))
-		}
+	const start = parseDate(timelineStartDate.value)
+	const end = parseDate(timelineEndDate.value || timelineStartDate.value)
+	const startYear = Number(start.year)
+	const endYear = Number(end.year)
+	if (!startYear) return years
+	for (let y = startYear; y <= endYear; y++) {
+		years.push(y)
 	}
-	return [...new Set(years)]
+	return years
 })
 const monthRulerList = computed(() => {
-	if (!timelineStartDate.value) {
+	if (!timelineStartDate.value || currentGranularity.value !== 1) {
 		return []
 	}
 	const list = []
@@ -521,7 +539,7 @@ const monthRulerList = computed(() => {
 			left: monthOffset * monthUnitWidth.value
 		})
 	}
-	return currentGranularity.value === 1 ? list : []
+	return list
 })
 const groupedExperiences = computed(() => {
 	const groupMap = {}
@@ -532,7 +550,7 @@ const groupedExperiences = computed(() => {
 		}
 		groupMap[dateKey].experiences.push(experience)
 	})
-	return Object.values(groupMap).sort((firstItem, secondItem) => firstItem.dateKey.localeCompare(secondItem.dateKey))
+	return Object.values(groupMap).sort((firstItem, secondItem) => toDateNumber(firstItem.dateKey) - toDateNumber(secondItem.dateKey))
 })
 // 中心光标最近的事件节点：随滚动实时变化，只放大距离中心最近的那一个
 const nearestEventDateKey = computed(() => {
@@ -607,22 +625,24 @@ function handleTimelineScroll(event) {
 }
 
 function getYearFromDate(dateStr) {
-	const year = parseInt(String(dateStr || '').split('-')[0] || 0, 10)
-	return Number.isNaN(year) ? 0 : year
+	return parseDate(dateStr).year || 0
 }
 
 function getMonthFromDate(dateStr) {
-	const month = parseInt(String(dateStr || '').split('-')[1] || 0, 10)
-	return Number.isNaN(month) ? 0 : month
+	// 只有年份的事件按 1 月处理，保证时间轴与日历中可见
+	return parseDate(dateStr).month || 1
 }
 
 function getDateGroupKey(dateStr) {
-	const [year, month, day] = String(dateStr || '').split('-')
+	const { year, month, day } = parseDate(dateStr)
+	const yearText = String(year)
+	const monthText = String(month || 1).padStart(2, '0')
+	const dayText = String(day || 1).padStart(2, '0')
 	// 按月视图按“日”分组，让同月不同日期的事件在月份宽度内按日期分散显示；按年视图仍按月聚合
 	if (currentGranularity.value === 1 && day) {
-		return `${year}-${month}-${day}`
+		return `${yearText}-${monthText}-${dayText}`
 	}
-	return `${year}-${month}`
+	return `${yearText}-${monthText}`
 }
 
 function getLabelText(label) {
@@ -734,7 +754,7 @@ function processPhaseExperiences() {
 	}
 	const phaseExperiences = filteredLifeExperiences.value
 		.filter(experience => experience.is_phase_event && experience.start_date && experience.end_date)
-		.sort((firstItem, secondItem) => new Date(firstItem.start_date) - new Date(secondItem.start_date))
+		.sort((firstItem, secondItem) => toDateNumber(firstItem.start_date) - toDateNumber(secondItem.start_date))
 
 	const phaseEventHeightPx = CONSTS.PHASE_EVENT_HEIGHT * rpxToPxRatio
 	const phaseEventGapPx = CONSTS.PHASE_EVENT_GAP * rpxToPxRatio
@@ -783,28 +803,42 @@ function processPhaseExperiences() {
 	}).filter(Boolean)
 }
 
+function getMonthRangeNumber(year, month) {
+	const numericYear = Number(year) || 0
+	const numericMonth = Number(month) || 1
+	return {
+		start: numericYear * 10000 + numericMonth * 100 + 1,
+		end: numericYear * 10000 + numericMonth * 100 + 31
+	}
+}
+
+// 一次性设置年月日，兼容公元前年份、0-99 年被 Date 映射到 1900+ 以及跨年月份溢出
+function createCalendarDate(year, monthIndex, day) {
+	const date = new Date(2000, 0, 1)
+	date.setFullYear(Number(year) || 0, monthIndex, day)
+	return date
+}
+
+function isPhaseEventInMonth(experience, year, month) {
+	const phaseStart = toDateNumber(experience.start_date)
+	const phaseEnd = toDateNumber(experience.end_date) || phaseStart
+	if (!phaseStart) {
+		return false
+	}
+	const range = getMonthRangeNumber(year, month)
+	return !(range.end < phaseStart || range.start > phaseEnd)
+}
+
 function isExperienceInCurrentRange(experience) {
 	if (isCalendarMode.value) {
 		if (experience.is_phase_event) {
-			const experienceStart = new Date(experience.start_date)
-			experienceStart.setHours(0, 0, 0, 0)
-			const experienceEnd = new Date(experience.end_date)
-			experienceEnd.setHours(23, 59, 59, 999)
-			const currentMonthStart = new Date(calendarYear.value, calendarMonth.value - 1, 1, 0, 0, 0)
-			const currentMonthEnd = new Date(calendarYear.value, calendarMonth.value, 0, 23, 59, 59, 999)
-			return !(currentMonthEnd < experienceStart || currentMonthStart > experienceEnd)
+			return isPhaseEventInMonth(experience, calendarYear.value, calendarMonth.value)
 		}
 		return getYearFromDate(experience.date) === calendarYear.value && getMonthFromDate(experience.date) === calendarMonth.value
 	}
 
 	if (experience.is_phase_event) {
-		const experienceStart = new Date(experience.start_date)
-		experienceStart.setHours(0, 0, 0, 0)
-		const experienceEnd = new Date(experience.end_date)
-		experienceEnd.setHours(23, 59, 59, 999)
-		const currentMonthStart = new Date(currentLeftYear.value, currentLeftMonth.value - 1, 1, 0, 0, 0)
-		const currentMonthEnd = new Date(currentLeftYear.value, currentLeftMonth.value, 0, 23, 59, 59, 999)
-		return !(currentMonthEnd < experienceStart || currentMonthStart > experienceEnd)
+		return isPhaseEventInMonth(experience, currentLeftYear.value, currentLeftMonth.value)
 	}
 
 	const experienceYear = getYearFromDate(experience.date)
@@ -828,9 +862,9 @@ function calculateNearestExperiences() {
 			if (firstIsPhase !== secondIsPhase) {
 				return firstIsPhase ? 1 : -1
 			}
-			const firstStart = String(firstItem?.start_date || firstItem?.date || '').trim()
-			const secondStart = String(secondItem?.start_date || secondItem?.date || '').trim()
-			return firstStart.localeCompare(secondStart)
+			const firstStart = firstItem?.start_date || firstItem?.date || ''
+			const secondStart = secondItem?.start_date || secondItem?.date || ''
+			return toDateNumber(firstStart) - toDateNumber(secondStart)
 		})
 }
 
@@ -838,27 +872,28 @@ function getYearRulerLeft(year) {
 	if (!timelineStartDate.value || !year) {
 		return 0
 	}
-	for (let monthOffset = 0; monthOffset < totalTimelineMonths.value; monthOffset += 1) {
-		const targetDate = addMonthsToDate(timelineStartDate.value, monthOffset)
-		if (Number(targetDate.year) === Number(year) && (monthOffset === 0 || Number(targetDate.month) === 1)) {
-			return monthOffset * monthUnitWidth.value
-		}
-	}
-	return 0
+	const start = parseDate(timelineStartDate.value)
+	if (!start.year) return 0
+	const startYear = Number(start.year)
+	const startMonth = Number(start.month || 1)
+	const targetYear = Number(year)
+	// 目标年 1 月相对于起点的月偏移
+	const monthOffset = (targetYear - startYear) * 12 + (1 - startMonth)
+	if (monthOffset < 0 || monthOffset > totalTimelineMonths.value) return 0
+	return monthOffset * monthUnitWidth.value
 }
 
 function getExperienceNodeLeft(dateKey) {
 	if (!timelineStartDate.value || !dateKey) {
 		return 0
 	}
-	const [yearText, monthText, dayText] = String(dateKey).split('-')
-	const monthOffset = getTotalMonthsBetweenDates(timelineStartDate.value, `${yearText}-${monthText}-01`)
-	const day = Number(dayText || 0)
+	const { year: yearNumber, month: monthNumber, day } = parseDate(dateKey)
+	const monthOffset = getTotalMonthsBetweenDates(timelineStartDate.value, `${yearNumber}-${String(monthNumber || 1).padStart(2, '0')}-01`)
 	if (!day) {
 		return monthOffset * monthUnitWidth.value
 	}
 	// 同一月内按日期在月份宽度内偏移，避免所有事件都堆在月份起点
-	const daysInMonth = new Date(Number(yearText), Number(monthText), 0).getDate()
+	const daysInMonth = createCalendarDate(yearNumber, monthNumber || 1, 0).getDate()
 	const dayRatio = daysInMonth > 1 ? (day - 1) / daysInMonth : 0
 	return (monthOffset + dayRatio) * monthUnitWidth.value
 }
@@ -905,18 +940,31 @@ function getClientPlatform() {
 	return 'mp-weixin'
 }
 
-function viewShareDetail(item) {
+async function viewShareDetail(item) {
 	shareDetailItem.value = item
 	shareDetailVisible.value = true
-	uni.showLoading({ title: '正在加载二维码...' })
-	httpRequest('/get_share_qrcode', { share_id: item.share_id, client_platform: getClientPlatform() }, { method: 'POST', needToken: true, showErrorToast: false })
-		.then(res => {
-			uni.hideLoading()
-			shareDetailQrcode.value = (res?.code === 200 && res?.data?.qrcode_base64) ? res.data.qrcode_base64 : ''
-		})
-		.catch(() => {
-			uni.hideLoading()
-		})
+	shareDetailQrcode.value = ''
+	shareDetailH5Qrcode.value = ''
+	shareDetailError.value = ''
+	shareDetailLoading.value = true
+	try {
+		const res = await httpRequest('/get_share_qrcode', { share_id: item.share_id, client_platform: getClientPlatform() }, { method: 'POST', needToken: true, showErrorToast: false })
+		if (res?.code === 200) {
+			shareDetailQrcode.value = String(res?.data?.qrcode_base64 || '').trim()
+			shareDetailH5Qrcode.value = String(res?.data?.h5_qrcode_base64 || '').trim()
+			if (!shareDetailQrcode.value && !shareDetailH5Qrcode.value) {
+				shareDetailError.value = '二维码生成失败，请稍后重试'
+			} else if (!shareDetailQrcode.value || !shareDetailH5Qrcode.value) {
+				shareDetailError.value = '部分二维码生成失败，请稍后重试'
+			}
+		} else {
+			shareDetailError.value = res?.message || '二维码生成失败，请稍后重试'
+		}
+	} catch (error) {
+		shareDetailError.value = '网络错误，请稍后重试'
+	} finally {
+		shareDetailLoading.value = false
+	}
 }
 
 function previewShare() {
@@ -1159,7 +1207,9 @@ function initCharacterInfo() {
 		deathYear: 0,
 		deathMonth: 0,
 		endYear: 0,
-		endMonth: 0
+		endMonth: 0,
+		entity_type: String(rawCharacter.value.entity_type || ''),
+		org_id: String(rawCharacter.value.org_id || ''),
 	}
 
 	const birthDate = parseDate(birthday)
@@ -1178,7 +1228,8 @@ function initCharacterInfo() {
 	} else {
 		const today = getCurrentDateStr()
 		const currentAgeValue = calculateAge(birthday, today)
-		if (currentAgeValue <= CONSTS.MAX_AGE) {
+		const isOrganization = character.value.entity_type === 'organization'
+		if (currentAgeValue <= CONSTS.MAX_AGE || isOrganization) {
 			character.value.isDead = false
 			character.value.age = currentAgeValue
 			character.value.deathday = today
@@ -1205,7 +1256,8 @@ function initCharacterInfo() {
 	startDate.value = character.value.birthday
 	endDate.value = `${character.value.endYear}-${String(character.value.endMonth).padStart(2, '0')}-01`
 
-	const hasPreservedPosition = Number(preservedLeftYear) > 0 && Number(preservedLeftMonth) > 0
+	const preservedYearNumber = Number(preservedLeftYear)
+	const hasPreservedPosition = Number.isFinite(preservedYearNumber) && preservedYearNumber !== 0 && Number(preservedLeftMonth) > 0
 	if (hasPreservedPosition) {
 		currentLeftYear.value = preservedLeftYear
 		currentLeftMonth.value = preservedLeftMonth
@@ -1381,7 +1433,7 @@ onUnload(() => {
 .life-container {
 	width: 100vw;
 	min-height: 100vh;
-	background: linear-gradient(180deg, #f8f3ea 0%, #efe4d1 100%);
+	background: linear-gradient(180deg, var(--vus-bg-panel) 0%, var(--vus-bg-deep) 100%);
 	position: relative;
 }
 
@@ -1413,7 +1465,7 @@ onUnload(() => {
 
 .ai-hint-text {
 	font-size: 24rpx;
-	color: #8a6d3b;
+	color: var(--vus-primary);
 }
 
 .nearest-event-box {
@@ -1428,7 +1480,7 @@ onUnload(() => {
 	display: block;
 	font-size: 28rpx;
 	margin-bottom: 16rpx;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 }
 
 .event-list {
@@ -1459,14 +1511,14 @@ onUnload(() => {
 	position: relative;
 	padding: 0 18rpx;
 	font-size: 22rpx;
-	color: #8a6d3b;
+	color: var(--vus-primary);
 	background: rgba(255, 251, 244, 0.96);
 }
 
 .event-item {
 	padding: 22rpx;
 	border-radius: 18rpx;
-	background: linear-gradient(180deg, #fffdf9 0%, #f6ecdf 100%);
+	background: linear-gradient(180deg, var(--vus-bg-card) 0%, var(--vus-bg-panel) 100%);
 	border: 1rpx solid rgba(138, 109, 59, 0.1);
 }
 
@@ -1506,12 +1558,12 @@ onUnload(() => {
 
 .event-label-name {
 	font-size: 22rpx;
-	color: #7a6358;
+	color: var(--vus-text-muted);
 }
 
 .event-title {
 	font-size: 30rpx;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 	display: block;
 	margin-top: 0;
 	line-height: 1.5;
@@ -1520,7 +1572,7 @@ onUnload(() => {
 .detail-title {
 	font-size: 30rpx;
 	font-weight: 700;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 }
 
 .event-visibility.small {
@@ -1530,12 +1582,12 @@ onUnload(() => {
 	background: #f6efe4;
 	line-height: 1.2;
 	flex-shrink: 0;
-	color: #7a6358;
+	color: var(--vus-text-muted);
 }
 
 .event-visibility.visibility-clickable {
 	background: rgba(138, 109, 59, 0.1);
-	color: #8a6d3b;
+	color: var(--vus-primary);
 }
 
 .event-date,
@@ -1545,7 +1597,7 @@ onUnload(() => {
 	display: block;
 	margin-top: 10rpx;
 	font-size: 24rpx;
-	color: #7a6358;
+	color: var(--vus-text-muted);
 }
 
 .detail-date,
@@ -1559,7 +1611,7 @@ onUnload(() => {
 	font-size: 24rpx;
 	max-height: 164rpx;
 	overflow: hidden;
-	color: #7a6358;
+	color: var(--vus-text-muted);
 }
 
 .event-content-wrap {
@@ -1573,7 +1625,7 @@ onUnload(() => {
 	right: 0;
 	bottom: 0;
 	height: 56rpx;
-	background: linear-gradient(180deg, rgba(246, 236, 223, 0) 0%, rgba(246, 236, 223, 0.92) 72%, #f6ecdf 100%);
+	background: linear-gradient(180deg, rgba(246, 236, 223, 0) 0%, rgba(246, 236, 223, 0.92) 72%, var(--vus-bg-panel) 100%);
 	pointer-events: none;
 }
 
@@ -1617,7 +1669,7 @@ onUnload(() => {
 
 .calendar-title {
 	font-size: 30rpx;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 }
 
 .calendar-weekday-row {
@@ -1628,7 +1680,7 @@ onUnload(() => {
 .calendar-weekday {
 	flex: 1;
 	font-size: 22rpx;
-	color: #9a7d63;
+	color: var(--vus-text-secondary);
 }
 
 .calendar-grid {
@@ -1658,12 +1710,12 @@ onUnload(() => {
 
 .calendar-day-num {
 	font-size: 22rpx;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 	margin-bottom: 4rpx;
 }
 
 .calendar-day-num.today-badge {
-	background: #8a6d3b;
+	background: var(--vus-primary);
 	color: #fff;
 	width: 36rpx;
 	height: 36rpx;
@@ -1735,7 +1787,7 @@ onUnload(() => {
 
 .fab-label {
 	font-size: 20rpx;
-	color: #8a6d3b;
+	color: var(--vus-primary);
 	line-height: 1;
 }
 
@@ -1762,7 +1814,7 @@ onUnload(() => {
 .share-popup-dialog {
 	width: 100%;
 	max-height: 70vh;
-	background: #faf8f3;
+	background: var(--vus-bg-card);
 	border-radius: 28rpx 28rpx 0 0;
 	padding: 28rpx 24rpx calc(28rpx + env(safe-area-inset-bottom));
 	display: flex;
@@ -1778,7 +1830,7 @@ onUnload(() => {
 
 .share-popup-title {
 	font-size: 32rpx;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 }
 
 .share-popup-close {
@@ -1788,13 +1840,13 @@ onUnload(() => {
 	align-items: center;
 	justify-content: center;
 	font-size: 40rpx;
-	color: #9a7d63;
+	color: var(--vus-text-secondary);
 }
 
 .share-popup-tabs {
 	display: flex;
 	margin-bottom: 20rpx;
-	background: #efe4d1;
+	background: var(--vus-bg-deep);
 	border-radius: 999rpx;
 	padding: 6rpx;
 }
@@ -1803,12 +1855,12 @@ onUnload(() => {
 	flex: 1;
 	padding: 14rpx;
 	font-size: 24rpx;
-	color: #7a6358;
+	color: var(--vus-text-muted);
 	border-radius: 999rpx;
 }
 
 .share-popup-tab.active {
-	background: linear-gradient(135deg, #8a6d3b 0%, #6f5647 100%);
+	background: linear-gradient(135deg, var(--vus-primary) 0%, var(--vus-primary-dark) 100%);
 	color: #fff;
 }
 
@@ -1821,7 +1873,7 @@ onUnload(() => {
 .share-list-status {
 	padding: 60rpx 0;
 	font-size: 26rpx;
-	color: #9a7d63;
+	color: var(--vus-text-secondary);
 }
 
 .share-list {
@@ -1835,7 +1887,7 @@ onUnload(() => {
 	align-items: center;
 	justify-content: space-between;
 	padding: 20rpx;
-	background: #fdf8f0;
+	background: var(--vus-bg-page);
 	border: 1rpx solid rgba(138, 109, 59, 0.12);
 }
 
@@ -1846,13 +1898,13 @@ onUnload(() => {
 
 .share-card-title {
 	font-size: 26rpx;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 	display: block;
 }
 
 .share-card-meta {
 	font-size: 22rpx;
-	color: #9a7d63;
+	color: var(--vus-text-secondary);
 	margin-top: 6rpx;
 	display: block;
 }
@@ -1869,7 +1921,7 @@ onUnload(() => {
 	font-size: 22rpx;
 	border: 1rpx solid rgba(138, 109, 59, 0.15);
 	background: rgba(255, 253, 249, 0.9);
-	color: #8a6d3b;
+	color: var(--vus-primary);
 }
 
 .share-card-btn.del {
@@ -1892,13 +1944,13 @@ onUnload(() => {
 
 .share-create-desc {
 	font-size: 26rpx;
-	color: #9a7d63;
+	color: var(--vus-text-secondary);
 }
 
 .share-create-btn {
 	padding: 20rpx 48rpx;
 	border-radius: 999rpx;
-	background: linear-gradient(135deg, #8a6d3b 0%, #6f5647 100%);
+	background: linear-gradient(135deg, var(--vus-primary) 0%, var(--vus-primary-dark) 100%);
 	color: #fff;
 	font-size: 28rpx;
 	box-shadow: 0 8rpx 20rpx rgba(138, 109, 59, 0.2);
@@ -1915,8 +1967,12 @@ onUnload(() => {
 }
 
 .share-detail-dialog {
-	width: 540rpx;
-	background: #faf8f3;
+	width: 680rpx;
+	max-width: calc(100% - 48rpx);
+	max-height: 90vh;
+	overflow-y: auto;
+	box-sizing: border-box;
+	background: var(--vus-bg-card);
 	border-radius: 22rpx;
 	padding: 28rpx 24rpx;
 	display: flex;
@@ -1934,7 +1990,7 @@ onUnload(() => {
 
 .share-detail-title {
 	font-size: 28rpx;
-	color: #5d4037;
+	color: var(--vus-primary-dark);
 }
 
 .share-detail-close {
@@ -1944,30 +2000,135 @@ onUnload(() => {
 	align-items: center;
 	justify-content: center;
 	font-size: 40rpx;
-	color: #9a7d63;
+	color: var(--vus-text-secondary);
+}
+
+.share-detail-qrcodes {
+	width: 100%;
+	display: flex;
+	align-items: stretch;
+	justify-content: center;
+	gap: 16rpx;
+}
+
+.share-detail-qrcode-item {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 12rpx;
+	padding: 16rpx 8rpx;
+	border-radius: 18rpx;
+	background: rgba(138, 109, 59, 0.05);
+}
+
+.share-detail-qrcode-label {
+	font-size: 24rpx;
+	color: var(--vus-primary-dark);
 }
 
 .share-detail-qrcode {
-	width: 400rpx;
-	height: 400rpx;
-	margin: 20rpx 0;
+	width: 260rpx;
+	height: 260rpx;
+	flex-shrink: 0;
+}
+
+.share-detail-qrcode-desc {
+	font-size: 20rpx;
+	color: var(--vus-text-muted);
+	text-align: center;
 }
 
 .share-detail-loading {
-	width: 400rpx;
-	height: 400rpx;
+	width: 260rpx;
+	height: 260rpx;
+	padding: 20rpx;
+	box-sizing: border-box;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	color: #9a7d63;
+	font-size: 22rpx;
+	color: var(--vus-text-secondary);
+}
+
+.share-detail-error {
+	margin-top: 16rpx;
+	font-size: 22rpx;
+	color: #b34a3c;
 }
 
 .share-detail-btn {
 	margin-top: 16rpx;
 	padding: 18rpx 48rpx;
 	border-radius: 999rpx;
-	background: linear-gradient(135deg, #8a6d3b 0%, #6f5647 100%);
+	background: linear-gradient(135deg, var(--vus-primary) 0%, var(--vus-primary-dark) 100%);
 	color: #fff;
 	font-size: 28rpx;
 }
+/* #ifdef H5 */
+@media screen and (min-width: 768px) {
+	.life-container {
+		width: 100%;
+	}
+
+	.life-inner-wrapper {
+		max-width: 960px;
+		margin: 0 auto;
+		padding: 24px 32px 160px;
+		box-sizing: border-box;
+	}
+
+	.calendar-container {
+		padding: 16px 20px;
+	}
+
+	.nearest-event-box {
+		padding: 24px;
+	}
+
+	.event-list {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+		gap: 16px;
+	}
+
+	.event-group-divider {
+		grid-column: 1 / -1;
+	}
+
+	.event-item {
+		padding: 20px;
+	}
+
+	.floating-btns {
+		right: calc(max(0px, (100vw - 960px) / 2) + 32px);
+		bottom: 24px;
+		height: auto;
+	}
+
+	.share-popup-dialog {
+		max-width: 640px;
+		margin: 0 auto;
+		border-radius: 16px 16px 0 0;
+	}
+
+	.share-list {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+		gap: 16px;
+	}
+
+	.share-card {
+		padding: 16px;
+	}
+
+	.share-detail-dialog {
+		width: 100%;
+		max-width: 640px;
+		margin: 0 auto;
+		border-radius: 16px;
+	}
+}
+/* #endif */
 </style>

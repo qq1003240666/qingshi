@@ -4,7 +4,7 @@
 			<view class="privacy-popup-header">
 				<text class="privacy-popup-title">族谱隐私设置</text>
 				<view class="privacy-popup-close" @click="$emit('close')">
-					<uni-icons type="close" size="20" color="#8a6d3b"></uni-icons>
+					<uni-icons type="close" size="20" color="var(--vus-primary)"></uni-icons>
 				</view>
 			</view>
 			<scroll-view class="privacy-popup-body" scroll-y="true">
@@ -121,7 +121,7 @@
 				<view class="privacy-help-header">
 					<text class="privacy-help-title">{{ helpTitle }}</text>
 					<view class="privacy-help-close" @click="closeHelp">
-						<uni-icons type="close" size="18" color="#8a6d3b"></uni-icons>
+						<uni-icons type="close" size="18" color="var(--vus-primary)"></uni-icons>
 					</view>
 				</view>
 				<scroll-view class="privacy-help-body" scroll-y="true">
@@ -235,7 +235,7 @@ function closeHelp() {
 	max-width: 640rpx;
 	max-height: 85vh;
 	border-radius: 28rpx;
-	background: linear-gradient(180deg, #fffaf3 0%, #f7efe2 100%);
+	background: linear-gradient(180deg, var(--vus-text-inverse) 0%, #f7efe2 100%);
 	box-shadow: 0 24rpx 60rpx rgba(39, 25, 17, 0.28);
 	display: flex;
 	flex-direction: column;
@@ -265,7 +265,7 @@ function closeHelp() {
 .privacy-popup-title {
 	font-size: 30rpx;
 	font-weight: 700;
-	color: #5f3621;
+	color: var(--vus-primary-dark);
 }
 
 .privacy-popup-close {
@@ -306,7 +306,7 @@ function closeHelp() {
 .privacy-panel-title {
 	font-size: 24rpx;
 	font-weight: 700;
-	color: #6f4528;
+	color: var(--vus-primary-dark);
 }
 
 .privacy-help-btn {
@@ -320,7 +320,7 @@ function closeHelp() {
 
 .privacy-loading-text {
 	font-size: 20rpx;
-	color: #9c7f65;
+	color: var(--vus-primary);
 	margin-left: auto;
 }
 
@@ -348,12 +348,12 @@ function closeHelp() {
 .privacy-item-title {
 	font-size: 26rpx;
 	font-weight: 600;
-	color: #5f3621;
+	color: var(--vus-primary-dark);
 }
 
 .privacy-item-desc {
 	font-size: 20rpx;
-	color: #9c7f65;
+	color: var(--vus-primary);
 }
 
 .privacy-switch {
@@ -387,7 +387,7 @@ function closeHelp() {
 	border-radius: 999rpx;
 	background: rgba(138, 75, 42, 0.1);
 	font-size: 24rpx;
-	color: #6f4528;
+	color: var(--vus-primary-dark);
 	font-weight: 600;
 }
 
@@ -418,7 +418,7 @@ function closeHelp() {
 }
 
 .share-mode-btn.active .share-mode-btn-text {
-	color: #fffaf2;
+	color: var(--qs-panel);
 }
 
 /* 已选分享 */
@@ -443,13 +443,13 @@ function closeHelp() {
 
 .selected-share-label {
 	font-size: 18rpx;
-	color: #9c7f65;
+	color: var(--vus-primary);
 }
 
 .selected-share-title {
 	font-size: 22rpx;
 	font-weight: 600;
-	color: #5f3621;
+	color: var(--vus-primary-dark);
 	word-break: break-all;
 }
 
@@ -458,7 +458,7 @@ function closeHelp() {
 	border-radius: 999rpx;
 	background: rgba(138, 75, 42, 0.12);
 	font-size: 20rpx;
-	color: #8a4b2a;
+	color: var(--vus-accent);
 	flex-shrink: 0;
 }
 
@@ -486,7 +486,7 @@ function closeHelp() {
 	max-width: 620rpx;
 	max-height: 70vh;
 	border-radius: 28rpx;
-	background: #fffaf3;
+	background: var(--vus-text-inverse);
 	box-shadow: 0 24rpx 60rpx rgba(39, 25, 17, 0.32);
 	padding: 28rpx;
 	box-sizing: border-box;
@@ -505,7 +505,7 @@ function closeHelp() {
 .privacy-help-title {
 	font-size: 26rpx;
 	font-weight: 700;
-	color: #5f3621;
+	color: var(--vus-primary-dark);
 }
 
 .privacy-help-close {
@@ -538,7 +538,7 @@ function closeHelp() {
 	min-width: 120rpx;
 	font-size: 22rpx;
 	font-weight: 700;
-	color: #6f4528;
+	color: var(--vus-primary-dark);
 	flex-shrink: 0;
 }
 

@@ -209,7 +209,7 @@ def _read_career_list(uid: str, args: Dict[str, Any]) -> Dict[str, Any]:
     if not ensure_existing_user_uid(target_uid):
         return {'success': False, 'message': '目标用户不存在'}
 
-    access = resolve_user_career_access(uid, target_uid)
+    access = resolve_user_career_access(uid, target_uid, entry='family')
     if access['mode'] == 'denied':
         return {'success': False, 'message': access.get('message') or '你没有权限查看该用户的生涯'}
 
@@ -277,7 +277,7 @@ def _read_career_events_detail(uid: str, args: Dict[str, Any]) -> Dict[str, Any]
     if not ensure_existing_user_uid(target_uid):
         return {'success': False, 'message': '目标用户不存在'}
 
-    access = resolve_user_career_access(uid, target_uid)
+    access = resolve_user_career_access(uid, target_uid, entry='family')
     if access['mode'] == 'denied':
         return {'success': False, 'message': access.get('message') or '你没有权限查看该用户的生涯'}
 

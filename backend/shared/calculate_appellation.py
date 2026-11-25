@@ -17,13 +17,88 @@
 - 继子女关系用注释标注（如"儿子(继)"）
 - 表堂兄弟姐妹区分：父亲的兄弟的子女为堂亲，其他为表亲
 """
-def calculate_kinship(relation_list, my_userinfo, to_userinfo):
+_RANK_TEXT = {1: '大', 2: '二', 3: '三', 4: '四', 5: '五', 6: '六', 7: '七', 8: '八', 9: '九', 10: '十'}
+
+
+def normalize_birthday(value):
+    """把 birthday 归一化为可比较的 (年, 月, 日) 元组，无法解析时返回 None"""
+    text = str(value or '').strip()
+    if not text:
+        return None
+    for ch in ('年', '月', '日', '/', '.'):
+        text = text.replace(ch, '-')
+    parts = [part for part in text.split('-') if part.strip().isdigit()]
+    if not parts:
+        return None
+    year = int(parts[0])
+    month = int(parts[1]) if len(parts) > 1 else 0
+    day = int(parts[2]) if len(parts) > 2 else 0
+    return (year, month, day)
+
+
+def format_rank_text(rank):
+    """把数字排行（1、2、3…）转换为中文排行前缀（大、二、三…）"""
+    try:
+        number = int(rank)
+    except (TypeError, ValueError):
+        return ''
+    if number <= 0:
+        return ''
+    if number <= 10:
+        return _RANK_TEXT[number]
+    if number < 20:
+        return '十' + _RANK_TEXT.get(number - 10, '')
+    return str(number)
+
+
+def _ranked_parent_sibling_name(parent_relation, sibling_relation, rank_text):
+    """父/母的兄弟姐妹加上排行后的称谓（如 三姨、二姑、三舅）"""
+    if not rank_text:
+        return ''
+    if parent_relation == 'mother':
+        if sibling_relation in ('bigsister', 'smallsister'):
+            return f'{rank_text}姨'
+        if sibling_relation in ('bigbrother', 'smallbrother'):
+            return f'{rank_text}舅'
+    if parent_relation == 'father':
+        if sibling_relation in ('bigsister', 'smallsister'):
+            return f'{rank_text}姑'
+        if sibling_relation == 'bigbrother':
+            return f'{rank_text}伯'
+        if sibling_relation == 'smallbrother':
+            return f'{rank_text}叔'
+    return ''
+
+
+def _ranked_parent_sibling_spouse_name(parent_relation, sibling_relation, rank_text):
+    """父/母的兄弟姐妹的配偶加上排行后的称谓（如 三姨父、二姑父、三舅妈）"""
+    if not rank_text:
+        return ''
+    if parent_relation == 'mother':
+        if sibling_relation in ('bigsister', 'smallsister'):
+            return f'{rank_text}姨父'
+        if sibling_relation in ('bigbrother', 'smallbrother'):
+            return f'{rank_text}舅妈'
+    if parent_relation == 'father':
+        if sibling_relation in ('bigsister', 'smallsister'):
+            return f'{rank_text}姑父'
+        if sibling_relation == 'bigbrother':
+            return f'{rank_text}伯母'
+        if sibling_relation == 'smallbrother':
+            return f'{rank_text}婶'
+    return ''
+
+
+def calculate_kinship(relation_list, my_userinfo, to_userinfo, sibling_rank=None):
     """
     根据输入的家庭成员关系列表计算对应的称谓
     
     Args:
         relation_list (list): 家庭成员关系列表，元素只能是'father', 'mother', 'bigbrother', 'smallbrother', 
                              'bigsister', 'smallsister', 'son', 'daughter', 'spouse'
+        my_userinfo (dict): 根节点用户信息（用于判断年龄大小，需 birthday）
+        to_userinfo (dict): 目标成员信息（用于判断年龄大小，需 birthday）
+        sibling_rank (int|str): 目标成员是父/母的第几个兄弟姐妹（用于 大姨/二姨/三姨、三姨父 等排行称谓）
     
     Returns:
         str: 计算得到的称谓
@@ -32,17 +107,12 @@ def calculate_kinship(relation_list, my_userinfo, to_userinfo):
         ValueError: 如果输入列表为空或包含无效的关系类型
     """
 
-    # 对比年龄
-    Age_comparison=0
-    try:
-        my_brithday_year = my_userinfo.get('birthday','')
-        to_brithday_year = to_userinfo.get('birthday','')
-        if my_brithday_year >= to_brithday_year:
-            Age_comparison = 1 # 我比对方小
-        else:
-            Age_comparison = 0 # 我比对方大
-    except:
-        Age_comparison = 0
+    # 年龄对比：以根节点用户为基准，判断对方比自己大还是小
+    target_is_older = True  # 无法判断时默认按“哥/姐”处理
+    my_birthday = normalize_birthday((my_userinfo or {}).get('birthday'))
+    to_birthday = normalize_birthday((to_userinfo or {}).get('birthday'))
+    if my_birthday and to_birthday:
+        target_is_older = to_birthday < my_birthday
 
 
     # 辅助函数：将英文关系转换为中文名称
@@ -174,7 +244,9 @@ def calculate_kinship(relation_list, my_userinfo, to_userinfo):
             'son': '儿子',
             'daughter': '女儿'
     }
-    if my_userinfo.get('gender_index',0) == 0:
+    _my_gender = (my_userinfo or {}).get('gender', (my_userinfo or {}).get('gender_index', 0))
+    _is_female = _my_gender in (2, '2', '女', 'female')
+    if not _is_female:
         level2_maps['spouse'] = man_spouse
     else:
         level2_maps['spouse'] = woman_spouse
@@ -182,6 +254,11 @@ def calculate_kinship(relation_list, my_userinfo, to_userinfo):
     # 长度为2的情况
     if length == 2:
         rel1, rel2 = relation_list
+        # 父/母的兄弟姐妹优先使用排行称谓：大姨/二姨/三姨、三舅、二伯、三叔、二姑
+        if rel1 in ('father', 'mother') and rel2 in ('bigbrother', 'smallbrother', 'bigsister', 'smallsister'):
+            ranked_name = _ranked_parent_sibling_name(rel1, rel2, format_rank_text(sibling_rank))
+            if ranked_name:
+                return ranked_name
         if rel2 in level2_maps.get(rel1, {}):
             return level2_maps[rel1][rel2]
         else:
@@ -306,7 +383,7 @@ def calculate_kinship(relation_list, my_userinfo, to_userinfo):
             },
             'son': {
                 'son': '侄孙',
-                'daughter': '侄女'
+                'daughter': '侄孙女'
             },
             'daughter': {
                 'son': '侄孙',
@@ -325,7 +402,7 @@ def calculate_kinship(relation_list, my_userinfo, to_userinfo):
             },
             'son': {
                 'son': '甥孙',
-                'daughter': '甥女'
+                'daughter': '甥孙女'
             },
             'daughter': {
                 'son': '甥孙',
@@ -344,7 +421,7 @@ def calculate_kinship(relation_list, my_userinfo, to_userinfo):
             },
             'son': {
                 'son': '甥孙',
-                'daughter': '甥女'
+                'daughter': '甥孙女'
             },
             'daughter': {
                 'son': '甥孙',
@@ -392,55 +469,44 @@ def calculate_kinship(relation_list, my_userinfo, to_userinfo):
     }
 
 
-    if Age_comparison == 1:
-        level3_maps['father']['bigbrother']['son'] = '堂哥'
-        level3_maps['father']['bigbrother']['daughter'] = '堂姐'
-        level3_maps['father']['smallbrother']['son'] = '堂哥'
-        level3_maps['father']['smallbrother']['daughter'] = '堂哥'
-        level3_maps['father']['bigsister']['son']= '表哥'
-        level3_maps['father']['bigsister']['daughter']='表姐'
-        level3_maps['father']['smallsister']['son']='表哥'
-        level3_maps['father']['smallsister']['daughter']='表姐'
+    def _cousin_appellation(parent_relation, sibling_relation, child_relation):
+        """父/母的兄弟姐妹的子女：父亲的兄弟之子女为堂亲，其余为表亲，再按年龄分哥/弟/姐/妹"""
+        is_tang = parent_relation == 'father' and sibling_relation in ('bigbrother', 'smallbrother')
+        prefix = '堂' if is_tang else '表'
+        child_is_female = child_relation == 'daughter'
+        if child_is_female:
+            return f"{prefix}{'姐' if target_is_older else '妹'}"
+        return f"{prefix}{'哥' if target_is_older else '弟'}"
 
-        level3_maps['mother']['bigbrother']['son'] = '表哥'
-        level3_maps['mother']['bigbrother']['daughter'] = '表姐'
-        level3_maps['mother']['smallbrother']['son'] = '表哥'
-        level3_maps['mother']['smallbrother']['daughter'] = '表姐'
-        level3_maps['mother']['bigsister']['son']='表哥'
-        level3_maps['mother']['bigsister']['daughter']='表姐'
-        level3_maps['mother']['smallsister']['son']='表哥'
-        level3_maps['mother']['smallsister']['daughter']='表姐'
-
-    if Age_comparison == 0:
-        level3_maps['father']['bigbrother']['son'] = '堂第'
-        level3_maps['father']['bigbrother']['daughter'] = '堂妹'
-        level3_maps['father']['smallbrother']['son'] = '堂第'
-        level3_maps['father']['smallbrother']['daughter'] = '堂妹'
-        level3_maps['father']['bigsister']['son']= '表第'
-        level3_maps['father']['bigsister']['daughter']='表妹'
-        level3_maps['father']['smallsister']['son']='表第'
-        level3_maps['father']['smallsister']['daughter']='表妹'
-
-        level3_maps['mother']['bigbrother']['son'] = '表第'
-        level3_maps['mother']['bigbrother']['daughter'] = '表妹'
-        level3_maps['mother']['smallbrother']['son'] = '表第'
-        level3_maps['mother']['smallbrother']['daughter'] = '表妹'
-        level3_maps['mother']['bigsister']['son']='表第'
-        level3_maps['mother']['bigsister']['daughter']='表妹'
-        level3_maps['mother']['smallsister']['son']='表第'
-        level3_maps['mother']['smallsister']['daughter']='表妹'
-
-
-
-    
     # 长度为3的情况
     if length == 3:
         rel1, rel2, rel3 = relation_list
+
+        # 父/母的兄弟姐妹的配偶：三姨父、二姑父、三舅妈、二伯母、三婶
+        if rel1 in ('father', 'mother') and rel2 in ('bigbrother', 'smallbrother', 'bigsister', 'smallsister'):
+            if rel3 == 'spouse':
+                spouse_name = _ranked_parent_sibling_spouse_name(rel1, rel2, format_rank_text(sibling_rank))
+                if spouse_name:
+                    return spouse_name
+                default_spouse_map = {
+                    ('mother', 'bigsister'): '姨父',
+                    ('mother', 'smallsister'): '姨父',
+                    ('mother', 'bigbrother'): '舅妈',
+                    ('mother', 'smallbrother'): '舅妈',
+                    ('father', 'bigbrother'): '伯母',
+                    ('father', 'smallbrother'): '婶婶',
+                    ('father', 'bigsister'): '姑父',
+                    ('father', 'smallsister'): '姑父',
+                }
+                return default_spouse_map.get((rel1, rel2), f"{_get_relation_name(rel2)}的{_get_relation_name(rel3)}")
+            # 父/母的兄弟姐妹的子女：堂哥/堂弟/堂姐/堂妹、表哥/表弟/表姐/表妹
+            if rel3 in ('son', 'daughter'):
+                return _cousin_appellation(rel1, rel2, rel3)
+
         if rel1 in level3_maps and rel2 in level3_maps[rel1] and rel3 in level3_maps[rel1][rel2]:
             return level3_maps[rel1][rel2][rel3]
-        else:
-            # 默认返回"X的Y的Z"格式
-            return f"{_get_relation_name(rel1)}的{_get_relation_name(rel2)}的{_get_relation_name(rel3)}"
+        # 默认返回"X的Y的Z"格式
+        return f"{_get_relation_name(rel1)}的{_get_relation_name(rel2)}的{_get_relation_name(rel3)}"
     
     # 长度为4的关系映射
     level4_maps = {
@@ -448,41 +514,41 @@ def calculate_kinship(relation_list, my_userinfo, to_userinfo):
         'father': {
             'bigbrother': {
                 'son': {
-                    'son': '堂侄',
+                    'son': '堂侄子',
                     'daughter': '堂侄女'
                 },
                 'daughter': {
-                    'son': '堂侄',
+                    'son': '堂侄子',
                     'daughter': '堂侄女'
                 }
             },
             'smallbrother': {
                 'son': {
-                    'son': '堂侄',
+                    'son': '堂侄子',
                     'daughter': '堂侄女'
                 },
                 'daughter': {
-                    'son': '堂侄',
+                    'son': '堂侄子',
                     'daughter': '堂侄女'
                 }
             },
             'bigsister': {
                 'son': {
-                    'son': '表侄',
+                    'son': '表侄子',
                     'daughter': '表侄女'
                 },
                 'daughter': {
-                    'son': '表侄',
+                    'son': '表侄子',
                     'daughter': '表侄女'
                 }
             },
             'smallsister': {
                 'son': {
-                    'son': '表侄',
+                    'son': '表侄子',
                     'daughter': '表侄女'
                 },
                 'daughter': {
-                    'son': '表侄',
+                    'son': '表侄子',
                     'daughter': '表侄女'
                 }
             }
@@ -491,41 +557,41 @@ def calculate_kinship(relation_list, my_userinfo, to_userinfo):
         'mother': {
             'bigbrother': {
                 'son': {
-                    'son': '表侄',
+                    'son': '表侄子',
                     'daughter': '表侄女'
                 },
                 'daughter': {
-                    'son': '表侄',
+                    'son': '表侄子',
                     'daughter': '表侄女'
                 }
             },
             'smallbrother': {
                 'son': {
-                    'son': '表侄',
+                    'son': '表侄子',
                     'daughter': '表侄女'
                 },
                 'daughter': {
-                    'son': '表侄',
+                    'son': '表侄子',
                     'daughter': '表侄女'
                 }
             },
             'bigsister': {
                 'son': {
-                    'son': '表侄',
+                    'son': '表侄子',
                     'daughter': '表侄女'
                 },
                 'daughter': {
-                    'son': '表侄',
+                    'son': '表侄子',
                     'daughter': '表侄女'
                 }
             },
             'smallsister': {
                 'son': {
-                    'son': '表侄',
+                    'son': '表侄子',
                     'daughter': '表侄女'
                 },
                 'daughter': {
-                    'son': '表侄',
+                    'son': '表侄子',
                     'daughter': '表侄女'
                 }
             }
@@ -559,7 +625,7 @@ def calculate_kinship(relation_list, my_userinfo, to_userinfo):
                 },
                 'daughter': {
                     'son': '侄孙',
-                    'daughter': '侄孙'
+                    'daughter': '侄孙女'
                 }
             },
             'smallbrother': {
