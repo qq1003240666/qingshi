@@ -401,10 +401,13 @@ async function pollStatus() {
 onLoad((options = {}) => {
 	const sid = String(options.sid || '').trim()
 	const token = String(options.t || '').trim()
+	const oauth = String(options.a || '').trim()
 	sessionId.value = sid
 	pluginToken.value = token
-	if (token) {
-		uni.setStorageSync(APP_CONFIG.storageKeys.accessToken, token)
+	// 🔴 修复：URL 参数 a= 是 OAuth2 access_token（给后续 getUserinfo 等接口用）
+	// URL 参数 t= 是 phone_token（只给 prepare_read 用），绝对不能存成 access_token！
+	if (oauth) {
+		uni.setStorageSync(APP_CONFIG.storageKeys.accessToken, oauth)
 	}
 	if (!sid) {
 		errorText.value = '缺少 session_id 参数'
