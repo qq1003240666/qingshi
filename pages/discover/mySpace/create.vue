@@ -201,7 +201,7 @@
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { getCurrentUid, httpRequest } from '@/utils/request'
-import { getUserinfo } from '@/utils/userCache'
+import { getUserinfos, getUserinfo } from '@/utils/userCache'
 import { uploadFileWithSignature } from '@/utils/upload'
 import { logInfo } from '@/utils/logger'
 import { APP_CONFIG } from '@/config/app'
@@ -375,14 +375,15 @@ async function loadOwnerList() {
 		const uidList = response?.code === 200 && Array.isArray(response?.data?.list)
 			? response.data.list.map(item => String(item || '').trim()).filter(Boolean)
 			: []
-		const infos = await Promise.all(uidList.map(async (uid) => {
-			const info = await getUserinfo(uid).catch(() => ({}))
+		const infoMap = await getUserinfos(uidList)
+		const infos = uidList.map(uid => {
+			const info = infoMap[uid] || {}
 			return {
 				uid,
 				nickname: String(info?.nickname || ''),
 				avatar_url: String(info?.avatar_display_url || info?.avatar || info?.avatar_url || '')
 			}
-		}))
+		})
 		infos.forEach((info) => {
 			if (info.uid && info.uid !== currentUid.value) {
 				list.push(info)

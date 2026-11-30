@@ -60,7 +60,7 @@
 				<view v-else-if="item.status === 'invalid'" class="gallery-cover invalid-cover">
 					<text class="locked-text">审核未通过</text>
 				</view>
-				<image v-else-if="item.media_type === 'image'" class="gallery-cover" :src="getGalleryImageUrl(item.url)" mode="aspectFill" @click="previewImage(item)"></image>
+				<image v-else-if="item.media_type === 'image'" class="gallery-cover" lazy-load :src="getGalleryImageUrl(item.url)" mode="aspectFill" @click="previewImage(item)"></image>
 				<video v-else-if="item.media_type === 'video'" class="gallery-cover" :src="item.url" object-fit="cover" :controls="true"></video>
 				<view v-else class="gallery-cover file-cover">
 					<text class="file-ext">{{ item.fileExtText }}</text>
@@ -70,7 +70,7 @@
 					<text class="item-meta">{{ item.bizTypeText }} · {{ item.mediaTypeText }}</text>
 					<text class="item-meta">{{ item.sizeText }} · {{ item.createdAtText }}</text>
 					<view class="owner-row">
-					<image class="owner-avatar" :src="item.ownerAvatar" mode="aspectFill"></image>
+					<image class="owner-avatar" lazy-load :src="item.ownerAvatar" mode="aspectFill"></image>
 					<view class="owner-copy">
 						<view class="owner-name-row">
 							<text class="owner-name">{{ item.ownerName }}</text>
@@ -82,6 +82,10 @@
 			</view>
 		</view>
 
+		<view v-if="fileList.length" class="gallery-more" @click="loadMoreFiles">
+			<text class="gallery-more-text">{{ loadingMore ? '加载中…' : (hasMore ? '继续上滑或点击加载更多' : '已经到底啦') }}</text>
+		</view>
+
 		<storage-quota-upgrade-popup v-model:visible="upgradePopupVisible" @success="handleUpgradeSuccess" @invite="openInvitePopup" />
 
 		<invite-quota-popup ref="invitePopupRef" v-model:visible="invitePopupVisible" />
@@ -91,14 +95,14 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { onLoad, onPullDownRefresh, onShareAppMessage } from '@dcloudio/uni-app'
+import { onLoad, onPullDownRefresh, onReachBottom, onShareAppMessage } from '@dcloudio/uni-app'
 import { APP_CONFIG } from '@/config/app'
 import StorageQuotaUpgradePopup from '@/components/storage-quota-upgrade-popup/storage-quota-upgrade-popup.vue'
 import InviteQuotaPopup from '@/components/invite-quota-popup/invite-quota-popup.vue'
 import { getOptimizedImageUrl } from '@/utils/image'
 import { httpRequest } from '@/utils/request'
 import { previewCachedImageUrls } from '@/utils/previewImageCache'
-import { getCachedUser, getUserinfo } from '@/utils/userCache'
+import { getCachedUser, getUserinfos } from '@/utils/userCache'
 import { getCachedOrgInfo, getOrgInfo } from '@/utils/orgCache'
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 
@@ -130,6 +134,15 @@ function getOwnerAvatar(ownerInfo) {
 
 const loading = ref(true)
 const fileList = ref([])
+// 后端分页：每页条数固定，滚动到底再请求下一页
+const PAGE_SIZE = 20
+const page = ref(1)
+const hasMore = ref(false)
+const loadingMore = ref(false)
+// 头像/昵称补拉的最大并发（后端 /get_userinfo 限流为 60 次/分钟，这里刻意压低）
+const OWNER_WARM_CONCURRENCY = 2
+// 每次补拉之间的间隔，避免滚动浏览时瞬时打满限流
+const OWNER_WARM_INTERVAL_MS = 250
 const defaultAvatar = '/static/navigationbar/profile.png'
 const upgradePopupVisible = ref(false)
 const invitePopupVisible = ref(false)
@@ -310,27 +323,182 @@ function getGalleryImageUrl(url) {
 	return getOptimizedImageUrl(url, { width: 400, quality: 70, format: 'webp' })
 }
 
-async function warmOwnerUserinfo(rawList) {
-	const uniqueOwnerUids = [...new Set((rawList || []).map(item => String(item?.of_uid || '').trim()).filter(Boolean))]
-	for (const ownerUid of uniqueOwnerUids) {
-		if (isOrgId(ownerUid)) {
-			await getOrgInfo(ownerUid)
+function applyOwnerInfoToFiles(ownerUid) {
+	const ownerInfo = getOwnerInfo(ownerUid)
+	if (!ownerInfo || (!ownerInfo.uid && !ownerInfo.org_id)) {
+		return
+	}
+	const ownerName = getOwnerDisplayName(ownerInfo, ownerUid)
+	const ownerAvatar = getOwnerAvatar(ownerInfo)
+	fileList.value.forEach(item => {
+		if (String(item.of_uid || '').trim() !== ownerUid) {
+			return
+		}
+		item.ownerName = ownerName
+		item.ownerAvatar = ownerAvatar
+	})
+}
+
+// 已成功补齐过资料的 owner，避免刷新/滚动时重复请求同一个 uid
+const warmedOwnerUids = new Set()
+// 正在请求中的 owner，避免同一 uid 被重复排进补拉队列
+const warmingOwnerUids = new Set()
+// 每个 owner 的请求次数，超过上限就不再重试，防止对不存在的用户反复请求
+const ownerWarmAttempts = new Map()
+const OWNER_WARM_MAX_ATTEMPTS = 2
+
+async function warmVisibleOwnerInfo() {
+	// 只补当前已渲染出来的 owner，未滚动到的图片不触发任何用户资料请求
+	const pendingOwnerUids = [...new Set(fileList.value.map(item => String(item.of_uid || '').trim()))]
+		.filter(Boolean)
+		.filter(ownerUid => {
+			const cachedOwner = getOwnerInfo(ownerUid)
+			if (cachedOwner && (cachedOwner.uid || cachedOwner.org_id)) {
+				if (!warmedOwnerUids.has(ownerUid)) {
+					warmedOwnerUids.add(ownerUid)
+					applyOwnerInfoToFiles(ownerUid)
+				}
+				return false
+			}
+			if (warmedOwnerUids.has(ownerUid) || warmingOwnerUids.has(ownerUid)) {
+				return false
+			}
+			return true
+		})
+	if (!pendingOwnerUids.length) {
+		return
+	}
+	// 分两类：用户 uid 走批量 getUserinfos（一次请求，自动命中 storage 缓存），
+	// org_id 继续 getOrgInfo（组织资料接口不同，暂不处理）
+	const pendingOrgUids = []
+	const pendingUserUids = []
+	for (const uid of pendingOwnerUids) {
+		warmingOwnerUids.add(uid)
+		if (isOrgId(uid)) {
+			pendingOrgUids.push(uid)
 		} else {
-			await getUserinfo(ownerUid)
+			pendingUserUids.push(uid)
+		}
+	}
+
+	// 用户 uid 批量拉：userCache 自动做 in-flight 共享、缓存、storage 写入
+	if (pendingUserUids.length) {
+		try {
+			const infoMap = await getUserinfos(pendingUserUids)
+			for (const uid of pendingUserUids) {
+				const resolvedOwner = getOwnerInfo(uid)
+				if (resolvedOwner && (resolvedOwner.uid || resolvedOwner.org_id)) {
+					warmedOwnerUids.add(uid)
+					applyOwnerInfoToFiles(uid)
+				} else {
+					const attempts = (ownerWarmAttempts.get(uid) || 0) + 1
+					ownerWarmAttempts.set(uid, attempts)
+					if (attempts >= OWNER_WARM_MAX_ATTEMPTS) {
+						warmedOwnerUids.add(uid)
+					}
+				}
+			}
+		} catch (_) {
+			for (const uid of pendingUserUids) {
+				const attempts = (ownerWarmAttempts.get(uid) || 0) + 1
+				ownerWarmAttempts.set(uid, attempts)
+				if (attempts >= OWNER_WARM_MAX_ATTEMPTS) {
+					warmedOwnerUids.add(uid)
+				}
+			}
+		} finally {
+			pendingUserUids.forEach(uid => warmingOwnerUids.delete(uid))
+		}
+	}
+
+	// org_id 保持逐个拉（组织接口不同）
+	if (pendingOrgUids.length) {
+		for (const ownerUid of pendingOrgUids) {
+			try {
+				await getOrgInfo(ownerUid)
+				const resolvedOwner = getOwnerInfo(ownerUid)
+				if (resolvedOwner && (resolvedOwner.uid || resolvedOwner.org_id)) {
+					warmedOwnerUids.add(ownerUid)
+					applyOwnerInfoToFiles(ownerUid)
+				} else {
+					const attempts = (ownerWarmAttempts.get(ownerUid) || 0) + 1
+					ownerWarmAttempts.set(ownerUid, attempts)
+					if (attempts >= OWNER_WARM_MAX_ATTEMPTS) {
+						warmedOwnerUids.add(ownerUid)
+					}
+				}
+			} catch (error) {
+				const attempts = (ownerWarmAttempts.get(ownerUid) || 0) + 1
+				ownerWarmAttempts.set(ownerUid, attempts)
+				if (attempts >= OWNER_WARM_MAX_ATTEMPTS) {
+					warmedOwnerUids.add(ownerUid)
+				}
+			} finally {
+				warmingOwnerUids.delete(ownerUid)
+			}
 		}
 	}
 }
 
-async function loadUploadFiles() {
-	const response = await httpRequest('/get_my_upload_files', {}, { showErrorToast: false })
+// 首屏先渲染，稍后再补头像昵称，避免和首屏图片抢请求
+function scheduleWarmVisibleOwnerInfo() {
+	setTimeout(() => {
+		warmVisibleOwnerInfo()
+	}, 300)
+}
+
+async function fetchUploadFilePage(targetPage) {
+	const response = await httpRequest('/get_my_upload_files', {
+		page: targetPage,
+		page_size: PAGE_SIZE
+	}, {
+		showErrorToast: false
+	})
 	if (!response || response.code !== 200) {
+		return null
+	}
+	const data = response.data || {}
+	return {
+		list: (Array.isArray(data.list) ? data.list : []).map(normalizeFileItem),
+		hasMore: !!data.has_more
+	}
+}
+
+async function loadUploadFiles() {
+	const pageData = await fetchUploadFilePage(1)
+	if (!pageData) {
 		fileList.value = []
+		page.value = 1
+		hasMore.value = false
 		return false
 	}
-	const rawList = Array.isArray(response?.data?.list) ? response.data.list : []
-	await warmOwnerUserinfo(rawList)
-	fileList.value = rawList.map(normalizeFileItem)
+	fileList.value = pageData.list
+	page.value = 1
+	hasMore.value = pageData.hasMore
+	// 头像、昵称等首屏渲染后再后台限流补齐
+	scheduleWarmVisibleOwnerInfo()
 	return true
+}
+
+async function loadMoreFiles() {
+	if (loadingMore.value || !hasMore.value) {
+		return
+	}
+	loadingMore.value = true
+	try {
+		const nextPage = page.value + 1
+		const pageData = await fetchUploadFilePage(nextPage)
+		if (!pageData) {
+			return
+		}
+		const existingIds = new Set(fileList.value.map(item => item.upload_file_id))
+		fileList.value = fileList.value.concat(pageData.list.filter(item => !existingIds.has(item.upload_file_id)))
+		page.value = nextPage
+		hasMore.value = pageData.hasMore
+		scheduleWarmVisibleOwnerInfo()
+	} finally {
+		loadingMore.value = false
+	}
 }
 
 async function reloadFiles(options = {}) {
@@ -419,6 +587,10 @@ onLoad(async () => {
 onPullDownRefresh(async () => {
 	await reloadFiles()
 	uni.stopPullDownRefresh()
+})
+
+onReachBottom(() => {
+	loadMoreFiles()
 })
 
 onShareAppMessage(() => {
@@ -553,6 +725,20 @@ onShareAppMessage(() => {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
 	gap: 18rpx;
+}
+
+.gallery-more {
+	margin-top: 22rpx;
+	padding: 22rpx;
+	text-align: center;
+	border-radius: 20rpx;
+	background: rgba(138, 75, 42, 0.04);
+	border: 2rpx solid rgba(138, 75, 42, 0.08);
+}
+
+.gallery-more-text {
+	font-size: 23rpx;
+	color: var(--qs-subtle);
 }
 
 .gallery-item {

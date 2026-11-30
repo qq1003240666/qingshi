@@ -534,14 +534,16 @@ def validate_single_upload_request(request_data: Dict[str, Any], current_uid: st
 		return {'success': False, 'message': '主页 ZIP 请改用 /homepage/get_zip_upload_signature 专用上传接口'}
 	if target_type not in {'user_profile', 'tmp_user_profile', 'org_profile'}:
 		return {'success': False, 'message': 'target_type 不支持'}
-	if target_type == 'org_profile' and biz_type != 'avatar':
-		return {'success': False, 'message': '组织当前仅支持头像上传'}
+	if target_type == 'org_profile' and biz_type not in {'avatar', 'career_media'}:
+		return {'success': False, 'message': '组织当前仅支持头像和生涯事件图片上传'}
 	file_name = str(request_data.get('file_name', '')).strip()
 	file_size = parse_request_int_field(request_data.get('file_size', 0), default=0)
 	content_type = str(request_data.get('content_type', '')).strip().lower()
 	file_ext = extract_file_extension(file_name)
 	if not file_name or not file_ext:
 		return {'success': False, 'message': '文件名或扩展名无效'}
+	if file_ext in {'heic', 'heif'}:
+		return {'success': False, 'message': '暂不支持 HEIC/HEIF 格式，请先转成 JPG 再上传（可用青史插件自带的 heic2jpg.py，或在手机相机设置里改为「兼容性最佳」）'}
 	if file_ext not in get_allowed_upload_extensions(biz_type):
 		return {'success': False, 'message': f'不支持的文件类型：{file_ext}'}
 	if file_size is None or file_size <= 0:

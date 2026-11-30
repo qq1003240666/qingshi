@@ -4,6 +4,7 @@ python-multipart
 python-dotenv
 pymongo
 pyjwt
-oss2
+oss2>=2.19.0
+requests
 Pillow
 qrcode

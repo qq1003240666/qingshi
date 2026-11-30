@@ -258,11 +258,22 @@ export async function previewCachedImageUrls({ urls = [], current = '', loadingT
 			uni.showToast({ title: '预览图片失败', icon: 'none' })
 		}
 	})
-	// 后台异步预热缓存供下次秒开，不阻塞本次预览
-	previewItems.forEach(item => {
-		if (!getPreviewImageCachePathSync(item.url)) {
-			cachePreviewImageUrl(item.url).catch(() => {})
+	// 后台异步预热缓存供下次秒开：只预热当前图前后各 2 张，且串行执行，
+	// 避免图库几十张时一次性向后端发起大量下载请求
+	const currentIndex = Math.max(previewItems.findIndex(item => item.url === currentUrl), 0)
+	const warmItems = previewItems.slice(Math.max(0, currentIndex - 2), currentIndex + 3)
+	const warmPreviewCache = async () => {
+		for (const item of warmItems) {
+			if (getPreviewImageCachePathSync(item.url)) {
+				continue
+			}
+			try {
+				await cachePreviewImageUrl(item.url)
+			} catch (error) {
+				// 单张预热失败忽略，不影响预览
+			}
 		}
-	})
+	}
+	warmPreviewCache()
 	return true
 }

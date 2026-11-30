@@ -64,7 +64,67 @@ function ensureCacheMap() {
 	if (localData && typeof localData === 'object' && Object.keys(localData).length !== Object.keys(avatarCacheMap).length) {
 		saveCacheMap()
 	}
+	// 异步预检：storage 里的 localPath 可能已经被系统配额回收 / OSS 删除，
+	// 读缓存时就清掉，免得组件拿到死路径渲染灰色
+	sweepDeadLocalFiles()
 	return avatarCacheMap
+}
+
+// 已经在做的预检，避免并发 sweep 重复触发
+let sweepingCache = false
+
+/**
+ * 异步遍历当前缓存里的 localPath，用 accessFile 逐个验证，
+ * 把死掉的从 avatarCacheMap 和 storage 里清掉。
+ * - 不阻塞主流程（fire-and-forget）
+ * - 对 H5 安全跳过（H5 走远程 URL，不走 saveFile）
+ * - 并发上限 10，避免瞬时打一堆 IO
+ */
+function sweepDeadLocalFiles() {
+	// #ifdef H5
+	return
+	// #endif
+	if (sweepingCache) return
+	const fs = uni.getFileSystemManager ? uni.getFileSystemManager() : null
+	if (!fs || typeof fs.access !== 'function') return
+	const entries = Object.entries(avatarCacheMap || {})
+	if (!entries.length) return
+
+	sweepingCache = true
+	;(async () => {
+		let changed = false
+		let cursor = 0
+		const CONCURRENCY = 10
+		const worker = async () => {
+			while (true) {
+				const idx = cursor++
+				if (idx >= entries.length) break
+				const [url, item] = entries[idx]
+				const localPath = String(item?.localPath || '').trim()
+				if (!localPath) continue
+				const alive = await new Promise(resolve => {
+					try {
+						fs.access({
+							path: localPath,
+							success: () => resolve(true),
+							fail: () => resolve(false)
+						})
+					} catch (_) {
+						resolve(false)
+					}
+				})
+				if (!alive && avatarCacheMap[url]) {
+					delete avatarCacheMap[url]
+					changed = true
+				}
+			}
+		}
+		await Promise.all(Array.from({ length: Math.min(CONCURRENCY, entries.length) }, worker))
+		if (changed) {
+			saveCacheMap()
+		}
+		sweepingCache = false
+	})()
 }
 
 function saveCacheMap() {

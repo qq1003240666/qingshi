@@ -103,10 +103,14 @@ async function uploadLocalMedia(localMediaList) {
 	uploadingMedia.value = true
 	uploadProgress.value = 0
 	const ofUid = targetUid.value || String(uni.getStorageSync(APP_CONFIG.storageKeys.myUid) || '').trim()
+	// 组织生涯的 of_uid 是 org_id，必须显式声明 org_profile，
+	// 否则后端默认按 user_profile 查询目标，确认上传时会报“上传目标不存在”
+	const isOrgTarget = targetType.value === 'organization' && !!targetOrgId.value
 	return uploadFilesWithOss({
 		files: localMediaList,
 		biz_type: 'career_media',
 		of_uid: ofUid,
+		target_type: isOrgTarget ? 'org_profile' : 'user_profile',
 		custom_object_key_builder: !isEditMode.value && targetType.value === 'organization' && targetOrgId.value
 			? buildOrganizationCareerMediaObjectKey
 			: null,

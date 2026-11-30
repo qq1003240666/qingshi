@@ -204,7 +204,7 @@
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { APP_CONFIG } from '@/config/app'
-import { getUserinfo } from '@/utils/userCache'
+import { getUserinfos } from '@/utils/userCache'
 import { getOrgInfo } from '@/utils/orgCache'
 import { httpRequest } from '@/utils/request'
 import { chooseLocalImagesForPreview, deleteUploadedOssFile, uploadFilesWithOss } from '@/utils/upload'
@@ -352,7 +352,9 @@ async function loadManageableTmpUserList() {
 		const uidList = Array.isArray(response?.data?.list)
 			? response.data.list.map(item => String(item || '').trim()).filter(Boolean)
 			: []
-		const userinfoList = await Promise.all(uidList.map(uid => getUserinfo(uid).catch(() => ({}))))
+		// 批量拉资料 → userCache 自动缓存；缺什么拉什么，命中全走 storage
+		const infoMap = await getUserinfos(uidList)
+		const userinfoList = uidList.map(uid => infoMap[uid] || {})
 		tmpUserList.value = sortTmpUserListByCreatedAtDesc(userinfoList.map(normalizeTmpUserItem).filter(item => item.uid))
 	} finally {
 		tmpUserListLoading.value = false

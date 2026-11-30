@@ -21,6 +21,7 @@ MODULE_ROUTER_NAMES: tuple = (
     'familytree',
     'ai',
     'time_capsule',
+    'ai_plugin',
     'organization',
     'engraving',
     # 'web',
@@ -89,6 +90,11 @@ async def health_check():
 
 
 load_module_routers(app)
+
+# V2 统一录入路由（/import）——独立于 /phone_upload
+from modules.ai_plugin.import_router import router as import_router
+app.include_router(import_router)
+logger.info('已加载模块路由: ai_plugin.import (V2 统一录入)')
 
 # 组织关系树独立路由（与 /family_tree 对齐，前缀 /org_tree，不挂在 /organization 下）
 from modules.organization.org_tree_router import org_tree_router

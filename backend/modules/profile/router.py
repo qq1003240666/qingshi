@@ -16,7 +16,7 @@ router = APIRouter()
 from modules.profile.service import *
 from modules.common.service import build_upload_file_status as build_profile_upload_file_status
 from modules.common.service import normalize_media_type as normalize_profile_media_type
-from shared.user_lookup import can_manage_target_user, get_user_auth_by_uid
+from shared.user_lookup import can_manage_target_user, get_user_auth_by_uid, get_userinfos_by_uids
 
 
 def resolve_client_platform_from_request(request: Request, request_data: Optional[dict] = None) -> str:
@@ -262,7 +262,7 @@ async def edit_userinfo(request_data: dict = Body(...), token: Optional[str] = D
         return build_api_response(500, '内部错误')
 
 @router.post('/get_my_upload_files')
-async def get_my_upload_files(token: Optional[str] = Depends(oauth2_scheme)):
+async def get_my_upload_files(request_data: Optional[dict] = Body(default=None), token: Optional[str] = Depends(oauth2_scheme)):
     try:
         payload = require_valid_token(token or '')
         if payload.get('code') != 200:
@@ -270,13 +270,41 @@ async def get_my_upload_files(token: Optional[str] = Depends(oauth2_scheme)):
         current_uid = str(payload.get('uid', '')).strip()
         if not current_uid:
             return build_api_response(500, '当前登录状态无效')
+        safe_request_data = request_data if isinstance(request_data, dict) else {}
+        try:
+            page = int(safe_request_data.get('page') or 1)
+        except (TypeError, ValueError):
+            page = 1
+        try:
+            page_size = int(safe_request_data.get('page_size') or 20)
+        except (TypeError, ValueError):
+            page_size = 20
+        page = max(page, 1)
+        page_size = min(max(page_size, 1), 50)
+        skip = (page - 1) * page_size
         # 过滤掉 biz_type=homepage（个人主页 ZIP 包和重打包静态文件只在个人主页模块管理，不在存储相册展示/图片列表中显示）
-        upload_file_query = {'uid': current_uid, 'biz_type': {'$ne': 'homepage'}}
-        result = db_operator.find_many('upload_files', query=upload_file_query, sort=[('created_at', -1)], limit=500)
+        # time_capsule 不返回 url；其他类型必须有 url 才展示。过滤条件下推到数据库，保证分页 offset 与返回条数一致
+        upload_file_query = {
+            'uid': current_uid,
+            'biz_type': {'$ne': 'homepage'},
+            '$or': [
+                {'biz_type': 'time_capsule'},
+                {'url': {'$type': 'string', '$ne': ''}},
+            ],
+        }
+        result = db_operator.find_many(
+            'upload_files',
+            query=upload_file_query,
+            sort=[('created_at', -1)],
+            limit=page_size + 1,
+            skip=skip,
+        )
         if not result['success']:
             return build_api_response(500, '查询用户文件失败')
+        raw_items = result.get('data') or []
+        has_more = len(raw_items) > page_size
         upload_file_list = []
-        for item in (result.get('data') or []):
+        for item in raw_items[:page_size]:
             biz_type = str(item.get('biz_type', '')).strip()
             file_url = str(item.get('url', '')).strip()
             if biz_type != 'time_capsule' and not file_url:
@@ -301,9 +329,60 @@ async def get_my_upload_files(token: Optional[str] = Depends(oauth2_scheme)):
                 'is_masked': biz_type == 'time_capsule',
                 'created_at': item.get('created_at')
             })
-        return build_api_response(200, '获取用户文件成功', {'list': upload_file_list})
+        return build_api_response(200, '获取用户文件成功', {
+            'list': upload_file_list,
+            'page': page,
+            'page_size': page_size,
+            'has_more': has_more,
+        })
     except Exception:
         logger.exception('获取用户文件接口执行失败')
+        return build_api_response(500, '内部错误')
+
+@router.post('/get_userinfos')
+async def get_userinfos_api(request_data: dict = Body(...), token: Optional[str] = Depends(oauth2_scheme)):
+    """批量查用户资料，一次请求返回多份资料。
+
+    前端场景：列表页拿到一批 uid 后不应该再 N 次并发调 /get_userinfo（容易撞限流），
+    统一走这里一次拿齐，再逐个塞进 userCache。
+    """
+    try:
+        payload = require_valid_token(token or '')
+        if payload.get('code') != 200:
+            return payload
+        raw_uids = request_data.get('uids') or request_data.get('uid_list') or []
+        if not isinstance(raw_uids, list):
+            return build_api_response(400, 'uids 必须是数组')
+        safe_uids = [str(uid or '').strip() for uid in raw_uids if str(uid or '').strip()]
+        if not safe_uids:
+            return build_api_response(400, 'uids 不能为空')
+        # 单次上限，避免一次性查几千条拖垮数据库
+        MAX_BATCH = 100
+        if len(safe_uids) > MAX_BATCH:
+            return build_api_response(400, f'单次最多查询 {MAX_BATCH} 个用户')
+        result_map = get_userinfos_by_uids(safe_uids)
+        # 按请求顺序返回，缺失的 uid 用占位对象，方便前端按索引对齐
+        items = []
+        for uid in safe_uids:
+            doc = result_map.get(uid) or {}
+            if not doc:
+                items.append({'uid': uid, '_missing': True})
+                continue
+            items.append({
+                'uid': str(doc.get('uid', '')).strip(),
+                'nickname': str(doc.get('nickname') or doc.get('username') or '').strip(),
+                'username': str(doc.get('username', '')).strip(),
+                'avatar': str(doc.get('avatar') or doc.get('avatar_url') or '').strip(),
+                'avatar_url': str(doc.get('avatar_url') or doc.get('avatar') or '').strip(),
+                'birthday': str(doc.get('birthday') or '').strip(),
+                'deathday': str(doc.get('deathday') or '').strip(),
+                'gender': int(doc.get('gender') or 0),
+                'manage_uids': [str(uid or '').strip() for uid in (doc.get('manage_uids') or []) if str(uid or '').strip()],
+                'of_uid': str(doc.get('of_uid') or doc.get('uid') or '').strip(),
+            })
+        return build_api_response(200, '批量查询用户资料成功', {'items': items})
+    except Exception:
+        logger.exception('批量查询用户资料接口执行失败')
         return build_api_response(500, '内部错误')
 
 @router.post('/get_manageable_tmp_user_list')

@@ -759,6 +759,58 @@
         {"name": "status_created_idx", "keys": [["status", "ASC"], ["created_at", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "状态+创建时间复合索引（worker 按序拉取待执行任务）"},
         {"name": "homepage_id_idx", "keys": [["homepage_id", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "主页 ID 索引（删除主页时清理关联任务）"}
       ]
+    },
+    {
+      "name": "phone_upload_sessions",
+      "desc": "手机扫码上传会话：桌面发起后生成二维码，手机扫码直传临时桶（OSS_STAGING_BUCKET），电脑窗口轮询展示；手机或电脑标记完成后，桌面下载并用标准上传写入正式桶，最后删除临时目录。临时文件不计配额，会话过期由 TTL 兜底",
+      "fields": [
+        {"name": "session_id", "type": "string", "required": true, "desc": "会话短 ID（二维码反查用）"},
+        {"name": "uid", "type": "string", "required": true, "desc": "发起人 uid"},
+        {"name": "status", "type": "string", "required": true, "desc": "会话状态：waiting 待扫码 / uploading 手机上传中 / completed 已完成待整理 / importing 电脑写入中 / done 已写入并清理 / expired 已过期 / canceled 已取消"},
+        {"name": "token_hash", "type": "string", "required": true, "desc": "手机端 token 的 SHA-256（明文只出现在二维码里，不落库）"},
+        {"name": "bucket", "type": "string", "required": true, "desc": "临时桶名（OSS_STAGING_BUCKET）"},
+        {"name": "prefix", "type": "string", "required": true, "desc": "临时目录前缀，格式 {uid}/{YYYYMMDDHHmmss}/"},
+        {"name": "file_count", "type": "int", "required": false, "desc": "已登记文件数"},
+        {"name": "total_bytes", "type": "int", "required": false, "desc": "已登记文件总大小"},
+        {"name": "last_file_at", "type": "string", "required": false, "desc": "最后一张到达时间"},
+        {"name": "completed_at", "type": "string", "required": false, "desc": "标记完成的时间"},
+        {"name": "completed_by", "type": "string", "required": false, "desc": "谁标记的完成：phone / desktop"},
+        {"name": "imported_at", "type": "string", "required": false, "desc": "写入生涯完成时间"},
+        {"name": "imported_event_ids", "type": "array", "required": false, "desc": "本次写入的生涯事件 ID 列表"},
+        {"name": "deleted_at", "type": "string", "required": false, "desc": "临时目录清理时间"},
+        {"name": "created_at", "type": "string", "required": false, "desc": "创建时间"},
+        {"name": "expires_at_ts", "type": "int", "required": false, "desc": "过期时间戳（秒）"},
+        {"name": "expire_at", "type": "date", "required": false, "desc": "TTL 到期时间（与 expires_at_ts 同步）"}
+      ],
+      "indexes": [
+        {"name": "session_id_unique", "keys": [["session_id", "ASC"]], "unique": true, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "会话 ID 唯一索引"},
+        {"name": "uid_status_idx", "keys": [["uid", "ASC"], ["status", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "按用户查活跃会话"},
+        {"name": "expire_at_ttl", "keys": [["expire_at", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": 0, "desc": "会话过期自动清理（临时目录由桶生命周期兜底）"}
+      ]
+    },
+    {
+      "name": "phone_upload_files",
+      "desc": "手机扫码上传的临时文件清单：手机端 complete 时写入，含拍摄时间与 GPS（供电脑端按时间/地点分组）；桌面导入成功后置 imported 并记录对应的正式 upload_file_id",
+      "fields": [
+        {"name": "session_id", "type": "string", "required": true, "desc": "所属会话 ID"},
+        {"name": "uid", "type": "string", "required": true, "desc": "所属用户 uid"},
+        {"name": "object_key", "type": "string", "required": true, "desc": "临时桶 object key（{prefix}{时间}_{随机}.{ext}）"},
+        {"name": "file_name", "type": "string", "required": true, "desc": "原始文件名"},
+        {"name": "file_size", "type": "int", "required": true, "desc": "文件大小（字节）"},
+        {"name": "content_type", "type": "string", "required": false, "desc": "MIME 类型"},
+        {"name": "taken_at", "type": "string", "required": false, "desc": "拍摄时间（手机端 exifr 读取，ISO 本地时间）"},
+        {"name": "gps", "type": "object", "required": false, "desc": "GPS 经纬度 {lat, lon}"},
+        {"name": "sha256", "type": "string", "required": false, "desc": "文件 SHA-256（手机端可选计算，用于下载校验）"},
+        {"name": "status", "type": "string", "required": false, "desc": "状态：staged 已暂存 / imported 已导入 / deleted 已删除"},
+        {"name": "imported_upload_file_id", "type": "string", "required": false, "desc": "标准上传后生成的正式 upload_file_id"},
+        {"name": "created_at", "type": "string", "required": false, "desc": "登记时间"},
+        {"name": "expire_at", "type": "date", "required": false, "desc": "TTL 到期时间（跟随会话）"}
+      ],
+      "indexes": [
+        {"name": "object_key_unique", "keys": [["object_key", "ASC"]], "unique": true, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "object_key 唯一索引（防重复登记）"},
+        {"name": "session_status_idx", "keys": [["session_id", "ASC"], ["status", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "按会话查文件列表"},
+        {"name": "expire_at_ttl", "keys": [["expire_at", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": 0, "desc": "文件记录过期自动清理"}
+      ]
     }
   ]
 }

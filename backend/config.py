@@ -45,6 +45,16 @@ OSS_PUBLIC_BASE_URL = str(os.getenv('OSS_PUBLIC_BASE_URL', '') or '').strip()
 # 个人主页专用独立 bucket（ZIP 与解压产物），与通用 bucket 隔离
 OSS_HOMEPAGE_BUCKET = str(os.getenv('OSS_HOMEPAGE_BUCKET', '') or '').strip()
 OSS_HOMEPAGE_PUBLIC_BASE_URL = str(os.getenv('OSS_HOMEPAGE_PUBLIC_BASE_URL', '') or '').strip()
+# 手机扫码上传的临时暂存桶：与正式桶隔离，不计配额，靠 24h 生命周期兜底清理
+OSS_STAGING_BUCKET = str(os.getenv('OSS_STAGING_BUCKET', 'qingshi-staging') or '').strip()
+# V4 签名必须显式提供 region；留空则从 OSS_ENDPOINT 推导（oss-cn-beijing → cn-beijing）
+OSS_REGION = str(os.getenv('OSS_REGION', '') or '').strip()
+PHONE_UPLOAD_SESSION_TTL_SECONDS = int(os.getenv('PHONE_UPLOAD_SESSION_TTL_SECONDS', '21600'))  # 6 小时，留足 AI 分类 + 用户确认 + 写入时间
+PHONE_UPLOAD_MAX_FILES = int(os.getenv('PHONE_UPLOAD_MAX_FILES', '50'))
+PHONE_UPLOAD_MAX_TOTAL_BYTES = int(os.getenv('PHONE_UPLOAD_MAX_TOTAL_BYTES', str(1024 * 1024 * 1024)))
+PHONE_UPLOAD_MAX_FILE_SIZE = int(os.getenv('PHONE_UPLOAD_MAX_FILE_SIZE', str(50 * 1024 * 1024)))
+# 手机扫码打开的 H5 页面（uni-app hash 路由）
+PHONE_UPLOAD_PAGE_URL = str(os.getenv('PHONE_UPLOAD_PAGE_URL', '') or '').strip()
 OSS_UPLOAD_EXPIRE_SECONDS = int(os.getenv('OSS_UPLOAD_EXPIRE_SECONDS', '300'))
 OSS_MAX_SINGLE_FILE_SIZE = int(os.getenv('OSS_MAX_SINGLE_FILE_SIZE', str(1024 * 1024 * 1024)))
 OSS_ALLOWED_IMAGE_EXTENSIONS = {item.strip().lower() for item in str(os.getenv('OSS_ALLOWED_IMAGE_EXTENSIONS', 'jpg,jpeg,png,webp,gif')).split(',') if item.strip()}

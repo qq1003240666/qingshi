@@ -372,7 +372,7 @@
 	import { logInfo } from '@/utils/logger'
 	import { APP_CONFIG } from '@/config/app'
 	import { httpRequest } from '@/utils/request'
-	import { getCachedUser, getUserinfo } from '@/utils/userCache'
+	import { getCachedUser, getUserinfos } from '@/utils/userCache'
 	import UserPickerPopup from '@/components/user-picker-popup/user-picker-popup.vue'
 	import HistoryDatePicker from '@/components/history-date-picker/HistoryDatePicker.vue'
 	import { formatHistoryDate, getTodayHistoryDate } from '@/utils/historyDate'
@@ -598,7 +598,8 @@
 			const uidList = Array.isArray(response?.data?.list)
 				? response.data.list.map(uid => String(uid || '').trim()).filter(Boolean)
 				: []
-			await Promise.all(uidList.map(uid => getUserinfo(uid).catch(() => ({}))))
+			// 批量拉资料（userCache 自动缓存 + inflight 共享，不会重复请求）
+			await getUserinfos(uidList)
 			manageableUids.value = uidList
 			if (form.value.initial_user_uid && !uidList.includes(form.value.initial_user_uid)) {
 				form.value.initial_user_uid = ''

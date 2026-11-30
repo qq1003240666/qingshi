@@ -2,7 +2,7 @@
   "mcpServers": {
     "qingshi": {
       "command": "node",
-      "args": ["E:\\Desktop\\项目\\青史重构版本2\\青史2\\dsh-qingshi\\bin\\qingshi-mcp.mjs"],
+      "args": ["E:\\Desktop\\项目2\\青史\\插件\\qingshi-agent\\dist\\mcp-server\\bin\\qingshi-mcp.mjs"],
       "env": {
         "QINGSHI_API_BASE_URL": "https://api.iyouwc.cn",
         "QINGSHI_WEB_BASE_URL": "https://qingshi.iyouwc.cn",

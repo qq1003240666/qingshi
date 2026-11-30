@@ -55,7 +55,7 @@ def resolve_career_target(request_data: Dict[str, Any], current_uid: str = '') -
 
 
 def get_career_target_uid(request_data: Dict[str, Any], current_uid: str = '') -> str:
-    for field_name in ['uid', 'get_uid', 'id', 'of_uid']:
+    for field_name in ['of_id', 'uid', 'target_uid', 'targetUid', 'get_uid', 'id', 'of_uid']:
         safe_value = str(request_data.get(field_name, '')).strip()
         if safe_value:
             return safe_value
