@@ -440,9 +440,18 @@ def cancel_session(session_id: str) -> Dict[str, Any]:
     if session.get('status') == 'done':
         return {'success': False, 'message': '已导入的会话不能取消'}
     removed = purge_staging_prefix(str(session.get('prefix') or ''))
+    # 🔴 必须也清 import_files 表！不然下次对同一 session 调 prepare 时残留旧记录
+    try:
+        db_operator.delete_many(FILES, {'session_id': session_id})
+    except Exception:
+        pass
     db_operator.update_one(SESSIONS, {'session_id': session_id}, {
         'status': 'canceled',
         'deleted_at': _now_text() if removed else '',
+        'files': [],   # 清 session.files，让下次 prepare 重新登记
+        'file_count': 0,
+        'total_bytes': 0,
+        'planned_events': [],  # 清 planned_events，让下次 classify 重新推
     })
     return {'success': True, 'message': '已取消并清理临时目录', 'data': {'removed': removed}}
 
