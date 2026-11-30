@@ -567,7 +567,10 @@ def build_preview_payload(session: Dict[str, Any]) -> Dict[str, Any]:
         'has_preview': True,
         'planned_at': session.get('planned_at', ''),
         'session_status': session.get('status', ''),
-        'target_uid': session.get('target_uid', ''),
+        # V2：person_uid 和 target_uid 都是归属人（session.uid 语义）
+        'target_uid': session.get('target_uid') or session.get('uid') or '',
+        'person_uid': session.get('person_uid') or session.get('uid') or '',
+        'target_name': session.get('target_name') or '',
     }
     return result
 
