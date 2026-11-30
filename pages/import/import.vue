@@ -404,8 +404,14 @@ onLoad((options = {}) => {
 	const sid = String(options.sid || '').trim()
 	const token = String(options.t || '').trim()
 	const oauth = String(options.a || '').trim()
+	const refresh = String(options.r || '').trim()
+	const uid = String(options.u || '').trim()
 	sessionId.value = sid; pluginToken.value = token
+	// 🔴 三个都要存：access_token / refresh_token / my_uid
+	// request.js 的 autoRefreshAccessToken 需要 refresh_token 来续约
 	if (oauth) uni.setStorageSync(APP_CONFIG.storageKeys.accessToken, oauth)
+	if (refresh) uni.setStorageSync(APP_CONFIG.storageKeys.refreshToken, refresh)
+	if (uid) uni.setStorageSync(APP_CONFIG.storageKeys.myUid, uid)
 	if (!sid) { errorText.value = '缺少 session_id 参数'; return }
 	loadPreview()
 })
