@@ -724,11 +724,15 @@ def commit_import_session(session_id: str) -> Dict[str, Any]:
                 })
 
         try:
+            # 🔴 关键：career/add_event 的 normalize_career_event_payload 读 snake_case！
+            # commit 之前用的是 camelCase（startDate / eventTag / isStage）→ normalize 全部读不到 → 校验失败
             event_doc = {
                 'title': str(ev.get('title') or '').strip() or '未命名经历',
                 'content': str(ev.get('content') or '').strip(),
-                'eventTag': str(ev.get('eventTag') or 'record').strip(),
-                'startDate': str(ev.get('startDate') or '').strip(),
+                'event_tag': str(ev.get('eventTag') or ev.get('event_tag') or 'record').strip(),
+                'start_date': str(ev.get('startDate') or ev.get('start_date') or '').strip(),
+                'end_date': str(ev.get('endDate') or ev.get('end_date') or '').strip(),
+                'is_Stage': bool(ev.get('isStage') or ev.get('is_Stage') or False),
                 'location': ev.get('location') or {},
                 'of_type': 'user',
                 'of_id': owner_uid,
