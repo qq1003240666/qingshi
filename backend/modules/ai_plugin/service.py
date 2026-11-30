@@ -788,7 +788,7 @@ def _internal_upload_staging_to_formal(obj_key: str, file_name: str, file_size: 
         import requests as _requests
 
         token_result = generate_jwt_token(operator_uid, expire_minutes=30)
-        token = str(token_result.get('token') or '')
+        token = str((token_result.get('data') or {}).get('token') or token_result.get('token') or '')
         if not token:
             return {'success': False, 'message': 'token 生成失败'}
 
@@ -849,7 +849,7 @@ def _internal_call_add_event(event_doc: dict, current_uid: str) -> Dict[str, Any
         import requests as _requests
 
         token_result = generate_jwt_token(current_uid, expire_minutes=30)
-        token = str(token_result.get('token') or '')
+        token = str((token_result.get('data') or {}).get('token') or token_result.get('token') or '')
         if not token:
             return {'code': 500, 'message': '内部 token 生成失败'}
 
