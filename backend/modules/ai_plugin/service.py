@@ -515,11 +515,28 @@ def build_preview_payload(session: Dict[str, Any]) -> Dict[str, Any]:
             logger.warning(f'从 phone_upload_files 恢复失败: {e}')
     enriched = []
     discard_group = None
+    # V2 新增：basename → object_key 映射，让 AI 即使只给文件名也能匹配上
+    basename_map = {}
+    for obj_key, f in file_map.items():
+        base = os.path.basename(str(obj_key or ''))
+        if base:
+            basename_map.setdefault(base, obj_key)
+        fname = str(f.get('file_name') or '')
+        if fname and fname == base:
+            basename_map.setdefault(fname, obj_key)
+
     for ev in planned:
         ev_copy = dict(ev)
         ev_copy['images'] = []
         for key in (ev.get('file_keys') or []):
+            # ① 精确匹配完整 object_key
             f = file_map.get(key)
+            if not f:
+                # ② V2 fallback：basename 匹配（AI 常只给文件名）
+                obj_key_by_base = basename_map.get(str(key).replace('\\', '/').split('/')[-1])
+                if obj_key_by_base:
+                    f = file_map.get(obj_key_by_base)
+                    key = obj_key_by_base  # 用完整路径替换，让 H5 也能拿到
             if f:
                 ev_copy['images'].append({
                     'object_key': key,
