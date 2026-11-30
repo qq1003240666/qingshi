@@ -503,13 +503,18 @@ def build_preview_payload(session: Dict[str, Any]) -> Dict[str, Any]:
         return {'planned_events': [], 'has_preview': False}
     files = session.get('files') or []
     file_map = {f.get('object_key', ''): f for f in files}
-    # 🔴 session.files 可能被 start 重置 → 从 phone_upload_files 表里恢复
+    # 🔴 session.files 可能被 start 重置 → 从 import_files 表里恢复
     if not file_map:
         try:
-            uploaded = list(db_operator.find(FILES, {'session_id': session.get('session_id')}))
+            upload_result = db_operator.find_many(FILES, {'session_id': session.get('session_id')})
+            uploaded = upload_result.get('data') or []
             file_map = {str(u.get('object_key', '')): u for u in uploaded if u.get('object_key')}
             # 同时回填 session['files']，下次就不用再查库
-            db_operator.update_one(SESSIONS, {'session_id': session.get('session_id')}, {'$set': {'files': list(file_map.values())}})
+            if file_map:
+                db_operator.update_one(SESSIONS, {'session_id': session.get('session_id')}, {
+                    'files': list(file_map.values()),
+                    'file_count': len(file_map),
+                })
             session['files'] = list(file_map.values())
         except Exception as e:
             logger.warning(f'从 phone_upload_files 恢复失败: {e}')
