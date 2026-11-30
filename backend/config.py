@@ -10,6 +10,10 @@ WX_APPSECRET = str(os.getenv('WX_APPSECRET', '') or '').strip()
 DY_APPID = str(os.getenv('DY_APPID', '') or '').strip()
 DY_APPSECRET = str(os.getenv('DY_APPSECRET', '') or '').strip()
 H5_WEB_BASE_URL = str(os.getenv('H5_WEB_BASE_URL', 'https://qingshi.iyouwc.cn') or 'https://qingshi.iyouwc.cn').strip().rstrip('/')
+# 后端内部 HTTP 回调地址（commit 内部调 add_event / uploadMedia 用）
+# 默认外部 API 域名，这样无论部署在 docker/nginx/独立服务器都能调通
+# 如果后端和前端在同一台服务器，可设 BACKEND_INTERNAL_URL=http://127.0.0.1:8000 省一次公网往返
+BACKEND_INTERNAL_URL = str(os.getenv('BACKEND_INTERNAL_URL', 'https://api.iyouwc.cn') or 'https://api.iyouwc.cn').strip().rstrip('/')
 REFRESH_TOKEN_EXPIRE_MINUTES = int(os.getenv('REFRESH_TOKEN_EXPIRE_MINUTES', str(24 * 60 * 7)))
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv('ACCESS_TOKEN_EXPIRE_MINUTES', '120'))
 # JWT 签名密钥：必须由 .env 或环境变量提供，缺失时 jwt_utils 会拒绝启动

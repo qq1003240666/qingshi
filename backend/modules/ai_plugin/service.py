@@ -788,7 +788,7 @@ def _internal_upload_staging_to_formal(obj_key: str, file_name: str, file_size: 
         if not token:
             return {'success': False, 'message': 'token 生成失败'}
 
-        base = str(os.environ.get('BACKEND_INTERNAL_URL') or 'http://127.0.0.1:8000').rstrip('/')
+        base = str(os.environ.get('BACKEND_INTERNAL_URL', '') or config.BACKEND_INTERNAL_URL or 'http://127.0.0.1:8000').rstrip('/')
         headers = {'Authorization': f'Bearer {token}'}
 
         # 1. 拿上传签名（正式桶）
@@ -849,7 +849,7 @@ def _internal_call_add_event(event_doc: dict, current_uid: str) -> Dict[str, Any
         if not token:
             return {'code': 500, 'message': '内部 token 生成失败'}
 
-        base = str(os.environ.get('BACKEND_INTERNAL_URL') or 'http://127.0.0.1:8000').rstrip('/')
+        base = str(os.environ.get('BACKEND_INTERNAL_URL', '') or config.BACKEND_INTERNAL_URL or 'http://127.0.0.1:8000').rstrip('/')
         resp = _requests.post(
             f'{base}/add_event',
             json=event_doc,
