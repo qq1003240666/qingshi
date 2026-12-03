@@ -27,7 +27,6 @@
 					<text class="name">{{ character.username || '未命名档案' }}</text>
 					<text class="identity-badge">{{ currentIdentityText }}</text>
 				</view>
-				<text v-if="character.introduction" class="intro-text" user-select>{{ character.introduction }}</text>
 				<view v-if="character.labels && character.labels.length" class="profile-label-list">
 					<view v-for="(item, index) in character.labels" :key="`${item}-${index}`" class="profile-label-chip" :style="getProfileLabelStyle(index)">
 						<text class="profile-label-text">{{ item }}</text>
@@ -79,17 +78,20 @@ function handleSelect(type) {
 
 <style scoped>
 .life-header {
-	padding: 26rpx;
+	padding: 32rpx 28rpx 28rpx;
 	margin-bottom: 22rpx;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	text-align: center;
 	position: relative;
-	background: rgba(255, 251, 244, 0.96);
-	border: 1rpx solid rgba(138, 109, 59, 0.12);
-	border-radius: 22rpx;
-	box-shadow: 0 8rpx 24rpx rgba(93, 64, 55, 0.08);
+	/* 浅色暖纸 Hero：靠光影与描边立层次，不跳出整页的暖米色系 */
+	background:
+		radial-gradient(120% 70% at 50% -6%, #fffefb 0%, rgba(255, 254, 251, 0) 62%),
+		linear-gradient(160deg, #fffdf8 0%, #f9f1e4 58%, #f3e8d7 100%);
+	border: 1rpx solid rgba(138, 109, 59, 0.16);
+	border-radius: 28rpx;
+	box-shadow: 0 2rpx 4rpx rgba(93, 64, 55, 0.05), 0 18rpx 40rpx -14rpx rgba(93, 64, 55, 0.2), inset 0 1rpx 0 rgba(255, 255, 255, 0.9);
 }
 
 .header-more-btn {
@@ -156,12 +158,13 @@ function handleSelect(type) {
 }
 
 .avatar-img {
-	width: 116rpx;
-	height: 116rpx;
+	width: 124rpx;
+	height: 124rpx;
 	border-radius: 50%;
-	border: 4rpx solid var(--vus-primary);
+	border: 3rpx solid #fffdf8;
 	background: #ede2d2;
 	flex-shrink: 0;
+	box-shadow: 0 0 0 1rpx rgba(138, 109, 59, 0.22), 0 0 0 7rpx rgba(138, 109, 59, 0.06), 0 10rpx 22rpx rgba(93, 64, 55, 0.16);
 }
 
 .header-copy {
@@ -182,25 +185,18 @@ function handleSelect(type) {
 .name {
 	font-size: 42rpx;
 	font-weight: 700;
-	color: var(--vus-primary-dark);
+	color: var(--vus-text-title);
+	letter-spacing: 0.04em;
 }
 
 .identity-badge {
 	font-size: 22rpx;
 	line-height: 1;
-	padding: 8rpx 14rpx;
+	padding: 8rpx 16rpx;
 	border-radius: 999rpx;
-	background: #f1e6d4;
-	color: var(--vus-primary);
-}
-
-.intro-text {
-	display: block;
-	margin-top: 10rpx;
-	font-size: 24rpx;
-	line-height: 1.6;
-	text-align: center;
-	color: var(--vus-text-muted);
+	background: rgba(138, 109, 59, 0.08);
+	border: 1rpx solid rgba(138, 109, 59, 0.18);
+	color: var(--vus-primary-dark);
 }
 
 .profile-label-list {
@@ -215,7 +211,7 @@ function handleSelect(type) {
 	padding: 8rpx 18rpx;
 	border-radius: 999rpx;
 	box-sizing: border-box;
-	box-shadow: 0 6rpx 14rpx rgba(104, 78, 56, 0.08);
+	box-shadow: 0 4rpx 10rpx rgba(104, 78, 56, 0.06);
 }
 
 .profile-label-text {
@@ -230,5 +226,6 @@ function handleSelect(type) {
 	font-size: 24rpx;
 	text-align: center;
 	color: var(--vus-text-muted);
+	letter-spacing: 0.06em;
 }
 </style>

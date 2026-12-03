@@ -10,16 +10,20 @@ from fastapi import APIRouter, Body, Depends
 from shared.auth_deps import oauth2_scheme, require_valid_token
 from shared.response import build_api_response
 from shared.time_utils import format_time_text
+from shared.user_lookup import can_manage_target_user
 from utils.logging_utils import get_logger
 
 from modules.ai_plugin.service import (
     SESSIONS,
     FILES,
     create_or_reuse_session,
+    create_import_session,
+    finish_session,
     get_session,
     build_session_payload,
     build_preview_payload,
     build_upload_url,
+    build_phone_upload_url,
     build_upload_signature,
     mark_session_prepared,
     prepare_items_session,
@@ -50,6 +54,70 @@ def _operator_uid(token: Optional[str]):
     if not uid:
         return None, build_api_response(401, '登录状态无效')
     return uid, None
+
+
+# ---------------------------------------------------------------------------
+# V3 统一导入任务（电脑目录 / 手机上传共用）
+# ---------------------------------------------------------------------------
+@router.post('/session')
+async def import_create_session(request_data: dict = Body(default={}),
+                                token: Optional[str] = Depends(oauth2_scheme)):
+    """创建导入任务记录（电脑目录导入用；分类计划保存在插件本地）。
+
+    Body: { target_uid?: '归属人', ttl_seconds?: 86400 }
+    """
+    try:
+        uid, error = _operator_uid(token)
+        if error:
+            return error
+        target_uid = str((request_data or {}).get('target_uid') or '').strip() or uid
+        if target_uid != uid:
+            if not can_manage_target_user(uid, target_uid):
+                return build_api_response(403, '没有权限为该用户导入照片')
+        ttl_seconds = int((request_data or {}).get('ttl_seconds') or 86400)
+        document = create_import_session(uid, target_uid, source='desktop', ttl_seconds=ttl_seconds)
+        return build_api_response(200, '导入任务已创建', {
+            'session_id': document['session_id'],
+            'source': document.get('source'),
+            'target_uid': document.get('uid'),
+            'target_name': document.get('target_name'),
+            'expires_at_ts': document.get('expires_at_ts'),
+        })
+    except Exception:
+        logger.exception('创建导入任务失败')
+        return build_api_response(500, '创建导入任务失败')
+
+
+@router.post('/session_done')
+async def import_session_done(request_data: dict = Body(default={}),
+                              token: Optional[str] = Depends(oauth2_scheme)):
+    """写入完成后回填结果（唯一写入路径由插件完成）。
+
+    Body: { session_id, event_ids?: [], failures?: [], stats?: {} }
+    """
+    try:
+        uid, error = _operator_uid(token)
+        if error:
+            return error
+        session_id = str((request_data or {}).get('session_id') or '').strip()
+        session = get_session(session_id)
+        if not session:
+            return build_api_response(404, '导入任务不存在')
+        if str(session.get('operator_uid') or session.get('uid') or '') != uid:
+            return build_api_response(403, '无权操作此导入任务')
+        result = finish_session(
+            session_id,
+            event_ids=(request_data or {}).get('event_ids') or [],
+            failures=(request_data or {}).get('failures') or [],
+            stats=(request_data or {}).get('stats') or {},
+            last_error=str((request_data or {}).get('last_error') or ''),
+        )
+        if not result.get('success'):
+            return build_api_response(400, result.get('message') or '回填失败')
+        return build_api_response(200, result.get('message'), result.get('data'))
+    except Exception:
+        logger.exception('回填导入结果失败')
+        return build_api_response(500, '回填导入结果失败')
 
 
 # ---------------------------------------------------------------------------
@@ -132,7 +200,10 @@ async def import_classify(request_data: dict = Body(...),
             return build_api_response(400, result.get('message'))
 
         # AI classify 完成 → session prepared
-        if session.get('status') in ('waiting',):
+        # 兼容所有「上传已完成」的状态：phone_complete 会把状态置 uploading，
+        # phone_finish 会置 completed；H5 确认按钮只认 prepared/waiting，
+        # 所以这里必须把它们统一推进到 prepared，否则用户无法点确认。
+        if session.get('status') in ('waiting', 'uploading', 'completed'):
             mark_session_prepared(session_id)
 
         return build_api_response(200, result.get('message'), result.get('data'))
@@ -298,16 +369,19 @@ async def import_confirm(request_data: dict = Body(...),
 @router.post('/phone_start')
 async def import_phone_start(request_data: dict = Body(default={}),
                               token: Optional[str] = Depends(oauth2_scheme)):
-    """桌面发起手机扫码上传（V2：session.uid = target_uid 归属人）。"""
+    """桌面发起手机扫码上传（V3：二维码指向手机上传页，session.uid = 归属人）。"""
     try:
         uid, error = _operator_uid(token)
         if error:
             return error
         target_uid = str((request_data or {}).get('target_uid') or '').strip() or uid
+        if target_uid != uid:
+            if not can_manage_target_user(uid, target_uid):
+                return build_api_response(403, '没有权限为该用户导入照片')
 
-        document, phone_token, reused = create_or_reuse_session(uid, target_uid)
+        document, phone_token, reused = create_or_reuse_session(uid, target_uid, source='phone')
         session_id = document['session_id']
-        qr_url = build_upload_url(session_id, phone_token)
+        qr_url = build_phone_upload_url(session_id, phone_token)
         qr_image = None
         try:
             from modules.ai_plugin.service import build_qr_image
@@ -317,12 +391,15 @@ async def import_phone_start(request_data: dict = Body(default={}),
 
         data = {
             'session_id': session_id,
+            'source': 'phone',
             'prefix': document.get('prefix'),
             'bucket': document.get('bucket'),
             'phone_token': phone_token,
             'upload_url': qr_url,
             'qr_image': qr_image,
-            'target_uid': document.get('uid'),  # V2：归属人
+            'target_uid': document.get('uid'),
+            'target_name': document.get('target_name') or '',
+            'operator_uid': document.get('operator_uid') or uid,
             'reused': reused,
             'expires_at_ts': document.get('expires_at_ts'),
         }
@@ -343,6 +420,8 @@ async def import_phone_info(request_data: dict = Body(...)):
             return build_api_response(401, '二维码已失效')
         data = build_session_payload(session)
         data['target_uid'] = session.get('uid')
+        data['target_name'] = session.get('target_name') or ''
+        data['source'] = session.get('source') or 'phone'
         data['server_time'] = format_time_text()
         return build_api_response(200, 'ok', data)
     except Exception:

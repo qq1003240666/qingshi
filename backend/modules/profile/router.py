@@ -302,9 +302,16 @@ async def get_my_upload_files(request_data: Optional[dict] = Body(default=None),
         if not result['success']:
             return build_api_response(500, '查询用户文件失败')
         raw_items = result.get('data') or []
-        has_more = len(raw_items) > page_size
         upload_file_list = []
-        for item in raw_items[:page_size]:
+        # DB 查询条件已经排除了 homepage 和 url 为空的非 time_capsule 记录，
+        # 这里再保留一次兜底过滤防止脏数据漏进来；但 has_more 必须基于最终返回条数判断，
+        # 不能用 DB 原始返回——否则 continue 掉几条之后 offset 对不上，前端会翻错页。
+        has_more = False
+        for idx, item in enumerate(raw_items):
+            # 已经收集够 page_size 条合格记录 → 剩下的直接用来判断 has_more，不再 append
+            if len(upload_file_list) >= page_size:
+                has_more = True
+                break
             biz_type = str(item.get('biz_type', '')).strip()
             file_url = str(item.get('url', '')).strip()
             if biz_type != 'time_capsule' and not file_url:
@@ -329,6 +336,9 @@ async def get_my_upload_files(request_data: Optional[dict] = Body(default=None),
                 'is_masked': biz_type == 'time_capsule',
                 'created_at': item.get('created_at')
             })
+        # DB 返回的 page_size+1 条全被 continue 掉也走不到 break → 重新算 has_more
+        if len(upload_file_list) < page_size and not has_more:
+            has_more = len(raw_items) > len(upload_file_list)
         return build_api_response(200, '获取用户文件成功', {
             'list': upload_file_list,
             'page': page,

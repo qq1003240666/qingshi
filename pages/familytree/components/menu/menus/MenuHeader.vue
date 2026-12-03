@@ -140,4 +140,53 @@ function copyUid() {
 	color: var(--vus-accent);
 	flex-shrink: 0;
 }
+
+/* #ifdef H5 */
+/* H5 下 rpx 会被放大，头部信息区统一改回固定像素尺寸（两套菜单共用） */
+.right-menu-userinfo {
+	gap: 10px;
+	padding-bottom: 12px;
+	border-bottom-width: 1px;
+}
+
+.title-avatar {
+	width: 40px;
+	height: 40px;
+}
+
+.title-name-row {
+	gap: 8px;
+}
+
+.title-username {
+	font-size: 16px;
+}
+
+.title-username-long {
+	font-size: 14px;
+}
+
+.title-uid-row {
+	margin-top: 4px;
+	gap: 6px;
+}
+
+.title-uid {
+	font-size: 11px;
+}
+
+.title-uid-copy {
+	width: 18px;
+	height: 18px;
+}
+
+.title-uid-copy-icon {
+	width: 11px;
+	height: 11px;
+}
+
+.title-back {
+	font-size: 12px;
+}
+/* #endif */
 </style>

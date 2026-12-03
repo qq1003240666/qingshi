@@ -51,13 +51,18 @@
 			<view v-else-if="filteredLifeExperiences.length === 0 && !keepTimelineWhenEmpty" class="status-box">
 				<text class="status-text">暂无人生事件数据</text>
 			</view>
-			<view v-else class="timeline-scroll-wrapper" v-show="!isCalendarMode">
+			<view
+				v-else
+				class="timeline-scroll-wrapper"
+				:class="{ 'h5-dragging': h5Dragging }"
+				v-show="!isCalendarMode"
+			>
 				<view class="center-marker"></view>
 				<scroll-view
 					class="timeline-scroll"
 					ref="scrollViewRef"
 					scroll-x="true"
-					:show-scrollbar="true"
+					:show-scrollbar="showTimelineScrollbar"
 					@scroll="$emit('timelineScroll', $event)"
 					scroll-with-animation="true"
 					:scroll-into-view="scrollIntoViewId"
@@ -96,7 +101,7 @@
 								</view>
 							</view>
 							<template v-for="group in groupedExperiences" :key="group.dateKey">
-								<view class="event-node" :class="{ active: isActiveEventNode(group) }" :style="{ left: getExperienceNodeLeft(group.dateKey) + 'px' }" @click="$emit('openExperienceDetail', group.experiences[0])">
+								<view class="event-node" :class="{ active: isActiveEventNode(group) }" :style="{ left: getExperienceNodeLeft(group.dateKey) + 'px' }" @click="handleEventNodeClick(group.experiences[0])">
 									<view class="node-icon-box" :style="getNodeIconStyle(group.experiences[0].label)">
 										<image class="node-icon-img" :src="getLabelIcon(group.experiences[0].label)" mode="aspectFill"></image>
 									</view>
@@ -116,7 +121,7 @@
 </template>
 
 <script setup>
-import { ref, getCurrentInstance } from 'vue'
+import { ref, getCurrentInstance, onMounted, onUnmounted } from 'vue'
 import HistoryDatePicker from '@/components/history-date-picker/HistoryDatePicker.vue'
 import { formatCareerYear } from '../useCareerDisplay'
 
@@ -156,10 +161,16 @@ defineProps({
 	getLabelIcon: { type: Function, default: () => '' }
 })
 
-defineEmits(['dateChange', 'changeYear', 'toggleCalendarMode', 'switchGranularity', 'timelineScroll', 'scrollTouchStart', 'scrollTouchEnd', 'openExperienceDetail'])
+const emit = defineEmits(['dateChange', 'changeYear', 'toggleCalendarMode', 'switchGranularity', 'timelineScroll', 'scrollTouchStart', 'scrollTouchEnd', 'openExperienceDetail'])
 
 const scrollViewRef = ref(null)
 const childInstance = getCurrentInstance()
+
+// H5 端隐藏底部横向滚动条（已支持鼠标拖动，不需要滚动条占位）
+let showTimelineScrollbar = true
+// #ifdef H5
+showTimelineScrollbar = false
+// #endif
 
 function queryScrollLeft() {
 	return new Promise((resolve) => {
@@ -169,7 +180,142 @@ function queryScrollLeft() {
 	})
 }
 
-defineExpose({ scrollViewRef, queryScrollLeft })
+// 返回时间轴滚动区的真实宽度（px）。
+// H5 桌面端内容区被限宽（uni-page-body max-width: 960px），不能用窗口宽度推算，
+// 必须以实际渲染宽度为准，否则中心点、按年跳转、拖动反算月份都会偏移。
+function queryScrollViewWidth() {
+	return new Promise((resolve) => {
+		uni.createSelectorQuery().in(childInstance).select('.timeline-scroll').boundingClientRect().exec((res) => {
+			let width = Number(res?.[0]?.width || 0)
+			// #ifdef H5
+			if (!width) {
+				const el = document.querySelector('.timeline-scroll')
+				width = Number(el?.getBoundingClientRect?.().width || 0)
+			}
+			// #endif
+			resolve(width)
+		})
+	})
+}
+
+// ------------------------------------------------------------------
+// H5 端鼠标拖动时间轴
+// 小程序 / App 的 scroll-view 支持手指拖动；H5 端浏览器不会把鼠标按住拖动
+// 转成横向滚动，只能拖底部滚动条，这里补一套鼠标拖拽逻辑（仅 H5 生效）
+// 说明：H5 下 <view> 的 mousedown 不一定能可靠透传，因此统一在 document 上
+// 监听，再从事件目标反查对应的滚动容器。
+// ------------------------------------------------------------------
+const h5Dragging = ref(false)
+let h5JustDragged = false
+let h5JustDraggedTimer = null
+let activeH5Drag = null
+
+function stopH5Drag() {
+	if (!activeH5Drag) return
+	window.removeEventListener('mousemove', activeH5Drag.move)
+	window.removeEventListener('mouseup', activeH5Drag.up)
+	activeH5Drag = null
+}
+
+// 从事件目标向上找到本组件时间轴的滚动容器
+// 注意：uni-app H5 的 scroll-view 是三层结构：
+//   <uni-scroll-view class="timeline-scroll">
+//     <div class="uni-scroll-view">            ← 外层容器，无 overflow
+//       <div class="uni-scroll-view" style="overflow-x:auto">  ← 真正滚动的这层
+//         <div class="uni-scroll-view-content">…
+// 所以不能简单取第一个 .uni-scroll-view，必须按 overflow-x 判断哪层可滚动。
+function resolveH5ScrollEl(event) {
+	const target = event?.target
+	if (!target || typeof target.closest !== 'function') return null
+	const scrollViewEl = target.closest('.timeline-scroll')
+	if (!scrollViewEl) return null
+	const isScrollableX = (el) => {
+		const overflowX = window.getComputedStyle(el).overflowX
+		return (overflowX === 'auto' || overflowX === 'scroll') && el.scrollWidth > el.clientWidth
+	}
+	const uniScrollList = scrollViewEl.querySelectorAll('.uni-scroll-view')
+	for (const el of uniScrollList) {
+		if (isScrollableX(el)) return el
+	}
+	for (const el of scrollViewEl.querySelectorAll('*')) {
+		if (isScrollableX(el)) return el
+	}
+	// 兜底：最内层的 .uni-scroll-view 就是 H5 下带 overflow-x:auto 的滚动层
+	return uniScrollList.length ? uniScrollList[uniScrollList.length - 1] : null
+}
+
+function handleDocumentMouseDown(event) {
+	// #ifdef H5
+	if (!event || Number(event.button || 0) !== 0) return
+	const scrollEl = resolveH5ScrollEl(event)
+	if (!scrollEl) return
+	// 落在原生滚动条上的按下交给浏览器处理，不要拦截，否则滚动条会拖不动
+	const rect = scrollEl.getBoundingClientRect?.()
+	if (rect) {
+		const offsetX = Number(event.clientX || 0) - Number(rect.left || 0)
+		const offsetY = Number(event.clientY || 0) - Number(rect.top || 0)
+		if (offsetY > scrollEl.clientHeight || offsetX > scrollEl.clientWidth) return
+	}
+	// 阻止默认行为，避免拖动过程中选中文字或触发图片原生拖拽
+	event.preventDefault()
+	stopH5Drag()
+	const startX = Number(event.clientX || 0)
+	const startScrollLeft = Number(scrollEl.scrollLeft || 0)
+	let movedDistance = 0
+	h5Dragging.value = true
+	emit('scrollTouchStart')
+	const handleMouseMove = (moveEvent) => {
+		const deltaX = Number(moveEvent.clientX || 0) - startX
+		if (Math.abs(deltaX) > movedDistance) {
+			movedDistance = Math.abs(deltaX)
+		}
+		scrollEl.scrollLeft = startScrollLeft - deltaX
+		// 主动补发一次滚动事件，保证父级记录的 scrollLeft 与真实位置一致
+		emit('timelineScroll', { detail: { scrollLeft: Number(scrollEl.scrollLeft || 0) } })
+	}
+	const handleMouseUp = () => {
+		stopH5Drag()
+		h5Dragging.value = false
+		if (movedDistance > 5) {
+			// 拖动结束后的 click 不应被当作“打开事件详情”
+			h5JustDragged = true
+			clearTimeout(h5JustDraggedTimer)
+			h5JustDraggedTimer = setTimeout(() => {
+				h5JustDragged = false
+			}, 300)
+		}
+		emit('scrollTouchEnd')
+	}
+	activeH5Drag = { move: handleMouseMove, up: handleMouseUp }
+	window.addEventListener('mousemove', handleMouseMove)
+	window.addEventListener('mouseup', handleMouseUp)
+	// #endif
+}
+
+onMounted(() => {
+	// #ifdef H5
+	document.addEventListener('mousedown', handleDocumentMouseDown, { passive: false })
+	// #endif
+})
+
+onUnmounted(() => {
+	// #ifdef H5
+	document.removeEventListener('mousedown', handleDocumentMouseDown)
+	// #endif
+	stopH5Drag()
+	clearTimeout(h5JustDraggedTimer)
+})
+
+function handleEventNodeClick(experience) {
+	// H5 拖动结束瞬间触发的 click 忽略，避免误打开详情
+	if (h5JustDragged) {
+		h5JustDragged = false
+		return
+	}
+	emit('openExperienceDetail', experience)
+}
+
+defineExpose({ scrollViewRef, queryScrollLeft, queryScrollViewWidth })
 </script>
 
 <style scoped>
@@ -236,10 +382,10 @@ defineExpose({ scrollViewRef, queryScrollLeft })
 .timeline-card {
 	padding: 20rpx;
 	margin-bottom: 22rpx;
-	background: rgba(255, 251, 244, 0.96);
-	border: 1rpx solid rgba(138, 109, 59, 0.12);
+	background: var(--vus-surface-card);
+	border: 1rpx solid var(--vus-hairline);
 	border-radius: 22rpx;
-	box-shadow: 0 8rpx 24rpx rgba(93, 64, 55, 0.08);
+	box-shadow: var(--vus-shadow-base);
 }
 
 .timeline-card-header {
@@ -338,6 +484,34 @@ defineExpose({ scrollViewRef, queryScrollLeft })
 	position: relative;
 }
 
+/* #ifdef H5 */
+/* H5 端支持鼠标按住拖动时间轴，给出可拖拽的光标提示 */
+.timeline-scroll-wrapper {
+	cursor: grab;
+	user-select: none;
+}
+
+.timeline-scroll-wrapper.h5-dragging {
+	cursor: grabbing;
+}
+
+.timeline-scroll-wrapper.h5-dragging .event-node {
+	cursor: grabbing;
+}
+
+/* H5 端隐藏时间轴底部横向滚动条（滚动条样式在各浏览器实现不同，这里一并处理） */
+.timeline-scroll :deep(.uni-scroll-view)::-webkit-scrollbar {
+	display: none;
+	width: 0;
+	height: 0;
+}
+
+.timeline-scroll :deep(.uni-scroll-view) {
+	scrollbar-width: none;
+	-ms-overflow-style: none;
+}
+/* #endif */
+
 /* 空态提示叠加在时间轴之上，不阻断拖动 */
 .timeline-empty-overlay {
 	position: absolute;
@@ -354,12 +528,37 @@ defineExpose({ scrollViewRef, queryScrollLeft })
 	left: 50%;
 	top: 20rpx;
 	transform: translateX(-50%);
-	width: 4rpx;
-	height: 220rpx;
-	border-radius: 999rpx;
-	background: linear-gradient(180deg, rgba(138, 109, 59, 0) 0%, rgba(138, 109, 59, 0.9) 28%, rgba(138, 109, 59, 0.9) 72%, rgba(138, 109, 59, 0) 100%);
+	width: 2rpx;
+	height: 240rpx;
+	background: linear-gradient(180deg, rgba(138, 109, 59, 0) 0%, rgba(138, 109, 59, 0.24) 24%, rgba(138, 109, 59, 0.68) 50%, rgba(138, 109, 59, 0.24) 76%, rgba(138, 109, 59, 0) 100%);
 	z-index: 6;
 	pointer-events: none;
+}
+
+/* 中心金色菱形：给时间轴一个明确的"此刻"锚点 */
+.center-marker::before {
+	content: '';
+	position: absolute;
+	left: 50%;
+	top: 190rpx;
+	width: 22rpx;
+	height: 22rpx;
+	transform: translate(-50%, -50%) rotate(45deg);
+	background: linear-gradient(135deg, #fffdf8 0%, #f0e4d0 60%, #ddc9a9 100%);
+	border: 2rpx solid rgba(138, 109, 59, 0.7);
+	box-shadow: 0 0 0 5rpx rgba(138, 109, 59, 0.08), 0 6rpx 16rpx rgba(93, 64, 55, 0.18);
+}
+
+/* 菱形外柔光，让中心点"亮"起来而不是一根灰线 */
+.center-marker::after {
+	content: '';
+	position: absolute;
+	left: 50%;
+	top: 190rpx;
+	width: 110rpx;
+	height: 110rpx;
+	transform: translate(-50%, -50%);
+	background: radial-gradient(circle, rgba(138, 109, 59, 0.12) 0%, rgba(138, 109, 59, 0) 68%);
 }
 
 .timeline-scroll {
@@ -385,6 +584,7 @@ defineExpose({ scrollViewRef, queryScrollLeft })
 	height: 8rpx;
 	border-radius: 999rpx;
 	background: linear-gradient(90deg, #cdb79d 0%, var(--vus-primary) 45%, #cdb79d 100%);
+	box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.35), 0 2rpx 6rpx rgba(93, 64, 55, 0.14);
 }
 
 .phase-events-container {
@@ -399,7 +599,10 @@ defineExpose({ scrollViewRef, queryScrollLeft })
 	position: absolute;
 	height: 18rpx;
 	border-radius: 999rpx;
-	opacity: 0.82;
+	opacity: 0.9;
+	box-sizing: border-box;
+	border: 1rpx solid rgba(255, 255, 255, 0.5);
+	box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.55), 0 3rpx 8rpx rgba(93, 64, 55, 0.14);
 }
 
 .year-ruler,
@@ -424,13 +627,13 @@ defineExpose({ scrollViewRef, queryScrollLeft })
 .mark-line {
 	width: 2rpx;
 	height: 64rpx;
-	background: rgba(138, 109, 59, 0.22);
+	background: rgba(138, 109, 59, 0.16);
 	transform: translateX(-50%);
 	transition: all 0.2s ease;
 }
 
 .mark-line.active {
-	width: 4rpx;
+	width: 3rpx;
 	height: 72rpx;
 	background: linear-gradient(180deg, var(--vus-primary) 0%, var(--vus-primary-dark) 100%);
 	box-shadow: 0 0 10rpx rgba(138, 109, 59, 0.2);
@@ -440,13 +643,22 @@ defineExpose({ scrollViewRef, queryScrollLeft })
 	display: block;
 	margin-top: 40rpx;
 	font-size: 20rpx;
-	color: var(--vus-text-muted);
+	color: rgba(125, 106, 88, 0.56);
 	text-align: center;
+	/* 让年份文字对准刻度线，而不是从刻度线右侧开始 */
+	transform: translateX(-50%);
 }
 
 .mark-year.active {
 	font-weight: 700;
-	color: var(--vus-primary-dark);
+	font-size: 21rpx;
+	margin-top: 34rpx;
+	padding: 4rpx 12rpx;
+	border-radius: 8rpx;
+	color: #fff8ec;
+	background: linear-gradient(135deg, var(--vus-primary) 0%, var(--vus-primary-dark) 100%);
+	border: 1rpx solid rgba(138, 109, 59, 0.3);
+	box-shadow: 0 4rpx 10rpx rgba(93, 64, 55, 0.18), inset 0 1rpx 0 rgba(255, 255, 255, 0.16);
 }
 
 .year-month-ruler {
@@ -460,7 +672,7 @@ defineExpose({ scrollViewRef, queryScrollLeft })
 .month-mark-line {
 	width: 1rpx;
 	height: 24rpx;
-	background: rgba(138, 109, 59, 0.15);
+	background: rgba(138, 109, 59, 0.12);
 }
 
 .month-mark-line.active {
@@ -473,7 +685,7 @@ defineExpose({ scrollViewRef, queryScrollLeft })
 	display: block;
 	margin-top: 6rpx;
 	font-size: 18rpx;
-	color: rgba(122, 99, 88, 0.7);
+	color: rgba(122, 99, 88, 0.5);
 }
 
 .month-mark-text.active {
@@ -509,6 +721,7 @@ defineExpose({ scrollViewRef, queryScrollLeft })
 	border: 2rpx solid;
 	box-sizing: border-box;
 	margin-top: -62rpx;
+	box-shadow: 0 4rpx 10rpx rgba(93, 64, 55, 0.12);
 	transition: all 0.22s ease;
 }
 
@@ -521,20 +734,23 @@ defineExpose({ scrollViewRef, queryScrollLeft })
 .node-vertical-line {
 	width: 2rpx;
 	height: 90rpx;
-	background: rgba(138, 109, 59, 0.3);
+	background: linear-gradient(180deg, rgba(138, 109, 59, 0.32) 0%, rgba(138, 109, 59, 0.1) 100%);
 	transition: all 0.22s ease;
 }
 
 .node-dot {
-	width: 16rpx;
-	height: 16rpx;
+	width: 18rpx;
+	height: 18rpx;
+	box-sizing: border-box;
 	border-radius: 50%;
-	background: var(--vus-primary);
+	background: #fffaf4;
+	border: 3rpx solid var(--vus-primary);
+	box-shadow: 0 0 0 4rpx rgba(138, 109, 59, 0.1);
 	transition: all 0.22s ease;
 }
 
 .event-node.active .node-icon-box {
-	box-shadow: 0 0 0 8rpx rgba(138, 109, 59, 0.12), 0 10rpx 22rpx rgba(138, 109, 59, 0.22);
+	box-shadow: 0 0 0 8rpx rgba(138, 109, 59, 0.1), 0 12rpx 26rpx rgba(93, 64, 55, 0.24);
 }
 
 .event-node.active .node-vertical-line {
@@ -544,7 +760,8 @@ defineExpose({ scrollViewRef, queryScrollLeft })
 }
 
 .event-node.active .node-dot {
-	background: #fffdf7;
-	box-shadow: 0 0 10rpx rgba(138, 109, 59, 0.24);
+	background: var(--vus-primary);
+	border-color: #fff8ec;
+	box-shadow: 0 0 0 5rpx rgba(138, 109, 59, 0.16), 0 0 14rpx rgba(138, 109, 59, 0.3);
 }
 </style>

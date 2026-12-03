@@ -86,7 +86,7 @@ def handle_message_action(current_uid: str, message_id: str, action: str, commen
             else:
                 apply_result = applicator(message_document, approved=True)
                 execute_success = bool(apply_result.get('success', False))
-                executed_status = bool((apply_result.get('data') or {}).get('executed_status', False))
+                executed_status = bool((apply_result.get('data') or {}).get('executed_status', execute_success))
                 execute_message = str(apply_result.get('message', '')).strip()
                 updated_status = 'approved' if execute_success else 'error'
     else:

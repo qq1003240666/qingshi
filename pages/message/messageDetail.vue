@@ -124,7 +124,7 @@ import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { APP_CONFIG } from '@/config/app'
 import { httpRequest } from '@/utils/request'
-import { getCachedUser, getUserinfo } from '@/utils/userCache'
+import { getCachedUser, getUserinfo, getUserinfos } from '@/utils/userCache'
 import { getCachedOrgInfo, getOrgInfo } from '@/utils/orgCache'
 import { setUnreadMessageCount, unreadMessageCount } from '@/utils/messageUnread'
 import {
@@ -322,14 +322,26 @@ async function warmDetailUsers() {
 	const senderUid = String(messageData.value.sender_uid || '').trim()
 	if (senderUid && senderUid !== 'system') uidSet.add(senderUid)
 	const payload = messageData.value.payload || {}
-	;['target_uid', 'from_uid', 'add_user_uid', 'delete_uid', 'del_user_uid', 'anchor_uid', 'operator_uid'].forEach(key => {
+	console.log('[warmDetailUsers] payload=', payload)
+	console.log('[warmDetailUsers] of_uid=', payload.of_uid, 'target_uid=', payload.target_uid, 'from_uid=', payload.from_uid)
+	;['target_uid', 'from_uid', 'of_uid', 'add_user_uid', 'delete_uid', 'del_user_uid', 'anchor_uid', 'operator_uid'].forEach(key => {
 		const v = String(payload[key] || '').trim()
 		if (v) uidSet.add(v)
 	})
 	approvalGroups.value.forEach(groupItem => {
 		getGroupApproverList(groupItem).forEach(approverItem => uidSet.add(approverItem.uid))
 	})
-	await Promise.all(Array.from(uidSet).filter(Boolean).map(uid => getUserinfo(uid)))
+	const uids = Array.from(uidSet).filter(Boolean)
+	console.log('[warmDetailUsers] 最终要请求的 uids=', uids)
+	if (uids.length) {
+		try {
+			const result = await getUserinfos(uids)
+			console.log('[warmDetailUsers] getUserinfos 返回 keys=', Object.keys(result || {}))
+		} catch (err) {
+			console.warn('[warmDetailUsers] getUserinfos 失败，降级逐个', err?.message || err)
+			await Promise.all(uids.map(uid => getUserinfo(uid).catch(() => ({}))))
+		}
+	}
 	const orgId = String(payload.org_id || '').trim()
 	if (orgId) await getOrgInfo(orgId)
 }

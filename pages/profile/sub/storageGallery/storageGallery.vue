@@ -1,4 +1,4 @@
-<template>
+﻿<template>
 	<view class="qs-page">
 		<h5-back-btn />
 		<view class="qs-panel quota-panel">
@@ -82,6 +82,9 @@
 			</view>
 		</view>
 
+		<!-- 底部哨兵：进入视口即触发加载更多，比 onReachBottom 更可靠 -->
+		<view v-if="fileList.length && hasMore" id="gallery-sentinel" class="gallery-sentinel"></view>
+
 		<view v-if="fileList.length" class="gallery-more" @click="loadMoreFiles">
 			<text class="gallery-more-text">{{ loadingMore ? '加载中…' : (hasMore ? '继续上滑或点击加载更多' : '已经到底啦') }}</text>
 		</view>
@@ -94,7 +97,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch, onUnmounted } from 'vue'
 import { onLoad, onPullDownRefresh, onReachBottom, onShareAppMessage } from '@dcloudio/uni-app'
 import { APP_CONFIG } from '@/config/app'
 import StorageQuotaUpgradePopup from '@/components/storage-quota-upgrade-popup/storage-quota-upgrade-popup.vue'
@@ -470,11 +473,15 @@ async function loadUploadFiles() {
 		fileList.value = []
 		page.value = 1
 		hasMore.value = false
+		disconnectSentinelObserver()
 		return false
 	}
 	fileList.value = pageData.list
 	page.value = 1
 	hasMore.value = pageData.hasMore
+	// 首次载入后立即 setup observer（watch 只在 hasMore 变化时触发，
+	// 但初始值 false → true 是变化，保险起见显式调一次）
+	if (pageData.hasMore) setupSentinelObserver()
 	// 头像、昵称等首屏渲染后再后台限流补齐
 	scheduleWarmVisibleOwnerInfo()
 	return true
@@ -584,12 +591,85 @@ onLoad(async () => {
 	await reloadFiles({ showSuccessToast: false })
 })
 
+// IntersectionObserver 监听底部哨兵元素：进入视口即自动触发 loadMoreFiles
+// 比页面级 onReachBottom 更可靠（子包页面 / CSS 布局干扰下 onReachBottom 可能不触发）
+let sentinelObserver = null
+
+function setupSentinelObserver() {
+	disconnectSentinelObserver()
+	// #ifdef MP-WEIXIN || MP-ALIPAY || MP-TOUTIAO
+	if (typeof uni.createIntersectionObserver !== 'function') return
+	// 等 DOM 渲染完（哨兵元素 v-if="hasMore"）
+	setTimeout(() => {
+		try {
+			const observer = uni.createIntersectionObserver(null, { thresholds: [0, 0.1] })
+			observer.relativeToViewport({ bottom: 200 }).observe('#gallery-sentinel', (res) => {
+				if (res.intersectionRatio > 0 && hasMore.value && !loadingMore.value) {
+					loadMoreFiles()
+				}
+			})
+			sentinelObserver = observer
+		} catch (err) {
+			console.warn('[storageGallery] 创建哨兵 observer 失败', err?.message || err)
+		}
+	}, 150)
+	// #endif
+	// #ifdef H5
+	// H5 端直接用原生 IntersectionObserver
+	setTimeout(() => {
+		try {
+			const el = document.getElementById('gallery-sentinel')
+			if (!el) return
+			const observer = new IntersectionObserver((entries) => {
+				for (const entry of entries) {
+					if (entry.isIntersecting && hasMore.value && !loadingMore.value) {
+						loadMoreFiles()
+					}
+				}
+			}, { rootMargin: '0px 0px 200px 0px' })
+			observer.observe(el)
+			sentinelObserver = observer
+		} catch (err) {
+			console.warn('[storageGallery] H5 哨兵 observer 失败', err?.message || err)
+		}
+	}, 150)
+	// #endif
+}
+
+function disconnectSentinelObserver() {
+	if (!sentinelObserver) return
+	try {
+		if (typeof sentinelObserver.disconnect === 'function') {
+			sentinelObserver.disconnect()
+		} else if (typeof sentinelObserver.unobserve === 'function') {
+			// 原生 IntersectionObserver 用 unobserve 所有元素
+			const el = document?.getElementById?.('gallery-sentinel')
+			if (el) sentinelObserver.unobserve(el)
+		}
+	} catch (_) { /* ignore */ }
+	sentinelObserver = null
+}
+
+// hasMore 变化 → 哨兵元素 v-if 会增删，observer 需要跟着重建
+watch(hasMore, (newVal) => {
+	if (newVal && fileList.value.length) {
+		setupSentinelObserver()
+	} else {
+		disconnectSentinelObserver()
+	}
+})
+
+onUnmounted(() => {
+	disconnectSentinelObserver()
+})
+
 onPullDownRefresh(async () => {
 	await reloadFiles()
 	uni.stopPullDownRefresh()
 })
 
 onReachBottom(() => {
+	console.log('[storageGallery] onReachBottom 触发')
 	loadMoreFiles()
 })
 
@@ -725,6 +805,12 @@ onShareAppMessage(() => {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
 	gap: 18rpx;
+}
+
+.gallery-sentinel {
+	height: 1rpx;
+	width: 100%;
+	pointer-events: none;
 }
 
 .gallery-more {
@@ -934,3 +1020,4 @@ onShareAppMessage(() => {
 	color: var(--vus-primary);
 }
 </style>
+

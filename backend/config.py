@@ -54,7 +54,8 @@ OSS_STAGING_BUCKET = str(os.getenv('OSS_STAGING_BUCKET', 'qingshi-staging') or '
 # V4 签名必须显式提供 region；留空则从 OSS_ENDPOINT 推导（oss-cn-beijing → cn-beijing）
 OSS_REGION = str(os.getenv('OSS_REGION', '') or '').strip()
 PHONE_UPLOAD_SESSION_TTL_SECONDS = int(os.getenv('PHONE_UPLOAD_SESSION_TTL_SECONDS', '21600'))  # 6 小时，留足 AI 分类 + 用户确认 + 写入时间
-PHONE_UPLOAD_MAX_FILES = int(os.getenv('PHONE_UPLOAD_MAX_FILES', '50'))
+# V3.1：手机上传不再逐张落库，单次张数按 OSS 前缀实际文件数为准；这里只作为 H5 提示值
+PHONE_UPLOAD_MAX_FILES = int(os.getenv('PHONE_UPLOAD_MAX_FILES', '1000'))
 PHONE_UPLOAD_MAX_TOTAL_BYTES = int(os.getenv('PHONE_UPLOAD_MAX_TOTAL_BYTES', str(1024 * 1024 * 1024)))
 PHONE_UPLOAD_MAX_FILE_SIZE = int(os.getenv('PHONE_UPLOAD_MAX_FILE_SIZE', str(50 * 1024 * 1024)))
 # 手机扫码打开的 H5 页面（uni-app hash 路由）

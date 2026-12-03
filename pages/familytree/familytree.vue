@@ -15,6 +15,7 @@
 			:get-userinfo="getCanvasUserinfo"
 			:dragging-cards="draggingCards"
 			:active-uid="popupVisible ? String(currentSelectCard.uid || '') : ''"
+			:focus-uid="String(rootUid || '')"
 			:on-pointer-start="onPointerStart"
 			:on-pointer-move="onPointerMove"
 			:on-pointer-end="onPointerEnd"
@@ -568,22 +569,29 @@ onUnload(() => {
 	padding: 0;
 	overflow: hidden;
 	position: relative;
-	background: linear-gradient(180deg, #f5efe5 0%, #efe7da 100%);
+	background:
+		radial-gradient(120% 70% at 50% -10%, #fbf7ee 0%, rgba(251, 247, 238, 0) 60%),
+		linear-gradient(180deg, #f5efe5 0%, #efe7da 100%);
 }
 
 .style-switch-btn {
 	position: fixed;
 	right: 24rpx;
 	top: 370rpx;
-	width: 78rpx;
-	height: 78rpx;
-	border-radius: 24rpx;
-	background: rgba(255, 250, 243, 0.96);
-	border: 2rpx solid rgba(138, 109, 59, 0.14);
-	box-shadow: 0 12rpx 28rpx rgba(93, 64, 55, 0.08);
+	width: 48px;
+	height: 48px;
+	border-radius: 14px;
+	background: rgba(255, 252, 246, 0.94);
+	border: 1px solid rgba(138, 109, 59, 0.14);
+	box-shadow: 0 12px 28px rgba(62, 35, 23, 0.14), inset 0 1rpx 0 rgba(255, 255, 255, 0.9);
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	z-index: 20;
+	transition: transform 0.15s ease;
+}
+
+.style-switch-btn:active {
+	transform: scale(0.94);
 }
 </style>

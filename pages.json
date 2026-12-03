@@ -88,21 +88,11 @@
 			}
 		},
 
-		// ============ 手机扫码上传（插件生成二维码落地页，手机/电脑共用） ============
+		// ============ V3 手机扫码上传（只负责把照片送到电脑） ============
 		{
-			"path": "pages/upload/phoneUpload",
+			"path": "pages/import/phoneUpload",
 			"style": {
 				"navigationBarTitleText": "手机上传照片",
-				"navigationBarBackgroundColor": "#fbf6ea",
-				"backgroundColor": "#fbf6ea"
-			}
-		},
-
-		// ============ V2 统一录入预览工作台 ============
-		{
-			"path": "pages/import/import",
-			"style": {
-				"navigationBarTitleText": "录入预览",
 				"navigationBarBackgroundColor": "#fbf6ea",
 				"backgroundColor": "#fbf6ea"
 			}

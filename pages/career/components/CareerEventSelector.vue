@@ -35,10 +35,10 @@ defineEmits(['select'])
 .selector-container {
 	padding: 20rpx;
 	margin-bottom: 22rpx;
-	background: rgba(255, 251, 244, 0.96);
-	border: 1rpx solid rgba(138, 109, 59, 0.12);
+	background: var(--vus-surface-card);
+	border: 1rpx solid var(--vus-hairline);
 	border-radius: 22rpx;
-	box-shadow: 0 8rpx 24rpx rgba(93, 64, 55, 0.08);
+	box-shadow: var(--vus-shadow-base);
 }
 
 .filter-tag-scroll {

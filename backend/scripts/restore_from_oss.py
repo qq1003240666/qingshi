@@ -216,42 +216,48 @@ def download_from_oss(cfg: Dict[str, Any], filename: str) -> Optional[Path]:
 
 
 def replay_oplog(oplog_dir: Path, cfg: Dict[str, Any]) -> bool:
-    """回放 oplog.bson 到数据库（对应 mongorestore --oplogReplay）。
+    """回放 oplog.bson 到数据库。
 
-    Args:
-        oplog_dir: 包含 oplog.bson 的目录（解压后的 backup/oplog/ 目录）
-        cfg: 配置
-
-    Returns:
-        是否成功
+    兼容两代 mongorestore：
+      - 旧版：--oplogReplay --dir <dir>
+      - 新版（100.10+ 移除 --oplogReplay）：--dir <dir> --oplogFile=<oplog.bson>
+    先试旧参数，遇到 unknown option / unrecognized 再自动改用新参数。
     """
     oplog_file = oplog_dir / 'oplog.bson'
     if not oplog_file.exists():
         logger.warning('[RESTORE] oplog.bson 不存在，跳过回放: %s', oplog_dir)
         return True   # 不是错误，可能增量备份时无可写数据
 
-    cmd = [
-        'mongorestore',
-        f'--uri={cfg["mongodb_uri"]}',
-        '--oplogReplay',
-        '--dir', str(oplog_dir),
+    base = ['mongorestore', f'--uri={cfg["mongodb_uri"]}']
+    attempts = [
+        ('legacy --oplogReplay', base + ['--oplogReplay', '--dir', str(oplog_dir)]),
+        ('new --oplogFile', base + ['--dir', str(oplog_dir), f'--oplogFile={oplog_file}']),
     ]
-    logger.info('[RESTORE] 回放 oplog | dir=%s', oplog_dir)
-    try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=3600)
-    except FileNotFoundError:
-        logger.error('[RESTORE] mongorestore 命令不存在')
-        return False
-    except subprocess.TimeoutExpired:
-        logger.error('[RESTORE] oplog 回放超时')
+
+    for idx, (label, cmd) in enumerate(attempts):
+        logger.info('[RESTORE] 回放 oplog（%s）| dir=%s', label, oplog_dir)
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=3600)
+        except FileNotFoundError:
+            logger.error('[RESTORE] mongorestore 命令不存在')
+            return False
+        except subprocess.TimeoutExpired:
+            logger.error('[RESTORE] oplog 回放超时')
+            return False
+
+        if proc.returncode == 0:
+            logger.info('[RESTORE] oplog 回放完成（%s）', label)
+            return True
+
+        stderr = (proc.stderr or '').strip()
+        if idx == 0 and any(k in stderr for k in ('unknown option', 'unrecognized', 'unknown flag')):
+            logger.warning('[RESTORE] 当前 mongorestore 不支持 --oplogReplay，改用 --oplogFile 重试')
+            continue
+
+        logger.error('[RESTORE] oplog 回放失败（%s）: %s', label, stderr[:1000])
         return False
 
-    if proc.returncode != 0:
-        logger.error('[RESTORE] oplog 回放失败: %s', proc.stderr.strip()[:1000])
-        return False
-
-    logger.info('[RESTORE] oplog 回放完成')
-    return True
+    return False
 
 
 def snapshot_current_db(cfg: Dict[str, Any]) -> Optional[Path]:
@@ -363,6 +369,11 @@ def restore_backup(archive_path: Path, cfg: Dict[str, Any], drop: bool = True,
     if db_name != cfg['db_name']:
         cmd.append(f'--nsFrom={cfg["db_name"]}.*')
         cmd.append(f'--nsTo={db_name}.*')
+        # 🔴 必须限定只恢复源库：全量备份是 mongodump --oplog（整实例），
+        #    解压目录里可能同时存在其它库（如历史遗留的 qingshi_bak），
+        #    不限定时会出现 destination conflict：
+        #      qingshi_pro.x => qingshi_bak.x  与  qingshi_bak.x => qingshi_bak.x 撞车
+        cmd.append(f'--nsInclude={cfg["db_name"]}.*')
         # nsFrom/nsTo 模式：传 extract_dir（父目录，可能含多个 DB 子目录）
         cmd.append(str(extract_dir))
     else:

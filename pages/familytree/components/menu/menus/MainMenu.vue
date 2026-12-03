@@ -128,13 +128,64 @@ const showInviteReplaceButton = computed(() => {
 	height: 82rpx;
 	line-height: 82rpx;
 	border-radius: 18rpx;
-	background: rgba(138, 75, 42, 0.07);
-	color: #724929;
+	background: linear-gradient(180deg, rgba(255, 248, 236, 0.98) 0%, rgba(243, 227, 203, 0.98) 100%);
+	border: 2rpx solid rgba(150, 108, 54, 0.3);
+	color: #6b3f1d;
 	font-size: 24rpx;
 	font-weight: 600;
-	border: 2rpx solid rgba(138, 109, 59, 0.08);
+	box-shadow: 0 4rpx 10rpx rgba(120, 80, 36, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.7);
 	display: flex;
 	align-items: center;
 	justify-content: center;
 }
+
+/* #ifdef H5 */
+/* H5 下 rpx 会被放大，按钮统一改回固定像素尺寸 */
+.menu-buttons-group {
+	margin-top: 12px;
+	gap: 10px;
+}
+
+.parent-sibling-box {
+	gap: 10px;
+}
+
+.menu-button {
+	height: 48px;
+	line-height: 48px;
+	padding: 0 16px;
+	border-radius: 12px;
+	font-size: 15px;
+	border-width: 1px;
+	transition: background 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.menu-button:hover {
+	background: linear-gradient(180deg, #fffdf8 0%, #f7e9d2 100%);
+	box-shadow: 0 4px 12px rgba(80, 52, 26, 0.1);
+}
+
+.menu-button:active {
+	transform: scale(0.985);
+}
+
+.menu-button-text {
+	font-size: 15px;
+}
+
+.inline-sibling-switch {
+	width: 88px;
+	top: 3px;
+	right: 4px;
+	gap: 2px;
+}
+
+.inline-sibling-text {
+	font-size: 10px;
+}
+
+.inline-sibling-comp {
+	margin-top: -2px;
+}
+/* #endif */
 </style>

@@ -32,7 +32,7 @@ from shared.auth_deps import require_valid_token, ensure_experience_user_action_
 from shared.file_lifecycle import get_storage_quota, get_or_init_user_storage_quota, update_upload_file_lifecycle, update_upload_file_audit_fields, batch_set_upload_files_usage_status, cleanup_upload_files_and_release_quota, resolve_upload_file_usage_status, resolve_upload_file_audit_status, build_upload_file_status, build_upload_file_status_query, get_upload_file_by_id
 from shared.media_utils import normalize_media_type
 from shared.audit_trigger import audit_text_fields_before_save
-from modules.common.service import cleanup_upload_file_business_references, list_oss_objects, start_media_audit_jobs, delete_oss_object
+from modules.common.service import cleanup_upload_file_business_references, list_oss_objects, start_media_audit_jobs, delete_oss_object, is_pending_upload_file_expired
 from modules.message.builders import build_storage_quota_recharge_success_message, build_storage_sync_message
 from utils.mongodb_utils import db_operator
 from utils.jwt_utils import generate_jwt_token, verify_jwt_token
@@ -3066,16 +3066,33 @@ def sync_user_storage_with_oss(uid: str) -> Dict[str, Any]:
 
     for object_key, upload_file in upload_files_map.items():
         if object_key in oss_object_keys:
-            # OSS 中存在，检查 file_size 是否需要更新
-            db_file_size = int(upload_file.get('file_size', 0) or 0)
-            # file_size 在 OSS list 接口中不返回，所以无法直接对比 OSS 大小
-            # 但可以用 HEAD 请求获取实际大小，或者保持现有大小不变
-            # 这里以 upload_files 记录为准累加，因为 OSS HEAD 请求开销较大
-            total_calculated_bytes += db_file_size
-
-            # 检查是否需要重新审核
             audit_status = resolve_upload_file_audit_status(upload_file)
             usage_status = resolve_upload_file_usage_status(upload_file)
+
+            # P0：OSS 存在、但 pending 超期的上传都视为孤儿。
+            #   - audit_status=pending + 7 分钟（签名过期）→ 用户拿了签名但 confirm 没调成功
+            #   - usage_status=pending + 3 天 → confirm 调了、审核也过了，但业务引用没建上
+            #     （典型场景：生涯事件编辑页放弃保存、雕刻中途退出等，文件永远卡在"待使用"）
+            #   两种都走 cleanup_upload_files_and_release_quota，OSS 删 → DB 删 → 配额回收。
+            created_at = parse_time_text_to_ts(upload_file.get('created_at', ''))
+            file_age_seconds = (now_ts() - created_at) if created_at > 0 else 0
+            AUDIT_PENDING_MAX_AGE = OSS_UPLOAD_EXPIRE_SECONDS + 120   # 7 分钟（签名过期缓冲）
+            USAGE_PENDING_MAX_AGE = 3 * 24 * 3600                     # 3 天（给用户足够时间绑定业务）
+            is_audit_expired = audit_status == 'pending' and 0 < file_age_seconds > AUDIT_PENDING_MAX_AGE
+            # usage 超期：审核已过（非 pending）且 usage 还 pending，给 3 天缓冲
+            is_usage_expired = (
+                usage_status == 'pending'
+                and audit_status != 'pending'
+                and 0 < file_age_seconds > USAGE_PENDING_MAX_AGE
+            )
+            if is_audit_expired or is_usage_expired:
+                orphan_files.append(upload_file)
+                continue
+
+            # OSS 存在、且不属于 pending 超期 → 累加 file_size、检查重审
+            db_file_size = int(upload_file.get('file_size', 0) or 0)
+            total_calculated_bytes += db_file_size
+
             file_url = str(upload_file.get('url', '')).strip()
             if audit_status == 'pending' and usage_status == 'active' and file_url:
                 reaudit_ids.append(str(upload_file.get('upload_file_id', '')).strip())
@@ -3119,13 +3136,21 @@ def sync_user_storage_with_oss(uid: str) -> Dict[str, Any]:
         logger.info('存储空间校验重审已提交 | uid=%s | count=%s', safe_uid, reaudit_count)
 
     # 6. 重新计算有效文件总大小并更新配额
-    # 由于 orphan 文件已被 cleanup_upload_files_and_release_quota 释放了配额，
-    # 这里只需把 used_bytes 设置为有效文件总大小即可（考虑可能有其他不一致情况）
-    # 但为了安全，直接用 MongoDB 聚合计算更准确
+    # orphan_files（OSS 不存在 + pending 超期）已在 cleanup_upload_files_and_release_quota 里
+    # 走了 OSS 删 → DB 删 → 配额回收的完整事务，这里只需把 used_bytes 设置为剩余有效文件大小。
+    # P1：排除 pending 状态——pending 只代表"签名拿到了但还没 confirm/审核完"，
+    # 不是已被业务实际占用的空间；真正消耗配额的是 usage_status=active 且已确认的文件。
     collection = db_operator.get_collection('upload_files')
     if collection is not None:
         pipeline = [
-            {'$match': {'uid': safe_uid, 'usage_status': {'$ne': 'invalid'}, 'status': {'$ne': 'invalid'}}},
+            {
+                '$match': {
+                    'uid': safe_uid,
+                    'status': {'$nin': ['invalid', 'pending']},
+                    'audit_status': {'$nin': ['invalid', 'pending']},
+                    'usage_status': {'$nin': ['invalid', 'orphan', 'pending']},
+                }
+            },
             {'$group': {'_id': None, 'total_size': {'$sum': {'$ifNull': ['$file_size', 0]}}}},
         ]
         agg_result = list(collection.aggregate(pipeline))

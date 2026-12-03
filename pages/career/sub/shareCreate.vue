@@ -164,7 +164,7 @@
 
 <script setup>
 import { computed, getCurrentInstance, nextTick, ref, watch } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onUnload } from '@dcloudio/uni-app'
 import { httpRequest } from '@/utils/request'
 import { getUserinfo } from '@/utils/userCache'
 import { getOrgInfo } from '@/utils/orgCache'
@@ -550,6 +550,38 @@ function onRangeEndChange(value) {
 	uncheckOutOfRange()
 	processPhaseExperiences()
 }
+// 时间轴可视宽度必须以真实容器宽度为准：
+// H5 桌面端 uni-page-body 被限宽 960px，用窗口宽度推算会偏大，
+// 导致中心点错位、按年跳转和拖动反算月份全部偏移。
+async function syncTimelineViewportWidth() {
+	const measuredWidth = Number((await careerTimelineRef.value?.queryScrollViewWidth?.()) || 0)
+	timelineViewportWidth.value = measuredWidth > 0 ? measuredWidth : defaultTimelineViewportWidth
+}
+
+// 窗口尺寸变化后重新测量并按新宽度重新对齐当前月份
+let timelineResizeTimer = null
+function handleTimelineViewportResize() {
+	clearTimeout(timelineResizeTimer)
+	timelineResizeTimer = setTimeout(async () => {
+		await syncTimelineViewportWidth()
+		if (currentLeftYear.value && currentLeftMonth.value) {
+			await scrollToTargetYear(currentLeftYear.value, currentLeftMonth.value)
+		}
+	}, 150)
+}
+uni.onWindowResize(handleTimelineViewportResize)
+
+// 首次加载时 loading 结束时时间轴才真正渲染（v-else 分支），
+// 在此之前测量会得到 0 并回退到窗口宽度估算值，所以必须等 loading 结束再测一次。
+watch(loading, async (val) => {
+	if (val) return
+	await nextTick()
+	await syncTimelineViewportWidth()
+	if (currentLeftYear.value && currentLeftMonth.value) {
+		await scrollToTargetYear(currentLeftYear.value, currentLeftMonth.value)
+	}
+})
+
 function switchGranularity(index) {
 	if (granularityIndex.value === index) return
 	granularityIndex.value = index
@@ -747,6 +779,7 @@ onLoad(async (options) => {
 		}
 		initCharacterInfo()
 		await nextTick()
+		await syncTimelineViewportWidth()
 		processPhaseExperiences()
 	} catch (e) {
 		console.error('load error', e)
@@ -754,6 +787,11 @@ onLoad(async (options) => {
 	} finally {
 		loading.value = false
 	}
+})
+
+onUnload(() => {
+	clearTimeout(timelineResizeTimer)
+	uni.offWindowResize(handleTimelineViewportResize)
 })
 </script>
 
@@ -763,7 +801,9 @@ onLoad(async (options) => {
 	height: 100vh;
 	display: flex;
 	flex-direction: column;
-	background: linear-gradient(180deg, var(--vus-bg-panel) 0%, var(--vus-bg-deep) 100%);
+	background:
+		radial-gradient(120% 68% at 50% -8%, #fffdf8 0%, rgba(255, 253, 248, 0) 58%),
+		linear-gradient(180deg, var(--vus-bg-panel) 0%, var(--vus-bg-deep) 100%);
 }
 
 .share-navbar {
@@ -898,11 +938,11 @@ onLoad(async (options) => {
 }
 
 .privacy-section {
-	background: rgba(255, 251, 244, 0.96);
-	border: 1rpx solid rgba(138, 109, 59, 0.12);
+	background: var(--vus-surface-card);
+	border: 1rpx solid var(--vus-hairline);
 	padding: 20rpx;
 	margin-bottom: 22rpx;
-	box-shadow: 0 8rpx 24rpx rgba(93, 64, 55, 0.08);
+	box-shadow: var(--vus-shadow-base);
 }
 
 .privacy-row {
@@ -947,9 +987,9 @@ onLoad(async (options) => {
 
 .selector-container,
 .timeline-card {
-	background: rgba(255, 251, 244, 0.96);
-	border: 1rpx solid rgba(138, 109, 59, 0.12);
-	box-shadow: 0 8rpx 24rpx rgba(93, 64, 55, 0.08);
+	background: var(--vus-surface-card);
+	border: 1rpx solid var(--vus-hairline);
+	box-shadow: var(--vus-shadow-base);
 }
 
 .selector-container {

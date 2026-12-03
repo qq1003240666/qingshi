@@ -1343,9 +1343,37 @@ async function initTimeline() {
 	calculateNearestExperiences()
 }
 
+// 时间轴可视宽度必须以真实容器宽度为准：
+// H5 桌面端 uni-page-body 被限宽 960px，用窗口宽度推算会偏大，
+// 导致中心点错位、按年跳转和拖动反算月份全部偏移。
 async function syncTimelineViewportWidth() {
-	timelineViewportWidth.value = defaultTimelineViewportWidth
+	const measuredWidth = Number((await careerTimelineRef.value?.queryScrollViewWidth?.()) || 0)
+	timelineViewportWidth.value = measuredWidth > 0 ? measuredWidth : defaultTimelineViewportWidth
 }
+
+// 窗口尺寸变化（H5 桌面缩放窗口、旋转屏幕）后重新测量并按新宽度重新对齐当前月份
+let timelineResizeTimer = null
+function handleTimelineViewportResize() {
+	clearTimeout(timelineResizeTimer)
+	timelineResizeTimer = setTimeout(async () => {
+		await syncTimelineViewportWidth()
+		if (currentLeftYear.value && currentLeftMonth.value) {
+			await scrollToTargetYear(currentLeftYear.value, currentLeftMonth.value)
+		}
+	}, 150)
+}
+uni.onWindowResize(handleTimelineViewportResize)
+
+// 首次加载时 loading 结束时时间轴才真正渲染（v-else 分支），
+// 在此之前测量会得到 0 并回退到窗口宽度估算值，所以必须等 loading 结束再测一次。
+watch(loading, async (val) => {
+	if (val) return
+	await nextTick()
+	await syncTimelineViewportWidth()
+	if (currentLeftYear.value && currentLeftMonth.value) {
+		await scrollToTargetYear(currentLeftYear.value, currentLeftMonth.value)
+	}
+})
 
 function toggleCalendarMode() {
 	if (!isCalendarMode.value) {
@@ -1462,6 +1490,8 @@ onPullDownRefresh(async () => {
 onUnload(() => {
 	unregisterCareerEventListeners()
 	cleanupTimeline()
+	clearTimeout(timelineResizeTimer)
+	uni.offWindowResize(handleTimelineViewportResize)
 	uni.$off('ai-scroll-to-date', handleAiScrollToDate)
 })
 </script>
@@ -1470,7 +1500,9 @@ onUnload(() => {
 .life-container {
 	width: 100vw;
 	min-height: 100vh;
-	background: linear-gradient(180deg, var(--vus-bg-panel) 0%, var(--vus-bg-deep) 100%);
+	background:
+		radial-gradient(120% 68% at 50% -8%, #fffdf8 0%, rgba(255, 253, 248, 0) 58%),
+		linear-gradient(180deg, var(--vus-bg-panel) 0%, var(--vus-bg-deep) 100%);
 	position: relative;
 }
 
@@ -1507,10 +1539,10 @@ onUnload(() => {
 
 .nearest-event-box {
 	padding: 22rpx;
-	background: rgba(255, 251, 244, 0.96);
-	border: 1rpx solid rgba(138, 109, 59, 0.12);
+	background: var(--vus-surface-card);
+	border: 1rpx solid var(--vus-hairline);
 	border-radius: 22rpx;
-	box-shadow: 0 8rpx 24rpx rgba(93, 64, 55, 0.08);
+	box-shadow: var(--vus-shadow-base);
 }
 
 .box-title {

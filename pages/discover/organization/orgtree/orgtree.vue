@@ -16,6 +16,7 @@
 			:get-userinfo="getCanvasUserinfo"
 			:dragging-cards="draggingCards"
 			:active-uid="cardMenuVisible ? String(currentCard.uid || '') : ''"
+			:focus-uid="String(rootUid || '')"
 			:on-pointer-start="onPointerStart"
 			:on-pointer-move="onPointerMove"
 			:on-pointer-end="onPointerEnd"
@@ -1617,8 +1618,12 @@
 		offsetX.value = Number(state.offsetX ?? offsetX.value)
 		offsetY.value = Number(state.offsetY ?? offsetY.value)
 		scale.value = Number(state.scale || 1)
-		const nextCanvasId = String(state.canvasStyleId || '').trim()
-		const nextCardId = String(state.cardStyleId || '').trim()
+		const storedCanvasId = String(state.canvasStyleId || '').trim()
+		const storedCardId = String(state.cardStyleId || '').trim()
+		// 一次性升级：仍是旧默认（星空 + 经典蓝粉）的用户，自动切到新的「宣纸暖棕 + 宣纸本色」
+		const useLegacyDefault = (!storedCanvasId || storedCanvasId === 'starry') && (!storedCardId || storedCardId === 'classic' || storedCardId === 'paper')
+		const nextCanvasId = useLegacyDefault ? DEFAULT_CANVAS_STYLE_ID : storedCanvasId
+		const nextCardId = useLegacyDefault ? DEFAULT_CARD_STYLE_ID : storedCardId
 		if (nextCanvasId && CANVAS_STYLE_PRESETS.some(item => item.id === nextCanvasId)) {
 			canvasStyleId.value = nextCanvasId
 			if (nextCanvasId === STARRY_STYLE_ID) {
@@ -1801,33 +1806,43 @@
 		position: fixed;
 		right: 24rpx;
 		top: 370rpx;
-		width: 78rpx;
-		height: 78rpx;
-		border-radius: 24rpx;
-		background: rgba(255, 250, 243, 0.96);
-		border: 2rpx solid rgba(138, 109, 59, 0.14);
-		box-shadow: 0 12rpx 28rpx rgba(93, 64, 55, 0.08);
+		width: 48px;
+		height: 48px;
+		border-radius: 14px;
+		background: rgba(255, 252, 246, 0.94);
+		border: 1px solid rgba(138, 109, 59, 0.14);
+		box-shadow: 0 12px 28px rgba(62, 35, 23, 0.14), inset 0 1rpx 0 rgba(255, 255, 255, 0.9);
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		z-index: 20;
+		transition: transform 0.15s ease;
+	}
+
+	.style-switch-btn:active {
+		transform: scale(0.94);
 	}
 
 	/* ===== 组织分享按钮 + 二维码弹窗 ===== */
 	.org-share-btn {
 		position: fixed;
 		right: 24rpx;
-		top: 460rpx;
-		width: 78rpx;
-		height: 78rpx;
-		border-radius: 24rpx;
-		background: rgba(255, 250, 243, 0.96);
-		border: 2rpx solid rgba(138, 109, 59, 0.14);
-		box-shadow: 0 12rpx 28rpx rgba(93, 64, 55, 0.08);
+		top: 480rpx;
+		width: 48px;
+		height: 48px;
+		border-radius: 14px;
+		background: rgba(255, 252, 246, 0.94);
+		border: 1px solid rgba(138, 109, 59, 0.14);
+		box-shadow: 0 12px 28px rgba(62, 35, 23, 0.14), inset 0 1rpx 0 rgba(255, 255, 255, 0.9);
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		z-index: 20;
+		transition: transform 0.15s ease;
+	}
+
+	.org-share-btn:active {
+		transform: scale(0.94);
 	}
 
 	.org-share-mask {

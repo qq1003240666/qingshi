@@ -7,8 +7,8 @@
 			<image class="inline-user-avatar" :src="targetUserAvatar" mode="aspectFill"></image>
 			<text class="inline-user-name">{{ payloadTargetName }}</text>
 			<text>加入</text>
-			<image class="inline-user-avatar" :src="fromUserAvatar" mode="aspectFill"></image>
-			<text class="inline-user-name">{{ fromUserName }}</text>
+			<image class="inline-user-avatar" :src="ofUserAvatar" mode="aspectFill"></image>
+			<text class="inline-user-name">{{ ofUserName }}</text>
 			<text>的下面这段经历，同意后这段经历会显示在</text>
 			<image class="inline-user-avatar" :src="targetUserAvatar" mode="aspectFill"></image>
 			<text class="inline-user-name">{{ payloadTargetName }}</text>
@@ -42,10 +42,12 @@ const senderAvatar = computed(() => String(props.messageData.sender_uid || '') =
 const senderName = computed(() => String(props.messageData.sender_uid || '') === 'system' ? '管理员' : (senderUser.value.nickname || String(props.messageData.sender_uid || '未知用户')))
 
 const payload = computed(() => props.messageData.payload || {})
-const fromUid = computed(() => String(payload.value.from_uid || '').trim())
-const fromUser = computed(() => getCachedUser(fromUid.value) || {})
-const fromUserName = computed(() => fromUser.value.nickname || fromUser.value.username || fromUid.value || '未知用户')
-const fromUserAvatar = computed(() => fromUser.value.avatar || fromUser.value.avatar_url || DEFAULT_AVATAR)
+
+// of_uid：经历所属人（事件 of_uid），模板"加入 X 的下面这段经历"里的 X
+const ofUid = computed(() => String(payload.value.of_uid || '').trim())
+const ofUser = computed(() => getCachedUser(ofUid.value) || {})
+const ofUserName = computed(() => ofUser.value.nickname || ofUser.value.username || ofUid.value || '未知用户')
+const ofUserAvatar = computed(() => ofUser.value.avatar || ofUser.value.avatar_url || DEFAULT_AVATAR)
 
 const targetUid = computed(() => String(payload.value.target_uid || '').trim())
 const targetUser = computed(() => getCachedUser(targetUid.value) || {})

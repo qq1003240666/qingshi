@@ -164,10 +164,13 @@
 		--vus-border-light: rgba(138, 109, 59, 0.06);
 		--vus-border-base: rgba(138, 109, 59, 0.12);
 		--vus-border-active: rgba(138, 109, 59, 0.28);
-		--vus-shadow-sm: 0 4rpx 16rpx rgba(103, 65, 35, 0.04);
-		--vus-shadow-base: 0 8rpx 32rpx rgba(103, 65, 35, 0.06);
-		--vus-shadow-lg: 0 12rpx 40rpx rgba(103, 65, 35, 0.08);
+		--vus-shadow-sm: inset 0 1rpx 0 rgba(255, 255, 255, 0.88), 0 2rpx 6rpx rgba(93, 64, 55, 0.05), 0 8rpx 20rpx -8rpx rgba(93, 64, 55, 0.14);
+		--vus-shadow-base: inset 0 1rpx 0 rgba(255, 255, 255, 0.9), 0 2rpx 4rpx rgba(93, 64, 55, 0.06), 0 16rpx 40rpx -12rpx rgba(93, 64, 55, 0.18);
+		--vus-shadow-lg: inset 0 1rpx 0 rgba(255, 255, 255, 0.9), 0 4rpx 8rpx rgba(93, 64, 55, 0.08), 0 32rpx 64rpx -16rpx rgba(93, 64, 55, 0.26);
 		--vus-shadow-btn: 0 12rpx 28rpx rgba(111, 86, 71, 0.2);
+		/* 卡片材质：浅色暖纸表面与描边 */
+		--vus-surface-card: rgba(255, 251, 244, 0.96);
+		--vus-hairline: rgba(138, 109, 59, 0.12);
 		--vus-gradient-primary: linear-gradient(135deg, #8a6d3b 0%, #6f5647 100%);
 		--vus-gradient-light: linear-gradient(135deg, #b8965a 0%, #8a6d3b 100%);
 		--vus-gradient-page: linear-gradient(180deg, #fdf8f0 0%, #f8f0e5 40%, #f2e8d9 100%);
@@ -182,6 +185,8 @@
 		--vus-space-base: 24rpx;
 		--vus-space-lg: 32rpx;
 		--vus-space-xl: 48rpx;
+		/* 标题衬线字体：为界面增加"史书/宣纸"的文化质感 */
+		--vus-font-serif: 'Songti SC', 'Source Han Serif SC', 'Noto Serif SC', 'SimSun', serif;
 
 		--qs-bg: #f3efe5;
 		--qs-panel: #fffaf2;
@@ -191,9 +196,13 @@
 		--qs-brand: #8a4b2a;
 		--qs-brand-deep: #5f2e18;
 		--qs-accent: #d9a441;
-		background: radial-gradient(circle at top, #fbf6ea 0%, #efe5d4 48%, #eadcc8 100%);
+		background:
+			radial-gradient(120% 70% at 50% -10%, #fffdf8 0%, rgba(255, 253, 248, 0) 58%),
+			radial-gradient(140% 90% at 50% 112%, rgba(196, 168, 124, 0.26) 0%, rgba(233, 220, 199, 0) 62%),
+			linear-gradient(180deg, #fbf6ea 0%, #efe5d4 52%, #e8dac4 100%);
 		color: var(--qs-ink);
 		font-family: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Source Han Sans SC', sans-serif;
+		font-variant-numeric: tabular-nums;
 	}
 
 	/* 覆盖 Vusui-CSS 棕色 → 家谱暖棕色系 */
@@ -369,6 +378,37 @@
 		font-weight: 700;
 		letter-spacing: 4rpx;
 		color: var(--qs-brand-deep);
+	}
+
+	/* ---- 质感基底：衬线标题（生涯/族谱共用） ---- */
+	.qs-title,
+	.timeline-card-title,
+	.box-title,
+	.calendar-title,
+	.life-header .name,
+	.event-title {
+		font-family: var(--vus-font-serif);
+		letter-spacing: 0.04em;
+	}
+
+	/* 卡片顶部金色发丝线：用极轻的一笔把纯色块变成"有工艺的面" */
+	.timeline-card,
+	.nearest-event-box,
+	.life-header {
+		position: relative;
+	}
+
+	.timeline-card::after,
+	.nearest-event-box::after,
+	.life-header::after {
+		content: '';
+		position: absolute;
+		top: 0;
+		left: 24rpx;
+		right: 24rpx;
+		height: 1rpx;
+		background: linear-gradient(90deg, transparent 0%, rgba(138, 109, 59, 0.2) 50%, transparent 100%);
+		pointer-events: none;
 	}
 
 	.qs-subtitle {

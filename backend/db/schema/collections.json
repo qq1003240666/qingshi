@@ -811,6 +811,70 @@
         {"name": "session_status_idx", "keys": [["session_id", "ASC"], ["status", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "按会话查文件列表"},
         {"name": "expire_at_ttl", "keys": [["expire_at", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": 0, "desc": "文件记录过期自动清理"}
       ]
+    },
+    {
+      "name": "import_sessions",
+      "desc": "V3 图片导入任务：电脑目录导入与手机扫码上传共用同一条会话记录。电脑来源只记录任务与写入结果，分类计划保存在插件本地；手机来源额外保存临时桶前缀与手机端 token 哈希，不记录逐张图片（图片清单按 prefix 实时列举 OSS）。uid=归属人，operator_uid=发起人",
+      "fields": [
+        {"name": "session_id", "type": "string", "required": true, "desc": "会话短 ID（手机二维码/插件状态反查用）"},
+        {"name": "source", "type": "string", "required": true, "desc": "来源：desktop 电脑目录 / phone 手机扫码上传"},
+        {"name": "status", "type": "string", "required": true, "desc": "状态：draft 已建/待分类 / uploading 手机上传中 / classified 已分类 / optimized 已压缩 / committing 写入中 / done 已写入 / canceled 已取消 / expired 已过期"},
+        {"name": "uid", "type": "string", "required": true, "desc": "归属人 uid（生涯写入目标）"},
+        {"name": "operator_uid", "type": "string", "required": true, "desc": "发起人 uid（可能是代管人）"},
+        {"name": "target_name", "type": "string", "required": false, "desc": "归属人昵称缓存（手机页展示“传给谁”）"},
+        {"name": "token_hash", "type": "string", "required": false, "desc": "手机端 token 的 SHA-256（仅手机来源）"},
+        {"name": "bucket", "type": "string", "required": false, "desc": "临时桶名（仅手机来源）"},
+        {"name": "prefix", "type": "string", "required": false, "desc": "临时目录前缀（仅手机来源）"},
+        {"name": "file_count", "type": "int", "required": false, "desc": "已登记文件数（手机来源）"},
+        {"name": "total_bytes", "type": "int", "required": false, "desc": "已登记文件总大小（手机来源）"},
+        {"name": "plan_version", "type": "int", "required": false, "desc": "分类计划版本号（插件本地乐观锁，回写用）"},
+        {"name": "stats", "type": "object", "required": false, "desc": "统计：{items_total, items_uploaded, events_written, events_failed}"},
+        {"name": "result", "type": "object", "required": false, "desc": "写入结果：{event_ids, failures:[{title, code, message}]}"},
+        {"name": "last_error", "type": "string", "required": false, "desc": "最近一次失败原因"},
+        {"name": "created_at", "type": "string", "required": false, "desc": "创建时间"},
+        {"name": "updated_at", "type": "string", "required": false, "desc": "更新时间"},
+        {"name": "finished_at", "type": "string", "required": false, "desc": "写入完成时间"},
+        {"name": "expires_at_ts", "type": "int", "required": false, "desc": "过期时间戳（秒）"},
+        {"name": "expire_at", "type": "date", "required": false, "desc": "TTL 到期时间（与 expires_at_ts 同步）"}
+      ],
+      "indexes": [
+        {"name": "session_id_unique", "keys": [["session_id", "ASC"]], "unique": true, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "会话 ID 唯一索引"},
+        {"name": "operator_created_idx", "keys": [["operator_uid", "ASC"], ["created_at", "DESC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "发起人按时间倒序查导入任务"},
+        {"name": "uid_status_idx", "keys": [["uid", "ASC"], ["status", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "归属人活跃任务查询"},
+        {"name": "expire_at_ttl", "keys": [["expire_at", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": 0, "desc": "会话过期自动清理（手机临时目录由桶生命周期兜底）"}
+      ]
+    },
+    {
+      "name": "import_files",
+      "desc": "历史集合（V3.1 起不再逐张写入）：手机上传只保留 import_sessions 里的 session_id + OSS 目录前缀，图片清单按前缀实时列举；本集合仅用于兼容旧数据与旧会话",
+      "fields": [
+        {"name": "session_id", "type": "string", "required": true, "desc": "所属导入会话 ID"},
+        {"name": "item_id", "type": "string", "required": true, "desc": "图片稳定 ID（相对路径+大小的哈希），全程用它关联事件"},
+        {"name": "uid", "type": "string", "required": false, "desc": "归属人 uid"},
+        {"name": "storage", "type": "string", "required": false, "desc": "存储位置：staging 临时桶 / formal 正式桶（电脑本地图不落库）"},
+        {"name": "object_key", "type": "string", "required": false, "desc": "对象键（手机 staging 或正式桶）"},
+        {"name": "file_name", "type": "string", "required": true, "desc": "原始文件名"},
+        {"name": "file_size", "type": "int", "required": true, "desc": "文件大小（字节）"},
+        {"name": "content_type", "type": "string", "required": false, "desc": "MIME 类型"},
+        {"name": "taken_at", "type": "string", "required": false, "desc": "拍摄时间（ISO 本地时间）"},
+        {"name": "time_source", "type": "string", "required": false, "desc": "拍摄时间来源：exif / filename / mtime"},
+        {"name": "gps", "type": "object", "required": false, "desc": "GPS 经纬度 {lat, lon}"},
+        {"name": "width", "type": "int", "required": false, "desc": "像素宽"},
+        {"name": "height", "type": "int", "required": false, "desc": "像素高"},
+        {"name": "format", "type": "string", "required": false, "desc": "文件格式（jpg/png/heic…）"},
+        {"name": "status", "type": "string", "required": false, "desc": "状态：staged 已暂存 / uploaded 已上传正式桶 / failed 失败"},
+        {"name": "upload_file_id", "type": "string", "required": false, "desc": "正式桶 upload_file_id（幂等复用）"},
+        {"name": "event_id", "type": "string", "required": false, "desc": "已写入的生涯事件 ID（幂等复用）"},
+        {"name": "created_at", "type": "string", "required": false, "desc": "登记时间"},
+        {"name": "updated_at", "type": "string", "required": false, "desc": "更新时间"},
+        {"name": "expire_at", "type": "date", "required": false, "desc": "TTL 到期时间（跟随会话）"}
+      ],
+      "indexes": [
+        {"name": "session_item_unique", "keys": [["session_id", "ASC"], ["item_id", "ASC"]], "unique": true, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "同一会话内 item_id 唯一（幂等）"},
+        {"name": "session_status_idx", "keys": [["session_id", "ASC"], ["status", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "按会话+状态查图片"},
+        {"name": "object_key_sparse", "keys": [["object_key", "ASC"]], "unique": false, "sparse": true, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "object_key 稀疏索引（手机直传查重）"},
+        {"name": "expire_at_ttl", "keys": [["expire_at", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": 0, "desc": "图片记录过期自动清理"}
+      ]
     }
   ]
 }

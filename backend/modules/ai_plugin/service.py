@@ -36,6 +36,7 @@ from config import (
 )
 from shared.response import build_api_response
 from shared.time_utils import format_time_text
+from shared.user_lookup import get_userinfo_by_uid
 from utils.logging_utils import get_logger
 from utils.mongodb_utils import db_operator
 
@@ -46,8 +47,9 @@ SESSIONS = 'import_sessions'
 FILES = 'import_files'
 # V2 状态机：waiting → prepared → confirmed → committing → done
 ACTIVE_STATUSES = ('waiting', 'prepared', 'uploading')
-# 临时区格式白名单比正式桶宽：允许 HEIC 原图，电脑端下载后再转 JPG
-STAGING_IMAGE_EXTENSIONS = {'jpg', 'jpeg', 'png', 'webp', 'gif', 'heic', 'heif'}
+# V3.1：HEIC/HEIF 全链路拒绝（苹果原图格式，后端和插件都不转换）。
+# 手机端会提示用户先导出/设置成 JPG，再上传。
+STAGING_IMAGE_EXTENSIONS = {'jpg', 'jpeg', 'png', 'webp', 'gif'}
 
 
 def _now_text() -> str:
@@ -136,19 +138,34 @@ def build_signed_get_url(object_key: str, expire_seconds: int = 600) -> str:
 
 
 def list_staging_objects(prefix: str) -> List[Dict[str, Any]]:
+    """列出临时目录下全部对象（分页，避免超过 1000 张时漏文件）。"""
+    bucket = None
     try:
-        result = _staging_bucket().list_objects(prefix=prefix, max_keys=1000)
+        bucket = _staging_bucket()
     except Exception:
-        logger.exception('列临时目录失败 | prefix=%s', prefix)
+        logger.exception('连接临时目录失败 | prefix=%s', prefix)
         return []
-    objects = []
-    for item in result.object_list:
-        objects.append({
-            'key': item.key,
-            'size': int(item.size or 0),
-            'last_modified': item.last_modified or '',
-            'etag': item.etag or '',
-        })
+
+    objects: List[Dict[str, Any]] = []
+    marker = ''
+    while True:
+        try:
+            result = bucket.list_objects(prefix=prefix, max_keys=1000, marker=marker)
+        except Exception:
+            logger.exception('列临时目录失败 | prefix=%s', prefix)
+            break
+        for item in result.object_list:
+            objects.append({
+                'key': item.key,
+                'size': int(item.size or 0),
+                'last_modified': item.last_modified or '',
+                'etag': item.etag or '',
+            })
+        if not getattr(result, 'is_truncated', False):
+            break
+        marker = getattr(result, 'next_marker', '') or (objects[-1]['key'] if objects else '')
+        if not marker:
+            break
     return objects
 
 
@@ -174,14 +191,16 @@ def _hash_token(token: str) -> str:
     return hashlib.sha256(str(token).encode()).hexdigest()
 
 
-def create_or_reuse_session(uid: str, target_uid: str = ''):
+def create_or_reuse_session(uid: str, target_uid: str = '', source: str = 'phone'):
     """创建或复用会话。
 
     V2 改动：session.uid 语义从"当前登录操作人"改为"归属人"（target_uid）。
     prefix 里加 'import' 前缀，区分 phone_upload（旧）和 import（新）两条链路。
+    V3：补 source / target_name / plan_version / stats / result，统一电脑与手机两种来源。
     """
     # V2：target_uid 没传时 fallback 到 uid（兼容旧调用）
     owner_uid = str(target_uid or uid).strip() or str(uid).strip()
+    now_text = _now_text()
 
     now_ts = int(time.time())
     # V2 也匹配 prepared 状态的活跃会话
@@ -191,6 +210,12 @@ def create_or_reuse_session(uid: str, target_uid: str = ''):
         'expires_at_ts': {'$gt': now_ts},
     })
     existing = (existing_result.get('data') or {}) if existing_result.get('success') else {}
+    # V3.1：已有上传内容的活跃会话不复用，避免新一批照片和旧数据混在同一个 prefix 里。
+    # 只有“刚生成二维码、还没传任何文件”的会话才复用（刷新二维码）。
+    if existing and source == 'phone':
+        prefix = str(existing.get('prefix') or '')
+        if prefix and list_staging_objects(prefix):
+            existing = {}
     token = secrets.token_urlsafe(32)
     expire_ts = now_ts + PHONE_UPLOAD_SESSION_TTL_SECONDS
     expire_at = datetime.utcnow() + timedelta(seconds=PHONE_UPLOAD_SESSION_TTL_SECONDS)
@@ -201,24 +226,39 @@ def create_or_reuse_session(uid: str, target_uid: str = ''):
             'token_hash': _hash_token(token),
             'expires_at_ts': expire_ts,
             'expire_at': expire_at,
+            'source': source,
+            'updated_at': now_text,
         })
-        existing.update({'token_hash': _hash_token(token), 'expires_at_ts': expire_ts, 'expire_at': expire_at})
+        existing.update({
+            'token_hash': _hash_token(token),
+            'expires_at_ts': expire_ts,
+            'expire_at': expire_at,
+            'source': source,
+            'updated_at': now_text,
+        })
         return existing, token, True
 
     session_id = 'import_' + secrets.token_hex(8)
     # V2：prefix 加 'import/' 前缀
     prefix = f'{owner_uid}/import/{session_id}/'
+    target_info = get_userinfo_by_uid(owner_uid) or {}
     document = {
         'session_id': session_id,
+        'source': source,
+        'status': 'waiting',
         'uid': owner_uid,  # V2：这里是归属人！
         'operator_uid': str(uid).strip(),  # V2 新增：记录谁发起的操作（方便权限校验）
-        'status': 'waiting',
+        'target_name': str(target_info.get('nickname') or target_info.get('name') or '')[:60],
         'token_hash': _hash_token(token),
         'bucket': OSS_STAGING_BUCKET,
         'prefix': prefix,
         'file_count': 0,
         'total_bytes': 0,
         'planned_events': [],
+        'plan_version': 0,
+        'stats': {'items_total': 0, 'items_uploaded': 0, 'events_written': 0, 'events_failed': 0},
+        'result': {'event_ids': [], 'failures': []},
+        'last_error': '',
         'last_file_at': '',
         'completed_at': '',
         'completed_by': '',
@@ -226,12 +266,72 @@ def create_or_reuse_session(uid: str, target_uid: str = ''):
         'imported_at': '',
         'imported_event_ids': [],
         'deleted_at': '',
-        'created_at': _now_text(),
+        'created_at': now_text,
+        'updated_at': now_text,
+        'finished_at': '',
         'expires_at_ts': expire_ts,
         'expire_at': expire_at,
     }
     db_operator.insert_one(SESSIONS, document)
     return document, token, False
+
+
+def create_import_session(operator_uid: str, target_uid: str = '', source: str = 'desktop',
+                          ttl_seconds: int = 86400) -> Dict[str, Any]:
+    """V3 电脑目录导入：只建任务记录（分类计划保存在插件本地，不落库）。"""
+    operator = str(operator_uid or '').strip()
+    owner = str(target_uid or operator).strip()
+    now_ts = int(time.time())
+    safe_ttl = int(ttl_seconds or 86400)
+    target_info = get_userinfo_by_uid(owner) or {}
+    document = {
+        'session_id': 'import_' + secrets.token_hex(8),
+        'source': source,
+        'status': 'draft',
+        'uid': owner,
+        'operator_uid': operator,
+        'target_name': str(target_info.get('nickname') or target_info.get('name') or '')[:60],
+        'token_hash': '',
+        'bucket': '',
+        'prefix': '',
+        'file_count': 0,
+        'total_bytes': 0,
+        'plan_version': 0,
+        'stats': {'items_total': 0, 'items_uploaded': 0, 'events_written': 0, 'events_failed': 0},
+        'result': {'event_ids': [], 'failures': []},
+        'last_error': '',
+        'created_at': _now_text(),
+        'updated_at': _now_text(),
+        'finished_at': '',
+        'expires_at_ts': now_ts + safe_ttl,
+        'expire_at': datetime.utcnow() + timedelta(seconds=safe_ttl),
+    }
+    db_operator.insert_one(SESSIONS, document)
+    return document
+
+
+def finish_session(session_id: str, event_ids: Optional[List[str]] = None,
+                   failures: Optional[List[Dict[str, Any]]] = None,
+                   stats: Optional[Dict[str, Any]] = None,
+                   last_error: str = '') -> Dict[str, Any]:
+    """V3 写入完成后回填结果（唯一写入路径由插件完成，这里只记结果）。"""
+    session = get_session(session_id)
+    if not session:
+        return {'success': False, 'message': '导入会话不存在'}
+    now_text = _now_text()
+    safe_event_ids = [str(item).strip() for item in (event_ids or []) if str(item).strip()]
+    db_operator.update_one(SESSIONS, {'session_id': session_id}, {
+        'status': 'done',
+        'updated_at': now_text,
+        'finished_at': now_text,
+        'result': {
+            'event_ids': safe_event_ids,
+            'failures': failures or [],
+        },
+        'stats': stats or session.get('stats') or {},
+        'last_error': str(last_error or '')[:500],
+    })
+    return {'success': True, 'message': '已记录导入结果', 'data': {'event_ids': safe_event_ids}}
 
 
 def get_session(session_id: str) -> Optional[Dict[str, Any]]:
@@ -255,6 +355,7 @@ def validate_phone_token(session: Optional[Dict[str, Any]], token: str) -> bool:
 
 def build_file_item(document: Dict[str, Any], include_object_key: bool = False) -> Dict[str, Any]:
     item = {
+        'item_id': document.get('item_id') or '',
         'file_name': document.get('file_name') or '',
         'file_size': int(document.get('file_size') or 0),
         'content_type': document.get('content_type') or '',
@@ -272,14 +373,57 @@ def build_file_item(document: Dict[str, Any], include_object_key: bool = False) 
 
 
 def list_session_files(session_id: str, include_object_key: bool = False) -> List[Dict[str, Any]]:
+    """兼容旧数据：V3.1 起手机上传不再逐张写 import_files。"""
     result = db_operator.find_many(FILES, {'session_id': session_id}, limit=PHONE_UPLOAD_MAX_FILES + 20)
     documents = (result.get('data') or []) if result.get('success') else []
     return [build_file_item(doc, include_object_key) for doc in documents]
 
 
+def staging_files_payload(session: Dict[str, Any], include_object_key: bool = False) -> List[Dict[str, Any]]:
+    """V3.1：手机上传的文件清单直接按 OSS prefix 实时列举。
+
+    数据库只保存会话（上传 id + 临时目录前缀），不再记录每张图片。
+    电脑端下载时以这里的清单为准。
+    """
+    prefix = str(session.get('prefix') or '')
+    if not prefix:
+        return []
+    objects = list_staging_objects(prefix)
+    files: List[Dict[str, Any]] = []
+    for item in objects:
+        key = str(item.get('key') or '')
+        if not key:
+            continue
+        entry = {
+            'file_name': key.rsplit('/', 1)[-1],
+            'file_size': int(item.get('size') or 0),
+            'content_type': '',
+            'taken_at': '',
+            'gps': None,
+            'status': 'staged',
+            'created_at': str(item.get('last_modified') or ''),
+            'url': build_signed_get_url(key),
+        }
+        if include_object_key:
+            entry['object_key'] = key
+        files.append(entry)
+    files.sort(key=lambda row: row['file_name'])
+    return files
+
+
 def build_upload_url(session_id: str, token: str) -> str:
-    """构造 H5 预览页 URL（V2 指向 import 页面）。"""
-    page = PHONE_UPLOAD_PAGE_URL or f'{str(H5_WEB_BASE_URL).rstrip("/")}/#/pages/import/import'
+    """兼容旧调用：V2 预览页已删除，统一指向 V3 手机上传页。"""
+    page = PHONE_UPLOAD_PAGE_URL or f'{str(H5_WEB_BASE_URL).rstrip("/")}/#/pages/import/phoneUpload'
+    separator = '&' if '?' in page else '?'
+    return f'{page}{separator}sid={quote(session_id)}&t={quote(token)}'
+
+
+def build_phone_upload_url(session_id: str, token: str) -> str:
+    """构造手机上传页 URL（V3：只做上传，不展示分类预览）。"""
+    page = (
+        os.environ.get('PHONE_UPLOAD_V2_PAGE_URL', '').strip()
+        or f'{str(H5_WEB_BASE_URL).rstrip("/")}/#/pages/import/phoneUpload'
+    )
     separator = '&' if '?' in page else '?'
     return f'{page}{separator}sid={quote(session_id)}&t={quote(token)}'
 
@@ -299,7 +443,11 @@ def build_qr_image(url: str) -> str:
 
 def build_session_payload(session: Dict[str, Any], token: str = '',
                           include_object_key: bool = False) -> Dict[str, Any]:
-    files = list_session_files(session.get('session_id'), include_object_key)
+    if session.get('source') == 'phone':
+        # 手机来源：以 OSS 临时目录为准（数据库不记逐张图片）
+        files = staging_files_payload(session, include_object_key)
+    else:
+        files = list_session_files(session.get('session_id'), include_object_key)
     expires_at_ts = int(session.get('expires_at_ts') or 0)
     payload = {
         'session_id': session.get('session_id') or '',
@@ -322,13 +470,19 @@ def build_session_payload(session: Dict[str, Any], token: str = '',
 
 
 def register_file(session: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
-    """手机 complete：校验 key 归属与会话上限，登记/更新一条文件记录。"""
+    """手机 complete：只校验，不落库。
+
+    V3.1：数据库只保存上传任务（session_id + OSS 目录前缀），
+    不记录手机具体传了哪些图片；电脑端下载时按 prefix 实时列举 OSS。
+    """
     object_key = str(data.get('object_key') or '').strip()
     prefix = str(session.get('prefix') or '')
     if not object_key or not prefix or not object_key.startswith(prefix):
         return {'success': False, 'message': '文件位置不合法'}
 
     extension = object_key.rsplit('.', 1)[-1].lower() if '.' in object_key else ''
+    if extension in ('heic', 'heif'):
+        return {'success': False, 'message': '不支持 HEIC/HEIF，请把手机照片导出为 JPG 再上传'}
     if extension not in STAGING_IMAGE_EXTENSIONS:
         return {'success': False, 'message': f'暂不支持的格式：{extension or "未知"}'}
 
@@ -338,48 +492,15 @@ def register_file(session: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, An
     if file_size > PHONE_UPLOAD_MAX_FILE_SIZE:
         return {'success': False, 'message': f'单张不能超过 {PHONE_UPLOAD_MAX_FILE_SIZE // (1024 * 1024)}MB'}
 
-    existing_result = db_operator.find_one(FILES, {'object_key': object_key})
-    existing = (existing_result.get('data') or {}) if existing_result.get('success') else {}
-    total_bytes = int(session.get('total_bytes') or 0)
-    file_count = int(session.get('file_count') or 0)
-    if not existing:
-        if file_count >= PHONE_UPLOAD_MAX_FILES:
-            return {'success': False, 'message': f'单次最多 {PHONE_UPLOAD_MAX_FILES} 张，请分多次上传'}
-        if total_bytes + file_size > PHONE_UPLOAD_MAX_TOTAL_BYTES:
-            return {'success': False, 'message': '本次上传总大小已超限，请先回到电脑整理'}
-
-    session_id = session['session_id']
-    gps = data.get('gps') if isinstance(data.get('gps'), dict) else None
-    now_text = _now_text()
-    document = {
-        'session_id': session_id,
-        'uid': session.get('uid') or '',
-        'object_key': object_key,
-        'file_name': str(data.get('file_name') or object_key.rsplit('/', 1)[-1])[:200],
-        'file_size': file_size,
-        'content_type': str(data.get('content_type') or '')[:100],
-        'taken_at': str(data.get('taken_at') or '')[:40],
-        'gps': gps,
-        'sha256': str(data.get('sha256') or '').lower()[:64],
-        'status': 'staged',
-        'imported_upload_file_id': existing.get('imported_upload_file_id', '') if existing else '',
-        'created_at': now_text,
-        'expire_at': session.get('expire_at'),
+    return {
+        'success': True,
+        'message': '已登记',
+        'data': {
+            'object_key': object_key,
+            'file_name': str(data.get('file_name') or object_key.rsplit('/', 1)[-1])[:200],
+            'file_size': file_size,
+        },
     }
-    if existing:
-        db_operator.update_one(FILES, {'object_key': object_key}, document)
-    else:
-        db_operator.insert_one(FILES, document)
-        db_operator.update_one(SESSIONS, {'session_id': session_id}, {
-            'status': 'uploading',
-            'file_count': file_count + 1,
-            'total_bytes': total_bytes + file_size,
-            'last_file_at': now_text,
-        })
-        session['file_count'] = file_count + 1
-        session['total_bytes'] = total_bytes + file_size
-        session['status'] = 'uploading'
-    return {'success': True, 'message': '已登记', 'data': build_file_item(document)}
 
 
 def mark_completed(session_id: str, by: str) -> Dict[str, Any]:
@@ -388,12 +509,16 @@ def mark_completed(session_id: str, by: str) -> Dict[str, Any]:
         return {'success': False, 'message': '上传会话不存在'}
     if session.get('status') in ('done', 'canceled', 'expired'):
         return {'success': False, 'message': '会话已结束'}
-    if not int(session.get('file_count') or 0):
+    # V3.1：不再依赖 import_files 的 file_count，直接看 OSS 临时目录里有什么
+    files = staging_files_payload(session, include_object_key=False)
+    if not files:
         return {'success': False, 'message': '还没有收到任何照片'}
     db_operator.update_one(SESSIONS, {'session_id': session_id}, {
         'status': 'completed',
         'completed_at': _now_text(),
         'completed_by': by,
+        'file_count': len(files),
+        'total_bytes': sum(item['file_size'] for item in files),
     })
     _refresh_session_ttl(session_id)  # 手机传完 → 续期，给 AI 分类留时间
     return {'success': True, 'message': '已标记完成'}
@@ -673,6 +798,14 @@ def commit_import_session(session_id: str) -> Dict[str, Any]:
     session = get_session(session_id)
     if not session:
         return {'success': False, 'message': '导入会话不存在'}
+
+    # V3.1：正式写入已统一由插件完成（qingshi_import_commit）。
+    # 旧 commit 在 V3 数据结构下拿不到逐张文件清单，会出现「返回成功但写入 0 条，
+    # 同时把 staging 清空」的静默丢数据，这里直接停用。
+    return {
+        'success': False,
+        'message': '旧导入提交已停用，请使用插件 qingshi_import_commit 写入',
+    }
 
     # 🔴 硬锁：只有 confirmed 才能 commit
     if session.get('status') != 'confirmed':

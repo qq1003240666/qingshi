@@ -46,3 +46,7 @@ AI任务说明.md
 # 本地运行产物 / 工具缓存
 .qingshi-electron-profile/
 .workbuddy/
+.screenshots/
+
+# 本机专属配置（MCP 服务路径等），不入库
+.trae/mcp.json

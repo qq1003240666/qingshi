@@ -190,7 +190,8 @@ const props = defineProps({
 	getUserinfo: { type: Function, default: () => ({}) },
 	activeUid: { type: String, default: '' },
 	inviterUid: { type: String, default: '' },
-	cardStyleConfig: { type: Object, default: () => (CARD_STYLE_PRESETS[0] || {}).card || {} },
+	// 修改关系弹窗沿用旧默认卡片（青铜），不跟随新增的木牌/玉牌预设
+	cardStyleConfig: { type: Object, default: () => (CARD_STYLE_PRESETS.find(p => p.id === 'classic') || CARD_STYLE_PRESETS[0] || {}).card || {} },
 	showDelete: { type: Boolean, default: false },
 	// 不可删除的 uid 列表（如中心卡片）
 	nonDeletableUids: { type: Array, default: () => [] },

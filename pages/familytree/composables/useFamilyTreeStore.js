@@ -192,8 +192,12 @@ function restorePageState() {
 	offsetY.value = Number(state.offsetY ?? offsetY.value)
 	scale.value = Number(state.scale || 1)
 	displaySiblings.value = Boolean(state.displaySiblings ?? true)
-	const nextCanvasId = String(state.canvasStyleId || '').trim()
-	const nextCardId = String(state.cardStyleId || '').trim()
+	const storedCanvasId = String(state.canvasStyleId || '').trim()
+	const storedCardId = String(state.cardStyleId || '').trim()
+	// 一次性升级：仍是旧默认（星空 + 经典蓝粉）的用户，自动切到新的「宣纸暖棕 + 宣纸本色」
+	const useLegacyDefault = (!storedCanvasId || storedCanvasId === 'starry') && (!storedCardId || storedCardId === 'classic' || storedCardId === 'paper')
+	const nextCanvasId = useLegacyDefault ? DEFAULT_CANVAS_STYLE_ID : storedCanvasId
+	const nextCardId = useLegacyDefault ? DEFAULT_CARD_STYLE_ID : storedCardId
 	if (nextCanvasId && CANVAS_STYLE_PRESETS.some(item => item.id === nextCanvasId)) {
 		canvasStyleId.value = nextCanvasId
 		if (nextCanvasId === STARRY_STYLE_ID) refreshStarryBg()

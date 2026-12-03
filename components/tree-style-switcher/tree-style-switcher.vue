@@ -33,9 +33,8 @@
 			<view v-if="tab === 'card'" class="style-preset-list">
 				<view v-for="preset in cardPresets" :key="preset.id" class="style-preset-card" :class="{ active: preset.id === cardId }" @click="$emit('select-card', preset.id)">
 					<view class="preset-card-preview-row">
-						<view class="preset-card-mini" :style="buildCardStyle(preset.card.male)" />
-						<view class="preset-card-mini" :style="buildCardStyle(preset.card.female)" />
-						<view class="preset-card-mini" :style="buildCardStyle(preset.card.unknown)" />
+						<view class="preset-card-mini" :style="buildCardStyle(preset.card.male, preset.card.plateBase ? preset.card.plateBase + '_m.png' : preset.card.texture)" />
+						<view class="preset-card-mini" :style="buildCardStyle(preset.card.female, preset.card.plateBase ? preset.card.plateBase + '_f.png' : preset.card.texture)" />
 					</view>
 					<view class="preset-info">
 						<view class="preset-name-row">
@@ -73,7 +72,15 @@ function buildCanvasStyle(canvas) {
 	}
 }
 
-function buildCardStyle(cardStyle) {
+function buildCardStyle(cardStyle, texture) {
+	if (texture) {
+		return {
+			backgroundImage: `url(${texture})`,
+			backgroundSize: 'cover',
+			backgroundPosition: 'center',
+			border: cardStyle.border,
+		}
+	}
 	return {
 		background: cardStyle.background,
 		border: cardStyle.border,
