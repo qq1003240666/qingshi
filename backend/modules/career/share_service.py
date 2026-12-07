@@ -45,6 +45,8 @@ def create_share(uid: str, title: str, event_ids: list, hide_age: bool = False, 
         'event_ids': event_ids,
         'hide_age': hide_age,
         'time_range': time_range or {},
+        # 默认分享：由用户在「已有分享」里手动设为默认，供陌生人/好友搜索时查看
+        'is_default': False,
         'created_at': now,
         'updated_at': now,
     }
@@ -61,10 +63,59 @@ def get_share_list(uid: str) -> dict:
     result = db_operator.find_many(
         'share_career',
         {'uid': uid},
-        sort=[('created_at', -1)]
+        sort=[('is_default', -1), ('created_at', -1)]
     )
     shares = result.get('data', []) if result.get('success') else []
     return build_api_response(200, '查询成功', {'share_list': shares})
+
+
+def get_user_default_share(owner_uid: str) -> dict:
+    """取用户当前设置的默认分享（没有则返回空文档）"""
+    safe_uid = str(owner_uid or '').strip()
+    if not safe_uid:
+        return {}
+    result = db_operator.find_many(
+        'share_career',
+        {'uid': safe_uid, 'is_default': True},
+        sort=[('updated_at', -1)],
+        limit=1,
+    )
+    shares = result.get('data', []) if result.get('success') else []
+    return shares[0] if shares else {}
+
+
+def set_default_share(uid: str, share_id: str, is_default: bool = True) -> dict:
+    """设置/取消默认分享：同一归属用户只允许一条默认分享"""
+    share_result = db_operator.find_one('share_career', {'share_id': share_id})
+    share = share_result.get('data', {}) if share_result.get('success') else {}
+    if not share:
+        return build_api_response(404, '分享不存在或无权操作')
+    owner_uid = str(share.get('uid', '')).strip()
+    if not can_operate_share(uid, owner_uid):
+        return build_api_response(400, '无权操作此分享')
+
+    now = now_ts()
+    next_is_default = bool(is_default)
+    if next_is_default:
+        # 先把该归属用户的其他默认分享取消，保证全局唯一
+        collection = db_operator.get_collection('share_career')
+        if collection is not None:
+            collection.update_many(
+                {'uid': owner_uid, 'is_default': True},
+                {'$set': {'is_default': False, 'updated_at': now}},
+            )
+    result = db_operator.update_one(
+        'share_career',
+        {'share_id': share_id, 'uid': owner_uid},
+        {'is_default': next_is_default, 'updated_at': now},
+        use_set=True,
+    )
+    if not result.get('success') or result.get('data', {}).get('matched_count', 0) == 0:
+        return build_api_response(404, '分享不存在或无权操作')
+    return build_api_response(200, '已设为默认分享' if next_is_default else '已取消默认分享', {
+        'share_id': share_id,
+        'is_default': next_is_default,
+    })
 
 
 def can_operate_share(operator_uid: str, owner_uid: str) -> bool:

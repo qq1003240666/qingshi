@@ -10,8 +10,11 @@
 					:default-avatar="defaultAvatar"
 					:ai-avatar-visible="!isOrganizationMode"
 					:homepage-visible="!isOrganizationMode"
+					:follow-visible="showFollowEntry"
+					:followed="isTargetFollowed"
 					:get-profile-label-style="getProfileLabelStyle"
 					@open-share-popup="openSharePopup"
+					@open-follow-popup="followPickerVisible = true"
 					@open-ai-avatar-entry="openAiAvatarEntry"
 					@open-homepage-popup="openHomepagePopup"
 					@preview-avatar="previewCharacterAvatar"
@@ -157,13 +160,27 @@
 					<view v-else class="share-list">
 						<view v-for="item in shareList" :key="item.share_id" class="share-card vus-radius-16">
 							<view class="share-card-info">
-								<text class="share-card-title vus-fw-600">{{ item.title || '未命名分享' }}</text>
+								<view class="share-card-title-row">
+									<text class="share-card-title vus-fw-600">{{ item.title || '未命名分享' }}</text>
+									<text v-if="item.is_default" class="share-default-badge">默认</text>
+								</view>
 								<text class="share-card-meta">{{ (item.event_ids && item.event_ids.length) || 0 }} 个事件</text>
 							</view>
 							<view class="share-card-actions">
-								<view class="share-card-btn view" @click="viewShareDetail(item)">查看</view>
-								<view class="share-card-btn edit" @click="editShare(item.share_id)">修改</view>
-								<view class="share-card-btn del" @click="deleteShareItem(item.share_id)">删除</view>
+								<view class="share-card-actions-row">
+									<view class="share-card-btn view" @click="viewShareDetail(item)">查看</view>
+									<view class="share-card-btn edit" @click="editShare(item.share_id)">修改</view>
+									<view class="share-card-btn del" @click="deleteShareItem(item.share_id)">删除</view>
+								</view>
+								<view class="share-card-actions-row share-card-actions-row--default">
+									<view class="share-default-toggle" :class="{ active: item.is_default }" @click="toggleDefaultShare(item)">
+										<view class="share-default-switch" :class="{ active: item.is_default }">
+											<view class="share-default-dot"></view>
+										</view>
+										<text class="share-default-toggle-text">{{ item.is_default ? '默认分享' : '设为默认' }}</text>
+									</view>
+									<view class="share-default-help" @click.stop="showDefaultShareTip">?</view>
+								</view>
 							</view>
 						</view>
 					</view>
@@ -225,6 +242,11 @@
 			@close="aiAvatarEntryVisible = false"
 			@select="onSelectAiAvatarEntry"
 		/>
+		<FollowGroupPicker
+			v-model:visible="followPickerVisible"
+			:target-uid="targetUid"
+			:target-name="character.username"
+		/>
 </view>
 </template>
 
@@ -244,6 +266,8 @@ import UserPickerPopup from '@/components/user-picker-popup/user-picker-popup.vu
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 import AvatarEntryPicker from '@/components/AvatarEntryPicker/AvatarEntryPicker.vue'
 import CareerAvatarBar from '../components/CareerAvatarBar.vue'
+import FollowGroupPicker from '@/components/follow-group-picker/follow-group-picker.vue'
+import { followState, loadFollowCache } from '@/utils/followCache'
 import CareerHomepagePopup from '../components/CareerHomepagePopup.vue'
 import CareerEventSelector from '../components/CareerEventSelector.vue'
 import CareerTimeline from '../components/CareerTimeline.vue'
@@ -440,6 +464,28 @@ const isCurrentUserManager = computed(() => {
 	if (!myUid) return false
 	return manageUids.value.includes(myUid)
 })
+// 收藏（单向关注）：查看他人生涯时展示，可从右上角菜单进入
+const followPickerVisible = ref(false)
+const showFollowEntry = computed(() => {
+	const safeTargetUid = String(targetUid.value || '').trim()
+	const safeMyUid = String(currentMyUid.value || '').trim()
+	if (!safeTargetUid || !safeMyUid || isOrganizationMode.value) {
+		return false
+	}
+	return safeTargetUid !== safeMyUid
+})
+const isTargetFollowed = computed(() => {
+	const safeTargetUid = String(targetUid.value || '').trim()
+	if (!safeTargetUid) {
+		return false
+	}
+	return followState.value.items.some(item => String(item.target_uid || '').trim() === safeTargetUid)
+})
+watch([targetUid, currentMyUid], () => {
+	if (showFollowEntry.value) {
+		loadFollowCache().catch(() => {})
+	}
+}, { immediate: true })
 const availableEventTypeOptions = computed(() => {
 	const labelSet = new Set(lifeExperiences.value.map(item => item.label || 'record'))
 	return eventTypeOptions.filter(item => labelSet.has(item.value))
@@ -1114,6 +1160,35 @@ async function deleteShareItem(shareId) {
 		uni.showToast({ title: '删除成功', icon: 'success' })
 		loadShareList()
 	} catch (error) {}
+}
+
+function showDefaultShareTip() {
+	uni.showModal({
+		title: '默认分享',
+		content: '开启后，陌生人或好友通过搜索找到该用户时，可以查看这条分享里的生涯事件。',
+		showCancel: false,
+		confirmText: '知道了',
+	})
+}
+
+async function toggleDefaultShare(item = {}) {
+	const shareId = String(item.share_id || '').trim()
+	if (!shareId) return
+	const nextIsDefault = !item.is_default
+	try {
+		const res = await httpRequest('/set_default_share', {
+			share_id: shareId,
+			is_default: nextIsDefault,
+		}, { method: 'POST', needToken: true, showErrorToast: false })
+		if (res?.code !== 200) {
+			uni.showToast({ title: res?.message || '设置失败', icon: 'none' })
+			return
+		}
+		uni.showToast({ title: nextIsDefault ? '已设为默认分享' : '已取消默认分享', icon: 'success' })
+		await loadShareList()
+	} catch (error) {
+		uni.showToast({ title: '设置失败', icon: 'none' })
+	}
 }
 
 function goToShareCreate() {
@@ -2183,9 +2258,96 @@ onUnload(() => {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
+	gap: 12rpx;
 	padding: 20rpx;
 	background: var(--vus-bg-page);
 	border: 1rpx solid rgba(138, 109, 59, 0.12);
+}
+
+.share-card-title-row {
+	display: flex;
+	align-items: center;
+	gap: 10rpx;
+	min-width: 0;
+}
+
+.share-default-badge {
+	flex-shrink: 0;
+	font-size: 20rpx;
+	line-height: 1;
+	padding: 6rpx 12rpx;
+	border-radius: 999rpx;
+	background: rgba(138, 109, 59, 0.12);
+	color: var(--vus-primary-dark);
+}
+
+.share-card-actions-row {
+	display: flex;
+	align-items: center;
+	gap: 8rpx;
+}
+
+.share-card-actions-row--default {
+	gap: 10rpx;
+}
+
+.share-default-toggle {
+	display: flex;
+	align-items: center;
+	gap: 8rpx;
+}
+
+.share-default-toggle-text {
+	font-size: 20rpx;
+	color: var(--vus-text-secondary);
+}
+
+.share-default-toggle.active .share-default-toggle-text {
+	color: var(--vus-primary-dark);
+	font-weight: 600;
+}
+
+.share-default-switch {
+	flex-shrink: 0;
+	width: 60rpx;
+	height: 34rpx;
+	border-radius: 999rpx;
+	background: rgba(138, 109, 59, 0.16);
+	position: relative;
+	transition: background 0.18s ease;
+}
+
+.share-default-switch.active {
+	background: var(--vus-primary);
+}
+
+.share-default-dot {
+	position: absolute;
+	top: 4rpx;
+	left: 4rpx;
+	width: 26rpx;
+	height: 26rpx;
+	border-radius: 50%;
+	background: #fff;
+	transition: transform 0.18s ease;
+}
+
+.share-default-switch.active .share-default-dot {
+	transform: translateX(26rpx);
+}
+
+.share-default-help {
+	flex-shrink: 0;
+	width: 28rpx;
+	height: 28rpx;
+	border-radius: 50%;
+	border: 1rpx solid rgba(138, 109, 59, 0.28);
+	color: var(--vus-text-secondary);
+	font-size: 20rpx;
+	line-height: 1;
+	display: flex;
+	align-items: center;
+	justify-content: center;
 }
 
 .share-card-info {
@@ -2209,7 +2371,9 @@ onUnload(() => {
 .share-card-actions {
 	flex-shrink: 0;
 	display: flex;
-	gap: 8rpx;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: 10rpx;
 }
 
 .share-card-btn {

@@ -165,7 +165,6 @@
 import { ref, reactive, computed, onMounted, nextTick } from 'vue'
 import { CARD_STYLE_PRESETS, CANVAS_STYLE_PRESETS } from '@/pages/familytree/constants'
 import { buildRelationGraph, isBlankCardUid, isUnfilledCardUid } from './relationGraphBuilder'
-import { fallbackAvatarToRemote } from '@/utils/avatarCache'
 
 // 判断是否为"当前用户（您）"的特殊卡片 uid
 function isMeUid(uid) {
@@ -350,10 +349,10 @@ function resolveAvatarUrl(uid) {
 	return userinfo.avatar_display_url || userinfo.avatar || userinfo.avatar_url || '/static/navigationbar/profile.png'
 }
 
-// 加载失败的头像回退表：uid → 可立即展示的 OSS 地址
+// 加载失败的头像回退表：uid → 可立即展示的地址
 const failedAvatarMap = reactive({})
 
-// 头像未加载或加载失败时：移除失效的本地缓存映射、后台重新下载，并立即回退到 OSS 地址显示
+// 头像直接使用 CDN 地址；加载失败时退回未加图片处理参数的原始地址，避免坏图
 function handleAvatarError(uid) {
 	const safeUid = String(uid || '').trim()
 	if (!safeUid || isMeUid(safeUid) || failedAvatarMap[safeUid]) {
@@ -361,7 +360,8 @@ function handleAvatarError(uid) {
 	}
 	const userinfo = getMemberUserinfo(safeUid)
 	const remoteUrl = String(userinfo.avatar || userinfo.avatar_url || '').trim()
-	failedAvatarMap[safeUid] = fallbackAvatarToRemote(remoteUrl) || '/static/navigationbar/profile.png'
+	const displayUrl = String(userinfo.avatar_display_url || '').trim()
+	failedAvatarMap[safeUid] = remoteUrl && remoteUrl !== displayUrl ? remoteUrl : '/static/navigationbar/profile.png'
 }
 
 function resolveUsername(uid) {

@@ -157,11 +157,23 @@ def resolve_user_career_access(current_uid: str, target_uid: str, entry: str = '
         if not safe_org_id:
             return {'mode': 'denied', 'share_id': '', 'message': '组织入口缺少 org_id 参数'}
         return resolve_org_career_access(safe_current, safe_target, safe_org_id)
-    # ④ 无 entry → 非管理员也没带入口参数，拒绝（前端应该提示）
+    # ④ 无 entry → 若目标设置了「默认分享」，按该分享只读查看（好友/陌生人搜索场景）
+    default_share_result = db_operator.find_many(
+        'share_career',
+        {'uid': safe_target, 'is_default': True},
+        sort=[('updated_at', -1)],
+        limit=1,
+    )
+    default_shares = default_share_result.get('data') or []
+    if default_shares:
+        default_share = default_shares[0] or {}
+        default_share_id = str(default_share.get('share_id', '')).strip()
+        if default_share_id:
+            return {'mode': 'shared', 'share_id': default_share_id, 'message': ''}
     return {
         'mode': 'denied',
         'share_id': '',
-        'message': '无权查看对方生涯（请从族谱或组织入口进入）',
+        'message': '对方暂未开放生涯查看',
     }
 
 

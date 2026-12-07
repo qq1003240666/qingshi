@@ -39,7 +39,10 @@
 				</view>
 				<scroll-view v-else scroll-x show-scrollbar="false" class="picker-selected-scroll">
 					<view v-for="userItem in selectedUserList" :key="userItem.uid" class="picker-selected-item">
-						<image class="picker-selected-avatar" :src="getDisplayAvatar(userItem)" mode="aspectFill"></image>
+						<view class="picker-selected-avatar-wrap">
+							<image class="picker-selected-avatar" :src="getDisplayAvatar(userItem)" mode="aspectFill"></image>
+							<view v-if="userItem.manage" class="picker-selected-manage-badge">管</view>
+						</view>
 						<text class="picker-selected-name">{{ getDisplayName(userItem) }}</text>
 						<view v-if="!isLocked(userItem.uid)" class="picker-selected-remove" @click="removeUser(userItem.uid)">
 							<text>×</text>
@@ -50,14 +53,38 @@
 
 			<!-- 可选用户 -->
 			<view class="picker-section picker-section--grow">
-				<text class="picker-section-title">可选用户</text>
+				<view class="picker-source-row">
+					<text class="picker-section-title picker-section-title--inline">可选用户</text>
+					<view class="picker-source-tabs">
+						<view class="picker-source-tab" :class="{ active: pickerSource === 'all' }" @click="pickerSource = 'all'">全部</view>
+						<view class="picker-source-tab" :class="{ active: pickerSource === 'follow' }" @click="switchToFollowSource">我的好友</view>
+					</view>
+				</view>
+				<scroll-view v-if="pickerSource === 'follow'" scroll-x show-scrollbar="false" class="picker-group-scroll">
+					<view class="picker-group-scroll-inner">
+						<view class="picker-group-chip" :class="{ active: !followGroupId }" @click="followGroupId = ''">全部</view>
+						<view
+							v-for="group in followGroups"
+							:key="group.group_id"
+							class="picker-group-chip"
+							:class="{ active: followGroupId === group.group_id }"
+							@click="followGroupId = group.group_id"
+						>
+							{{ group.name }}
+						</view>
+					</view>
+				</scroll-view>
 				<scroll-view scroll-y class="picker-list-scroll">
-					<view v-if="displayUserList.length">
+					<view v-if="pickerSource === 'follow' && friendLoading">正在加载好友...</view>
+					<view v-else-if="displayUserList.length">
 						<view v-for="userItem in displayUserList" :key="userItem.uid" class="picker-list-item">
-							<image class="picker-avatar" :src="getDisplayAvatar(userItem)" mode="aspectFill"></image>
+							<view class="picker-avatar-wrap">
+								<image class="picker-avatar" :src="getDisplayAvatar(userItem)" mode="aspectFill"></image>
+								<view v-if="userItem.manage" class="picker-manage-badge">管</view>
+							</view>
 							<view class="picker-user-info">
 								<text class="picker-user-name">{{ getDisplayName(userItem) }}</text>
-								<text class="picker-user-uid">{{ formatUid(userItem.uid) }}</text>
+								<text class="picker-user-uid">{{ getSubName(userItem) }}</text>
 							</view>
 							<view
 								class="picker-add-btn"
@@ -69,7 +96,7 @@
 						</view>
 					</view>
 					<view v-else class="picker-empty">
-						<text class="picker-empty-text">暂无可选用户</text>
+						<text class="picker-empty-text">{{ pickerSource === 'follow' ? '暂无好友，可在分享生涯页点“收藏”添加' : '暂无可选用户' }}</text>
 					</view>
 				</scroll-view>
 			</view>
@@ -82,7 +109,8 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { getCachedUser, getCachedUserList, getUserinfoBySelect, searchCachedUsers } from '@/utils/userCache'
+import { getCachedUser, getCachedUserList, getUserinfoBySelect, getUserinfos, searchCachedUsers } from '@/utils/userCache'
+import { followState, loadFollowCache } from '@/utils/followCache'
 
 const props = defineProps({
 	visible: { type: Boolean, default: false },
@@ -102,7 +130,14 @@ const emit = defineEmits(['update:visible', 'confirm'])
 const keyword = ref('')
 const searchedUid = ref('')
 const selectedUidList = ref([])
+// 选人来源：全部用户 / 我的好友（好友可按关注分组筛选）
+const pickerSource = ref('all')
+const followGroupId = ref('')
+const friendUserList = ref([])
+const friendLoading = ref(false)
+const friendLoaded = ref(false)
 const defaultAvatar = '/static/navigationbar/profile.png'
+const followGroups = computed(() => followState.value.groups)
 
 function formatUid(uid) {
 	const s = String(uid || '').trim()
@@ -118,29 +153,75 @@ const selectedUserList = computed(() => selectedUidList.value.map(uid => buildUs
 
 const displayUserList = computed(() => {
 	const keywordValue = String(keyword.value || '').trim()
-	let userList = keywordValue
-		? searchCachedUsers(keywordValue, { includeMode: props.includeMode })
-		: getCachedUserList().filter(userItem => matchIncludeMode(userItem.uid))
-	userList = userList
-		.map(userItem => buildUserCard(userItem))
-		.filter(userItem => userItem.uid && matchWhitelist(userItem.uid))
+	let userList = []
+	if (pickerSource.value === 'follow') {
+		let followList = friendUserList.value
+		if (followGroupId.value) {
+			followList = followList.filter(item => item.groupId === followGroupId.value)
+		}
+		if (keywordValue) {
+			const lowerKeyword = keywordValue.toLowerCase()
+			followList = followList.filter(item => {
+				const searchFields = [item.nickname, item.remark, item.uid, item.phone]
+				return searchFields.some(value => String(value || '').toLowerCase().includes(lowerKeyword))
+			})
+		}
+		userList = followList
+	} else {
+		userList = keywordValue
+			? searchCachedUsers(keywordValue, { includeMode: props.includeMode })
+			: getCachedUserList().filter(userItem => matchIncludeMode(userItem.uid))
+		userList = userList.map(userItem => buildUserCard(userItem))
+	}
+	userList = userList.filter(userItem => userItem.uid && matchIncludeMode(userItem.uid) && matchWhitelist(userItem.uid))
 	// 搜索到的用户置顶
 	const safeSearchedUid = String(searchedUid.value || '').trim()
 	if (safeSearchedUid) {
 		const searchedUserItem = userList.find(item => item.uid === safeSearchedUid) || buildUserCard(getCachedUser(safeSearchedUid))
-		if (searchedUserItem.uid) {
+		if (searchedUserItem.uid && matchWhitelist(searchedUserItem.uid)) {
 			userList = [searchedUserItem, ...userList.filter(item => item.uid !== safeSearchedUid)]
 			return userList
 		}
 	}
+	if (pickerSource.value === 'follow') {
+		return userList
+	}
 	return userList.sort((a, b) => String(a.uid).localeCompare(String(b.uid)))
 })
+
+async function loadFriendUsers(force = false) {
+	friendLoading.value = true
+	try {
+		const cacheData = await loadFollowCache(force)
+		const rawItems = Array.isArray(cacheData?.items) ? cacheData.items : []
+		const infoMap = await getUserinfos(rawItems.map(item => item.target_uid))
+		friendUserList.value = rawItems.map(item => buildUserCard({
+			...(infoMap[item.target_uid] || getCachedUser(item.target_uid) || {}),
+			uid: item.target_uid,
+			remark: item.remark,
+			group_id: item.group_id,
+		})).filter(item => item.uid)
+	} finally {
+		friendLoaded.value = true
+		friendLoading.value = false
+	}
+}
+
+function switchToFollowSource() {
+	pickerSource.value = 'follow'
+	if (!friendLoaded.value) {
+		loadFriendUsers().catch(() => {})
+	}
+}
 
 watch(() => props.visible, visible => {
 	if (visible) {
 		selectedUidList.value = (props.selectedUids || []).map(uid => String(uid || '').trim()).filter(Boolean)
 		keyword.value = ''
 		searchedUid.value = ''
+		pickerSource.value = 'all'
+		followGroupId.value = ''
+		loadFriendUsers().catch(() => {})
 	}
 }, { immediate: true })
 
@@ -174,7 +255,11 @@ function buildUserCard(userinfo = {}) {
 		uid,
 		nickname: String(userinfo.nickname || `用户${uid.slice(-6)}`).trim(),
 		avatar: String(userinfo.avatar_display_url || userinfo.avatar || userinfo.avatar_url || defaultAvatar).trim(),
-		phone: String(userinfo.phone || '').trim()
+		phone: String(userinfo.phone || '').trim(),
+		// 是否可管理：后端按 token 计算，仅本人/代管为 true，用于头像角标
+		manage: Boolean(userinfo.manage),
+		remark: String(userinfo.remark || '').trim(),
+		groupId: String(userinfo.group_id || '').trim()
 	}
 }
 
@@ -183,7 +268,14 @@ function getDisplayAvatar(userItem) {
 }
 
 function getDisplayName(userItem) {
-	return userItem?.nickname || `用户${String(userItem?.uid || '').slice(-6)}`
+	return userItem?.remark || userItem?.nickname || `用户${String(userItem?.uid || '').slice(-6)}`
+}
+
+function getSubName(userItem) {
+	if (userItem?.remark && userItem?.nickname) {
+		return userItem.nickname
+	}
+	return formatUid(userItem?.uid)
 }
 
 function isLocked(uid) {
@@ -391,6 +483,63 @@ function handleConfirm() {
 	margin-bottom: 14rpx;
 	font-weight: 600;
 }
+.picker-section-title--inline {
+	margin-bottom: 0;
+}
+
+/* 来源切换：全部 / 我的好友 */
+.picker-source-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 14rpx;
+	flex-shrink: 0;
+}
+.picker-source-tabs {
+	display: flex;
+	align-items: center;
+	padding: 4rpx;
+	border-radius: 999rpx;
+	background: rgba(138, 109, 59, 0.08);
+}
+.picker-source-tab {
+	padding: 8rpx 20rpx;
+	border-radius: 999rpx;
+	font-size: 23rpx;
+	color: #7d6a58;
+}
+.picker-source-tab.active {
+	background: linear-gradient(135deg, #8a6d3b 0%, #6f5647 100%);
+	color: #fffaf3;
+	font-weight: 600;
+}
+
+/* 好友分组筛选 */
+.picker-group-scroll {
+	width: 100%;
+	white-space: nowrap;
+	margin-bottom: 12rpx;
+	flex-shrink: 0;
+}
+.picker-group-scroll-inner {
+	display: inline-flex;
+	gap: 12rpx;
+}
+.picker-group-chip {
+	flex-shrink: 0;
+	padding: 8rpx 22rpx;
+	border-radius: 999rpx;
+	background: rgba(138, 109, 59, 0.08);
+	border: 2rpx solid rgba(138, 109, 59, 0.12);
+	font-size: 23rpx;
+	color: #6f5647;
+}
+.picker-group-chip.active {
+	background: rgba(138, 109, 59, 0.2);
+	border-color: rgba(138, 109, 59, 0.3);
+	color: #4b2f1d;
+	font-weight: 600;
+}
 
 /* 用户列表项 */
 .picker-list-item {
@@ -404,6 +553,12 @@ function handleConfirm() {
 }
 
 /* 头像 */
+.picker-avatar-wrap {
+	position: relative;
+	width: 72rpx;
+	height: 72rpx;
+	flex-shrink: 0;
+}
 .picker-avatar {
 	width: 72rpx;
 	height: 72rpx;
@@ -411,6 +566,23 @@ function handleConfirm() {
 	background: #fffaf2;
 	border: 2rpx solid rgba(138, 109, 59, 0.12);
 	flex-shrink: 0;
+}
+/* 可管理角标 */
+.picker-manage-badge {
+	position: absolute;
+	top: -8rpx;
+	right: -8rpx;
+	min-width: 28rpx;
+	height: 28rpx;
+	padding: 0 4rpx;
+	border-radius: 999rpx;
+	background: linear-gradient(135deg, #c08a3e 0%, #8a6d3b 100%);
+	color: #fffaf3;
+	font-size: 17rpx;
+	line-height: 28rpx;
+	text-align: center;
+	border: 2rpx solid #fffaf4;
+	box-sizing: border-box;
 }
 
 /* 用户信息 */
@@ -477,12 +649,34 @@ function handleConfirm() {
 	padding: 8rpx 10rpx 8rpx 8rpx;
 	margin-right: 12rpx;
 }
+.picker-selected-avatar-wrap {
+	position: relative;
+	width: 40rpx;
+	height: 40rpx;
+	margin-right: 8rpx;
+	flex-shrink: 0;
+}
 .picker-selected-avatar {
 	width: 40rpx;
 	height: 40rpx;
 	border-radius: 50%;
 	border: 2rpx solid rgba(138, 109, 59, 0.12);
-	margin-right: 8rpx;
+}
+.picker-selected-manage-badge {
+	position: absolute;
+	top: -6rpx;
+	right: -8rpx;
+	min-width: 22rpx;
+	height: 22rpx;
+	padding: 0 3rpx;
+	border-radius: 999rpx;
+	background: linear-gradient(135deg, #c08a3e 0%, #8a6d3b 100%);
+	color: #fffaf3;
+	font-size: 14rpx;
+	line-height: 22rpx;
+	text-align: center;
+	border: 2rpx solid #fffaf4;
+	box-sizing: border-box;
 }
 .picker-selected-name {
 	font-size: 24rpx;
@@ -544,4 +738,194 @@ function handleConfirm() {
 .picker-confirm-btn:active {
 	opacity: 0.88;
 }
+
+/* #ifdef H5 */
+/* H5 宽屏优化：选人弹窗改为固定窄版，内部尺寸改用 px */
+@media screen and (min-width: 768px) {
+	.picker-card {
+		width: 560px;
+		max-width: calc(100vw - 80px);
+		max-height: 84vh;
+		padding: 24px;
+		border-radius: 20px;
+	}
+
+	.picker-header {
+		margin-bottom: 16px;
+	}
+
+	.picker-title {
+		font-size: 20px;
+	}
+
+	.picker-close {
+		width: 34px;
+		height: 34px;
+	}
+
+	.picker-close-icon {
+		font-size: 22px;
+	}
+
+	.picker-desc {
+		margin-bottom: 16px;
+		padding: 10px 14px;
+		border-radius: 9px;
+		border-left-width: 3px;
+	}
+
+	.picker-desc-text {
+		font-size: 12px;
+		line-height: 1.6;
+	}
+
+	.picker-search {
+		height: 40px;
+		padding: 0 12px;
+		border-radius: 9px;
+		margin-bottom: 16px;
+	}
+
+	.picker-search-input {
+		height: 40px;
+		margin-left: 8px;
+		font-size: 13px;
+	}
+
+	.picker-search-btn {
+		height: 32px;
+		padding: 0 14px;
+		margin-left: 8px;
+	}
+
+	.picker-search-btn text {
+		font-size: 12px;
+	}
+
+	.picker-section {
+		margin-bottom: 12px;
+	}
+
+	.picker-section--grow {
+		margin-bottom: 16px;
+	}
+
+	.picker-section-title {
+		font-size: 13px;
+		margin-bottom: 8px;
+	}
+
+	.picker-source-row {
+		margin-bottom: 8px;
+	}
+
+	.picker-source-tabs {
+		padding: 3px;
+	}
+
+	.picker-source-tab {
+		padding: 5px 12px;
+		font-size: 12px;
+	}
+
+	.picker-group-scroll {
+		margin-bottom: 8px;
+	}
+
+	.picker-group-scroll-inner {
+		gap: 8px;
+	}
+
+	.picker-group-chip {
+		padding: 5px 12px;
+		font-size: 12px;
+	}
+
+	.picker-selected-item {
+		padding: 4px 8px 4px 4px;
+		margin-right: 8px;
+	}
+
+	.picker-selected-avatar-wrap,
+	.picker-selected-avatar {
+		width: 24px;
+		height: 24px;
+	}
+
+	.picker-selected-avatar-wrap {
+		margin-right: 6px;
+	}
+
+	.picker-selected-name {
+		font-size: 12px;
+		max-width: 100px;
+	}
+
+	.picker-selected-remove {
+		width: 20px;
+		height: 20px;
+	}
+
+	.picker-selected-manage-badge {
+		top: -4px;
+		right: -5px;
+		min-width: 14px;
+		height: 14px;
+		font-size: 9px;
+		line-height: 14px;
+	}
+
+	.picker-list-item {
+		padding: 8px 0;
+	}
+
+	.picker-avatar-wrap,
+	.picker-avatar {
+		width: 40px;
+		height: 40px;
+	}
+
+	.picker-manage-badge {
+		top: -5px;
+		right: -5px;
+		min-width: 18px;
+		height: 18px;
+		font-size: 10px;
+		line-height: 18px;
+	}
+
+	.picker-user-name {
+		font-size: 14px;
+	}
+
+	.picker-user-uid {
+		font-size: 11px;
+		margin-top: 2px;
+	}
+
+	.picker-add-btn {
+		height: 32px;
+		padding: 0 14px;
+		margin-left: 8px;
+	}
+
+	.picker-add-btn text {
+		font-size: 12px;
+	}
+
+	.picker-empty {
+		padding: 24px 0;
+	}
+
+	.picker-empty-text {
+		font-size: 12px;
+	}
+
+	.picker-confirm-btn {
+		height: 44px;
+		line-height: 44px;
+		font-size: 14px;
+	}
+}
+/* #endif */
 </style>

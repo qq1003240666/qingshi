@@ -9,7 +9,7 @@
 >
 > 四份不一致时以 `collections.json` 为准，并回写本文件与 `项目模块说明.md`。
 >
-> **当前状态**：共 33 个集合（common + profile + career + family + time_capsule + organization + ai_avatar + engraving + homepage 模块已使用）。
+> **当前状态**：共 35 个集合（common + profile + career + family + time_capsule + organization + ai_avatar + engraving + homepage + follow 模块已使用）。
 > 后续迁移其他模块时，按「追加集合」流程同步更新。
 
 ---
@@ -54,13 +54,15 @@
 | `org_favorite` | 3 | favorite_id, (org_id, uid) | - | 组织收藏 |
 | `family_invite_records` | 7 | record_id, unique_key | unique_key($gt "") | 家庭邀请二维码记录（register_join 含 anchor_uid 被修改关系用户；tmp_replace 含 invite_secret） |
 | `org_invite_records` | 6 | record_id, unique_key | unique_key($gt "") | 组织邀请二维码记录（对齐 family_invite_records：anchor_uid/layer_id/layer_type/role；scene=oir={record_id}，落地页 pages/profile/inviteAccept/inviteAccept） |
-| `share_career` | 3 | share_id | - | 分享生涯 |
+| `share_career` | 4 | share_id, uid(部分唯一 is_default) | - | 分享生涯（含默认分享） |
 | `ai_avatar` | 4 | avatar_id | - | AI 分身 |
 | `engrave` | 6 | image_id(sparse) | is_report(部分索引 {is_report:true}) | 无限画布雕刻图片（四平级字典 display/background/line/related + 举报列表 report） |
 | `engraving_home_coords` | 1 | uid | - | 无限画布用户家坐标 |
 | `homepages` | 7 | homepage_id | is_report(部分索引 {is_report:true}) | 个人主页主表（人工审核状态机 + 举报 report + 审核留痕 audit_logs 并入主表；支持重新发布的线上/待审双版本） |
 | `user_homepage_quota` | 1 | uid | - | 个人主页空间数量配额（默认 3 个；协议不落库，由后端接口下发前端强制确认） |
 | `homepage_unpack_tasks` | 3 | task_id | - | 个人主页 ZIP 异步解压任务（worker 轮询执行，成功即删，失败重试超限后主页置 failed） |
+| `user_follow` | 3 | (uid, target_uid) | - | 用户单向关注（好友） |
+| `user_follow_group` | 2 | (uid, group_id), (uid, name) | - | 用户好友分组 |
 
 ---
 
@@ -897,6 +899,7 @@
 | `event_ids` | array | 否 | 分享的事件 ID 列表 |
 | `hide_age` | bool | 否 | 是否隐藏年龄 |
 | `time_range` | object | 否 | 限定时间范围 {start_date?, end_date?} |
+| `is_default` | bool | 否 | 是否默认分享：陌生人/好友搜索该用户时展示的生涯，每个归属用户最多一条 |
 | `created_at` | string | 否 | 创建时间 |
 | `updated_at` | string | 否 | 更新时间 |
 
@@ -906,6 +909,7 @@
 |--------|------|--------|
 | `share_id_unique` | share_id ASC | ✓ |
 | `uid_created_at` | uid ASC, created_at DESC | - |
+| `uid_default_unique` | uid ASC（部分唯一索引 `{"is_default": true}`） | ✓ |
 
 ---
 
@@ -1295,6 +1299,83 @@
   "created_at": "2026-11-18 09:00:00",
   "updated_at": "2026-11-18 10:30:00",
   "expire_at": { "$date": "2026-11-19T16:00:00Z" }
+}
+```
+
+---
+
+## 34. user_follow — 用户单向关注表
+
+**用途**：记录「我关注的人」。单向关注仅用于选人便捷，不产生通知、不涉及对方隐私；虚拟用户也可被关注。同一用户对同一目标仅一条记录，重复关注只更新分组与备注。
+
+### 字段
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `uid` | string | 是 | 关注发起人 uid |
+| `target_uid` | string | 是 | 被关注用户 uid（可为虚拟用户） |
+| `group_id` | string | 是 | 所属分组 ID，默认 `default` |
+| `remark` | string | 否 | 备注（最长 20 字，可为空） |
+| `created_at` | string | 是 | 关注时间 |
+| `updated_at` | string | 是 | 最近更新时间 |
+
+### 索引
+
+| 索引名 | 字段 | unique |
+|--------|------|--------|
+| `uid_target_unique` | uid ASC, target_uid ASC | ✓ |
+| `uid_group_idx` | uid ASC, group_id ASC | - |
+| `target_uid_idx` | target_uid ASC | - |
+
+### 示例文档
+
+```json
+{
+  "uid": "100000000000000000",
+  "target_uid": "100000000000000001",
+  "group_id": "default",
+  "remark": "老同学",
+  "created_at": "2026-12-04 10:00:00",
+  "updated_at": "2026-12-04 10:00:00"
+}
+```
+
+---
+
+## 35. user_follow_group — 用户好友分组表
+
+**用途**：每个用户维护自己的好友分组（上限 20 个）。默认分组 `group_id=default` 可改名但不可删除；删除普通分组时，组内成员自动移入默认分组。
+
+### 字段
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `uid` | string | 是 | 分组归属用户 uid |
+| `group_id` | string | 是 | 分组唯一 ID（默认分组固定为 `default`） |
+| `name` | string | 是 | 分组名称（1-12 字） |
+| `sort` | int | 否 | 排序值，越小越靠前 |
+| `is_default` | bool | 是 | 是否默认分组 |
+| `created_at` | string | 是 | 创建时间 |
+| `updated_at` | string | 是 | 更新时间 |
+
+### 索引
+
+| 索引名 | 字段 | unique |
+|--------|------|--------|
+| `uid_group_id_unique` | uid ASC, group_id ASC | ✓ |
+| `uid_name_unique` | uid ASC, name ASC | ✓ |
+
+### 示例文档
+
+```json
+{
+  "uid": "100000000000000000",
+  "group_id": "default",
+  "name": "默认分组",
+  "sort": 0,
+  "is_default": true,
+  "created_at": "2026-12-04 10:00:00",
+  "updated_at": "2026-12-04 10:00:00"
 }
 ```
 

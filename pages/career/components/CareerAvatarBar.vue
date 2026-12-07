@@ -1,12 +1,16 @@
 <template>
 	<view class="life-header">
-		<view v-if="aiAvatarVisible || shareVisible || homepageVisible" class="header-more-btn" @click.stop="toggleMoreMenu">
+		<view v-if="aiAvatarVisible || shareVisible || homepageVisible || followVisible" class="header-more-btn" @click.stop="toggleMoreMenu">
 			<uni-icons type="bars" size="24" color="#fff"></uni-icons>
 		</view>
 		<!-- 遮罩只负责 click-outside 关闭，铺满屏幕，但不承载菜单内容 -->
 		<view v-if="moreMenuVisible" class="more-menu-overlay" @click="closeMoreMenu"></view>
 		<!-- 菜单弹层相对于 .life-header（position:relative）绝对定位，锚定到右上角按钮下方 -->
 		<view v-if="moreMenuVisible" class="more-menu-dropdown" @click.stop>
+			<view v-if="followVisible" class="more-menu-item" @click="handleSelect('follow')">
+				<uni-icons :type="followed ? 'star-filled' : 'star'" size="20" color="var(--vus-primary)"></uni-icons>
+				<text class="more-menu-text">{{ followed ? '已收藏' : '收藏' }}</text>
+			</view>
 			<view v-if="aiAvatarVisible" class="more-menu-item" @click="handleSelect('aiAvatar')">
 				<uni-icons type="chatbubble-filled" size="20" color="var(--vus-primary)"></uni-icons>
 				<text class="more-menu-text">AI分身</text>
@@ -49,10 +53,13 @@ defineProps({
 	aiAvatarVisible: { type: Boolean, default: true },
 	shareVisible: { type: Boolean, default: true },
 	homepageVisible: { type: Boolean, default: false },
+	// 是否展示「收藏」菜单项（查看他人生涯时可用）
+	followVisible: { type: Boolean, default: false },
+	followed: { type: Boolean, default: false },
 	getProfileLabelStyle: { type: Function, default: () => ({}) }
 })
 
-const emit = defineEmits(['openSharePopup', 'openAiAvatarEntry', 'openHomepagePopup', 'previewAvatar'])
+const emit = defineEmits(['openSharePopup', 'openAiAvatarEntry', 'openHomepagePopup', 'previewAvatar', 'openFollowPopup'])
 
 const moreMenuVisible = ref(false)
 
@@ -68,6 +75,8 @@ function handleSelect(type) {
 	closeMoreMenu()
 	if (type === 'share') {
 		emit('openSharePopup')
+	} else if (type === 'follow') {
+		emit('openFollowPopup')
 	} else if (type === 'aiAvatar') {
 		emit('openAiAvatarEntry')
 	} else if (type === 'homepage') {

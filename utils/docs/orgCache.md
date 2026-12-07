@@ -37,18 +37,18 @@
 `orgCache.js` 也属于当前项目前端缓存体系的一部分，它和下面两个文件配合工作：
 
 - `utils/request.js`：负责统一请求后端组织详情接口
-- `utils/avatarCache.js`：负责缓存组织头像文件并生成展示地址
+- `utils/image.js`：负责把头像 / 图片 URL 拼接成 OSS 优化后的展示地址
 
 职责边界如下：
 
 1. `orgCache.js` 负责缓存“组织资料数据”
 2. `request.js` 负责请求 `/organization/get_org_detail`
-3. `avatarCache.js` 负责把组织头像 URL 转为 `avatar_display_url`
+3. `image.js` 提供 `getOptimizedAvatarUrl()`，`orgCache.js` 用它生成 `avatar_display_url`
 
 也就是说：
 
 - `orgCache.js` 不重复处理请求鉴权、401 刷新、403 跳登录
-- `orgCache.js` 不自己管理头像文件下载和本地落盘
+- `orgCache.js` 不做头像本地文件缓存，只生成可直接展示的 OSS 优化地址
 - 它的核心职责是统一缓存组织资料，并把头像显示地址整合进组织资料对象
 
 页面层在读取组织资料时，推荐优先使用：
@@ -66,7 +66,7 @@ avatar_display_url
 - `vue`：使用 `ref` 保存响应式缓存
 - `@/config/app`：读取本地缓存 key
 - `./request`：统一请求后端接口
-- `./avatarCache`：统一处理头像显示地址和头像本地缓存
+- `./image`：通过 `getOptimizedAvatarUrl()` 生成头像展示地址
 
 ## 核心数据结构
 
@@ -158,9 +158,8 @@ const EXPIRE_MS = 24 * 60 * 60 * 1000
 3. 遍历每条本地缓存
 4. 过滤掉已过期的数据
 5. 对未过期数据重新做组织资料标准化
-6. 重新生成 `avatar_display_url`
-7. 如果存在头像地址，则异步预热头像缓存
-8. 把清洗后的结果重新写回内存和本地 storage
+6. 用 `getOptimizedAvatarUrl()` 重新生成 `avatar_display_url`
+7. 把清洗后的结果重新写回内存和本地 storage
 
 这个方法会在模块加载时自动执行一次。
 
@@ -246,25 +245,21 @@ httpRequest('/organization/get_org_detail', { org_id: safeOrgId }, { showErrorTo
 
 和用户缓存一样，组织头像也做了两层处理。
 
-### 第 1 层：同步显示地址
-
-写缓存时先通过：
+写缓存时通过：
 
 ```js
-getAvatarDisplayUrlSync(avatarSource)
+avatar_display_url = avatarSource ? getOptimizedAvatarUrl(avatarSource) : ''
 ```
 
-立刻生成 `avatar_display_url`，保证页面能马上显示头像。
+直接生成 `avatar_display_url`，页面展示头像时统一使用该字段。
 
-### 第 2 层：异步预热头像缓存
+`getOptimizedAvatarUrl()` 会拼接 OSS 处理参数：
 
-后续异步调用：
-
-```js
-cacheAvatarUrl(avatarSource)
+```text
+x-oss-process=image/resize,w_160/quality,q_80/format,webp
 ```
 
-如果拿到了更适合的头像地址，则会再次更新缓存中的 `avatar_display_url`。
+不再下载头像到本地文件系统，也不再维护本地头像缓存映射。
 
 ## 当前设计原则
 

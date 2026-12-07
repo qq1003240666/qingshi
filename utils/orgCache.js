@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { APP_CONFIG } from '@/config/app'
 import { httpRequest } from './request'
-import { cacheAvatarUrl, getAvatarDisplayUrlSync } from './avatarCache'
+import { getOptimizedAvatarUrl } from './image'
 
 const EXPIRE_MS = 24 * 60 * 60 * 1000
 const ORG_CACHE_STORAGE_KEY = APP_CONFIG.storageKeys?.allOrginfo || 'allOrginfo'
@@ -32,7 +32,7 @@ function normalizeOrgProfile(data = {}, fallbackOrgId = '') {
 		org_id: safeOrgId,
 		org_name: String(data.org_name || '').trim() || '未命名组织',
 		avatar: avatarSource,
-		avatar_display_url: avatarSource ? getAvatarDisplayUrlSync(avatarSource) : '',
+		avatar_display_url: avatarSource ? getOptimizedAvatarUrl(avatarSource) : '',
 		introduction: String(data.introduction || '').trim(),
 		label: Array.isArray(data.label) ? data.label.map(item => String(item || '').trim()).filter(Boolean) : [],
 		establishday: String(data.establishday || '').trim(),
@@ -56,34 +56,7 @@ function setCache(org_id, data) {
 		},
 	}
 	saveCache()
-	if (normalizedData.avatar) {
-		warmCachedOrgAvatar(safeOrgId, normalizedData.avatar)
-	}
 	return normalizedData
-}
-
-async function warmCachedOrgAvatar(org_id, avatarSource) {
-	const safeOrgId = normalizeOrgId(org_id)
-	const safeAvatarSource = String(avatarSource || '').trim()
-	if (!safeOrgId || !safeAvatarSource) {
-		return
-	}
-	const avatarDisplayUrl = await cacheAvatarUrl(safeAvatarSource)
-	const currentCacheItem = orgCache.value[safeOrgId]
-	if (!currentCacheItem?.data || !avatarDisplayUrl || currentCacheItem.data.avatar_display_url === avatarDisplayUrl) {
-		return
-	}
-	orgCache.value = {
-		...orgCache.value,
-		[safeOrgId]: {
-			...currentCacheItem,
-			data: {
-				...currentCacheItem.data,
-				avatar_display_url: avatarDisplayUrl,
-			},
-		},
-	}
-	saveCache()
 }
 
 export function cacheOrgInfo(org_id, data) {
@@ -109,9 +82,6 @@ export function loadOrgCache() {
 		nextCache[normalizedData.org_id] = {
 			...cacheItem,
 			data: normalizedData,
-		}
-		if (normalizedData.avatar) {
-			warmCachedOrgAvatar(normalizedData.org_id, normalizedData.avatar)
 		}
 	})
 	orgCache.value = nextCache

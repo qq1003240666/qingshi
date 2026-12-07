@@ -6,6 +6,7 @@ from fastapi.routing import APIRouter
 
 from shared.auth_deps import oauth2_scheme, require_valid_token, ensure_experience_user_action_allowed
 from shared.audit_trigger import audit_text_fields_before_save
+from shared.response import build_api_response
 from modules.organization.service import is_org_manager
 from modules.career.service import can_manage_career_target
 from utils.logging_utils import get_logger
@@ -16,6 +17,8 @@ from modules.career.share_service import (
     update_share,
     get_shared_career,
     generate_share_qrcode,
+    get_user_default_share,
+    set_default_share,
 )
 
 router = APIRouter()
@@ -76,6 +79,9 @@ async def api_get_share_list(
     uid = payload['uid']
 
     target_uid = str(request_data.get('target_uid', uid) or uid).strip()
+    # 仅本人或可管理目标生涯的用户可查看分享列表（share_id 本身即访问凭证，避免泄漏）
+    if not can_manage_career_target(uid, target_uid):
+        return build_api_response(403, '无权查看该用户的分享列表')
     return get_share_list(target_uid)
 
 
@@ -124,6 +130,38 @@ async def api_update_share(
                 return {'code': 400, 'message': audit_result.get('message', '内容审核未通过'), 'data': {}}
 
     return update_share(uid, share_id, title, event_ids, hide_age, time_range)
+
+
+@router.post('/set_default_share')
+async def api_set_default_share(
+    request_data: dict = Body(...),
+    token: Optional[str] = Depends(oauth2_scheme),
+):
+    """设置/取消默认分享：陌生人或好友搜索该用户时展示的生涯"""
+    payload = require_valid_token(token or '')
+    if payload.get('code') != 200:
+        return payload
+    uid = payload['uid']
+
+    share_id = str(request_data.get('share_id', '') or '').strip()
+    if not share_id:
+        return {'code': 400, 'message': 'share_id 不能为空', 'data': {}}
+    is_default = bool(request_data.get('is_default', True))
+    return set_default_share(uid, share_id, is_default)
+
+
+@router.post('/get_user_default_share')
+async def api_get_user_default_share(request_data: dict = Body(...)):
+    """公开接口：查询某用户是否设置了默认分享（供搜索用户时判断能否查看生涯）"""
+    target_uid = str(request_data.get('target_uid', '') or '').strip()
+    if not target_uid:
+        return build_api_response(400, 'target_uid 不能为空')
+    share = get_user_default_share(target_uid)
+    return build_api_response(200, '查询成功', {
+        'has_default': bool(share),
+        'share_id': str(share.get('share_id', '')).strip(),
+        'title': str(share.get('title', '')).strip(),
+    })
 
 
 @router.post('/get_share_qrcode')

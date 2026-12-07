@@ -94,11 +94,16 @@
 			</view>
 
 			<view class="top-zoom-group">
-				<view class="control-btn" @click="zoomIn">
-					<image class="control-btn-icon" :src="CANVAS_ICON_ZOOM_IN" mode="aspectFit" />
-				</view>
-				<view class="control-btn" @click="zoomOut">
-					<image class="control-btn-icon" :src="CANVAS_ICON_ZOOM_OUT" mode="aspectFit" />
+				<view class="zoom-capsule">
+					<view class="zoom-control-btn" @click="zoomIn">
+						<image class="zoom-control-icon" :src="CANVAS_ICON_ZOOM_IN" mode="aspectFit" />
+					</view>
+					<view class="zoom-control-btn" @click="jumpToHomeCoord">
+						<image class="zoom-control-icon" :src="CANVAS_ICON_CENTER" mode="aspectFit" />
+					</view>
+					<view class="zoom-control-btn" @click="zoomOut">
+						<image class="zoom-control-icon" :src="CANVAS_ICON_ZOOM_OUT" mode="aspectFit" />
+					</view>
 				</view>
 				<view class="style-switch-btn" @click="openSharePopup">
 					<uni-icons type="redo" size="22" color="#7b5636"></uni-icons>
@@ -766,7 +771,7 @@ import { ENGRAVING_STORAGE_KEYS } from './constants'
 import { STARRY_STYLE_ID, generateStarryBgImage } from '@/components/tree-style-switcher/stylePresets'
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 import { useCanvasViewport } from '@/composables/useCanvasViewport'
-import { CANVAS_ICON_ZOOM_IN, CANVAS_ICON_ZOOM_OUT } from '@/common/canvasControlIcons'
+import { CANVAS_ICON_ZOOM_IN, CANVAS_ICON_CENTER, CANVAS_ICON_ZOOM_OUT } from '@/common/canvasControlIcons'
 
 function getClientPlatform() {
 	// #ifdef MP-WEIXIN
@@ -5089,19 +5094,37 @@ onUnload(() => {
 	justify-content: center;
 }
 
-.top-zoom-group .control-btn {
+/* 放大 / 居中 / 缩小合并为一个整体胶囊，尺寸与右侧分享 / 样式 / 演示按钮完全一致 */
+.zoom-capsule {
 	width: 78rpx;
-	height: 78rpx;
 	border-radius: 24rpx;
 	background: rgba(255, 250, 243, 0.96);
 	border: 2rpx solid rgba(138, 109, 59, 0.14);
 	box-shadow: 0 12rpx 28rpx rgba(93, 64, 55, 0.08);
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+
+.zoom-control-btn {
+	width: 100%;
+	height: 78rpx;
 	display: flex;
 	align-items: center;
 	justify-content: center;
+	transition: background 0.15s ease;
 }
 
-.top-zoom-group .control-btn-icon {
+.zoom-control-btn:active {
+	background: rgba(138, 109, 59, 0.16);
+}
+
+.zoom-control-btn + .zoom-control-btn {
+	border-top: 2rpx solid rgba(138, 109, 59, 0.1);
+}
+
+.zoom-control-icon {
 	width: 36rpx;
 	height: 36rpx;
 }

@@ -134,3 +134,8 @@ def generate_share_id() -> str:
 def generate_tmp_user_replace_secret() -> str:
     """生成临时用户替换密钥"""
     return secrets.token_hex(3)
+
+
+def generate_follow_group_id() -> str:
+    """生成好友分组 ID（默认分组使用固定值 default，其余用此生成）"""
+    return f"follow_group_{format_ymdhms_for_id()}_{secrets.token_hex(3)}"

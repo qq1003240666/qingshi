@@ -32,21 +32,21 @@
 
 ## 与其他缓存文件的关系
 
-`userCache.js` 在当前项目中不是独立存在的，它和另外两个缓存文件是配合使用的：
+`userCache.js` 在当前项目中不是独立存在的，它和下面两个文件配合使用：
 
 - `utils/request.js`：负责统一发请求、处理 token、处理接口返回
-- `utils/avatarCache.js`：负责缓存头像图片文件本身
+- `utils/image.js`：负责把头像 / 图片 URL 拼接成 OSS 优化后的展示地址
 
 职责边界如下：
 
 1. `userCache.js` 负责缓存“用户资料数据”
 2. `request.js` 负责请求后端 `/get_userinfo`
-3. `avatarCache.js` 负责把用户头像 URL 转为更适合显示的 `avatar_display_url`
+3. `image.js` 提供 `getOptimizedAvatarUrl()`，`userCache.js` 用它生成 `avatar_display_url`
 
 也就是说：
 
 - `userCache.js` 不自己直接处理 token 和通用请求逻辑
-- `userCache.js` 也不自己直接管理头像文件落盘
+- `userCache.js` 不做头像本地文件缓存，只生成可直接展示的 OSS 优化地址
 - 它只负责把用户资料缓存、头像显示地址和接口读取流程串起来
 
 页面层在使用时，应该优先读取：
@@ -67,7 +67,7 @@ avatar_display_url
 - `vue`：使用 `ref` 保存响应式缓存
 - `@/config/app`：读取缓存 key 配置
 - `./request`：通过 `httpRequest()` 请求后端
-- `./avatarCache`：处理头像显示地址和头像缓存
+- `./image`：通过 `getOptimizedAvatarUrl()` 生成头像展示地址
 
 ## 核心数据结构
 
@@ -147,10 +147,9 @@ const EXPIRE_MS = 24 * 60 * 60 * 1000
 2. 如果本地没有有效对象，则清空内存缓存
 3. 遍历本地缓存中的每一条数据
 4. 过滤掉已过期数据
-5. 为未过期数据重新计算 `avatar_display_url`
-6. 如果有头像地址，则异步预热头像缓存
-7. 把清洗后的数据重新放回内存缓存
-8. 再次写回本地 storage
+5. 为未过期数据用 `getOptimizedAvatarUrl()` 重新计算 `avatar_display_url`
+6. 把清洗后的数据重新放回内存缓存
+7. 再次写回本地 storage
 
 这个方法会在文件加载时自动执行一次。
 
@@ -283,36 +282,23 @@ showErrorToast: false
 
 ## 头像处理逻辑
 
-用户缓存里对头像做了两层处理。
-
-### 第 1 层：同步生成显示地址
-
-写入缓存时会先执行：
+用户缓存里只做一步头像处理：写入缓存时同步生成展示地址。
 
 ```js
-getAvatarDisplayUrlSync(avatarSource)
+avatar_display_url = avatarSource ? getOptimizedAvatarUrl(avatarSource) : ''
 ```
 
-这样页面在第一次读取缓存时，就能立即拿到一个可展示的 `avatar_display_url`。
+其中 `getOptimizedAvatarUrl()` 会拼接 OSS 处理参数：
 
-### 第 2 层：异步预热头像缓存
-
-之后会异步执行：
-
-```js
-cacheAvatarUrl(avatarSource)
+```text
+x-oss-process=image/resize,w_160/quality,q_80/format,webp
 ```
 
-如果拿到了更合适的头像展示地址，会再次更新缓存中的：
+特点：
 
-```js
-avatar_display_url
-```
-
-这样做的好处是：
-
-- 页面先快显示
-- 后面再异步优化头像资源地址
+- 页面读取缓存时可以直接拿到 `avatar_display_url`
+- 不再下载头像到本地文件系统，也不再维护本地头像缓存映射
+- H5 与小程序都直接使用 OSS 优化地址，行为一致
 
 ## 当前设计原则
 

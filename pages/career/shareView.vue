@@ -5,6 +5,15 @@
 			<view class="life-inner-wrapper">
 				<!-- 头部信息 -->
 				<view class="life-header vus-radius-22">
+					<view
+						v-if="showFollowEntry"
+						class="life-follow-btn"
+						:class="{ active: isTargetFollowed }"
+						@click="followPickerVisible = true"
+					>
+						<uni-icons :type="isTargetFollowed ? 'star-filled' : 'star'" size="16" :color="isTargetFollowed ? '#fffaf3' : '#8a6d3b'"></uni-icons>
+						<text class="life-follow-text">{{ isTargetFollowed ? '已收藏' : '收藏' }}</text>
+					</view>
 					<view class="avatar-name-box">
 						<image class="avatar-img" :src="character.avatar_url || defaultAvatar" mode="aspectFill" @tap="previewCharacterAvatar"></image>
 						<view class="header-copy">
@@ -133,6 +142,13 @@
 		</scroll-view>
 		<AiFloatingAssistant ref="aiAssistantRef" />
 	</view>
+
+	<!-- 收藏面板：分组 + 备注（可空）；已收藏时可换分组、取消关注 -->
+	<FollowGroupPicker
+		v-model:visible="followPickerVisible"
+		:target-uid="targetUid"
+		:target-name="character.username"
+	/>
 </template>
 
 <script setup>
@@ -142,6 +158,9 @@ import { httpRequest } from '@/utils/request'
 import { previewCachedImageUrls } from '@/utils/previewImageCache'
 import { getCachedUser, getUserinfo } from '@/utils/userCache'
 import { getOrgInfo } from '@/utils/orgCache'
+import { APP_CONFIG } from '@/config/app'
+import FollowGroupPicker from '@/components/follow-group-picker/follow-group-picker.vue'
+import { followState, loadFollowCache } from '@/utils/followCache'
 import { useCareerDateTools } from './useCareerDateTools.js'
 import { CAREER_EVENT_TYPE_OPTIONS, getCareerLabelIcon, getCareerLabelText, getCareerLabelTheme, getCareerLabelOpaqueBg, getCareerPhaseColor, formatCareerDate, formatCareerYear } from './useCareerDisplay.js'
 import { useCareerTimelineScroll2 } from './useCareerTimelineScroll2.js'
@@ -183,6 +202,24 @@ const targetUid = ref('')
 const targetNickname = ref('')
 // 组织分享以 org_ 前缀识别（share_career.uid 存组织 ID，不新增字段）
 const isOrganizationMode = computed(() => String(targetUid.value || '').startsWith('org_'))
+// 收藏入口：仅登录用户、非组织分享、非本人时显示
+const followPickerVisible = ref(false)
+const myUid = ref(String(uni.getStorageSync(APP_CONFIG.storageKeys.myUid) || '').trim())
+const hasAccessToken = String(uni.getStorageSync(APP_CONFIG.storageKeys.accessToken) || '').trim()
+const showFollowEntry = computed(() => {
+	const safeTargetUid = String(targetUid.value || '').trim()
+	if (!hasAccessToken || !safeTargetUid || isOrganizationMode.value) {
+		return false
+	}
+	return safeTargetUid !== String(myUid.value || '').trim()
+})
+const isTargetFollowed = computed(() => {
+	const safeTargetUid = String(targetUid.value || '').trim()
+	if (!safeTargetUid) {
+		return false
+	}
+	return followState.value.items.some(item => String(item.target_uid || '').trim() === safeTargetUid)
+})
 const shareHideAge = ref(false)
 const shareTimeRange = ref({})
 const loading = ref(true)
@@ -669,6 +706,10 @@ onLoad(async options => {
 				}
 				targetNickname.value = ui.nickname || ''
 			}
+			// 登录用户查看他人分享页时预热收藏状态，用于右上角按钮展示
+			if (showFollowEntry.value) {
+				loadFollowCache().catch(() => {})
+			}
 			const events = (res.data.events || []).map(evt => ({
 				id: evt.event_id, date: evt.start_date || evt.date || '', start_date: evt.start_date || '', end_date: evt.end_date || '',
 				is_phase_event: !!(evt.is_phase_event || evt.is_Stage), label: evt.event_tag || evt.label || 'record',
@@ -731,6 +772,36 @@ onUnload(() => {
 	flex-direction: column;
 	align-items: center;
 	text-align: center;
+	position: relative;
+}
+.life-follow-btn {
+	position: absolute;
+	top: 20rpx;
+	right: 20rpx;
+	z-index: 2;
+	display: flex;
+	align-items: center;
+	gap: 8rpx;
+	padding: 10rpx 20rpx;
+	border-radius: 999rpx;
+	background: rgba(138, 109, 59, 0.08);
+	border: 2rpx solid rgba(138, 109, 59, 0.18);
+}
+.life-follow-btn.active {
+	background: linear-gradient(135deg, #8a6d3b 0%, #6f5647 100%);
+	border-color: transparent;
+}
+.life-follow-text {
+	font-size: 22rpx;
+	line-height: 1;
+	color: #6f5647;
+}
+.life-follow-btn.active .life-follow-text {
+	color: #fffaf3;
+	font-weight: 600;
+}
+.life-follow-btn:active {
+	opacity: 0.88;
 }
 .avatar-name-box {
 	display: flex;

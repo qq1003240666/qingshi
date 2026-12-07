@@ -85,7 +85,6 @@
 <script setup>
 import { computed, reactive } from 'vue'
 import { CANVAS_STYLE_PRESETS, CARD_STYLE_PRESETS } from '../../constants'
-import { fallbackAvatarToRemote } from '@/utils/avatarCache'
 
 const props = defineProps({
 	canvasContainerStyle: { type: Object, default: () => (CANVAS_STYLE_PRESETS[0] || {}).canvas || {} },
@@ -132,7 +131,7 @@ function resolveGenderIndex(uid) {
 	return index === 2 ? 2 : 1
 }
 
-// 加载失败的头像回退表：uid → 可立即展示的 OSS 地址（本地缓存文件失效时不再使用 avatar_display_url 死路径）
+// 加载失败的头像回退表：uid → 可立即展示的地址
 const failedAvatarMap = reactive({})
 
 function resolveAvatarUrl(uid) {
@@ -143,7 +142,7 @@ function resolveAvatarUrl(uid) {
 	return userinfo.avatar_display_url || userinfo.avatar || userinfo.avatar_url || '/static/navigationbar/profile.png'
 }
 
-// 头像未加载或加载失败时：移除失效的本地缓存映射、后台重新下载，并立即回退到 OSS 地址显示
+// 头像直接使用 CDN 地址；加载失败时退回未加图片处理参数的原始地址，避免坏图
 function handleAvatarError(uid) {
 	const safeUid = String(uid || '').trim()
 	if (!safeUid || failedAvatarMap[safeUid]) {
@@ -151,7 +150,8 @@ function handleAvatarError(uid) {
 	}
 	const userinfo = getCanvasUserinfo(safeUid)
 	const remoteUrl = String(userinfo.avatar || userinfo.avatar_url || '').trim()
-	failedAvatarMap[safeUid] = fallbackAvatarToRemote(remoteUrl) || '/static/navigationbar/profile.png'
+	const displayUrl = String(userinfo.avatar_display_url || '').trim()
+	failedAvatarMap[safeUid] = remoteUrl && remoteUrl !== displayUrl ? remoteUrl : '/static/navigationbar/profile.png'
 }
 
 function resolveUsername(uid) {

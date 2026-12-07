@@ -16,7 +16,7 @@ router = APIRouter()
 from modules.profile.service import *
 from modules.common.service import build_upload_file_status as build_profile_upload_file_status
 from modules.common.service import normalize_media_type as normalize_profile_media_type
-from shared.user_lookup import can_manage_target_user, get_user_auth_by_uid, get_userinfos_by_uids
+from shared.user_lookup import can_manage_target_user, format_userinfo_manage_data, get_user_auth_by_uid, get_userinfos_by_uids
 
 
 def resolve_client_platform_from_request(request: Request, request_data: Optional[dict] = None) -> str:
@@ -360,6 +360,7 @@ async def get_userinfos_api(request_data: dict = Body(...), token: Optional[str]
         payload = require_valid_token(token or '')
         if payload.get('code') != 200:
             return payload
+        current_uid = str(payload.get('uid', '')).strip()
         raw_uids = request_data.get('uids') or request_data.get('uid_list') or []
         if not isinstance(raw_uids, list):
             return build_api_response(400, 'uids 必须是数组')
@@ -378,17 +379,20 @@ async def get_userinfos_api(request_data: dict = Body(...), token: Optional[str]
             if not doc:
                 items.append({'uid': uid, '_missing': True})
                 continue
+            # 与 /get_userinfo 保持同一脱敏口径：非本人/非代管剔除 manage_uids 与 phone，并给出 manage 标记
+            formatted_doc = format_userinfo_manage_data(doc, current_uid)
             items.append({
-                'uid': str(doc.get('uid', '')).strip(),
-                'nickname': str(doc.get('nickname') or doc.get('username') or '').strip(),
-                'username': str(doc.get('username', '')).strip(),
-                'avatar': str(doc.get('avatar') or doc.get('avatar_url') or '').strip(),
-                'avatar_url': str(doc.get('avatar_url') or doc.get('avatar') or '').strip(),
-                'birthday': str(doc.get('birthday') or '').strip(),
-                'deathday': str(doc.get('deathday') or '').strip(),
-                'gender': int(doc.get('gender') or 0),
-                'manage_uids': [str(uid or '').strip() for uid in (doc.get('manage_uids') or []) if str(uid or '').strip()],
-                'of_uid': str(doc.get('of_uid') or doc.get('uid') or '').strip(),
+                'uid': str(formatted_doc.get('uid', '')).strip(),
+                'nickname': str(formatted_doc.get('nickname') or formatted_doc.get('username') or '').strip(),
+                'username': str(formatted_doc.get('username', '')).strip(),
+                'avatar': str(formatted_doc.get('avatar') or formatted_doc.get('avatar_url') or '').strip(),
+                'avatar_url': str(formatted_doc.get('avatar_url') or formatted_doc.get('avatar') or '').strip(),
+                'birthday': str(formatted_doc.get('birthday') or '').strip(),
+                'deathday': str(formatted_doc.get('deathday') or '').strip(),
+                'gender': int(formatted_doc.get('gender') or 0),
+                'manage': bool(formatted_doc.get('manage')),
+                'manage_uids': [str(item_uid or '').strip() for item_uid in (formatted_doc.get('manage_uids') or []) if str(item_uid or '').strip()],
+                'of_uid': str(formatted_doc.get('of_uid') or formatted_doc.get('uid') or '').strip(),
             })
         return build_api_response(200, '批量查询用户资料成功', {'items': items})
     except Exception:

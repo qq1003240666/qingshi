@@ -17,7 +17,7 @@
 |---|---|---|---|---|---|
 | **请求层（HTTP）** | 请求、接口调用、401 刷新、登录失效跳转 | `utils/request.js` | `backend/shared/auth_deps.py` + `backend/utils/jwt_utils.py` | 所有接口的 **Authorization** 头 + 401/403 自动处理 | `docs/architecture/统一请求规范.md`、`docs/architecture/鉴权机制.md` |
 | **上传层（OSS 直传）** | 上传、文件、图片、视频、OSS、配额、存储 | `utils/upload.js` | `backend/modules/common/router.py → get_oss_upload_signature / confirm_oss_upload / delete_oss_file` + `backend/shared/file_lifecycle.py` | `/get_oss_upload_signature` → `/confirm_oss_upload` → `/delete_oss_file`（3 步） | `docs/architecture/文件生命周期.md`、`docs/modules/common/技术设计.md` §2.2 |
-| **缓存层（前端 5 层）** | 缓存、头像显示、组织信息不刷新、图片秒开、TTS 播放 | `utils/userCache.js` + `avatarCache.js` + `orgCache.js` + `previewImageCache.js` + `ttsFileCache.js` | （无后端） | （纯前端本地存储缓存） | `docs/architecture/前端缓存层.md`、`docs/modules/common/技术设计.md` §2.5 |
+| **缓存层（前端 4 层）** | 缓存、头像显示、组织信息不刷新、图片秒开、TTS 播放 | `utils/userCache.js` + `orgCache.js` + `previewImageCache.js` + `ttsFileCache.js`（头像展示地址由 `utils/image.js` 生成） | （无后端） | （纯前端本地存储缓存） | `docs/architecture/前端缓存层.md`、`docs/modules/common/技术设计.md` §2.5 |
 | **后端统一响应** | 接口返回格式、code 不对、message 字段 | — | `backend/shared/response.py`（**5 行但所有接口必须用**） | `build_api_response(code, message, data)` | `docs/architecture/统一请求规范.md` §2 |
 | **后端 ID 生成** | 实体 ID、主键、homepage_id、org_id、upload_file_id | — | `backend/shared/uid_utils.py`（23 个 generate_* 函数） | （所有新实体必须调对应函数） | `docs/modules/common/技术设计.md` §3.2 |
 | **后端统一 DB 操作** | MongoDB 操作、集合读写、_id 剔除 | — | `backend/utils/mongodb_utils.py → DBOperator` | `db_operator.find_one / find_many / insert_one / update_one / delete_one` | `docs/modules/common/技术设计.md` §4.1 |
@@ -40,6 +40,7 @@
 | ↳ 时光胶囊（time_capsule） | 胶囊、时光、写信、发送、解锁、已读 | `pages/discover/timeCapsule/`（subPackage：index / list / create / detail） | `backend/modules/time_capsule/router.py` + `service.py` | `/time_capsule/create` / `/time_capsule/my_list` / `/time_capsule/received_list` / `/time_capsule/mark_read` | `docs/modules/time_capsule/` |
 | **个人中心（profile）** | 登录、注册、资料、存储配额、充值、支付、兑换码、邀请、虚拟用户、替身、权限、管理员 | `pages/profile/profile.vue`（TabBar 主包） + `pages/profile/sub/`（subPackage） + `pages/profile/userLogin.vue`（主包，启动链路） | `backend/modules/profile/router.py` + `service.py` + `backend/shared/douyin_pay.py` | `/login/wxlogin` / `/login/sms_*` / `/edit_userinfo` / `/get_storage_quota` / `/create_storage_quota_pay_order` / `/storage_quota_pay_notify` | `docs/modules/profile/` |
 | **消息中心（message）** | 消息、通知、审批、未读数、角标、同意、拒绝、撤回 | `pages/message/message.vue`（**主包** TabBar 第 5 入口） + `pages/message/messageDetail.vue` | `backend/modules/message/router.py` + `action_router.py` + `service.py` | `/message/get_message_list` / `/message/get_unread_message_count` / `/message_action` | `docs/modules/message/` |
+| **关注好友（follow）** | 收藏、关注、好友管理、分组、备注、默认分享、看生涯 | `pages/discover/discover.vue` + `components/follow-group-picker/` + `components/user-picker-popup/` + `pages/career/shareView.vue` | `backend/modules/follow/` + `backend/modules/career/share_router.py` | `/follow/*` / `/set_default_share` / `/get_user_default_share` | `docs/交接文档/20261204-关注收藏与默认分享.md` |
 
 ### 1.3 pages.iyouwc.cn（外部 SPA，暂不迁移）
 
@@ -54,7 +55,7 @@
 | "主页上传太慢" | homepage + 通用上传层 | `backend/modules/homepage/service.py` 的 get_zip_upload_signature + `utils/upload.js` 的 uploadFileWithSignature |
 | "上传图片被拒绝了" | 通用上传层 + 配额 | `backend/shared/file_lifecycle.py` 的 get_storage_quota + uploadFilesWithOss 的 maxFileSizeBytes 检查 |
 | "登录 token 刷新失败" | 请求层 + 鉴权 | `utils/request.js` 的 refreshToken + `backend/utils/jwt_utils.py` 的 verify_jwt_token |
-| "头像显示模糊" | 缓存层 + image 优化 | `utils/avatarCache.js` + `utils/image.js` 的 getOptimizedAvatarUrl（width/quality/format） |
+| "头像显示模糊" | 缓存层 + image 优化 | `utils/userCache.js` / `orgCache.js` 的 `avatar_display_url` + `utils/image.js` 的 getOptimizedAvatarUrl（width/quality/format） |
 | "新建事件按钮没反应" | career | `pages/career/sub/eventEdit.vue` + `backend/modules/career/router.py` 的 add_event |
 | "支付订单状态不对" | profile + 支付 | `backend/modules/profile/service.py` + `backend/shared/douyin_pay.py` + `/storage_quota_pay_notify` 回调 |
 | "族谱关系树节点不显示" | familytree | `pages/familytree/familytree.vue` + `backend/modules/familytree/service.py` 的 get_family_layer_data |
@@ -103,7 +104,7 @@ docs/
 │   ├── 鉴权机制.md                          JWT 签发→刷新→401/403 处理 + 体验用户 + 管理员权限
 │   ├── 统一请求规范.md                      httpRequest 前端行为 + build_api_response 后端响应
 │   ├── 文件生命周期.md                      上传→配额→OSS→审核→删除 完整链路
-│   ├── 前端缓存层.md                        5 个缓存层：userCache / orgCache / avatarCache / previewImageCache / ttsFileCache
+│   ├── 前端缓存层.md                        4 个缓存层：userCache / orgCache / previewImageCache / ttsFileCache（头像走 OSS 优化地址）
 │   └── 分包架构.md                          7 个 subPackages + 预下载策略 + 新增页面怎么放
 │
 ├── api/                                  ← 第 2 层：API 总览（按模块分组的接口清单）
@@ -130,7 +131,8 @@ docs/
 │   └── OSS上传与删除.md
 │
 ├── 迁移记录/                              ← 已有：YYYYMMDD-主题.md 格式
-├── 交接文档/                              ← 已有
+├── 交接文档/                              ← 已有：按日期记录阶段性改动与上下文
+│   └── 20261204-关注收藏与默认分享.md
 │
 ├── 数据库说明.md                          ← 已有：数据库总览
 └── 通用模块/                              ← 已有：通用组件总览
@@ -197,4 +199,4 @@ docs/数据库说明.md（总览） + 项目模块说明.md 数据库章节
 
 ---
 
-_本索引最后更新：2026-11-13_
+_本索引最后更新：2026-12-04_

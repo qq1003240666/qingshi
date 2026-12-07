@@ -359,12 +359,14 @@
         {"name": "event_ids", "type": "array", "required": false, "desc": "分享的事件 ID 列表"},
         {"name": "hide_age", "type": "bool", "required": false, "desc": "是否隐藏年龄"},
         {"name": "time_range", "type": "object", "required": false, "desc": "限定时间范围 {start_date?, end_date?}"},
+        {"name": "is_default", "type": "bool", "required": false, "desc": "是否默认分享：陌生人/好友搜索该用户时展示的生涯，每个归属用户最多一条"},
         {"name": "created_at", "type": "string", "required": false, "desc": "创建时间"},
         {"name": "updated_at", "type": "string", "required": false, "desc": "更新时间"}
       ],
       "indexes": [
         {"name": "share_id_unique", "keys": [["share_id", "ASC"]], "unique": true, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "分享 ID 唯一索引"},
-        {"name": "uid_created_at", "keys": [["uid", "ASC"], ["created_at", "DESC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "分享人+创建时间倒序索引"}
+        {"name": "uid_created_at", "keys": [["uid", "ASC"], ["created_at", "DESC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "分享人+创建时间倒序索引"},
+        {"name": "uid_default_unique", "keys": [["uid", "ASC"]], "unique": true, "sparse": false, "partialFilterExpression": {"is_default": true}, "expireAfterSeconds": null, "desc": "每个归属用户最多一条默认分享（部分唯一索引）"}
       ]
     },
     {
@@ -874,6 +876,40 @@
         {"name": "session_status_idx", "keys": [["session_id", "ASC"], ["status", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "按会话+状态查图片"},
         {"name": "object_key_sparse", "keys": [["object_key", "ASC"]], "unique": false, "sparse": true, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "object_key 稀疏索引（手机直传查重）"},
         {"name": "expire_at_ttl", "keys": [["expire_at", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": 0, "desc": "图片记录过期自动清理"}
+      ]
+    },
+    {
+      "name": "user_follow",
+      "desc": "用户单向关注表：记录我关注的用户（好友），仅用于选人便捷，不涉及隐私与通知",
+      "fields": [
+        {"name": "uid", "type": "string", "required": true, "desc": "关注发起人 uid"},
+        {"name": "target_uid", "type": "string", "required": true, "desc": "被关注用户 uid（可为虚拟用户）"},
+        {"name": "group_id", "type": "string", "required": true, "desc": "所属分组 ID，默认 default"},
+        {"name": "remark", "type": "string", "required": false, "desc": "备注（最长 20 字，可为空）"},
+        {"name": "created_at", "type": "string", "required": true, "desc": "关注时间"},
+        {"name": "updated_at", "type": "string", "required": true, "desc": "最近更新时间"}
+      ],
+      "indexes": [
+        {"name": "uid_target_unique", "keys": [["uid", "ASC"], ["target_uid", "ASC"]], "unique": true, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "同一用户对同一目标只能关注一次"},
+        {"name": "uid_group_idx", "keys": [["uid", "ASC"], ["group_id", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "按用户+分组查关注列表"},
+        {"name": "target_uid_idx", "keys": [["target_uid", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "按被关注人反查"}
+      ]
+    },
+    {
+      "name": "user_follow_group",
+      "desc": "用户关注分组表：每个用户维护自己的好友分组，默认分组不可删除",
+      "fields": [
+        {"name": "uid", "type": "string", "required": true, "desc": "分组归属用户 uid"},
+        {"name": "group_id", "type": "string", "required": true, "desc": "分组唯一 ID（默认分组固定为 default）"},
+        {"name": "name", "type": "string", "required": true, "desc": "分组名称（1-12 字）"},
+        {"name": "sort", "type": "int", "required": false, "desc": "排序值，越小越靠前"},
+        {"name": "is_default", "type": "bool", "required": true, "desc": "是否默认分组（默认分组可改名、不可删除）"},
+        {"name": "created_at", "type": "string", "required": true, "desc": "创建时间"},
+        {"name": "updated_at", "type": "string", "required": true, "desc": "更新时间"}
+      ],
+      "indexes": [
+        {"name": "uid_group_id_unique", "keys": [["uid", "ASC"], ["group_id", "ASC"]], "unique": true, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "用户内 group_id 唯一"},
+        {"name": "uid_name_unique", "keys": [["uid", "ASC"], ["name", "ASC"]], "unique": true, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "用户内分组名唯一"}
       ]
     }
   ]

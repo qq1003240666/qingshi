@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { APP_CONFIG } from '@/config/app'
 import { httpRequest } from './request'
-import { cacheAvatarUrl, getAvatarDisplayUrlSync } from './avatarCache'
+import { getOptimizedAvatarUrl } from './image'
 
 const EXPIRE_MS = 24 * 60 * 60 * 1000
 // 同一 uid 的 /get_userinfo 进行中请求共享，避免多个页面/列表同时命中同一用户时重复请求
@@ -60,49 +60,21 @@ function setCache(uid, data) {
 		[safeUid]: {
 			data: {
 				...data,
-				avatar_display_url: avatarSource ? getAvatarDisplayUrlSync(avatarSource) : '',
+				avatar_display_url: avatarSource ? getOptimizedAvatarUrl(avatarSource) : '',
 				uid: safeUid
 			},
 			expireAt: Date.now() + EXPIRE_MS
 		}
 	}
 	saveCache()
-	if (avatarSource) {
-		warmCachedUserAvatar(safeUid, avatarSource)
-	}
 	return userCache.value[safeUid].data
-}
-
-async function warmCachedUserAvatar(uid, avatarSource) {
-	const safeUid = normalizeUid(uid)
-	const safeAvatarSource = String(avatarSource || '').trim()
-	if (!safeUid || !safeAvatarSource) {
-		return
-	}
-	const avatarDisplayUrl = await cacheAvatarUrl(safeAvatarSource)
-	const currentCacheItem = userCache.value[safeUid]
-	if (!currentCacheItem?.data || !avatarDisplayUrl || currentCacheItem.data.avatar_display_url === avatarDisplayUrl) {
-		return
-	}
-	userCache.value = {
-		...userCache.value,
-		[safeUid]: {
-			...currentCacheItem,
-			data: {
-				...currentCacheItem.data,
-				avatar_display_url: avatarDisplayUrl
-			}
-		}
-	}
-	saveCache()
 }
 
 export function cacheUserinfo(uid, data) {
 	return setCache(uid, data)
 }
 
-export function loadUserCache(options = {}) {
-	const { warmAvatars = true } = options
+export function loadUserCache() {
 	cacheHydrated = true
 	const localData = uni.getStorageSync(APP_CONFIG.storageKeys.allUserinfo)
 	if (!localData || typeof localData !== 'object') {
@@ -120,11 +92,8 @@ export function loadUserCache(options = {}) {
 				...cacheItem,
 				data: {
 					...cachedData,
-					avatar_display_url: avatarSource ? getAvatarDisplayUrlSync(avatarSource) : ''
+					avatar_display_url: avatarSource ? getOptimizedAvatarUrl(avatarSource) : ''
 				}
-			}
-			if (warmAvatars && avatarSource) {
-				warmCachedUserAvatar(uid, avatarSource)
 			}
 		}
 	})
@@ -138,7 +107,7 @@ function ensureUserCacheLoaded() {
 	if (cacheHydrated) {
 		return
 	}
-	loadUserCache({ warmAvatars: false })
+	loadUserCache()
 }
 
 export function clearUserCache() {
