@@ -37,7 +37,7 @@
 							<block v-if="item.media_type === 'image'">
 								<image class="media-image" :src="item.url" mode="aspectFit" @click="onImageTap(idx)"></image>
 								<view class="image-fullscreen-btn" @click="openImagePreview(idx)">
-									<image class="image-fullscreen-icon" src="/static/base/全屏.png" mode="aspectFit"></image>
+									<image class="image-fullscreen-icon" src="/static/base/全屏-白描边.png" mode="aspectFit"></image>
 								</view>
 							</block>
 							<!-- 视频 -->
@@ -56,7 +56,7 @@
 								></video>
 								<!-- 全屏按钮（右上角） -->
 								<view class="video-fullscreen-btn" @click.stop="openVideoPlayer(idx)">
-									<image class="video-fullscreen-icon" src="/static/base/全屏.png" mode="aspectFit"></image>
+									<image class="video-fullscreen-icon" src="/static/base/全屏-白描边.png" mode="aspectFit"></image>
 								</view>
 								<!-- 播放/暂停遮罩（居中） -->
 								<view class="video-overlay" @click="toggleVideoPlay(idx)">
@@ -315,14 +315,14 @@
 			</view>
 		</scroll-view>
 
-		<view v-if="canManageEvent && !isReadonly" class="bottom-bar">
-			<view class="bottom-btn edit-btn" @click="goToEditEvent">
+		<view v-if="canDeleteEvent && !isReadonly" class="bottom-bar">
+			<view v-if="canManageEvent" class="bottom-btn edit-btn" @click="goToEditEvent">
 				<uni-icons type="compose" size="18" color="var(--vus-primary)"></uni-icons>
 				<text>修改</text>
 			</view>
 			<view class="bottom-btn delete-btn" @click="handleDelete">
 				<uni-icons type="trash" size="18" color="#fff"></uni-icons>
-				<text>删除</text>
+				<text>{{ deleteActionLabel }}</text>
 			</view>
 		</view>
 		<AiFloatingAssistant />
@@ -355,6 +355,7 @@ const ownerUid = ref('')
 const ownerName = ref('')
 const ownerAvatar = ref('/static/navigationbar/profile.png')
 const ownerManageUidList = ref([])
+const targetManageUidList = ref([])
 const defaultAvatar = '/static/navigationbar/profile.png'
 const swiperCurrent = ref(0)
 const fullscreenVideo = ref(null)
@@ -393,6 +394,34 @@ const canManageEvent = computed(() => {
 	if (!myUid) return false
 	if (!isOrganizationMode.value && ownerUid.value === myUid) return true
 	return ownerManageUidList.value.includes(myUid)
+})
+
+// 当前查看的是否为事件归属人自己的生涯
+const isOwnerCareerContext = computed(() => {
+	if (isOrganizationMode.value) return true
+	return String(targetUid.value || '').trim() === String(ownerUid.value || '').trim()
+})
+
+// 被共享人：只从当前生涯退出，不删除事件本体
+const canQuitSharedEvent = computed(() => {
+	if (isOrganizationMode.value || isOwnerCareerContext.value) return false
+	const myUid = currentUid.value
+	const careerUid = String(targetUid.value || '').trim()
+	if (!myUid || !careerUid) return false
+	const shareUids = (eventData.value.share_uids || []).map(item => String(item || '').trim()).filter(Boolean)
+	if (!shareUids.includes(careerUid)) return false
+	if (careerUid === myUid) return true
+	return targetManageUidList.value.includes(myUid)
+})
+
+const canDeleteEvent = computed(() => {
+	if (isOrganizationMode.value || isOwnerCareerContext.value) return canManageEvent.value
+	return canQuitSharedEvent.value
+})
+
+const deleteActionLabel = computed(() => {
+	if (isOrganizationMode.value || isOwnerCareerContext.value) return '删除'
+	return '退出共同经历'
 })
 
 const mediaList = computed(() => normalizeCareerMediaList(eventData.value.media_list || []))
@@ -807,6 +836,21 @@ async function loadOwnerInfo(uid) {
 	}
 }
 
+// 当前查看生涯的可管理人列表，用于判断是否可「退出共同经历」
+async function loadTargetCareerManager() {
+	targetManageUidList.value = []
+	if (isOrganizationMode.value) return
+	const careerUid = String(targetUid.value || '').trim()
+	const eventOwnerUid = String(eventData.value.of_uid || '').trim()
+	if (!careerUid || careerUid === eventOwnerUid) return
+	const userinfo = await getUserinfo(careerUid)
+	if (userinfo?.uid) {
+		targetManageUidList.value = Array.isArray(userinfo.manage_uids)
+			? userinfo.manage_uids.map(item => String(item || '').trim()).filter(Boolean)
+			: []
+	}
+}
+
 async function loadEventDetail() {
 	const response = await httpRequest('/get_event', buildEventAccessPayload({ event_id: eventId.value }), { showErrorToast: false })
 	if (response.code !== 200) {
@@ -817,7 +861,7 @@ async function loadEventDetail() {
 	eventData.value = response.event_data || response.data?.event_data || response.data || {}
 	const eventOfType = String(eventData.value.of_type || '').trim().toLowerCase()
 	if (eventOfType) isOrganizationMode.value = eventOfType === 'organization'
-	await loadOwnerInfo(eventData.value.of_uid)
+	await Promise.all([loadOwnerInfo(eventData.value.of_uid), loadTargetCareerManager()])
 	// 按前缀统一预取共同经历人头像（用户走用户接口，org_ 走组织接口）
 	await preloadProfileCards(eventData.value.share_uids || [])
 	uni.setStorageSync('careerCurrentEventData', eventData.value)
@@ -901,21 +945,29 @@ function goToEditEvent() {
 }
 
 function handleDelete() {
-	if (!canManageEvent.value) return
+	if (!canDeleteEvent.value) return
+	const isQuitShare = !isOrganizationMode.value && !isOwnerCareerContext.value
 	uni.showModal({
-		title: '确认删除',
-		content: '删除后，这条事件将从生涯时间轴中移除。',
+		title: isQuitShare ? '退出共同经历' : '确认删除',
+		content: isQuitShare
+			? '仅从当前生涯移除，不会删除原事件。'
+			: '删除后所有共同经历人都将看不到这条事件，且不可恢复。',
 		confirmColor: '#c0392b',
 		async success(res) {
 			if (!res.confirm) return
-			const response = await httpRequest('/delete_event', { event_id: eventId.value })
+			const payload = { event_id: eventId.value }
+			if (!isOrganizationMode.value) {
+				payload.career_uid = String(targetUid.value || ownerUid.value || '').trim()
+			}
+			const response = await httpRequest('/delete_event', payload)
 			if (response.code !== 200) {
-				uni.showToast({ title: response.message || '删除失败', icon: 'none' })
+				uni.showToast({ title: response.message || (isQuitShare ? '退出失败' : '删除失败'), icon: 'none' })
 				return
 			}
+			const action = String(response.data?.action || (isQuitShare ? 'quit_share' : 'delete_event')).trim()
 			uni.removeStorageSync('careerCurrentEventData')
 			uni.$emit('career-event-deleted', buildEventChangePayload())
-			uni.showToast({ title: '已删除', icon: 'success' })
+			uni.showToast({ title: action === 'quit_share' ? '已退出共同经历' : '已删除', icon: 'success' })
 			setTimeout(() => uni.navigateBack(), 700)
 		}
 	})

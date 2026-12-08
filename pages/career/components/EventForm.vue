@@ -144,7 +144,7 @@
 							<uni-icons type="closeempty" size="16" color="#ffffff"></uni-icons>
 						</view>
 					</view>
-					<view v-if="mergedMediaList.length < 9" class="media-card media-card-add" @click="chooseMediaFiles">
+					<view v-if="mergedMediaList.length < MAX_MEDIA_COUNT" class="media-card media-card-add" @click="chooseMediaFiles">
 						<uni-icons type="plusempty" size="24" color="var(--vus-accent)"></uni-icons>
 						<text class="media-add-text">添加</text>
 					</view>
@@ -251,6 +251,9 @@
 		}
 		return true
 	})
+
+	// 单个生涯事件媒体总数上限；微信单次最多选 9 个，可分批继续添加
+	const MAX_MEDIA_COUNT = 30
 
 	const mergedMediaList = computed(() => {
 		const persistedList = (formData.value.persisted_media_list || []).map(item => ({
@@ -404,10 +407,16 @@
 	}
 
 	async function chooseMediaFiles() {
+		const remainCount = MAX_MEDIA_COUNT - mergedMediaList.value.length
+		if (remainCount <= 0) {
+			uni.showToast({ title: `最多添加 ${MAX_MEDIA_COUNT} 个图片或视频`, icon: 'none' })
+			return
+		}
 		try {
 			const chooseResult = await new Promise((resolve, reject) => {
 			uni.chooseMedia({
-				count: Math.max(9 - mergedMediaList.value.length, 1),
+				// 微信单次最多选 9 个，剩余额度不足时按剩余数量选择
+				count: Math.min(remainCount, 9),
 				mediaType: ['image', 'video'],
 			sourceType: ['album'],
 			sizeType: ['compressed', 'original'],

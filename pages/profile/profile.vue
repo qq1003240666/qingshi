@@ -319,13 +319,13 @@ const profileMenuList = computed(() => [
 		color: '#6b4423',
 		bg: 'linear-gradient(135deg, rgba(243, 225, 200, 0.96) 0%, rgba(255, 246, 233, 1) 100%)'
 	},
-	// {
-	// 	key: 'about',
-	// 	title: '关于我们',
-	// 	icon: 'info-filled',
-	// 	color: '#8d4f45',
-	// 	bg: 'linear-gradient(135deg, rgba(243, 225, 225, 0.96) 0%, rgba(255, 244, 244, 1) 100%)'
-	// }
+	{
+		key: 'about',
+		title: '关于我们',
+		icon: 'info-filled',
+		color: '#8d4f45',
+		bg: 'linear-gradient(135deg, rgba(243, 225, 225, 0.96) 0%, rgba(255, 244, 244, 1) 100%)'
+	}
 ])
 
 async function syncUserStorageQuota() {
@@ -482,8 +482,24 @@ async function submitRedeemCode() {
 	}
 }
 
-function showQuotaHelp() {
-	uni.navigateTo({ url: '/pages/profile/sub/miniProgramGuide/miniProgramGuide' })
+const GUIDE_PAGE_URL = 'https://www.iyouwc.cn/guide.html'
+const ABOUT_PAGE_URL = 'https://www.iyouwc.cn/index.html'
+
+function openExternalPage(pageUrl, pageTitle) {
+	// #ifdef H5
+	const openedWindow = window.open(pageUrl, '_blank')
+	if (!openedWindow) {
+		window.location.href = pageUrl
+	}
+	return
+	// #endif
+	// #ifndef H5
+	uni.navigateTo({ url: `/pages/discover/mySpace/webview?url=${encodeURIComponent(pageUrl)}&title=${encodeURIComponent(pageTitle)}` })
+	// #endif
+}
+
+function openGuidePage() {
+	openExternalPage(GUIDE_PAGE_URL, '使用说明')
 }
 
 function contactCustomerService() {
@@ -523,7 +539,7 @@ function showAddToDesktopGuide() {
 }
 
 function navigateToAboutUs() {
-	uni.navigateTo({ url: '/pages/profile/sub/miniProgramGuide/miniProgramGuide' })
+	openExternalPage(ABOUT_PAGE_URL, '关于我们')
 }
 
 function handleProfileMenuClick(menuKey) {
@@ -552,7 +568,7 @@ function handleProfileMenuClick(menuKey) {
 		return
 	}
 	if (menuKey === 'guide') {
-		showQuotaHelp()
+		openGuidePage()
 		return
 	}
 	if (menuKey === 'receiveInvite') {

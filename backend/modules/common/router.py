@@ -8,6 +8,7 @@ from fastapi.responses import PlainTextResponse
 
 from config import (
     ACCESS_TOKEN_EXPIRE_MINUTES,
+    MEDIA_AUDIT_ENABLE,
     OSS_BUCKET,
     OSS_UPLOAD_EXPIRE_SECONDS,
     REFRESH_TOKEN_EXPIRE_MINUTES,
@@ -244,7 +245,9 @@ async def confirm_oss_upload(request_data: dict = Body(...), token: Optional[str
         uploaded_at_text = format_time_text()
         file_info = build_uploaded_file_info(upload_file, uploaded_at_text)
         use_immediately = str(upload_file.get('biz_type', '')).strip().lower() in {'avatar', 'tmp_avatar'}
-        active_upload_file_document = build_upload_file_document(upload_file, uploaded_at_text, usage_status='active' if use_immediately else 'pending', audit_status='pending')
+        # 媒体审核关闭时直接标记为审核通过，避免文件被存储空间校验当作 pending 超期清理
+        audit_status = 'pending' if MEDIA_AUDIT_ENABLE else 'active'
+        active_upload_file_document = build_upload_file_document(upload_file, uploaded_at_text, usage_status='active' if use_immediately else 'pending', audit_status=audit_status)
         if not db_operator.update_one('upload_files', {'upload_file_id': upload_file_id, 'status': 'pending'}, active_upload_file_document, upsert=False, use_set=True)['success']:
             return build_api_response(500, '更新上传记录失败')
         if not db_operator.update_one('user_storage_quota', {'uid': current_uid}, {'$inc': {'reserved_bytes': -int(upload_file.get('file_size', 0) or 0), 'used_bytes': int(upload_file.get('file_size', 0) or 0)}}, upsert=False, use_set=False)['success']:

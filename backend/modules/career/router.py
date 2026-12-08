@@ -531,26 +531,56 @@ async def delete_event(request_data: dict = Body(...), token: Optional[str] = De
             return build_api_response(404, '事件不存在')
         event_of_type = str(event_document.get('of_type', 'user')).strip() or 'user'
         event_of_id = str(event_document.get('of_id', event_document.get('of_uid', ''))).strip() or str(event_document.get('of_uid', '')).strip()
-        target_uid = str(event_document.get('of_uid', '')).strip()
+        owner_uid = str(event_document.get('of_uid', '')).strip()
+        share_uids = [str(item).strip() for item in (event_document.get('share_uids') or []) if str(item).strip()]
+        career_uid = str(request_data.get('career_uid', '')).strip() or owner_uid
         if event_of_type == 'organization':
             if not is_org_manager(current_uid, event_of_id):
                 return build_api_response(400, '没有删除该组织事件的权限')
-        elif not can_manage_target_user(current_uid, target_uid):
+            cleanup_career_event_media(event_document.get('media_list', []), owner_uid)
+            timeline_document = ensure_career_timeline_document(owner_uid, 'organization', event_of_id)
+            event_list = timeline_document.get('event_list', []) if isinstance(timeline_document.get('event_list'), list) else []
+            next_event_list = remove_career_event_link(event_list, event_id)
+            if not db_operator.update_one('career_timeline', {'of_type': 'organization', 'of_id': event_of_id}, {'event_list': next_event_list}, upsert=False, use_set=True)['success']:
+                return build_api_response(500, '更新生涯时间轴失败')
+            delete_result = db_operator.delete_one('career_events', {'event_id': event_id})
+            if not delete_result['success'] or int(delete_result['data'].get('deleted_count', 0)) <= 0:
+                return build_api_response(500, '删除事件失败')
+            comments_delete_result = db_operator.delete_many('career_event_comments', {'event_id': event_id})
+            if not comments_delete_result['success']:
+                logger.error('删除事件后清理评论失败 | event_id=%s', event_id)
+            return build_api_response(200, '删除事件成功', {'event_id': event_id, 'action': 'delete_event'})
+        # ===== B. 被共享人退出共同经历：只移除自己的链接与 share_uids =====
+        if career_uid != owner_uid:
+            if career_uid not in share_uids:
+                return build_api_response(400, '该用户不在共同经历人中')
+            if not can_manage_target_user(current_uid, career_uid):
+                return build_api_response(500, '没有删除该事件的权限')
+            if not remove_career_event_link_from_user_timeline(career_uid, event_id):
+                return build_api_response(500, '清理生涯时间轴失败')
+            next_share_uids = [uid for uid in share_uids if uid != career_uid]
+            share_update_result = db_operator.update_one(
+                'career_events', {'event_id': event_id},
+                {'share_uids': next_share_uids}, upsert=False, use_set=True
+            )
+            if not share_update_result['success']:
+                return build_api_response(500, '退出共同经历失败')
+            return build_api_response(200, '已退出共同经历', {'event_id': event_id, 'action': 'quit_share'})
+        # ===== A. 归属人全局删除：清理所有参与人链接后删除事件本体 =====
+        if not can_manage_target_user(current_uid, owner_uid):
             return build_api_response(500, '没有删除该事件的权限')
-        cleanup_career_event_media(event_document.get('media_list', []), target_uid)
-        timeline_document = ensure_career_timeline_document(target_uid, event_of_type, event_of_id)
-        event_list = timeline_document.get('event_list', []) if isinstance(timeline_document.get('event_list'), list) else []
-        next_event_list = remove_career_event_link(event_list, event_id)
-        timeline_query = {'of_type': 'organization', 'of_id': event_of_id} if event_of_type == 'organization' else {'uid': target_uid}
-        if not db_operator.update_one('career_timeline', timeline_query, {'event_list': next_event_list}, upsert=False, use_set=True)['success']:
-            return build_api_response(500, '更新生涯时间轴失败')
+        participant_uids = list(dict.fromkeys([owner_uid] + share_uids))
+        for participant_uid in participant_uids:
+            if not remove_career_event_link_from_user_timeline(participant_uid, event_id):
+                return build_api_response(500, '清理共同经历人时间轴失败')
+        cleanup_career_event_media(event_document.get('media_list', []), owner_uid)
         delete_result = db_operator.delete_one('career_events', {'event_id': event_id})
         if not delete_result['success'] or int(delete_result['data'].get('deleted_count', 0)) <= 0:
             return build_api_response(500, '删除事件失败')
         comments_delete_result = db_operator.delete_many('career_event_comments', {'event_id': event_id})
         if not comments_delete_result['success']:
             logger.error('删除事件后清理评论失败 | event_id=%s', event_id)
-        return build_api_response(200, '删除事件成功', {'event_id': event_id})
+        return build_api_response(200, '删除事件成功', {'event_id': event_id, 'action': 'delete_event'})
     except Exception:
         logger.exception('删除生涯事件接口执行失败')
         return build_api_response(500, '内部错误')
@@ -599,6 +629,14 @@ async def edit_career_event_privacy_setting(request_data: dict = Body(...), toke
         next_event_list = replace_career_event_link_item(event_list, event_id, next_link_item)
         if not db_operator.update_one('career_timeline', timeline_query, {'event_list': next_event_list}, upsert=False, use_set=True)['success']:
             return build_api_response(500, '更新生涯隐私设置失败')
+        # 隐私设置同步到所有共同经历人的时间轴链接项（组织事件不涉及）
+        if event_of_type != 'organization':
+            participant_uids = [str(item).strip() for item in (event_document.get('share_uids') or []) if str(item).strip()]
+            for participant_uid in participant_uids:
+                if participant_uid == target_uid:
+                    continue
+                if not update_career_event_link_item_for_user(participant_uid, event_id, next_link_item):
+                    logger.error('同步共同经历人隐私设置失败 | event_id=%s | uid=%s', event_id, participant_uid)
         return build_api_response(200, '修改隐私设置成功', next_link_item)
     except Exception:
         logger.exception('修改生涯事件隐私设置接口执行失败')

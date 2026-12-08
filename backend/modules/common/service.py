@@ -91,6 +91,7 @@ from config import (
     GREEN_IMAGE_SERVICE,
     GREEN_VIDEO_SERVICE,
     IMAGE_EXTENSIONS,
+    MEDIA_AUDIT_ENABLE,
     OSS_ACCESS_KEY_ID,
     OSS_ACCESS_KEY_SECRET,
     OSS_ALLOWED_AUDIO_EXTENSIONS,
@@ -104,6 +105,7 @@ from config import (
     OSS_PUBLIC_BASE_URL,
     OSS_UPLOAD_EXPIRE_SECONDS,
     POSTER_DIR,
+    TEXT_AUDIT_ENABLE,
     VIDEO_EXTENSIONS,
     WECHAT_TOKEN_CACHE,
     WX_APPID,
@@ -714,7 +716,7 @@ def wechat_msg_sec_check(uid: str, content: str, scene: int = 4, title: str = ''
     if not safe_content:
         content_audit_logger.info('📤 微信文本审核 | uid=%s | scene=%s | 跳过=文本为空', uid, scene)
         return {'success': True, 'message': '无文本需要审核', 'data': {'suggest': 'pass'}}
-    if not WX_CONTENT_AUDIT_ENABLE:
+    if not TEXT_AUDIT_ENABLE or not WX_CONTENT_AUDIT_ENABLE:
         content_audit_logger.info('📤 微信文本审核 | uid=%s | scene=%s | 跳过=未启用审核', uid, scene)
         return {'success': True, 'message': '未启用微信内容审核', 'data': {'suggest': 'pass'}}
     from modules.profile.service import get_wechat_access_token as _get_wx_token
@@ -866,6 +868,9 @@ def _submit_aliyun_text_moderation(content: str, data_type: str = 'comment_detec
 
 
 def audit_text_fields_before_save(uid: str, scene_name: str, field_mapping: Dict[str, Any]) -> Dict[str, Any]:
+    if not TEXT_AUDIT_ENABLE:
+        content_audit_logger.info('⏭️ 文本审核已关闭，跳过 | uid=%s | scene=%s', uid, scene_name)
+        return {'success': True, 'message': '文本审核已关闭', 'data': {'suggest': 'pass', 'skipped': True}}
     audit_fields = build_text_audit_fields(field_mapping)
     if not audit_fields:
         return {'success': True, 'message': '无需要审核的文本字段', 'data': {'fields': []}}
@@ -906,6 +911,8 @@ def audit_text_fields_before_save(uid: str, scene_name: str, field_mapping: Dict
 
 
 def should_start_media_audit_for_upload_file(upload_file: Dict[str, Any]) -> bool:
+    if not MEDIA_AUDIT_ENABLE:
+        return False
     if not WX_CONTENT_AUDIT_ENABLE and not ALIYUN_CONTENT_AUDIT_ENABLE and not DY_CONTENT_AUDIT_ENABLE:
         return False
     content_type = str(upload_file.get('content_type', '')).strip().lower()
@@ -1373,6 +1380,9 @@ def _process_audit_reject(upload_file: Dict[str, Any], scene_name: str, audit_so
 def start_media_audit_jobs(upload_file_ids: List[str], scene_name: str) -> None:
     """发起媒体审核任务：按平台优先选择审核通道（微信→微信审核，抖音→阿里云兜底），均失败则阿里云兜底。"""
     if not upload_file_ids:
+        return
+    if not MEDIA_AUDIT_ENABLE:
+        logger.info('媒体审核已关闭，跳过媒体审核任务 | count=%s | scene=%s', len(upload_file_ids), scene_name)
         return
     logger.info('开始媒体审核任务 | count=%s | scene=%s', len(upload_file_ids), scene_name)
     for upload_file_id in upload_file_ids:

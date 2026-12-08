@@ -69,6 +69,9 @@ OSS_ALLOWED_AUDIO_EXTENSIONS = {item.strip().lower() for item in str(os.getenv('
 # 注意：homepage 是个人主页 ZIP 包上传所需的业务类型，即便环境变量未声明也必须保留
 _BUILT_IN_REQUIRED_BIZ_TYPES = {'homepage'}
 OSS_ALLOWED_BIZ_TYPES = _BUILT_IN_REQUIRED_BIZ_TYPES | {item.strip().lower() for item in str(os.getenv('OSS_ALLOWED_BIZ_TYPES', 'avatar,tmp_avatar,career_media,family_image,attachment,time_capsule,engraving,homepage,ai_avatar_voice,ai_avatar_icon')).split(',') if item.strip()}
+# 内容审核开关：分别控制文本审核与图片/视频审核（1=开启，0=关闭）
+TEXT_AUDIT_ENABLE = str(os.getenv('TEXT_AUDIT_ENABLE', '1') or '1').strip() == '1'
+MEDIA_AUDIT_ENABLE = str(os.getenv('MEDIA_AUDIT_ENABLE', '1') or '1').strip() == '1'
 WX_CONTENT_AUDIT_ENABLE = str(os.getenv('WX_CONTENT_AUDIT_ENABLE', '1') or '1').strip() == '1'
 WX_MEDIA_AUDIT_MAX_FILE_SIZE = int(os.getenv('WX_MEDIA_AUDIT_MAX_FILE_SIZE', str(10 * 1024 * 1024)))
 DY_CONTENT_AUDIT_ENABLE = str(os.getenv('DY_CONTENT_AUDIT_ENABLE', '0') or '0').strip() == '1'
@@ -106,7 +109,7 @@ ALIYUN_SMS_RESEND_INTERVAL_SECONDS = int(os.getenv('ALIYUN_SMS_RESEND_INTERVAL_S
 
 DEEPSEEK_API_KEY = str(os.getenv('DEEPSEEK_API_KEY', '') or '').strip()
 DEEPSEEK_API_BASE_URL = str(os.getenv('DEEPSEEK_API_BASE_URL', 'https://api.siliconflow.cn/v1') or 'https://api.siliconflow.cn/v1').strip()
-DEEPSEEK_MODEL = str(os.getenv('DEEPSEEK_MODEL', 'deepseek-v4-flash') or 'deepseek-v4-flash').strip()
+DEEPSEEK_MODEL = str(os.getenv('DEEPSEEK_MODEL', 'deepseek-flash') or 'deepseek-flash').strip()
 
 # 阿里云百炼 TTS / 声音复刻 (DashScope) 配置
 # 文档: https://help.aliyun.com/zh/model-studio/multimodal-timbre-list

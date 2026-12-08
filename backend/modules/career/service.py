@@ -557,6 +557,48 @@ def remove_career_event_link(event_list: Any, event_id: str) -> list:
     return [item for item in event_list if isinstance(item, dict) and str(item.get('event_id', '')).strip() != str(event_id or '').strip()]
 
 
+def remove_career_event_link_from_user_timeline(uid: str, event_id: str) -> bool:
+    """从指定用户时间轴移除事件链接；时间轴或链接不存在时视为成功。"""
+    safe_uid = str(uid or '').strip()
+    safe_event_id = str(event_id or '').strip()
+    if not safe_uid or not safe_event_id:
+        return True
+    timeline_document = get_career_timeline_document(safe_uid, 'user', safe_uid)
+    if not timeline_document:
+        return True
+    event_list = timeline_document.get('event_list') if isinstance(timeline_document.get('event_list'), list) else []
+    if not any(isinstance(item, dict) and str(item.get('event_id', '')).strip() == safe_event_id for item in event_list):
+        return True
+    next_event_list = remove_career_event_link(event_list, safe_event_id)
+    timeline_query = {'uid': safe_uid} if timeline_document.get('uid') else {'of_type': 'user', 'of_id': safe_uid}
+    result = db_operator.update_one(
+        'career_timeline', timeline_query,
+        {'event_list': next_event_list}, upsert=False, use_set=True
+    )
+    return bool(result.get('success'))
+
+
+def update_career_event_link_item_for_user(uid: str, event_id: str, next_link_item: Dict[str, Any]) -> bool:
+    """同步指定用户时间轴中的事件链接项；时间轴或链接不存在时视为成功。"""
+    safe_uid = str(uid or '').strip()
+    safe_event_id = str(event_id or '').strip()
+    if not safe_uid or not safe_event_id:
+        return True
+    timeline_document = get_career_timeline_document(safe_uid, 'user', safe_uid)
+    if not timeline_document:
+        return True
+    event_list = timeline_document.get('event_list') if isinstance(timeline_document.get('event_list'), list) else []
+    if not any(isinstance(item, dict) and str(item.get('event_id', '')).strip() == safe_event_id for item in event_list):
+        return True
+    next_event_list = replace_career_event_link_item(event_list, safe_event_id, next_link_item)
+    timeline_query = {'uid': safe_uid} if timeline_document.get('uid') else {'of_type': 'user', 'of_id': safe_uid}
+    result = db_operator.update_one(
+        'career_timeline', timeline_query,
+        {'event_list': next_event_list}, upsert=False, use_set=True
+    )
+    return bool(result.get('success'))
+
+
 # ------------------------------------------------------------------
 # 内容预览 & 事件列表构建
 # ------------------------------------------------------------------

@@ -40,6 +40,31 @@ function goBack() {
 }
 
 onLoad((options) => {
+	// 通用外链：个人中心「使用说明」等页面通过 url 参数打开
+	const externalUrl = String(options?.url || '').trim()
+	if (externalUrl) {
+		let targetUrl = externalUrl
+		try {
+			targetUrl = decodeURIComponent(externalUrl)
+		} catch (error) {
+			targetUrl = externalUrl
+		}
+		webviewUrl.value = targetUrl
+		let pageTitle = '使用说明'
+		const rawTitle = String(options?.title || '').trim()
+		if (rawTitle) {
+			try {
+				pageTitle = decodeURIComponent(rawTitle)
+			} catch (error) {
+				pageTitle = rawTitle
+			}
+		}
+		uni.setNavigationBarTitle({ title: pageTitle })
+		// #ifdef H5
+		window.location.replace(targetUrl)
+		// #endif
+		return
+	}
 	let rawScene = ''
 	if (options?.scene) {
 		try {

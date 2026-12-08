@@ -3078,7 +3078,7 @@ def sync_user_storage_with_oss(uid: str) -> Dict[str, Any]:
             file_age_seconds = (now_ts() - created_at) if created_at > 0 else 0
             AUDIT_PENDING_MAX_AGE = OSS_UPLOAD_EXPIRE_SECONDS + 120   # 7 分钟（签名过期缓冲）
             USAGE_PENDING_MAX_AGE = 3 * 24 * 3600                     # 3 天（给用户足够时间绑定业务）
-            is_audit_expired = audit_status == 'pending' and 0 < file_age_seconds > AUDIT_PENDING_MAX_AGE
+            is_audit_expired = MEDIA_AUDIT_ENABLE and audit_status == 'pending' and 0 < file_age_seconds > AUDIT_PENDING_MAX_AGE
             # usage 超期：审核已过（非 pending）且 usage 还 pending，给 3 天缓冲
             is_usage_expired = (
                 usage_status == 'pending'
@@ -3094,7 +3094,7 @@ def sync_user_storage_with_oss(uid: str) -> Dict[str, Any]:
             total_calculated_bytes += db_file_size
 
             file_url = str(upload_file.get('url', '')).strip()
-            if audit_status == 'pending' and usage_status == 'active' and file_url:
+            if MEDIA_AUDIT_ENABLE and audit_status == 'pending' and usage_status == 'active' and file_url:
                 reaudit_ids.append(str(upload_file.get('upload_file_id', '')).strip())
         else:
             # OSS 中不存在，标记为孤儿文件
