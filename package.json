@@ -1,4 +1,8 @@
 {
+  "name": "qingshi",
+  "version": "20261203",
+  "description": "青史 - 以家族为核心的记录与传承应用",
+  "license": "MIT",
   "dependencies": {
     "@vusui/css": "^7.3.0",
     "@vusui/icon": "^5.0.1"

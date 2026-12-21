@@ -1,5 +1,7 @@
 # 青史
 
+[English](README.en.md) | **简体中文**
+
 青史是一款以「家族」为核心的记录与传承应用：用一棵可以自由展开的族谱树，把家族成员、生平事件与共同记忆连在一起，并支持用 AI 辅助整理和讲述每个人的故事。
 
 支持微信小程序、H5 与 App 多端使用。
@@ -107,3 +109,7 @@ uvicorn app:app --reload
 ## 版本
 
 当前标签：`20261203`
+
+## 许可
+
+本项目以 MIT 许可证开源，详见 [LICENSE](LICENSE)。第三方依赖许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
