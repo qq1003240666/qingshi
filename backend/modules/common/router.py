@@ -79,11 +79,11 @@ async def get_token(token: Optional[str] = Depends(oauth2_scheme)):
     try:
         if not token:
             return build_api_response(403, '缺少 Authorization 头')
-        logger.info('收到 refresh_token 刷新请求 | token_prefix: %s', str(token or '')[:12])
+        logger.info('收到 refresh_token 刷新请求')
         refresh_token_result = get_refresh_token_record(token)
         if not refresh_token_result['success']:
             response_code = 500 if refresh_token_result['message'] == '查询 refresh_token 失败' else 403
-            logger.warning('refresh_token 刷新失败 | token_prefix: %s | message: %s', str(token or '')[:12], refresh_token_result['message'])
+            logger.warning('refresh_token 刷新失败 | message: %s', refresh_token_result['message'])
             return build_api_response(response_code, refresh_token_result['message'])
         token_record = refresh_token_result['data']['token_record']
         refresh_token_hash = refresh_token_result['data']['refresh_token_hash']
@@ -332,7 +332,7 @@ async def verify_wechat_message_push_url(signature: str = Query(''), timestamp: 
     if verify_wechat_message_push_signature(signature, timestamp, nonce):
         content_audit_logger.info('微信回调验签通过')
         return PlainTextResponse(str(echostr or ''))
-    content_audit_logger.warning('微信回调验签失败 | signature=%s', (signature or '')[:20])
+    content_audit_logger.warning('微信回调验签失败 | signature_len=%s', len(signature or ''))
     return PlainTextResponse('invalid signature', status_code=403)
 
 

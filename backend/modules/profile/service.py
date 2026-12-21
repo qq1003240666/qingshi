@@ -183,7 +183,7 @@ def get_refresh_token_record(refresh_token_value: str) -> Dict[str, Any]:
             return {'success': False, 'data': {}, 'message': '查询 refresh_token 失败'}
         token_record = fallback_result['data'] or {}
     if not token_record:
-        content_audit_logger.warning('refresh_token 未命中 | input_prefix=%s | hash=%s', safe_refresh_token_value[:12], refresh_token_hash)
+        content_audit_logger.warning('refresh_token 未命中 | input_len=%s | hash=%s', len(safe_refresh_token_value or ''), refresh_token_hash)
     if not token_record:
         return {'success': False, 'data': {}, 'message': '登录已失效，请重新登录'}
     return {'success': True, 'data': {'token_record': token_record, 'refresh_token_hash': refresh_token_hash}, 'message': 'refresh_token 校验通过'}
@@ -2101,7 +2101,7 @@ def get_wechat_access_token() -> Dict[str, Any]:
                 resp = requests.post(url, json=json_body, timeout=10)
             else:
                 resp = requests.get(url, timeout=10)
-            logger.info(f'微信access_token请求: {method.upper()} {url} | status={resp.status_code} | body={resp.text[:500]}')
+            logger.info(f'微信access_token请求: {method.upper()} {url} | status={resp.status_code} | resp_len={len(resp.text or "")}')
             if resp.status_code != 200 or not resp.text.strip():
                 return None, f'HTTP {resp.status_code}, 响应体为空'
             return resp.json(), ''
@@ -2841,7 +2841,7 @@ def send_aliyun_sms(phone: str, template_code: str, template_param: dict) -> Dic
         resp = requests.get(url, timeout=10)
         result = resp.json()
     except Exception:
-        logger.exception('阿里云短信请求失败 | phone=%s', phone)
+        logger.exception('阿里云短信请求失败 | phone=***%s', str(phone or '')[-4:])
         return {'success': False, 'message': '短信服务请求失败'}
 
     if result.get('Code') != 'OK':

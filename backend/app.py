@@ -1,5 +1,6 @@
 from importlib import import_module
 from typing import Iterable
+import os
 
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -73,6 +74,8 @@ app.add_middleware(
     allow_headers=['Authorization', 'Content-Type', 'X-Client-Platform'],
     allow_credentials=False,
 )
+if not str(os.getenv('CORS_ALLOW_ORIGINS', '') or '').strip():
+    logger.warning('未显式配置 CORS_ALLOW_ORIGINS，已回退到 H5_WEB_BASE_URL 与本地开发来源；生产环境请显式配置')
 app.middleware('http')(create_request_log_middleware())
 # 限流中间件：注册在日志中间件之后（Starlette 后注册的更靠外层），优先拦截超限请求
 from utils.middleware_utils import create_rate_limit_middleware

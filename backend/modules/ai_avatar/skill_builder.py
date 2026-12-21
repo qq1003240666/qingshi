@@ -292,8 +292,8 @@ def build_skill_from_answers(answers: Dict[str, str], fallback_user_name: str = 
         if not skill_text:
             logger.warning('[SkillBuilder] AI 返回空 content | finish_reason=%s | message 完整=%s',
                           finish_reason, message)
-        logger.info('[SkillBuilder] AI 生成完成 | chars=%d | finish_reason=%s | skill[:200]=%s',
-                    len(skill_text), finish_reason, skill_text[:200] if skill_text else '(空)')
+        logger.info('[SkillBuilder] AI 生成完成 | chars=%d | finish_reason=%s',
+                    len(skill_text), finish_reason)
     except Exception as e:
         logger.exception('[SkillBuilder] 响应解析失败 | err=%s', e)
         return {'success': False, 'skill_text': '', 'message': 'AI 返回解析失败'}

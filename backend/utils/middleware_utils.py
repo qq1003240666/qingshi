@@ -15,6 +15,8 @@ from utils.logging_utils import get_logger, mask_sensitive
 request_logger = get_logger('REQUEST')
 REQUEST_ID_HEADER = 'X-Request-ID'
 RATE_LIMIT_LOGGER = get_logger('RATE_LIMIT')
+# 仅对体积较小的 JSON 响应做 request_id 注入，避免缓冲大响应或破坏二进制正文
+MAX_JSON_INJECT_BYTES = 512 * 1024
 
 
 def _normalize_ip(ip: str) -> str:
@@ -148,14 +150,20 @@ def create_request_log_middleware():
 
         content_type = str(response.headers.get('content-type', '') or '').lower()
         is_streaming = 'ndjson' in content_type or 'stream' in content_type
+        is_json = 'application/json' in content_type or '+json' in content_type
+        try:
+            content_length = int(response.headers.get('content-length') or 0)
+        except (TypeError, ValueError):
+            content_length = 0
 
-        if is_streaming:
-            # 流式响应（如 NDJSON TTS）：不能消费 response.body_iterator，也不能用 async 生成器包一层，
-            # 否则会触发 Starlette 的 "anext(): asynchronous generator is already running" 冲突。
-            # 这里只注入 X-Request-ID header，跳过 body 累积和重建；完整响应日志对大体积音频流式也没意义。
-            response.headers[REQUEST_ID_HEADER] = request_id
-            response_text = '[streaming skipped]'
-        else:
+        # 只缓冲「非流式 + JSON + 体积可控」的响应，用于注入 request_id；
+        # 其它响应（二进制、大文件、流式）不读取不重建，避免内存开销与内容损坏
+        can_inject_request_id = (
+            not is_streaming
+            and is_json
+            and 0 < content_length <= MAX_JSON_INJECT_BYTES
+        )
+        if can_inject_request_id:
             response_body = b''
             async for chunk in response.body_iterator:
                 response_body += chunk
@@ -171,15 +179,19 @@ def create_request_log_middleware():
 
             encoded_response = response_text.encode('utf-8')
             response.body_iterator = _async_body_iterator([encoded_response])
-            response.headers[REQUEST_ID_HEADER] = request_id
             response.headers['Content-Length'] = str(len(encoded_response))
+        else:
+            response_text = ''
+
+        response.headers[REQUEST_ID_HEADER] = request_id
 
         cost = round(time.time() - start_time, 3)
         status_code = getattr(response, 'status_code', 0)
         if REQUEST_LOG_RESPONSE:
+            log_text = response_text if can_inject_request_id else '[not buffered]'
             request_logger.info('返回响应 | request_id=%s | %s | %s | status=%s | %s秒 | resp=%s',
                                 request_id, request.method, request.url.path, status_code, cost,
-                                _truncate(mask_sensitive(response_text)))
+                                _truncate(mask_sensitive(log_text)))
         else:
             request_logger.info('返回响应 | request_id=%s | %s | %s | status=%s | %s秒',
                                 request_id, request.method, request.url.path, status_code, cost)

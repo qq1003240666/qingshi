@@ -27,12 +27,12 @@ def generate_wechat_unlimited_qrcode(scene: str, page: str, width: int = 430, is
     access_token_result = get_wechat_access_token()
     if not access_token_result.get('success'):
         message = str(access_token_result.get('message') or '微信 access_token 获取失败').strip()
-        logger.error('微信小程序码获取 access_token 失败 | page=%s | scene=%s | message=%s', page, scene, message)
+        logger.error('微信小程序码获取 access_token 失败 | page=%s | scene_len=%s | message=%s', page, len(str(scene or '')), message)
         return {'success': False, 'data': {}, 'message': message}
 
     access_token = str(access_token_result.get('data', {}).get('access_token', '')).strip()
     if not access_token:
-        logger.error('微信小程序码获取 access_token 失败 | page=%s | scene=%s | access_token 为空', page, scene)
+        logger.error('微信小程序码获取 access_token 失败 | page=%s | scene_len=%s | access_token 为空', page, len(str(scene or '')))
         return {'success': False, 'data': {}, 'message': '微信 access_token 为空'}
 
     request_url = f'https://api.weixin.qq.com/wxa/getwxacodeunlimit?access_token={access_token}'
@@ -47,7 +47,7 @@ def generate_wechat_unlimited_qrcode(scene: str, page: str, width: int = 430, is
     try:
         response = requests.post(request_url, json=request_body, timeout=timeout)
     except Exception:
-        logger.exception('微信小程序码请求异常 | page=%s | scene=%s', page, scene)
+        logger.exception('微信小程序码请求异常 | page=%s | scene_len=%s', page, len(str(scene or '')))
         return {'success': False, 'data': {}, 'message': '微信小程序码请求失败'}
 
     content_type = str(response.headers.get('Content-Type', '')).lower()
@@ -73,12 +73,12 @@ def generate_douyin_qrcode(scene: str, page: str, width: int = 430, timeout: int
     token_result = get_douyin_access_token()
     if not token_result.get('success'):
         message = str(token_result.get('message') or '抖音 access_token 获取失败').strip()
-        logger.error('抖音小程序码获取 access_token 失败 | page=%s | scene=%s | message=%s', page, scene, message)
+        logger.error('抖音小程序码获取 access_token 失败 | page=%s | scene_len=%s | message=%s', page, len(str(scene or '')), message)
         return {'success': False, 'data': {}, 'message': message}
 
     access_token = str(token_result.get('data', {}).get('access_token', '')).strip()
     if not access_token:
-        logger.error('抖音小程序码获取 access_token 失败 | page=%s | scene=%s | access_token 为空', page, scene)
+        logger.error('抖音小程序码获取 access_token 失败 | page=%s | scene_len=%s | access_token 为空', page, len(str(scene or '')))
         return {'success': False, 'data': {}, 'message': '抖音 access_token 为空'}
 
     full_path = f"{str(page or '').strip()}?scene={str(scene or '').strip()}"

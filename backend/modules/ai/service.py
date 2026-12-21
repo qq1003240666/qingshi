@@ -693,7 +693,7 @@ def call_deepseek(messages: List[Dict[str, str]], max_tokens: int = 220, tempera
         result = response.json()
         choices = result.get('choices', [])
         if not choices:
-            logger.error(f'[AI] 返回无choices | body={raw_text[:200]}')
+            logger.error(f'[AI] 返回无choices | body_len={len(raw_text or "")}')
             return None
         message_obj = choices[0].get('message', {})
         content = message_obj.get('content', '') or ''
@@ -701,7 +701,7 @@ def call_deepseek(messages: List[Dict[str, str]], max_tokens: int = 220, tempera
         # reasoning_content 是模型内部思考过程，不返回给用户
         # DSML 格式是内部工具调用泄漏，不可展示
         if content.strip() and '<||DSML||' in content:
-            logger.warning(f'[AI] call_deepseek 检测到 DSML 泄漏，视为空 | preview={content[:80]}')
+            logger.warning(f'[AI] call_deepseek 检测到 DSML 泄漏，视为空 | content_len={len(content or "")}')
             content = ''
         # content 为空时返回 None，由调用方决定是否重试
         final_content = content if content.strip() else None
@@ -747,12 +747,12 @@ def call_deepseek_with_tools(messages: List[Dict], tools: Optional[List[Dict]] =
         )
         raw_text = response.text
         if response.status_code != 200:
-            logger.error(f'[AI] 工具调用接口返回 {response.status_code}: {raw_text[:500]}')
+            logger.error(f'[AI] 工具调用接口返回 {response.status_code}: resp_len={len(raw_text or "")}')
             return None
         result = response.json()
         choices = result.get('choices', [])
         if not choices:
-            logger.error(f'[AI] 工具调用返回无choices | body={raw_text[:200]}')
+            logger.error(f'[AI] 工具调用返回无choices | body_len={len(raw_text or "")}')
             return None
         message_obj = choices[0].get('message', {})
         content = message_obj.get('content', '') or ''
@@ -791,7 +791,7 @@ def _parse_tool_arguments(arguments: Any) -> Dict[str, Any]:
             parsed = json.loads(arguments)
             return parsed if isinstance(parsed, dict) else {}
         except json.JSONDecodeError:
-            logger.error(f'[AI] 工具参数解析失败: {arguments[:200]}')
+            logger.error(f'[AI] 工具参数解析失败: args_len={len(arguments or "")}')
             return {}
     return {}
 
@@ -818,7 +818,7 @@ def _finalize_response(raw: Dict[str, Any], conversation: List[Dict]) -> Dict[st
     content_text = (raw.get('content') or '').strip()
     # DSML 是 DeepSeek 内部工具调用格式泄漏到 content 的异常输出，不展示给用户
     if content_text and '<||DSML||' in content_text:
-        logger.warning(f'[AI] 检测到 DSML 格式泄漏，跳过重试 | preview={content_text[:100]}')
+        logger.warning(f'[AI] 检测到 DSML 格式泄漏，跳过重试 | content_len={len(content_text or "")}')
         content_text = ''
     if content_text:
         parsed = _try_parse_ai_response(content_text)
@@ -1709,7 +1709,7 @@ def call_deepseek_analysis(messages: List[Dict[str, str]], max_tokens: int = 819
             timeout=90
         )
         if response.status_code != 200:
-            logger.error(f'[AI] 分析API 返回 {response.status_code}: {response.text[:500]}')
+            logger.error(f'[AI] 分析API 返回 {response.status_code}: resp_len={len(response.text or "")}')
             return None
         result = response.json()
         content = result['choices'][0]['message']['content']

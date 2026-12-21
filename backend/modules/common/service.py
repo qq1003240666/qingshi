@@ -726,8 +726,8 @@ def wechat_msg_sec_check(uid: str, content: str, scene: int = 4, title: str = ''
     openid = get_wechat_audit_openid(uid)
     if not openid:
         content_audit_logger.warning(
-            '📤 微信文本审核 | uid=%s | scene=%s | 跳过=无微信openid | content=%s',
-            uid, scene, safe_content[:100],
+            '📤 微信文本审核 | uid=%s | scene=%s | 跳过=无微信openid | content_len=%s',
+            uid, scene, len(safe_content or ''),
         )
         return {'success': True, 'message': '当前账号未绑定微信 openid，跳过微信文本审核', 'data': {'suggest': 'pass', 'skipped': True}}
     request_url = f"https://api.weixin.qq.com/wxa/msg_sec_check?access_token={str(access_token_result.get('data', {}).get('access_token', '')).strip()}"
@@ -739,25 +739,26 @@ def wechat_msg_sec_check(uid: str, content: str, scene: int = 4, title: str = ''
     if signature:
         request_body['signature'] = str(signature).strip()
     content_audit_logger.info(
-        '📤 微信文本审核请求 | uid=%s | scene=%s | openid=%s | body=%s',
-        uid, scene, openid[:8] + '***', json.dumps(request_body, ensure_ascii=False)[:500],
+        '📤 微信文本审核请求 | uid=%s | scene=%s | body_len=%s',
+        uid, scene, len(json.dumps(request_body, ensure_ascii=False)),
     )
     try:
         response_data = requests.post(request_url, json=request_body, timeout=3).json()
     except requests.exceptions.Timeout:
         content_audit_logger.warning(
-            '📤 微信文本审核超时自动放行 | uid=%s | scene=%s | content_preview=%s',
-            uid, scene, safe_content[:100],
+            '📤 微信文本审核超时自动放行 | uid=%s | scene=%s | content_len=%s',
+            uid, scene, len(safe_content or ''),
         )
         return {'success': True, 'message': '内容审核超时，已自动放行', 'data': {'suggest': 'pass', 'skipped': True, 'reason': 'timeout'}}
     except Exception:
         logger.exception('微信文本内容审核请求失败 | uid: %s | scene: %s', uid, scene)
         return {'success': False, 'message': '微信文本内容审核请求失败', 'data': {}}
 
-    # 完整打印微信文本审核返回
+    # 仅记录结果标识，不打印第三方响应正文
+    _wechat_response_text = json.dumps(response_data, ensure_ascii=False, default=str)
     content_audit_logger.info(
-        '📤 微信文本审核返回 | uid=%s | scene=%s | response=%s',
-        uid, scene, json.dumps(response_data, ensure_ascii=False, default=str),
+        '📤 微信文本审核返回 | uid=%s | scene=%s | errcode=%s | response_len=%s',
+        uid, scene, response_data.get('errcode'), len(_wechat_response_text),
     )
 
     _raw_errcode = response_data.get('errcode')
@@ -794,8 +795,8 @@ def _submit_douyin_text_antidirt(content: str) -> Dict[str, Any]:
     request_url = 'https://developer.toutiao.com/api/v2/tags/text/antidirt'
     request_body = {'tasks': [{'content': safe_content}]}
     content_audit_logger.info(
-        '🎵 抖音文本审核请求 | content=%s',
-        safe_content[:200],
+        '🎵 抖音文本审核请求 | content_len=%s',
+        len(safe_content or ''),
     )
     try:
         response_data = requests.post(
@@ -811,8 +812,8 @@ def _submit_douyin_text_antidirt(content: str) -> Dict[str, Any]:
         logger.exception('抖音文本内容审核请求失败')
         return {'success': False, 'message': '抖音文本内容审核请求失败', 'data': {}}
     content_audit_logger.info(
-        '🎵 抖音文本审核返回 | response=%s',
-        json.dumps(response_data, ensure_ascii=False, default=str),
+        '🎵 抖音文本审核返回 | response_len=%s | log_id=%s',
+        len(json.dumps(response_data, ensure_ascii=False, default=str)), response_data.get('log_id', ''),
     )
     log_id = str(response_data.get('log_id', '')).strip()
     data_list = response_data.get('data', [])
@@ -858,7 +859,7 @@ def _submit_aliyun_text_moderation(content: str, data_type: str = 'comment_detec
             return {'success': True, 'message': '阿里云文本审核通过', 'data': {'suggest': 'pass'}}
         labels = str(getattr(body_data, 'labels', '') or '').strip()
         risk_words = str(getattr(body_data, 'risk_words', '') or '').strip()
-        content_audit_logger.info('阿里云文本审核结果 | labels=%s | risk_words=%s', labels, risk_words)
+        content_audit_logger.info('阿里云文本审核结果 | labels=%s | risk_word_count=%s', labels, len(risk_words))
         if labels or risk_words:
             return {'success': False, 'message': '提交内容未通过平台内容审核，请修改后重试', 'data': {'suggest': 'block', 'labels': labels, 'risk_words': risk_words}}
         return {'success': True, 'message': '阿里云文本审核通过', 'data': {'suggest': 'pass'}}

@@ -93,7 +93,7 @@ def clone_voice(oss_url: str) -> Tuple[Optional[str], str]:
     try:
         data = resp.json()
     except Exception:
-        logger.error('[VoiceClone] 响应解析失败 | body=%s', resp.text[:300])
+        logger.error('[VoiceClone] 响应解析失败 | body_len=%s', len(resp.text or ''))
         raise RuntimeError('百炼返回无法解析为 JSON')
 
     output = data.get('output') or {}
