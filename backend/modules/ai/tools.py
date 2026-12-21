@@ -28,13 +28,39 @@ READ_TOOLS = {
     'get_career_list',
     'get_career_events_detail',
     'get_message_list',
+    'get_message_detail',
     'get_unread_message_count',
     'find_managed_users',
+    'get_manageable_user_detail',
+    'get_follow_list',
+    'search_user',
+    'get_org_list',
+    'get_org_members',
+    'get_org_career_list',
     'get_time_capsule_list',
+    'get_time_capsule_detail',
     'get_share_list',
     'get_family_relations',
+    'get_event_comments',
 }
 
+# 跳转类工具：只把用户带到对应页面自行确认操作，绝不落库。
+# 与 WRITE_TOOLS 的区别是它们不会进入 /ai/execute，前端无法用它们直接改数据。
+NAVIGATE_TOOLS = {
+    'edit_career_event',
+    'set_event_privacy',
+    'delete_career_event',
+    'add_family_member',
+    'remove_family_member',
+    'delete_time_capsule',
+    'mark_time_capsule_read',
+    'add_event_comment',
+    'like_event',
+    'update_profile',
+    'approve_message',
+}
+
+# 真正会落库的写工具（必须经过用户确认后由 /ai/execute 执行）
 WRITE_TOOLS = {
     'add_career_event',
     'create_time_capsule',
@@ -185,6 +211,280 @@ def build_tool_definitions() -> List[Dict[str, Any]]:
                         'receiver_uid_list': {'type': 'array', 'items': {'type': 'string'}, 'description': '接收人uid列表，不填则默认写给未来的自己'},
                     },
                     'required': ['title', 'unlock_date'],
+                },
+            },
+        },
+        {
+            'type': 'function',
+            'function': {
+                'name': 'get_message_detail',
+                'description': '查询某条消息的完整详情（标题、正文、审批内容、关联对象等）。用于回答"这条消息说了什么""这个申请要不要同意"。先通过 get_message_list 拿到 message_id。',
+                'parameters': {
+                    'type': 'object',
+                    'properties': {
+                        'message_id': {'type': 'string', 'description': '消息ID'},
+                    },
+                    'required': ['message_id'],
+                },
+            },
+        },
+        {
+            'type': 'function',
+            'function': {
+                'name': 'get_manageable_user_detail',
+                'description': '查询自己代管的虚拟用户详情与关联情况：资料、生涯事件数、族谱/组织/画布关联。用于判断该用户为什么删不掉，或了解ta还有哪些记录。',
+                'parameters': {
+                    'type': 'object',
+                    'properties': {
+                        'target_uid': {'type': 'string', 'description': '虚拟用户uid'},
+                    },
+                    'required': ['target_uid'],
+                },
+            },
+        },
+        {
+            'type': 'function',
+            'function': {
+                'name': 'get_follow_list',
+                'description': '查询我关注的好友列表及分组。可按分组筛选。用于回答"我关注了谁""好友分组有哪些""某个好友在哪个分组"。',
+                'parameters': {
+                    'type': 'object',
+                    'properties': {
+                        'group_id': {'type': 'string', 'description': '分组ID，不填或all表示全部'},
+                    },
+                    'required': [],
+                },
+            },
+        },
+        {
+            'type': 'function',
+            'function': {
+                'name': 'search_user',
+                'description': '找人：支持 11 位手机号、18 位 UID 精确查询，也支持按昵称关键词在我的好友和代管用户里模糊搜索。仅当好友列表和代管列表都定位不到、或用户直接给出手机号/UID时调用。',
+                'parameters': {
+                    'type': 'object',
+                    'properties': {
+                        'keyword': {'type': 'string', 'description': '手机号、UID 或昵称关键词'},
+                    },
+                    'required': ['keyword'],
+                },
+            },
+        },
+        {
+            'type': 'function',
+            'function': {
+                'name': 'get_org_list',
+                'description': '查询我加入的全部组织（公司/学校/社团等），含组织名、我的角色、是否管理员。用于回答"我在哪些组织""我是不是管理员"。',
+                'parameters': {'type': 'object', 'properties': {}, 'required': []},
+            },
+        },
+        {
+            'type': 'function',
+            'function': {
+                'name': 'get_org_members',
+                'description': '查询某个组织的全部成员（仅组织管理员可调用）。返回成员昵称与角色标签。',
+                'parameters': {
+                    'type': 'object',
+                    'properties': {
+                        'org_id': {'type': 'string', 'description': '组织ID'},
+                    },
+                    'required': ['org_id'],
+                },
+            },
+        },
+        {
+            'type': 'function',
+            'function': {
+                'name': 'get_org_career_list',
+                'description': '查询某个组织的生涯事件列表（组织大事记），可按年份、标签、关键词筛选。用于回答"我们组织有哪些大事""公司去年发生了什么"。',
+                'parameters': {
+                    'type': 'object',
+                    'properties': {
+                        'org_id': {'type': 'string', 'description': '组织ID'},
+                        'event_tag': {'type': 'string', 'enum': EVENT_TAG_VALUES, 'description': '事件类型标签'},
+                        'year': {'type': 'integer', 'description': '筛选年份'},
+                        'keyword': {'type': 'string', 'description': '标题或内容关键词'},
+                        'limit': {'type': 'integer', 'description': '最多返回条数，默认30'},
+                    },
+                    'required': ['org_id'],
+                },
+            },
+        },
+        {
+            'type': 'function',
+            'function': {
+                'name': 'get_time_capsule_detail',
+                'description': '查询某条时光胶囊的详情。未到解锁时间时只返回标题和解锁日期，不返回正文。先通过 get_time_capsule_list 拿到 capsule_id。',
+                'parameters': {
+                    'type': 'object',
+                    'properties': {
+                        'capsule_id': {'type': 'string', 'description': '胶囊ID'},
+                    },
+                    'required': ['capsule_id'],
+                },
+            },
+        },
+        {
+            'type': 'function',
+            'function': {
+                'name': 'get_event_comments',
+                'description': '查询某条生涯事件的评论列表（分页）。用于回答"有人评论我吗""这条事件大家说了什么"。先通过 get_career_list 拿到 event_id。',
+                'parameters': {
+                    'type': 'object',
+                    'properties': {
+                        'event_id': {'type': 'string', 'description': '事件ID'},
+                        'page': {'type': 'integer', 'description': '页码，默认1'},
+                        'page_size': {'type': 'integer', 'description': '每页条数，1-50，默认20'},
+                    },
+                    'required': ['event_id'],
+                },
+            },
+        },
+        {
+            'type': 'function',
+            'function': {
+                'name': 'edit_career_event',
+                'description': '修改某条生涯事件的标题/内容/时间等。不会直接改数据，只会跳转到编辑页面并带上 event_id 预填，由用户确认后保存。',
+                'parameters': {
+                    'type': 'object',
+                    'properties': {
+                        'event_id': {'type': 'string', 'description': '要编辑的事件ID'},
+                    },
+                    'required': ['event_id'],
+                },
+            },
+        },
+        {
+            'type': 'function',
+            'function': {
+                'name': 'set_event_privacy',
+                'description': '设置某条生涯事件的可见范围（公开/仅自己/指定人）。不直接改数据，跳转到事件详情页由用户设置。',
+                'parameters': {
+                    'type': 'object',
+                    'properties': {
+                        'event_id': {'type': 'string', 'description': '事件ID'},
+                    },
+                    'required': ['event_id'],
+                },
+            },
+        },
+        {
+            'type': 'function',
+            'function': {
+                'name': 'delete_career_event',
+                'description': '删除某条生涯事件。删除不可恢复，且共享事件会让所有共同经历人同时失去记录。不直接删，跳转到事件详情页由用户自行确认删除。',
+                'parameters': {
+                    'type': 'object',
+                    'properties': {
+                        'event_id': {'type': 'string', 'description': '事件ID'},
+                    },
+                    'required': ['event_id'],
+                },
+            },
+        },
+        {
+            'type': 'function',
+            'function': {
+                'name': 'add_family_member',
+                'description': '给族谱添加家庭成员。不直接写，跳转到族谱页由用户选择关系并走原有审批流程。',
+                'parameters': {
+                    'type': 'object',
+                    'properties': {
+                        'target_uid': {'type': 'string', 'description': '要添加的用户uid，可留空'},
+                    },
+                    'required': [],
+                },
+            },
+        },
+        {
+            'type': 'function',
+            'function': {
+                'name': 'remove_family_member',
+                'description': '从族谱移除家庭成员。不直接写，跳转到族谱页由用户自行操作。',
+                'parameters': {
+                    'type': 'object',
+                    'properties': {
+                        'target_uid': {'type': 'string', 'description': '要移除的用户uid，可留空'},
+                    },
+                    'required': [],
+                },
+            },
+        },
+        {
+            'type': 'function',
+            'function': {
+                'name': 'delete_time_capsule',
+                'description': '删除某条时光胶囊。不直接删，跳转到胶囊详情页由用户自行确认。',
+                'parameters': {
+                    'type': 'object',
+                    'properties': {
+                        'capsule_id': {'type': 'string', 'description': '胶囊ID'},
+                    },
+                    'required': ['capsule_id'],
+                },
+            },
+        },
+        {
+            'type': 'function',
+            'function': {
+                'name': 'mark_time_capsule_read',
+                'description': '把收到的时光胶囊标记为已读。不直接改，跳转到胶囊详情页由用户操作。',
+                'parameters': {
+                    'type': 'object',
+                    'properties': {
+                        'capsule_id': {'type': 'string', 'description': '胶囊ID'},
+                    },
+                    'required': ['capsule_id'],
+                },
+            },
+        },
+        {
+            'type': 'function',
+            'function': {
+                'name': 'add_event_comment',
+                'description': '给某条生涯事件发表评论。不直接发，跳转到事件详情页由用户输入后发送。',
+                'parameters': {
+                    'type': 'object',
+                    'properties': {
+                        'event_id': {'type': 'string', 'description': '事件ID'},
+                    },
+                    'required': ['event_id'],
+                },
+            },
+        },
+        {
+            'type': 'function',
+            'function': {
+                'name': 'like_event',
+                'description': '给某条生涯事件点赞。不直接点，跳转到事件详情页由用户操作。',
+                'parameters': {
+                    'type': 'object',
+                    'properties': {
+                        'event_id': {'type': 'string', 'description': '事件ID'},
+                    },
+                    'required': ['event_id'],
+                },
+            },
+        },
+        {
+            'type': 'function',
+            'function': {
+                'name': 'update_profile',
+                'description': '修改个人资料（昵称、生日、简介等）。不直接改，跳转到个人资料页由用户填写。',
+                'parameters': {'type': 'object', 'properties': {}, 'required': []},
+            },
+        },
+        {
+            'type': 'function',
+            'function': {
+                'name': 'approve_message',
+                'description': '处理一条待审批消息（同意/拒绝加家人、加组织等）。不直接审批，跳转到消息详情页由用户确认。先通过 get_message_detail 确认是哪条消息。',
+                'parameters': {
+                    'type': 'object',
+                    'properties': {
+                        'message_id': {'type': 'string', 'description': '消息ID'},
+                    },
+                    'required': ['message_id'],
                 },
             },
         },
@@ -487,15 +787,301 @@ def _read_family_relations(uid: str, args: Dict[str, Any]) -> Dict[str, Any]:
     return {'success': True, 'data': summary}
 
 
+def _read_message_detail(uid: str, args: Dict[str, Any]) -> Dict[str, Any]:
+    from utils.mongodb_utils import db_operator
+    from modules.message.service import build_message_detail_data
+
+    message_id = str(args.get('message_id') or '').strip()
+    if not message_id:
+        return {'success': False, 'message': '缺少消息ID'}
+    result = db_operator.find_one('messages', {'message_id': message_id})
+    if not result.get('success'):
+        return {'success': False, 'message': '查询消息失败'}
+    document = result.get('data') or {}
+    if not document:
+        return {'success': False, 'message': '消息不存在'}
+    recv_uids = [str(item).strip() for item in (document.get('recv_uids') or []) if str(item).strip()]
+    if uid != str(document.get('sender_uid', '')).strip() and uid not in recv_uids:
+        return {'success': False, 'message': '没有查看该消息的权限'}
+    return {'success': True, 'data': build_message_detail_data(document)}
+
+
+def _read_manageable_user_detail(uid: str, args: Dict[str, Any]) -> Dict[str, Any]:
+    from modules.profile.service import get_manageable_tmp_user_detail
+
+    target_uid = str(args.get('target_uid') or '').strip()
+    if not target_uid:
+        return {'success': False, 'message': '缺少目标用户'}
+    result = get_manageable_tmp_user_detail(uid, target_uid)
+    if not result.get('success'):
+        return {'success': False, 'message': result.get('message', '查询失败')}
+    return {'success': True, 'data': result.get('data', {})}
+
+
+def _read_follow_list(uid: str, args: Dict[str, Any]) -> Dict[str, Any]:
+    from modules.follow.service import list_follows
+    from shared.user_lookup import get_userinfos_by_uids
+
+    request_data = {}
+    group_id = str(args.get('group_id') or '').strip()
+    if group_id:
+        request_data['group_id'] = group_id
+    result = list_follows(uid, request_data)
+    if not result.get('success'):
+        return {'success': False, 'message': result.get('message', '查询关注列表失败')}
+    data = result.get('data', {})
+    items = data.get('items') or []
+    groups = data.get('groups') or []
+    group_name_map = {str(g.get('group_id', '')).strip(): str(g.get('name', '')).strip() for g in groups}
+    uid_list = [str(item.get('target_uid', '')).strip() for item in items if str(item.get('target_uid', '')).strip()]
+    userinfo_map = get_userinfos_by_uids(uid_list) if uid_list else {}
+    follows = []
+    for item in items:
+        target_uid = str(item.get('target_uid', '')).strip()
+        userinfo = (userinfo_map or {}).get(target_uid, {})
+        nickname = str(userinfo.get('nickname') or userinfo.get('username') or '').strip()
+        follows.append({
+            'uid': target_uid,
+            'nickname': nickname or '（未命名）',
+            'remark': str(item.get('remark', '')).strip(),
+            'group_id': str(item.get('group_id', '')).strip(),
+            'group_name': group_name_map.get(str(item.get('group_id', '')).strip(), '默认分组'),
+        })
+    return {'success': True, 'data': {
+        'total': len(follows),
+        'groups': [{'group_id': str(g.get('group_id', '')).strip(), 'name': str(g.get('name', '')).strip()} for g in groups],
+        'follows': follows,
+    }}
+
+
+def _read_search_user(uid: str, args: Dict[str, Any]) -> Dict[str, Any]:
+    from shared.user_lookup import get_userinfo_by_phone, get_userinfo_by_uid, get_userinfos_by_uids
+    from modules.follow.service import list_follows
+    from modules.profile.service import get_manageable_tmp_user_list
+
+    keyword = str(args.get('keyword') or '').strip()
+    if not keyword:
+        return {'success': False, 'message': '请输入要查找的手机号、UID 或昵称'}
+
+    # 手机号 / UID 精确查询
+    exact_uid = ''
+    if len(keyword) == 11 and keyword.isdigit():
+        info = get_userinfo_by_phone(keyword)
+        exact_uid = str((info or {}).get('uid', '')).strip()
+    elif len(keyword) == 18 and keyword.isdigit():
+        info = get_userinfo_by_uid(keyword)
+        if info:
+            exact_uid = keyword
+    if exact_uid:
+        info = get_userinfo_by_uid(exact_uid) or {}
+        return {'success': True, 'data': {
+            'match_type': 'exact',
+            'users': [{
+                'uid': exact_uid,
+                'nickname': str(info.get('nickname') or info.get('username') or '').strip() or '（未命名）',
+                'gender': info.get('gender'),
+                'birthday': str(info.get('birthday', '')).strip(),
+            }],
+        }}
+
+    # 昵称模糊搜索：好友 + 代管用户
+    managed_result = get_manageable_tmp_user_list(uid)
+    managed_uids = []
+    if managed_result.get('success'):
+        managed_uids = (managed_result.get('data') or {}).get('list') or []
+    follow_result = list_follows(uid, {})
+    follow_uids = []
+    if follow_result.get('success'):
+        follow_uids = [str(item.get('target_uid', '')).strip() for item in (follow_result.get('data') or {}).get('items', [])]
+    candidate_uids = []
+    for item in list(managed_uids) + list(follow_uids):
+        safe_uid = str(item or '').strip()
+        if safe_uid and safe_uid not in candidate_uids:
+            candidate_uids.append(safe_uid)
+    if not candidate_uids:
+        return {'success': True, 'data': {'match_type': 'fuzzy', 'users': []}}
+
+    userinfo_map = get_userinfos_by_uids(candidate_uids) or {}
+    keyword_lower = keyword.lower()
+    users = []
+    for candidate_uid in candidate_uids:
+        info = userinfo_map.get(candidate_uid) or {}
+        nickname = str(info.get('nickname') or info.get('username') or '').strip()
+        if nickname and keyword_lower in nickname.lower():
+            users.append({
+                'uid': candidate_uid,
+                'nickname': nickname,
+                'birthday': str(info.get('birthday', '')).strip(),
+            })
+    return {'success': True, 'data': {'match_type': 'fuzzy', 'users': users}}
+
+
+def _read_org_list(uid: str, args: Dict[str, Any]) -> Dict[str, Any]:
+    from modules.organization.service import get_my_org_list
+
+    result = get_my_org_list(uid)
+    if not result.get('success'):
+        return {'success': False, 'message': result.get('message', '查询组织失败')}
+    data = result.get('data', {})
+    raw_list = data.get('list') or data.get('org_list') or []
+    orgs = []
+    for item in raw_list:
+        if not isinstance(item, dict):
+            continue
+        orgs.append({
+            'org_id': str(item.get('org_id', '')).strip(),
+            'org_name': str(item.get('org_name') or item.get('name') or '').strip(),
+            'role': str(item.get('role') or item.get('role_title') or '').strip(),
+            'is_manager': bool(item.get('is_manager')),
+        })
+    return {'success': True, 'data': {'total': len(orgs), 'orgs': orgs}}
+
+
+def _read_org_members(uid: str, args: Dict[str, Any]) -> Dict[str, Any]:
+    from modules.organization.service import get_all_org_members
+
+    org_id = str(args.get('org_id') or '').strip()
+    if not org_id:
+        return {'success': False, 'message': '缺少组织ID'}
+    result = get_all_org_members(uid, {'org_id': org_id})
+    if not result.get('success'):
+        return {'success': False, 'message': result.get('message', '查询组织成员失败')}
+    data = result.get('data', {})
+    members = []
+    for item in data.get('members') or []:
+        members.append({
+            'uid': str(item.get('uid', '')).strip(),
+            'nickname': str(item.get('nickname', '')).strip() or '（未命名）',
+            'role': str(item.get('role', '')).strip(),
+            'is_manager': bool(item.get('is_manager')),
+        })
+    return {'success': True, 'data': {'org_id': org_id, 'total': len(members), 'members': members}}
+
+
+def _read_org_career_list(uid: str, args: Dict[str, Any]) -> Dict[str, Any]:
+    from modules.career.service import (
+        resolve_org_career_visibility_access,
+        ensure_career_timeline_document,
+        build_career_event_list_from_link_items,
+    )
+
+    org_id = str(args.get('org_id') or '').strip()
+    if not org_id:
+        return {'success': False, 'message': '缺少组织ID'}
+    access = resolve_org_career_visibility_access(uid, org_id)
+    if not access.get('allowed'):
+        return {'success': False, 'message': access.get('message') or '无权查看该组织生涯'}
+
+    timeline_document = ensure_career_timeline_document(org_id, 'organization', org_id)
+    link_list = timeline_document.get('event_list') if isinstance(timeline_document.get('event_list'), list) else []
+    event_list = build_career_event_list_from_link_items(
+        link_list, uid, org_id, 'organization', org_id,
+        content_preview_limit=5000, apply_privacy_filter=True,
+    )
+
+    year = args.get('year')
+    event_tag = str(args.get('event_tag') or '').strip()
+    keyword = str(args.get('keyword') or '').strip()
+    filtered = list(event_list)
+    if isinstance(year, int):
+        filtered = [it for it in filtered if str(it.get('start_date', '')).strip()[:4] == str(year)]
+    if event_tag:
+        filtered = [it for it in filtered if str(it.get('event_tag', '')).strip() == event_tag]
+    if keyword:
+        key = keyword.lower()
+        filtered = [it for it in filtered if key in str(it.get('title', '')).lower() or key in str(it.get('content', '')).lower()]
+    limit = int(args.get('limit') or 30)
+    filtered = filtered[:limit]
+
+    events = []
+    for it in filtered:
+        events.append({
+            'event_id': str(it.get('event_id', '')).strip(),
+            'title': str(it.get('title', '')).strip(),
+            'start_date': str(it.get('start_date', '')).strip(),
+            'end_date': str(it.get('end_date', '')).strip(),
+            'event_tag': str(it.get('event_tag', '')).strip(),
+            'content': str(it.get('content', '')).strip()[:120],
+        })
+    return {'success': True, 'data': {'org_id': org_id, 'count': len(events), 'events': events}}
+
+
+def _read_time_capsule_detail(uid: str, args: Dict[str, Any]) -> Dict[str, Any]:
+    from utils.mongodb_utils import db_operator
+    from modules.time_capsule.service import build_time_capsule_response
+
+    capsule_id = str(args.get('capsule_id') or '').strip()
+    if not capsule_id:
+        return {'success': False, 'message': '缺少胶囊ID'}
+    capsule_result = db_operator.find_one('time_capsules', {'capsule_id': capsule_id, 'status': 'active'})
+    if not capsule_result.get('success'):
+        return {'success': False, 'message': '查询时光胶囊失败'}
+    document = capsule_result.get('data') or {}
+    if not document:
+        return {'success': False, 'message': '未找到时光胶囊'}
+
+    source = 'send' if str(document.get('sender_uid', '')).strip() == uid else 'receive'
+    receiver_relation = {}
+    if source == 'receive':
+        receiver_result = db_operator.find_one('time_capsule_receivers', {'capsule_id': capsule_id, 'receiver_uid': uid})
+        receiver_relation = (receiver_result.get('data') or {}) if receiver_result.get('success') else {}
+        if not receiver_relation:
+            return {'success': False, 'message': '没有查看该胶囊的权限'}
+
+    capsule_data = build_time_capsule_response(document)
+    can_view_content = bool(capsule_data.get('is_unlocked', False))
+    if not can_view_content:
+        capsule_data['text_content'] = ''
+        capsule_data['media_list'] = []
+    return {'success': True, 'data': {
+        'capsule_id': capsule_id,
+        'title': str(capsule_data.get('title', '')).strip(),
+        'unlock_date': str(capsule_data.get('unlock_date', '')).strip(),
+        'is_unlocked': can_view_content,
+        'source': source,
+        'text_content': str(capsule_data.get('text_content', '')).strip() if can_view_content else '',
+        'media_count': len(capsule_data.get('media_list') or []),
+        'read_status': str(receiver_relation.get('read_status', '')).strip() if source == 'receive' else '',
+    }}
+
+
+def _read_event_comments(uid: str, args: Dict[str, Any]) -> Dict[str, Any]:
+    from modules.career.service import resolve_career_event_read_access, get_career_event_comment_page
+
+    event_id = str(args.get('event_id') or '').strip()
+    if not event_id:
+        return {'success': False, 'message': '缺少事件ID'}
+    access = resolve_career_event_read_access(uid, event_id, {})
+    if access.get('code') != 200:
+        return {'success': False, 'message': access.get('message') or '无权查看该事件'}
+    page = int(args.get('page') or 1)
+    page_size = int(args.get('page_size') or 20)
+    page = max(page, 1)
+    page_size = min(max(page_size, 1), 50)
+    result = get_career_event_comment_page(access.get('event_data') or {}, page, page_size)
+    if not result.get('success'):
+        return {'success': False, 'message': result.get('message', '查询评论失败')}
+    return {'success': True, 'data': result.get('data', {})}
+
+
 _READ_EXECUTORS = {
     'get_career_list': _read_career_list,
     'get_career_events_detail': _read_career_events_detail,
     'get_message_list': _read_message_list,
+    'get_message_detail': _read_message_detail,
     'get_unread_message_count': _read_unread_message_count,
     'find_managed_users': _read_find_managed_users,
+    'get_manageable_user_detail': _read_manageable_user_detail,
+    'get_follow_list': _read_follow_list,
+    'search_user': _read_search_user,
+    'get_org_list': _read_org_list,
+    'get_org_members': _read_org_members,
+    'get_org_career_list': _read_org_career_list,
     'get_time_capsule_list': _read_time_capsule_list,
+    'get_time_capsule_detail': _read_time_capsule_detail,
     'get_share_list': _read_share_list,
     'get_family_relations': _read_family_relations,
+    'get_event_comments': _read_event_comments,
 }
 
 

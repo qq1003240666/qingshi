@@ -39,6 +39,25 @@
       ]
     },
     {
+      "name": "login_tickets",
+      "desc": "扫码登录凭证：H5 展示小程序码，小程序确认后由 H5 轮询换取登录态",
+      "fields": [
+        {"name": "ticket_id", "type": "string", "required": true, "desc": "一次性扫码登录凭证 ID"},
+        {"name": "status", "type": "string", "required": true, "desc": "状态：pending（待确认）/ confirmed（已确认）"},
+        {"name": "uid", "type": "string", "required": false, "desc": "确认登录的用户 uid"},
+        {"name": "client_platform", "type": "string", "required": false, "desc": "发起扫码的客户端平台（默认 h5）"},
+        {"name": "consumed", "type": "boolean", "required": false, "desc": "是否已被 H5 轮询取走登录态（防重复下发）"},
+        {"name": "created_at", "type": "string", "required": false, "desc": "创建时间"},
+        {"name": "confirmed_at", "type": "string", "required": false, "desc": "确认时间"},
+        {"name": "consumed_at", "type": "string", "required": false, "desc": "登录态被取走的时间"},
+        {"name": "expire_at", "type": "date", "required": false, "desc": "过期时间（TTL 索引自动删除）"}
+      ],
+      "indexes": [
+        {"name": "ticket_id_unique", "keys": [["ticket_id", "ASC"]], "unique": true, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "ticket_id 唯一索引"},
+        {"name": "expire_at_ttl", "keys": [["expire_at", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": 0, "desc": "expire_at TTL 索引（按字段值过期）"}
+      ]
+    },
+    {
       "name": "sms_verification_codes",
       "desc": "短信验证码：存储短信验证码，用于注册/登录/绑定手机号等场景",
       "fields": [
@@ -108,7 +127,7 @@
         {"name": "total_paid_quota_bytes", "type": "int", "required": false, "desc": "支付购买配额累计"},
         {"name": "total_invited_quota_bytes", "type": "int", "required": false, "desc": "邀请获得配额累计"},
         {"name": "last_pay_order_no", "type": "string", "required": false, "desc": "最后一笔支付订单号"},
-        {"name": "invite_code", "type": "string", "required": false, "desc": "该用户的唯一邀请码（全局唯一，稀疏索引）"},
+        {"name": "invite_code", "type": "string", "required": false, "desc": "该用户的唯一邀请码（仅非空值参与全局唯一约束）"},
         {"name": "invite_count", "type": "int", "required": false, "desc": "已成功邀请的用户数"},
         {"name": "invite_records", "type": "array", "required": false, "desc": "邀请记录列表，元素结构：{new_uid, invite_code, quota_reward_bytes, created_at}"},
         {"name": "invite_code_created_at", "type": "string", "required": false, "desc": "邀请码生成时间"},
@@ -118,7 +137,7 @@
       ],
       "indexes": [
         {"name": "uid_unique", "keys": [["uid", "ASC"]], "unique": true, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "uid 唯一索引"},
-        {"name": "invite_code_unique", "keys": [["invite_code", "ASC"]], "unique": true, "sparse": true, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "邀请码稀疏唯一索引"},
+        {"name": "invite_code_unique", "keys": [["invite_code", "ASC"]], "unique": true, "sparse": false, "partialFilterExpression": {"invite_code": {"$type": "string", "$gt": ""}}, "expireAfterSeconds": null, "desc": "邀请码唯一索引（仅非空邀请码参与唯一约束，允许多个未生成邀请码的用户）"},
         {"name": "invited_by_uid_sparse", "keys": [["invited_by_uid", "ASC"]], "unique": false, "sparse": true, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "邀请人 uid 稀疏索引（防重复发放）"}
       ]
     },

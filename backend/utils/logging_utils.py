@@ -13,11 +13,16 @@ LOG_FORMAT = '%(asctime)s | %(name)s | %(levelname)s | %(message)s'
 _initialized = False
 _file_logger_cache = {}
 
-# 敏感字段脱敏正则：token / secret / password / Bearer
+# 敏感字段脱敏正则：凭证 + 个人隐私字段
 # 业务代码手动打印日志时应调用 mask_sensitive 对内容脱敏
 _SENSITIVE_PATTERNS = [
     (re.compile(r'"(accessToken|access_token|refreshToken|refresh_token|token|secret|password)"\s*:\s*"[^"]*"'), r'"\1":"***"'),
     (re.compile(r'Bearer\s+[\w\-\.]+'), 'Bearer ***'),
+    # 个人隐私字段：手机号、生日、证件、真实姓名、邮箱、住址
+    (re.compile(r'"(phone|mobile|telephone|tel|contact_phone)"\s*:\s*"[^"]*"'), r'"\1":"***"'),
+    (re.compile(r'"(birthday|birth_date|birthdate|id_card|idcard|id_number|real_name|email|address)"\s*:\s*"[^"]*"'), r'"\1":"***"'),
+    # 未加引号的 key=value 形式
+    (re.compile(r'\b(phone|mobile|id_card|password)=([^\s&,;]+)'), r'\1=***'),
 ]
 
 

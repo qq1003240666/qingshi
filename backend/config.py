@@ -188,3 +188,21 @@ BACKUP_OSS_ACCESS_KEY_SECRET = str(os.getenv('BACKUP_OSS_ACCESS_KEY_SECRET', '')
 # ============ 个人主页（homepage）模块配置 ============
 # 管理员 uid 列表（逗号分隔），拥有主页审核/下架权限
 HOMEPAGE_ADMIN_UIDS = {item.strip() for item in str(os.getenv('HOMEPAGE_ADMIN_UIDS', '') or '').split(',') if item.strip()}
+
+# ============ 日志与跨域安全配置 ============
+# 请求日志是否记录请求体/响应体：默认 0（不记录），避免手机号、生日、正文等隐私落盘
+# 仅在本地或短期受控诊断时开启，开启后仍会经过 mask_sensitive 脱敏
+REQUEST_LOG_BODY = str(os.getenv('REQUEST_LOG_BODY', '0') or '0').strip() == '1'
+REQUEST_LOG_RESPONSE = str(os.getenv('REQUEST_LOG_RESPONSE', '0') or '0').strip() == '1'
+# 生产 CORS 来源白名单（逗号分隔，需带协议，如 https://qingshi.iyouwc.cn）
+# 未显式配置时只允许已知 H5 域名与本地开发来源，不会退化为通配符
+CORS_ALLOW_ORIGINS = [item.strip().rstrip('/') for item in str(os.getenv('CORS_ALLOW_ORIGINS', '') or '').split(',') if item.strip()]
+if not CORS_ALLOW_ORIGINS:
+    CORS_ALLOW_ORIGINS = list(dict.fromkeys([
+        H5_WEB_BASE_URL,
+        'http://localhost:5173',
+        'http://localhost:8080',
+        'http://127.0.0.1:5173',
+        'http://127.0.0.1:8080',
+    ]))
+

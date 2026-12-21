@@ -272,7 +272,7 @@ def run_full_backup() -> Dict[str, Any]:
     upload_result = upload_to_oss(archive_path, cfg, backup_type='full')
     if not upload_result['success']:
         result['message'] = f'OSS 上传失败（本地备份已保留）: {upload_result["message"]}'
-        logger.warning('[BACKUP] %s', result['message'])
+        logger.error('[BACKUP] 全量备份 OSS 上传失败 | %s', result['message'])
     else:
         result['oss_key'] = upload_result['oss_key']
         result['success'] = True
@@ -293,6 +293,8 @@ def run_full_backup() -> Dict[str, Any]:
     total_elapsed = time.time() - overall_start
     logger.info('[BACKUP] ================ 全量备份结束 | 总耗时=%.1fs | 成功=%s ================',
                 total_elapsed, result['success'])
+    if not result['success']:
+        logger.error('[BACKUP] 全量备份失败 | message=%s', result.get('message', ''))
     return result
 
 
@@ -399,7 +401,7 @@ def run_incremental_backup() -> Dict[str, Any]:
     upload_result = upload_to_oss(archive_path, cfg, backup_type='incr')
     if not upload_result['success']:
         result['message'] = f'OSS 上传失败（本地备份已保留）: {upload_result["message"]}'
-        logger.warning('[BACKUP] %s', result['message'])
+        logger.error('[BACKUP] 增量备份 OSS 上传失败 | %s', result['message'])
     else:
         result['oss_key'] = upload_result['oss_key']
         result['success'] = True
@@ -420,6 +422,8 @@ def run_incremental_backup() -> Dict[str, Any]:
     total_elapsed = time.time() - overall_start
     logger.info('[BACKUP] ================ 增量备份结束 | 总耗时=%.1fs | 成功=%s | oplog文档数=%d ================',
                 total_elapsed, result['success'], doc_count)
+    if not result['success']:
+        logger.error('[BACKUP] 增量备份失败 | message=%s', result.get('message', ''))
     return result
 
 

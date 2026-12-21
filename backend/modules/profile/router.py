@@ -14,6 +14,7 @@ logger = get_logger('PROFILE')
 router = APIRouter()
 
 from modules.profile.service import *
+from modules.profile.h5_qr_login import create_h5_login_ticket, confirm_h5_login_ticket, query_h5_login_ticket
 from modules.common.service import build_upload_file_status as build_profile_upload_file_status
 from modules.common.service import normalize_media_type as normalize_profile_media_type
 from shared.user_lookup import can_manage_target_user, format_userinfo_manage_data, get_user_auth_by_uid, get_userinfos_by_uids
@@ -46,6 +47,41 @@ async def wx_login(request: Request, request_data: dict = Body(...)):
         return handle_third_party_login('wx_mini', 'wx_openid', session_result['data']['openid'], invite_code, parent_layer_ids, child_layer_ids, replace_uid, replace_secret, family_invite, client_platform)
     except Exception:
         logger.exception('微信登录接口执行失败')
+        return build_api_response(500, '内部错误')
+
+
+@router.post('/login/h5_qr_create')
+async def h5_qr_create(request: Request, request_data: dict = Body(...)):
+    """H5 扫码登录：生成一次性 ticket 与小程序码（免登录）"""
+    try:
+        client_platform = resolve_client_platform_from_request(request, request_data) or 'h5'
+        return create_h5_login_ticket(client_platform)
+    except Exception:
+        logger.exception('生成扫码登录凭证失败')
+        return build_api_response(500, '内部错误')
+
+
+@router.post('/login/h5_qr_query')
+async def h5_qr_query(request_data: dict = Body(...)):
+    """H5 扫码登录：轮询确认状态，确认后一次性下发登录态（免登录）"""
+    try:
+        return query_h5_login_ticket(request_data.get('ticket_id', ''))
+    except Exception:
+        logger.exception('查询扫码登录状态失败')
+        return build_api_response(500, '内部错误')
+
+
+@router.post('/login/h5_qr_confirm')
+async def h5_qr_confirm(request_data: dict = Body(...), token: Optional[str] = Depends(oauth2_scheme)):
+    """小程序内确认 H5 登录（需已登录小程序）"""
+    try:
+        payload = require_valid_token(token or '')
+        if payload.get('code') != 200:
+            return payload
+        current_uid = str(payload.get('uid', '')).strip()
+        return confirm_h5_login_ticket(current_uid, request_data.get('ticket_id', ''))
+    except Exception:
+        logger.exception('确认扫码登录失败')
         return build_api_response(500, '内部错误')
 
 @router.post('/login/dylogin')
@@ -669,7 +705,7 @@ async def storage_quota_pay_notify(request: Request):
         serial = str(request.headers.get('Wechatpay-Serial', '') or '').strip()
         logger.info('微信支付回调 headers | timestamp=%s | nonce=%s | serial=%s | sig_len=%d',
                     timestamp, nonce, serial, len(signature))
-        logger.info('微信支付回调 body | preview=%s', body_text[:500] if body_text else '(空)')
+        logger.info('微信支付回调 body | length=%s', len(body_text or ''))
         if not timestamp or not nonce or not signature:
             logger.warning('微信支付回调缺少签名头 | timestamp=%s | nonce=%s | sig=%s', bool(timestamp), bool(nonce), bool(signature))
             return {'code': 'FAIL', 'message': '缺少微信支付回调签名头'}
@@ -740,7 +776,7 @@ async def douyin_pay_notify(request: Request):
     try:
         body_bytes = await request.body()
         body_text = body_bytes.decode('utf-8') if isinstance(body_bytes, (bytes, bytearray)) else str(body_bytes or '')
-        logger.info('抖音支付回调 body | preview=%s', body_text[:500] if body_text else '(空)')
+        logger.info('抖音支付回调 body | length=%s', len(body_text or ''))
         from shared.douyin_pay import verify_douyin_pay_callback
         logger.info('抖音支付回调开始验签')
         verify_result = verify_douyin_pay_callback(body_text)

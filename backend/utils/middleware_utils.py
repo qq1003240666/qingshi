@@ -8,6 +8,7 @@ from ipaddress import ip_address, ip_network
 from fastapi import Request
 
 from shared.rate_limit import get_limit_rule, is_allowed
+from config import REQUEST_LOG_BODY, REQUEST_LOG_RESPONSE
 from utils.logging_utils import get_logger, mask_sensitive
 
 
@@ -89,20 +90,18 @@ def create_rate_limit_middleware():
             return await call_next(request)
         client_ip = _get_client_ip(request)
         limit, window = get_limit_rule(path)
-        # 敏感接口按 IP 整体计数（防轰炸/爆破）；默认按 IP+路径，避免一个热点接口挤占其它接口配额
-        if '/login/' in path or path in ('/get_token', '/redeem_code'):
-            key = f'ip:{client_ip}:{path}'
-        else:
-            key = f'ip:{client_ip}:{path}'
+        # 按 IP + 路径计数：不同接口互不挤占；登录/短信等敏感接口已单独配置更严格限次
+        key = f'ip:{client_ip}:{path}'
         allowed, retry_after = is_allowed(key, limit, window)
         if not allowed:
-            RATE_LIMIT_LOGGER.warning('触发限流 | ip=%s | path=%s | limit=%s/%ss | retry_after=%ss',
-                                      client_ip, path, limit, window, retry_after)
+            request_id = str(uuid.uuid4())
+            RATE_LIMIT_LOGGER.warning('触发限流 | request_id=%s | ip=%s | path=%s | limit=%s/%ss | retry_after=%ss',
+                                      request_id, client_ip, path, limit, window, retry_after)
             from fastapi.responses import JSONResponse
             return JSONResponse(
                 status_code=429,
-                content={'code': 429, 'message': f'请求过于频繁，请在 {retry_after} 秒后重试'},
-                headers={'Retry-After': str(retry_after)},
+                content={'code': 429, 'message': f'请求过于频繁，请在 {retry_after} 秒后重试', 'data': {}, 'request_id': request_id},
+                headers={'Retry-After': str(retry_after), 'X-Request-ID': request_id},
             )
         return await call_next(request)
     return rate_limit_middleware
@@ -129,15 +128,22 @@ def create_request_log_middleware():
         request.state.request_id = request_id
         start_time = time.time()
 
-        try:
-            body_bytes = await request.body()
-            body_text = body_bytes.decode('utf-8', errors='ignore') if body_bytes else ''
-            body_text = mask_sensitive(body_text)
-        except Exception:
-            body_text = ''
+        # 默认不读取请求正文：常规访问日志只保留最小元数据，避免隐私正文落盘
+        body_text = ''
+        if REQUEST_LOG_BODY:
+            try:
+                body_bytes = await request.body()
+                body_text = body_bytes.decode('utf-8', errors='ignore') if body_bytes else ''
+                body_text = mask_sensitive(body_text)
+            except Exception:
+                body_text = ''
 
-        request_logger.info('接收请求 | request_id=%s | %s | %s | body=%s',
-                            request_id, request.method, request.url.path, _truncate(body_text))
+        if REQUEST_LOG_BODY:
+            request_logger.info('接收请求 | request_id=%s | %s | %s | body=%s',
+                                request_id, request.method, request.url.path, _truncate(body_text))
+        else:
+            request_logger.info('接收请求 | request_id=%s | %s | %s',
+                                request_id, request.method, request.url.path)
         response = await call_next(request)
 
         content_type = str(response.headers.get('content-type', '') or '').lower()
@@ -170,9 +176,13 @@ def create_request_log_middleware():
 
         cost = round(time.time() - start_time, 3)
         status_code = getattr(response, 'status_code', 0)
-        request_logger.info('返回响应 | request_id=%s | %s | %s | status=%s | %s秒 | resp=%s',
-                            request_id, request.method, request.url.path, status_code, cost,
-                            _truncate(response_text))
+        if REQUEST_LOG_RESPONSE:
+            request_logger.info('返回响应 | request_id=%s | %s | %s | status=%s | %s秒 | resp=%s',
+                                request_id, request.method, request.url.path, status_code, cost,
+                                _truncate(mask_sensitive(response_text)))
+        else:
+            request_logger.info('返回响应 | request_id=%s | %s | %s | status=%s | %s秒',
+                                request_id, request.method, request.url.path, status_code, cost)
         return response
 
     return log_middleware

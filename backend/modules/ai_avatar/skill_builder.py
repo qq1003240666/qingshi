@@ -270,7 +270,7 @@ def build_skill_from_answers(answers: Dict[str, str], fallback_user_name: str = 
         logger.exception('[SkillBuilder] 请求异常 | err=%s', e)
         return {'success': False, 'skill_text': '', 'message': f'AI 生成服务异常: {e}'}
 
-    logger.info('[SkillBuilder] HTTP status=%d | body[:500]=%s', resp.status_code, resp.text[:500])
+    logger.info('[SkillBuilder] HTTP status=%d | body_len=%d', resp.status_code, len(resp.text or ''))
 
     if resp.status_code != 200:
         return {

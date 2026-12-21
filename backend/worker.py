@@ -127,8 +127,8 @@ def _task_weekly_full_backup() -> None:
                 logger.info('[WORKER] [Rule1] 全量备份成功 | archive=%s | oss_key=%s',
                             result.get('archive'), result.get('oss_key'))
             else:
-                logger.warning('[WORKER] [Rule1] 全量备份失败 | message=%s',
-                               result.get('message', ''))
+                logger.error('[WORKER] [Rule1] 全量备份失败 | message=%s',
+                             result.get('message', ''))
         except Exception as err:
             logger.exception('[WORKER] [Rule1] 全量备份未捕获异常: %s', err)
         finally:
@@ -156,8 +156,8 @@ def _task_hourly_incremental_backup() -> None:
                 logger.info('[WORKER] [Rule2] 增量备份成功 | archive=%s | oss_key=%s',
                             result.get('archive'), result.get('oss_key'))
             else:
-                logger.warning('[WORKER] [Rule2] 增量备份失败 | message=%s',
-                               result.get('message', ''))
+                logger.error('[WORKER] [Rule2] 增量备份失败 | message=%s',
+                             result.get('message', ''))
         except Exception as err:
             logger.exception('[WORKER] [Rule2] 增量备份未捕获异常: %s', err)
         finally:
@@ -234,7 +234,7 @@ def main() -> None:
                 logger.info('[WORKER] 手动全量备份成功 | archive=%s | oss_key=%s',
                             result.get('archive'), result.get('oss_key'))
             else:
-                logger.warning('[WORKER] 手动全量备份失败 | message=%s', result.get('message', ''))
+                logger.error('[WORKER] 手动全量备份失败 | message=%s', result.get('message', ''))
         except Exception as err:
             logger.exception('[WORKER] 手动全量备份异常: %s', err)
         return
@@ -247,7 +247,7 @@ def main() -> None:
                 logger.info('[WORKER] 手动增量备份成功 | archive=%s | oss_key=%s',
                             result.get('archive'), result.get('oss_key'))
             else:
-                logger.warning('[WORKER] 手动增量备份失败 | message=%s', result.get('message', ''))
+                logger.error('[WORKER] 手动增量备份失败 | message=%s', result.get('message', ''))
         except Exception as err:
             logger.exception('[WORKER] 手动增量备份异常: %s', err)
         return

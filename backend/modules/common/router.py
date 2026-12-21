@@ -347,7 +347,7 @@ async def wechat_media_audit_notify(request: Request):
     try:
         body_bytes = await request.body()
         body_text = body_bytes.decode('utf-8') if isinstance(body_bytes, (bytes, bytearray)) else str(body_bytes or '')
-        content_audit_logger.info('微信媒体审核回调 | body_preview=%s', body_text[:500] if body_text else '(空)')
+        content_audit_logger.info('微信媒体审核回调 | body_length=%s', len(body_text or ''))
         request_data = parse_wechat_message_push_payload(body_text)
         handle_result = handle_wechat_media_audit_callback_payload(request_data)
         if not handle_result.get('success'):
@@ -396,7 +396,7 @@ async def aliyun_media_audit_notify(request: Request):
             return PlainTextResponse('success')
 
         # 2) 否则视为 JSON 回调（阿里云 Green 图片审核）
-        content_audit_logger.info('阿里云 JSON 回调 | body_preview=%s', body_text[:500] if body_text else '(空)')
+        content_audit_logger.info('阿里云 JSON 回调 | body_length=%s', len(body_text or ''))
         request_data = await request.json()
         handle_result = handle_aliyun_media_audit_callback_payload(request_data if isinstance(request_data, dict) else {})
         if not handle_result.get('success'):

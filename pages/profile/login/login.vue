@@ -14,7 +14,46 @@
 				</view>
 
 				<template v-if="isWebPlatform">
-					<view class="web-form vus-box column">
+					<view class="web-login-tabs">
+						<view
+							class="web-login-tab"
+							:class="{ 'web-login-tab-active': webLoginMode === 'sms' }"
+							@click="switchWebLoginMode('sms')"
+						>
+							<text class="web-login-tab-text">手机号登录</text>
+							<view class="web-login-tab-line"></view>
+						</view>
+						<view
+							class="web-login-tab"
+							:class="{ 'web-login-tab-active': webLoginMode === 'qr' }"
+							@click="switchWebLoginMode('qr')"
+						>
+							<text class="web-login-tab-text">扫码登录</text>
+							<view class="web-login-tab-line"></view>
+						</view>
+					</view>
+					<view v-show="webLoginMode === 'qr'" class="web-qr-card">
+						<template v-if="qrCodeImage">
+							<view class="qr-code-frame" :class="{ 'qr-code-frame-expired': qrExpired }">
+								<image class="qr-code-image" :src="qrCodeImage" mode="aspectFit"></image>
+								<view v-if="qrExpired" class="qr-code-mask" @click="onStartQrLogin">
+									<view class="qr-code-refresh-btn">
+										<text class="qr-code-refresh-text">刷新二维码</text>
+									</view>
+								</view>
+							</view>
+							<text class="qr-code-title vus-color--brown">微信扫码登录</text>
+						</template>
+						<button
+							v-else
+							class="qs-button login-button"
+							:disabled="qrLoading"
+							@click="onStartQrLogin"
+						>
+							{{ qrLoading ? '生成二维码中...' : '获取登录二维码' }}
+						</button>
+					</view>
+					<view v-show="webLoginMode === 'sms'" class="web-form vus-box column">
 						<view class="input-wrapper vus-radius-8 vus-px-24">
 							<input
 								v-model="loginPhone"
@@ -188,6 +227,129 @@ const loginCountdown = ref(0)
 const isSendingCode = ref(false)
 let loginTimer = null
 
+// H5 微信扫码登录：ticket + 小程序码 + 轮询
+const webLoginMode = ref('sms')
+const qrTicketId = ref('')
+const qrCodeImage = ref('')
+const qrLoading = ref(false)
+// 二维码绝对过期时间（毫秒时间戳），剩余秒数每次按当前时间重算，切 Tab 不会漂移
+const qrExpireAt = ref(0)
+const qrRemaining = ref(0)
+const qrExpired = computed(() => !!qrCodeImage.value && qrRemaining.value <= 0)
+let qrPollTimer = null
+let qrTickTimer = null
+
+function syncQrRemaining() {
+	if (!qrExpireAt.value) {
+		qrRemaining.value = 0
+		return 0
+	}
+	qrRemaining.value = Math.max(0, Math.ceil((qrExpireAt.value - Date.now()) / 1000))
+	return qrRemaining.value
+}
+
+function stopQrPolling() {
+	if (qrPollTimer) {
+		clearInterval(qrPollTimer)
+		qrPollTimer = null
+	}
+	if (qrTickTimer) {
+		clearInterval(qrTickTimer)
+		qrTickTimer = null
+	}
+}
+
+function switchWebLoginMode(mode) {
+	const nextMode = mode === 'qr' ? 'qr' : 'sms'
+	if (webLoginMode.value === nextMode) {
+		return
+	}
+	webLoginMode.value = nextMode
+	if (nextMode !== 'qr') {
+		stopQrPolling()
+		return
+	}
+	// 扫码登录视为已阅读并同意协议，进入后直接出码
+	isAgreed.value = true
+	if (!qrCodeImage.value) {
+		onStartQrLogin()
+		return
+	}
+	// 已有二维码：按绝对过期时间重算剩余秒数，未过期就恢复计时与轮询
+	if (syncQrRemaining() > 0) {
+		startQrPolling()
+	}
+}
+
+async function onStartQrLogin() {
+	if (!ensureAgreed() || qrLoading.value) {
+		return
+	}
+	qrLoading.value = true
+	// 刷新时保留旧二维码（显示为过期态），新码返回后替换，避免闪烁
+	stopQrPolling()
+	qrTicketId.value = ''
+	qrExpireAt.value = 0
+	qrRemaining.value = 0
+	try {
+		const response = await httpRequest('/login/h5_qr_create', { client_platform: 'h5' }, { needToken: false })
+		if (!response || response.code !== 200) {
+			uni.showToast({ title: response?.message || '二维码生成失败', icon: 'none' })
+			return
+		}
+		const data = response.data || {}
+		const expireSeconds = Math.max(Number(data.expire_seconds || 60), 1)
+		qrTicketId.value = String(data.ticket_id || '').trim()
+		qrCodeImage.value = String(data.qrcode_base64 || '').trim()
+		qrExpireAt.value = Date.now() + expireSeconds * 1000
+		qrRemaining.value = expireSeconds
+		startQrPolling()
+	} catch (error) {
+		uni.showToast({ title: error?.message || '二维码生成失败', icon: 'none' })
+	} finally {
+		qrLoading.value = false
+	}
+}
+
+function startQrPolling() {
+	stopQrPolling()
+	if (syncQrRemaining() <= 0) {
+		return
+	}
+	qrTickTimer = setInterval(() => {
+		if (syncQrRemaining() <= 0) {
+			stopQrPolling()
+		}
+	}, 1000)
+	qrPollTimer = setInterval(pollQrStatus, 2000)
+}
+
+async function pollQrStatus() {
+	if (!qrTicketId.value || syncQrRemaining() <= 0) {
+		return
+	}
+	try {
+		const response = await httpRequest('/login/h5_qr_query', { ticket_id: qrTicketId.value }, { needToken: false })
+		if (!response) {
+			return
+		}
+		if (response.code === 200 && response.data?.status === 'confirmed') {
+			stopQrPolling()
+			await handleLoginSuccess(response.data || {})
+			return
+		}
+		if (response.code === 200) {
+			return
+		}
+		// 400/404：二维码被使用或已失效，停止轮询并置为过期态
+		stopQrPolling()
+		qrExpireAt.value = 0
+		qrRemaining.value = 0
+	} catch (error) {
+		// 轮询失败静默重试，避免网络抖动打断扫码
+	}
+}
+
 function startCountdown() {
 	loginCountdown.value = 60
 	loginTimer = setInterval(() => {
@@ -203,6 +365,7 @@ onUnmounted(() => {
 	if (loginTimer) {
 		clearInterval(loginTimer)
 	}
+	stopQrPolling()
 })
 
 function syncLoginState() {
@@ -668,6 +831,106 @@ async function loadInviteInfoFromBackend(recordId) {
 	gap: 20rpx;
 }
 
+.web-login-tabs {
+	width: 100%;
+	display: flex;
+	align-items: flex-end;
+	margin-bottom: 32rpx;
+	border-bottom: 1rpx solid rgba(138, 75, 42, 0.12);
+}
+
+.web-login-tab {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	padding-top: 8rpx;
+}
+
+.web-login-tab-text {
+	font-size: 30rpx;
+	color: var(--vus-text-placeholder, #9b9b9b);
+	transition: color 0.2s ease;
+}
+
+.web-login-tab-line {
+	width: 48rpx;
+	height: 4rpx;
+	margin-top: 14rpx;
+	border-radius: 4rpx;
+	background: transparent;
+	transition: background 0.2s ease;
+}
+
+.web-login-tab-active .web-login-tab-text {
+	color: #8a4b2a;
+	font-weight: 600;
+}
+
+.web-login-tab-active .web-login-tab-line {
+	background: #8a4b2a;
+}
+
+.web-qr-card {
+	width: 100%;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 18rpx;
+	margin-bottom: 8rpx;
+}
+
+.qr-code-frame {
+	position: relative;
+	padding: 20rpx;
+	border-radius: 24rpx;
+	background: #ffffff;
+	box-shadow: 0 12rpx 36rpx rgba(95, 46, 24, 0.1);
+	overflow: hidden;
+}
+
+.qr-code-image {
+	width: 340rpx;
+	height: 340rpx;
+	display: block;
+}
+
+.qr-code-title {
+	font-size: 30rpx;
+	font-weight: 600;
+}
+
+/* 过期后二维码模糊成马赛克，中间覆盖刷新按钮 */
+.qr-code-frame-expired .qr-code-image {
+	filter: blur(14rpx) grayscale(60%);
+	opacity: 0.55;
+}
+
+.qr-code-mask {
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 24rpx;
+	background: rgba(255, 255, 255, 0.35);
+}
+
+.qr-code-refresh-btn {
+	padding: 14rpx 32rpx;
+	border-radius: 999rpx;
+	background: #8a4b2a;
+	box-shadow: 0 8rpx 20rpx rgba(95, 46, 24, 0.24);
+}
+
+.qr-code-refresh-text {
+	font-size: 26rpx;
+	color: #ffffff;
+}
+
 .input-wrapper {
 	width: 100%;
 	display: flex;
@@ -848,6 +1111,38 @@ async function loadInviteInfoFromBackend(recordId) {
 
 	.code-btn-text {
 		font-size: 13px;
+	}
+
+	.web-login-tab-text {
+		font-size: 15px;
+	}
+
+	.web-login-tab-line {
+		width: 26px;
+		height: 2px;
+		margin-top: 8px;
+	}
+
+	.qr-code-frame {
+		padding: 12px;
+		border-radius: 14px;
+	}
+
+	.qr-code-image {
+		width: 200px;
+		height: 200px;
+	}
+
+	.qr-code-title {
+		font-size: 16px;
+	}
+
+	.qr-code-refresh-btn {
+		padding: 8px 18px;
+	}
+
+	.qr-code-refresh-text {
+		font-size: 14px;
 	}
 
 	.agreement-text {

@@ -30,10 +30,11 @@
 |--------|--------|----------|----------|------|
 | `user_auth` | 4 | uid, (wx_openid, dy_openid, phone sparse) | - | 用户注册表 |
 | `refresh_tokens` | 3 | uid, refresh_token_hash | expires_at | 刷新令牌 |
+| `login_tickets` | 2 | ticket_id | expire_at | 扫码登录一次性凭证（H5 轮询换取登录态） |
 | `sms_verification_codes` | 2 | - | expire_at | 短信验证码 |
 | `user_profile` | 3 | uid | - | 用户资料 |
 | `tmp_user_profile` | 3 | uid | - | 虚拟用户资料 |
-| `user_storage_quota` | 3 | uid, invite_code(sparse) | invited_by_uid(sparse) | 用户存储配额（含邀请码与邀请记录） |
+| `user_storage_quota` | 3 | uid, invite_code(非空唯一) | invited_by_uid(sparse) | 用户存储配额（含邀请码与邀请记录） |
 | `storage_quota_packages` | 2 | package_id | - | 存储配额套餐 |
 | `storage_quota_pay_orders` | 4 | order_no | - | 配额购买订单 |
 | `storage_quota_pay_logs` | 1 | - | - | 配额订单日志 |
@@ -258,7 +259,7 @@
 | `total_paid_quota_bytes` | int | 否 | 支付购买配额累计 |
 | `total_invited_quota_bytes` | int | 否 | 邀请获得配额累计 |
 | `last_pay_order_no` | string | 否 | 最后一笔支付订单号 |
-| `invite_code` | string | 否 | 该用户的唯一邀请码（全局唯一，稀疏索引） |
+| `invite_code` | string | 否 | 该用户的唯一邀请码（仅非空值参与全局唯一约束） |
 | `invite_count` | int | 否 | 已成功邀请的用户数 |
 | `invite_records` | array | 否 | 邀请记录列表（元素见下方），原 invite_records 集合合并入此 |
 | `invite_code_created_at` | string | 否 | 邀请码生成时间 |
@@ -280,7 +281,7 @@
 | 索引名 | 字段 | unique | sparse |
 |--------|------|--------|--------|
 | `uid_unique` | uid ASC | ✓ | - |
-| `invite_code_unique` | invite_code ASC | ✓ | ✓ |
+| `invite_code_unique` | invite_code ASC | ✓ | -（部分唯一索引：`invite_code` 非空时生效） |
 | `invited_by_uid_sparse` | invited_by_uid ASC | - | ✓ |
 
 ---
@@ -497,7 +498,7 @@
 
 原 `user_invite_codes` 与 `invite_records` 两个集合已废弃，邀请相关数据全部合并入 [`user_storage_quota`](#6-user_storage_quota--用户存储配额表) 文档：
 
-- 用户自身邀请码 → `invite_code`（稀疏唯一索引）
+- 用户自身邀请码 → `invite_code`（非空时唯一，部分唯一索引；未生成邀请码时为空字符串，不参与唯一约束）
 - 邀请人数统计 → `invite_count`
 - 邀请记录明细 → `invite_records` 数组
 - 防重复邀请标记 → 被邀请人配额文档的 `invited_by_uid` / `invited_by_code` 字段

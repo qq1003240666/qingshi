@@ -5,6 +5,7 @@ from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from config import CORS_ALLOW_ORIGINS
 from utils.logging_utils import get_logger, setup_logging
 from utils.middleware_utils import create_request_log_middleware
 
@@ -63,12 +64,14 @@ set_audit_fn(audit_text_fields_before_save)
 
 
 app = FastAPI(title='青史永存后端', version='2.0.0')
+# 跨域来源白名单：由 CORS_ALLOW_ORIGINS 配置，未配置时只允许已知 H5 域名与本地开发来源
+# 认证使用 Authorization 请求头而非 Cookie，因此不开启 allow_credentials
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=['*'],
-    allow_methods=['*'],
-    allow_headers=['*'],
-    allow_credentials=True,
+    allow_origins=CORS_ALLOW_ORIGINS,
+    allow_methods=['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allow_headers=['Authorization', 'Content-Type', 'X-Client-Platform'],
+    allow_credentials=False,
 )
 app.middleware('http')(create_request_log_middleware())
 # 限流中间件：注册在日志中间件之后（Starlette 后注册的更靠外层），优先拦截超限请求

@@ -54,6 +54,14 @@
 			}
 		},
 		{
+			"path": "pages/profile/login/qrConfirm",
+			"style": {
+				"navigationBarTitleText": "网页登录确认",
+				"navigationBarBackgroundColor": "#fbf6ea",
+				"backgroundColor": "#fbf6ea"
+			}
+		},
+		{
 			"path": "pages/profile/register/register",
 			"style": {
 				"navigationStyle": "custom",

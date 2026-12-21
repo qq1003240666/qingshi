@@ -1259,6 +1259,18 @@ function handleAction(action, item) {
 		return
 	}
 
+	// 组织关系树：必须携带 org_id
+	if (action.path === '/pages/discover/organization/orgtree/orgtree' && action.orgId) {
+		uni.navigateTo({ url: `${action.path}?org_id=${encodeURIComponent(action.orgId)}` })
+		return
+	}
+
+	// 个人资料：可选携带 uid（查看他人资料时）
+	if (action.path === '/pages/profile/sub/viewUserinfo/viewUserinfo' && action.targetUid) {
+		uni.navigateTo({ url: `${action.path}?uid=${encodeURIComponent(action.targetUid)}` })
+		return
+	}
+
 	if (isCareerPage && hasCareerParams) {
 		const careerParams = {}
 		if (action.targetYear) careerParams.targetYear = action.targetYear

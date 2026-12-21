@@ -805,7 +805,7 @@ def _submit_douyin_text_antidirt(content: str) -> Dict[str, Any]:
             timeout=5,
         ).json()
     except requests.exceptions.Timeout:
-        content_audit_logger.warning('🎵 抖音文本审核超时自动放行 | content=%s', safe_content[:100])
+        content_audit_logger.warning('🎵 抖音文本审核超时自动放行 | content_len=%s', len(safe_content or ''))
         return {'success': True, 'message': '内容审核超时，已自动放行', 'data': {'suggest': 'pass', 'skipped': True, 'reason': 'timeout'}}
     except Exception:
         logger.exception('抖音文本内容审核请求失败')

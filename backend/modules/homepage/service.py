@@ -1704,7 +1704,7 @@ def update_info(uid: str, request_data: Dict[str, Any]) -> Dict[str, Any]:
         'description': safe_description,
         'updated_at': format_time_text(),
     }, upsert=False, use_set=True)
-    logger.info('[HOMEPAGE] 修改主页信息 | homepage_id=%s | uid=%s | title=%s', safe_homepage_id, safe_uid, safe_title)
+    logger.info('[HOMEPAGE] 修改主页信息 | homepage_id=%s | uid=%s | title_len=%s', safe_homepage_id, safe_uid, len(safe_title or ''))
     return {'success': True, 'message': '修改成功', 'data': {'homepage_id': safe_homepage_id, 'title': safe_title, 'description': safe_description}}
 
 

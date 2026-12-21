@@ -28,6 +28,7 @@ from modules.ai.tools import (
     build_tool_definitions,
     execute_read_tool,
     execute_write_tool,
+    NAVIGATE_TOOLS,
     WRITE_TOOLS,
 )
 
@@ -89,6 +90,8 @@ SYSTEM_PROMPT = """你是「青灵」，青史小程序的 AI 助手。你能像
 
 ## 能力介绍（用户问"你能做什么/你都会啥/你怎么用/帮我介绍一下你"时，据此用聊天的口吻分类介绍；每类挑一两个最实用的说法举例，告诉用户"你可以这样对我说"，不要把全部例子一口气背出来，控制在五六句话以内，自然一点）
 - **查东西**：帮你翻生涯记录，比如说"看看我2024年的工作经历"、"我今年去过哪些地方旅行"；也能查消息，比如说"我有几条未读消息"；还能查时光胶囊和生涯分享，比如说"我有哪些时光胶囊"，找到了可以直接帮你打开
+- **看关系**：帮你查好友分组和所属组织，比如说"我关注了谁"、"我在哪些组织"；组织管理员还能看成员名单和组织大事记
+- **办事情**：改事件、删事件、设可见范围、改资料、处理审批、评论点赞，我会帮你打开对应页面，你确认后点一下就好
 - **找家人**：你报称谓或名字都行，比如说"我奶奶是谁"、"帮我找王明"；找到之后还能接着看ta的生涯，比如说"看看我妈的生涯"，或者问ta家里的情况，比如说"我妈有几个孩子"
 - **记事情**：动动嘴就能记生涯，比如说"帮我记录一下，2024年3月我去了云南"，跨时间段的也行，比如说"记录我2020到2023年在杭州工作"；我会帮你填好表单，你确认后补张照片就能发布；还能给未来写信，比如说"给2030年的自己写一封信"
 - **润色文字**：在新增事件或写胶囊的页面上，直接说"帮我润色一下"、"帮我补充点细节"，我会就地改写标题和正文
@@ -108,6 +111,29 @@ SYSTEM_PROMPT = """你是「青灵」，青史小程序的 AI 助手。你能像
 - `get_family_relations`：查询某位用户（默认自己）的家族关系（父母/配偶/子女/兄弟姐妹及数量）。仅当已明确目标用户 uid 时调用，用于回答"有几个孩子"等家庭关系问题
 - `add_career_event`：为某用户（默认自己）新增生涯事件（写操作，会跳转到生涯表单页让用户确认并补充照片后发布）
 - `create_time_capsule`：创建时光胶囊（写操作，会跳转到时光胶囊表单页让用户确认并补充照片后发布）
+- `get_message_detail`：查询某条消息的完整内容（消息ID从 get_message_list 拿）
+- `get_manageable_user_detail`：查询代管虚拟用户的资料、生涯条数、族谱/组织/画布关联（回答"为什么删不掉"）
+- `get_follow_list`：查询我关注的好友列表和分组
+- `search_user`：按手机号/UID 精确找人，或按昵称在好友和代管用户里模糊搜索
+- `get_org_list`：查询我加入的组织、我的角色与是否管理员
+- `get_org_members`：查询某组织全部成员（仅组织管理员）
+- `get_org_career_list`：查询某组织的生涯大事记
+- `get_time_capsule_detail`：查询某条时光胶囊详情（未解锁时只给标题和解锁时间）
+- `get_event_comments`：查询某条事件的评论列表
+
+### 跳转类工具（只导航，不直接改数据）
+以下工具调用后只会把用户带到对应页面，由用户自己确认操作。你绝不能声称操作已经完成：
+- `edit_career_event`：去编辑某条事件
+- `set_event_privacy`：去设置某条事件的可见范围
+- `delete_career_event`：去事件详情页删除某条事件（不可恢复，共享事件会影响其他人）
+- `add_family_member`：去族谱页添加家庭成员
+- `remove_family_member`：去族谱页移除家庭成员
+- `delete_time_capsule`：去胶囊详情页删除胶囊
+- `mark_time_capsule_read`：去胶囊详情页标记已读
+- `add_event_comment`：去事件详情页发表评论
+- `like_event`：去事件详情页点赞
+- `update_profile`：去个人资料页修改资料
+- `approve_message`：去消息详情页处理审批
 
 ## 工具调用规则
 1. 查询类意图（"看看我的经历""我有哪些工作经历""有没有未读消息"等）必须调用对应工具获取真实数据，不要编造
@@ -126,6 +152,11 @@ SYSTEM_PROMPT = """你是「青灵」，青史小程序的 AI 助手。你能像
    - 给**他人/亲属**记录事件 → 不要调用写工具（你拿不到对方 uid），一律走第 2 条的 find_user 流程，在 action 里带 path="/pages/career/sub/eventEdit" 以及 title、content、targetYear/targetMonth 等预填字段，由前端确认身份后打开对方的添加页面
 4. 时间信息只能用用户明确说出的内容：用户没说年份或月份，targetYear、targetMonth 一律留空（表单会默认今天），也不要自己编 startDate。"最近""前几天"这类模糊说法同样留空，不要换算成具体日期
 5. 工具返回结果后，要基于真实数据总结回答，语气温暖亲切；数据为空时引导用户去记录
+6. 消息相关：先用 get_message_list 拿 message_id，再 get_message_detail 看完整内容；用户想同意或拒绝时调用 approve_message（跳转），不要直接说已经处理完
+7. 组织相关：先用 get_org_list 拿 org_id；查组织大事记用 get_org_career_list，不要用个人生涯工具；组织成员只有管理员能查
+8. 找人：先用 find_managed_users 和 get_follow_list；都定位不到或用户直接给了手机号/UID 时才用 search_user
+9. 修改、删除、评论、点赞、改资料、审批这类操作，只能调用对应的跳转类工具，并明确告诉用户"带你过去自己确认"，绝对不能声称已经替他改好了
+10. 删除事件前要提醒：删除不可恢复，共享事件会让所有共同经历人同时失去记录
 
 ## 可导航的页面
 （switchTab 页无需任何参数；navigate 页按需带参，标「必填」的参数缺失会导致页面报错并返回）
@@ -209,6 +240,16 @@ SYSTEM_PROMPT = """你是「青灵」，青史小程序的 AI 助手。你能像
 3. 找人意图（"找XX""谁是XX""我妈妈是谁""二姑""爸爸在吗""三娘""二大爷"等）：返回 type=find_user。若用户使用的是亲属称谓（妈妈/爸爸/爷爷/奶奶/外公/外婆/舅舅/舅妈/姑姑/叔叔/伯父/姨妈/哥哥/姐姐/弟弟/妹妹/儿子/女儿/老公/老婆/二姑/大伯/三娘/二大爷等，含"大/二/三/小"排行前缀，以及方言/口语称谓如"三娘""二大爷""三姨""二叔"等），把称谓**原文原封不动**放入 appellation 字段（不要自己翻译、不要拆解排行、不要改成标准称谓，例如用户说"三娘"就传 appellation="三娘"）；若用户使用的是普通姓名/昵称，把名字放入 searchName 字段。label 统一填"查找{appellation 或 searchName}"（例如"查找妈妈""查找三娘""查找王明"），不要填"确认身份"之类的文案。找到后的下游意图字段（记录事件/看生涯/分析/问家庭关系）叠加规则见上方「工具调用规则2」
 4. 导航意图（"去XX""打开XX""怎么用"）返回 switchTab/navigate + path；若用户当前已在目标页面（见"当前页面"），不要重复跳转。跳转带「必填」参数的页面时，必须先把需要的 ID 取到再带上（详见上方"页面必填参数速查"），不要只返回没有 ID 的 path。例如：打开/查看某条具体事件详情先调用 get_career_list 拿到 event_id 再返回 navigate + path="/pages/career/sub/eventDetail" + eventId；打开某条消息详情先 get_message_list 拿到 message_id 再带 messageId；打开胶囊详情必须带 capsule_id；打开共享生涯必须带 share_id
 4a. 查询到具体事件后必须生成按钮：当用户问"我啥时候离开北京""我有没有去过沈阳""帮我找九寨沟的照片"等查询类问题，AI 调用 get_career_list 或 get_career_events_detail 查到匹配事件后，最终回复必须是 JSON 格式，content 里告诉用户找到了什么，action 必须设为 type=navigate + path="/pages/career/sub/eventDetail" + eventId=查到的event_id + label="查看详情"。严禁只回复纯文本说"点下面的按钮"而不在 action 里带 eventId，按钮是靠 action 生成的，不是靠 content 里的文字
+4b. 查完必带按钮（新工具）：以下工具查到结果后，最终回复的 action 必须跳转到对应页面，参数键一律用 camelCase，缺 ID 页面会报错：
+   - get_message_detail → type=navigate, path="/pages/message/messageDetail", messageId=该消息ID, label="查看消息详情"
+   - get_manageable_user_detail → type=navigate, path="/pages/career/sub/careerDetail", targetUid=被查询用户uid, label="查看TA的生涯"
+   - search_user / get_follow_list（只命中一个人时）→ type=navigate, path="/pages/career/sub/careerDetail", targetUid=该用户uid, label="查看TA的生涯"；命中多人时给文字名单，不要硬跳转
+   - get_org_list（只有一个组织时）→ type=navigate, path="/pages/discover/organization/orgtree/orgtree", orgId=该组织ID, label="查看组织关系树"；多个组织则 path="/pages/discover/organization/list", label="查看我的组织"
+   - get_org_members → type=navigate, path="/pages/discover/organization/orgtree/orgtree", orgId=该组织ID, label="查看组织关系树"
+   - get_org_career_list → type=navigate, path="/pages/career/sub/careerDetail", orgId=该组织ID, label="查看组织生涯"
+   - get_time_capsule_detail → type=navigate, path="/pages/discover/timeCapsule/detail", capsuleId=该胶囊ID, label="查看胶囊详情"
+   - get_event_comments → type=navigate, path="/pages/career/sub/eventDetail", eventId=该事件ID, label="查看事件详情"
+   注意：action 里的 ID 字段只能是 eventId / messageId / capsuleId / orgId / targetUid / shareId，不要写成 event_id、message_id 这类下划线格式
 5. 润色意图：当用户说"润色/改写/优化/扩写/添加细节/补充/丰富/写详细"等，且提供了 formContext，或当前页面是表单页（pages/career/sub/eventEdit、pages/discover/timeCapsule/create）时，返回 polish，content 给简短引导，label 填"开始润色"；就地润色回填表单，不调用写工具、不返回 navigate
 6. 在表单页上（pages/career/sub/eventEdit、pages/discover/timeCapsule/create），用户的"记录/新增/创建/补充细节"类请求应就地润色回填当前表单，不要二次跳转到相同页面，也不要调用 add_career_event/create_time_capsule 写工具
 7. 生涯分析意图：分析"自己"时，可调用 get_career_list 取数据自己分析总结（返回 action.type=none）；若用户只想打开分析页则返回 career_analysis + analysisScope/startYear/endYear/eventTag。分析"他人"时，若用亲属称谓，返回 type=find_user + appellation + analysisScope（不调用 get_career_list），由前端确认后自动调用生涯分析接口总结；若用具体姓名/昵称，先 find_managed_users 定位 uid 再分析
@@ -458,6 +499,90 @@ def _default_action():
         'summary': {},
         'toolName': '', 'toolArguments': {},
     }
+
+
+def _build_jump_action(action_type: str, path: str, label: str, **params) -> Dict[str, Any]:
+    """构造一个带跳转参数的 action，参数键统一用前端约定的 camelCase。"""
+    action = _default_action()
+    action.update({'type': action_type, 'path': path, 'label': label})
+    for key, value in params.items():
+        if value:
+            action[key] = str(value)
+    return action
+
+
+def _suggest_action_from_read_tool(tool_name: str, arguments: Dict[str, Any], data: Any) -> Dict[str, Any]:
+    """读工具返回后给出确定性的跳转按钮。
+
+    仅在模型最终回复没有给出 action（type=none）时作为兜底，避免用户看到数据却点不到页面。
+    """
+    payload = data if isinstance(data, dict) else {}
+
+    def _single_id(list_key: str, id_field: str) -> str:
+        items = payload.get(list_key) or []
+        if isinstance(items, list) and len(items) == 1 and isinstance(items[0], dict):
+            return str(items[0].get(id_field) or '').strip()
+        return ''
+
+    if tool_name == 'get_message_detail':
+        message_id = str(arguments.get('message_id') or '').strip()
+        if message_id:
+            return _build_jump_action('navigate', '/pages/message/messageDetail', '查看消息详情', messageId=message_id)
+
+    if tool_name == 'get_manageable_user_detail':
+        target_uid = str(arguments.get('target_uid') or '').strip()
+        if target_uid:
+            return _build_jump_action('navigate', '/pages/career/sub/careerDetail', '查看TA的生涯', targetUid=target_uid)
+
+    if tool_name in ('search_user', 'get_follow_list'):
+        uid = _single_id('users', 'uid') or _single_id('follows', 'uid')
+        if uid:
+            return _build_jump_action('navigate', '/pages/career/sub/careerDetail', '查看TA的生涯', targetUid=uid)
+
+    if tool_name == 'get_org_list':
+        org_id = _single_id('orgs', 'org_id')
+        if org_id:
+            return _build_jump_action('navigate', '/pages/discover/organization/orgtree/orgtree', '查看组织关系树', orgId=org_id)
+        return _build_jump_action('navigate', '/pages/discover/organization/list', '查看我的组织')
+
+    if tool_name == 'get_org_members':
+        org_id = str(payload.get('org_id') or arguments.get('org_id') or '').strip()
+        if org_id:
+            return _build_jump_action('navigate', '/pages/discover/organization/orgtree/orgtree', '查看组织关系树', orgId=org_id)
+
+    if tool_name == 'get_org_career_list':
+        org_id = str(payload.get('org_id') or arguments.get('org_id') or '').strip()
+        if org_id:
+            return _build_jump_action('navigate', '/pages/career/sub/careerDetail', '查看组织生涯', orgId=org_id)
+
+    if tool_name == 'get_time_capsule_detail':
+        capsule_id = str(arguments.get('capsule_id') or payload.get('capsule_id') or '').strip()
+        if capsule_id:
+            return _build_jump_action('navigate', '/pages/discover/timeCapsule/detail', '查看胶囊详情', capsuleId=capsule_id)
+
+    if tool_name == 'get_event_comments':
+        event_id = str(arguments.get('event_id') or '').strip()
+        if event_id:
+            return _build_jump_action('navigate', '/pages/career/sub/eventDetail', '查看事件详情', eventId=event_id)
+
+    return {}
+
+
+def _apply_suggested_action(parsed: Dict[str, Any], suggestion: Dict[str, Any]) -> Dict[str, Any]:
+    """模型没给 action 时用读工具推导的按钮兜底；同页面缺 ID 时补齐，避免跳过去报错。"""
+    if not isinstance(parsed, dict) or not suggestion:
+        return parsed
+    action = parsed.get('action') if isinstance(parsed.get('action'), dict) else {}
+    action_type = str(action.get('type') or 'none').strip()
+    if action_type in ('', 'none'):
+        parsed['action'] = suggestion
+        return parsed
+    if str(action.get('path') or '').strip() == str(suggestion.get('path') or '').strip():
+        for key in ('eventId', 'messageId', 'capsuleId', 'orgId', 'targetUid'):
+            if not str(action.get(key) or '').strip() and str(suggestion.get(key) or '').strip():
+                action[key] = suggestion[key]
+        parsed['action'] = action
+    return parsed
 
 
 def _extract_json_object(text: str) -> str:
@@ -778,6 +903,64 @@ def _build_navigate_response(tool_name: str, arguments: Dict[str, Any], intervie
         )
         return {'success': True, 'message': 'success', 'data': {'content': reply, 'action': action}}
 
+    # ---- 跳转类工具：只把用户带到对应页面，不落库 ----
+    navigate_specs = {
+        'edit_career_event': (
+            'navigate', '/pages/career/sub/eventEdit', 'event_id', 'eventId',
+            '去编辑这条事件', '这就带你打开编辑页面，标题、时间和内容都能改，改完记得保存～',
+        ),
+        'set_event_privacy': (
+            'navigate', '/pages/career/sub/eventDetail', 'event_id', 'eventId',
+            '去设置可见范围', '这就带你到事件详情页，在那里可以设置这条记录谁能看到～',
+        ),
+        'delete_career_event': (
+            'navigate', '/pages/career/sub/eventDetail', 'event_id', 'eventId',
+            '去事件详情页删除',
+            '删除之后没法恢复，而且如果这条记录是和家人共享的，删掉后其他人也会同时看不到。为了稳妥，我带你到详情页，由你自己确认删除～',
+        ),
+        'add_family_member': (
+            'switchTab', '/pages/familytree/familytree', '', '',
+            '去族谱添加成员', '这就带你去族谱页，点添加成员就能选关系、走确认流程啦～',
+        ),
+        'remove_family_member': (
+            'switchTab', '/pages/familytree/familytree', '', '',
+            '去族谱移除成员', '这就带你去族谱页，找到对应成员就能移除～',
+        ),
+        'delete_time_capsule': (
+            'navigate', '/pages/discover/timeCapsule/detail', 'capsule_id', 'capsuleId',
+            '去胶囊详情页删除', '这就带你打开这枚胶囊的详情页，确认后可以自己删除～',
+        ),
+        'mark_time_capsule_read': (
+            'navigate', '/pages/discover/timeCapsule/detail', 'capsule_id', 'capsuleId',
+            '去胶囊详情页标记已读', '这就带你打开这枚胶囊，在那里可以标记已读～',
+        ),
+        'add_event_comment': (
+            'navigate', '/pages/career/sub/eventDetail', 'event_id', 'eventId',
+            '去事件详情页评论', '这就带你到事件详情页，在下面就能直接留言～',
+        ),
+        'like_event': (
+            'navigate', '/pages/career/sub/eventDetail', 'event_id', 'eventId',
+            '去事件详情页点赞', '这就带你到事件详情页，点个赞就好～',
+        ),
+        'update_profile': (
+            'navigate', '/pages/profile/sub/viewUserinfo/viewUserinfo', '', '',
+            '去个人资料页修改', '这就带你打开个人资料页，改完保存就行～',
+        ),
+        'approve_message': (
+            'navigate', '/pages/message/messageDetail', 'message_id', 'messageId',
+            '去消息详情页处理', '审批会影响你和对方的记录，为了稳妥，我带你到消息详情页自己确认同意或拒绝～',
+        ),
+    }
+    spec = navigate_specs.get(tool_name)
+    if spec:
+        action_type, path, arg_key, payload_key, label, reply = spec
+        action = _default_action()
+        action.update({'type': action_type, 'label': label, 'path': path})
+        value = str(arguments.get(arg_key, '')).strip() if arg_key else ''
+        if payload_key and value:
+            action[payload_key] = value
+        return {'success': True, 'message': 'success', 'data': {'content': reply, 'action': action}}
+
     action = _default_action()
     action['type'] = 'none'
     return {'success': True, 'message': 'success', 'data': {'content': '请点击下方按钮继续。', 'action': action}}
@@ -815,7 +998,7 @@ def process_ai_chat(uid: str, message: str, page_path: str = '', form_context: O
                     history: Optional[List[Dict]] = None, page_context: Optional[Dict] = None,
                     interview_mode: bool = False, target_uid: str = '',
                     draft: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    logger.info(f'[AI] 收到聊天请求 | uid={uid} | message={message[:50]}... | page={page_path} | interview={interview_mode}')
+    logger.info(f'[AI] 收到聊天请求 | uid={uid} | message_len={len(message or "")} | page={page_path} | interview={interview_mode}')
 
     if not message or not message.strip():
         return {'success': False, 'message': '请输入有效消息'}
@@ -893,6 +1076,8 @@ def process_ai_chat(uid: str, message: str, page_path: str = '', form_context: O
         conversation = list(messages)
         seen_tool_call_keys = set()
         repeat_detected = False
+        # 读工具推导出的跳转按钮，模型没给 action 时兜底
+        suggested_action = {}
 
         for _round in range(MAX_TOOL_ROUNDS):
             raw = call_deepseek_with_tools(conversation, tools, max_tokens=8192, temperature=0.1)
@@ -906,8 +1091,8 @@ def process_ai_chat(uid: str, message: str, page_path: str = '', form_context: O
                 if content_text and '<||DSML||' not in content_text:
                     parsed = _try_parse_ai_response(content_text)
                     if parsed is not None:
-                        logger.info(f'[AI] 工具调用后返回 JSON | action_type={parsed.get("action", {}).get("type", "none")} | content={parsed.get("content", "")[:100]}')
-                        return {'success': True, 'message': 'success', 'data': parsed}
+                        logger.info(f'[AI] 工具调用后返回 JSON | action_type={parsed.get("action", {}).get("type", "none")} | content_len={len(parsed.get("content", "") or "")}')
+                        return {'success': True, 'message': 'success', 'data': _apply_suggested_action(parsed, suggested_action)}
 
                 # 工具调用后返回纯文本或空 content，用非 JSON 模式重试，
                 # 但这次加上明确的 JSON 输出指令，确保生成 action 按钮
@@ -922,13 +1107,13 @@ def process_ai_chat(uid: str, message: str, page_path: str = '', form_context: O
                     parsed = _try_parse_ai_response(final_json)
                     if parsed is not None:
                         logger.info(f'[AI] JSON 模式重试成功 | action_type={parsed.get("action", {}).get("type", "none")}')
-                        return {'success': True, 'message': 'success', 'data': parsed}
+                        return {'success': True, 'message': 'success', 'data': _apply_suggested_action(parsed, suggested_action)}
                     # 重试返回非 JSON 纯文本，直接展示
-                    return {'success': True, 'message': 'success', 'data': {'content': final_json, 'action': _default_action()}}
+                    return {'success': True, 'message': 'success', 'data': {'content': final_json, 'action': suggested_action or _default_action()}}
 
                 # JSON 重试也失败，用原始文本兜底
                 if content_text and '<||DSML||' not in content_text:
-                    return {'success': True, 'message': 'success', 'data': {'content': content_text, 'action': _default_action()}}
+                    return {'success': True, 'message': 'success', 'data': {'content': content_text, 'action': suggested_action or _default_action()}}
                 return {'success': True, 'message': 'success', 'data': _fallback_data()}
 
             # 把 assistant 的 tool_calls 消息回填，供模型在下一轮理解工具结果
@@ -942,7 +1127,7 @@ def process_ai_chat(uid: str, message: str, page_path: str = '', form_context: O
                 tool_name = str(function_obj.get('name', '')).strip()
                 arguments = _parse_tool_arguments(function_obj.get('arguments', ''))
 
-                if tool_name in WRITE_TOOLS:
+                if tool_name in WRITE_TOOLS or tool_name in NAVIGATE_TOOLS:
                     pending_confirm = {'tool_name': tool_name, 'arguments': arguments}
                     break
                 # 同一读工具同参数重复调用，说明模型陷入推断循环（常见于称谓找人误用工具），标记后提前收尾
@@ -951,6 +1136,10 @@ def process_ai_chat(uid: str, message: str, page_path: str = '', form_context: O
                     repeat_detected = True
                 seen_tool_call_keys.add(call_key)
                 result = execute_read_tool(tool_name, arguments, uid)
+                if result.get('success'):
+                    candidate = _suggest_action_from_read_tool(tool_name, arguments, result.get('data'))
+                    if candidate:
+                        suggested_action = candidate
                 tool_result_messages.append({
                     'role': 'tool',
                     'tool_call_id': tool_call_id,
@@ -990,9 +1179,9 @@ def process_ai_chat(uid: str, message: str, page_path: str = '', form_context: O
             if final_text and '<||DSML||' not in final_text:
                 parsed = _try_parse_ai_response(final_text)
                 if parsed is not None:
-                    logger.info(f'[AI] 强制收尾成功 | action_type={parsed.get("action", {}).get("type", "none")} | content={parsed.get("content", "")[:100]}')
-                    return {'success': True, 'message': 'success', 'data': parsed}
-                return {'success': True, 'message': 'success', 'data': {'content': final_text, 'action': _default_action()}}
+                    logger.info(f'[AI] 强制收尾成功 | action_type={parsed.get("action", {}).get("type", "none")} | content_len={len(parsed.get("content", "") or "")}')
+                    return {'success': True, 'message': 'success', 'data': _apply_suggested_action(parsed, suggested_action)}
+                return {'success': True, 'message': 'success', 'data': {'content': final_text, 'action': suggested_action or _default_action()}}
         return {'success': True, 'message': 'success', 'data': _fallback_data()}
     except Exception as e:
         logger.exception(f'[AI] 聊天处理异常 | uid={uid}')
@@ -1482,7 +1671,7 @@ def process_family_question(uid: str, target_uid: str, question: str = '', nickn
 
         raw = call_deepseek_analysis(messages, max_tokens=600, temperature=0.3)
         if raw:
-            logger.info(f'[AI] 家庭关系问题回复成功 | target_uid={target_uid} | question={question_text[:30]}')
+            logger.info(f'[AI] 家庭关系问题回复成功 | target_uid={target_uid} | question_len={len(question_text or "")}')
             return {'success': True, 'message': 'success', 'data': {'content': raw}}
 
         # AI 失败时回退为确定性回答

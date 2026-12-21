@@ -2152,7 +2152,7 @@ def get_douyin_access_token() -> Dict[str, Any]:
             json={'appid': DY_APPID, 'secret': DY_APPSECRET, 'grant_type': 'client_credential'},
             timeout=10,
         )
-        logger.info(f'抖音access_token请求: POST /api/apps/v2/token | status={resp.status_code} | body={resp.text[:500]}')
+        logger.info(f'抖音access_token请求: POST /api/apps/v2/token | status={resp.status_code} | resp_len={len(resp.text or "")}')
         if resp.status_code != 200:
             return {'success': False, 'data': {}, 'message': f'抖音 access_token 请求失败: HTTP {resp.status_code}'}
         token_data = resp.json()
@@ -2845,9 +2845,9 @@ def send_aliyun_sms(phone: str, template_code: str, template_param: dict) -> Dic
         return {'success': False, 'message': '短信服务请求失败'}
 
     if result.get('Code') != 'OK':
-        logger.error('阿里云短信发送失败 | phone=%s | code=%s | message=%s', phone, result.get('Code'), result.get('Message'))
+        logger.error('阿里云短信发送失败 | phone=***%s | code=%s | message=%s', str(phone or '')[-4:], result.get('Code'), result.get('Message'))
         return {'success': False, 'message': result.get('Message', '短信发送失败')}
-    logger.info('阿里云短信发送成功 | phone=%s | biz_id=%s', phone, result.get('BizId', ''))
+    logger.info('阿里云短信发送成功 | phone=***%s | biz_id=%s', str(phone or '')[-4:], result.get('BizId', ''))
     return {'success': True, 'message': '短信发送成功'}
 
 
@@ -3012,7 +3012,7 @@ def handle_phone_bind(uid: str, phone: str) -> Dict[str, Any]:
 
     db_operator.update_one('user_auth', {'uid': safe_uid}, {'phone': safe_phone}, use_set=True)
     db_operator.update_one('user_profile', {'uid': safe_uid}, {'phone': safe_phone}, use_set=True)
-    logger.info('用户手机号绑定成功 | uid=%s | phone=%s', safe_uid, safe_phone)
+    logger.info('用户手机号绑定成功 | uid=%s | phone=***%s', safe_uid, str(safe_phone or '')[-4:])
     return build_api_response(200, '手机号绑定成功')
 
 
@@ -3028,7 +3028,7 @@ def handle_phone_unbind(uid: str) -> Dict[str, Any]:
 
     db_operator.update_one('user_auth', {'uid': safe_uid}, {'phone': ''}, use_set=True)
     db_operator.update_one('user_profile', {'uid': safe_uid}, {'phone': ''}, use_set=True)
-    logger.info('用户手机号解绑成功 | uid=%s | phone=%s', safe_uid, current_phone)
+    logger.info('用户手机号解绑成功 | uid=%s | phone=***%s', safe_uid, str(current_phone or '')[-4:])
     return build_api_response(200, '手机号解绑成功')
 
 
