@@ -9,11 +9,14 @@
 				<view v-if="showBack" class="title-back" @click="$emit('back')">返回</view>
 			</view>
 			<view class="title-uid-row">
-				<view class="title-uid" @click.stop="copyUid">{{ uidShort }}</view>
+				<view class="title-uid" @click.stop="copyUid">UID {{ uidShort }}</view>
 				<view v-if="uid" class="title-uid-copy" @click.stop="copyUid">
 					<image class="title-uid-copy-icon" src="/static/base/copy.png" mode="aspectFit"></image>
 				</view>
 			</view>
+		</view>
+		<view class="title-close vus-box items-center" aria-label="关闭" @click="$emit('close')">
+			<uni-icons type="closeempty" size="20" color="var(--vus-primary-dark)" />
 		</view>
 	</view>
 </template>
@@ -27,10 +30,10 @@ const props = defineProps({
 	showBack: { type: Boolean, default: false },
 })
 
-defineEmits(['back'])
+defineEmits(['back', 'close'])
 
 const avatarUrl = computed(() => props.userinfo.avatar_display_url || props.userinfo.avatar || props.userinfo.avatar_url || '/static/navigationbar/profile.png')
-const displayName = computed(() => props.userinfo.nickname || props.userinfo.username || props.uid || '未知成员')
+const displayName = computed(() => props.userinfo.username || props.userinfo.nickname || props.uid || '未知成员')
 const isLongName = computed(() => displayName.value.length > 6)
 const uidShort = computed(() => {
 	const safe = String(props.uid || '')
@@ -66,8 +69,10 @@ function copyUid() {
 }
 
 .title-avatar {
-	width: 74rpx;
-	height: 74rpx;
+	width: 88rpx;
+	height: 88rpx;
+	border: 4rpx solid #fffbf2;
+	box-shadow: var(--vus-shadow-sm);
 	border-radius: 50%;
 	overflow: hidden;
 	background: #eadcc9;
@@ -90,7 +95,18 @@ function copyUid() {
 	gap: 12rpx;
 }
 
+.title-close {
+	width: 60rpx;
+	height: 60rpx;
+	border-radius: 50%;
+	justify-content: center;
+	background: rgba(138, 109, 59, 0.08);
+	flex-shrink: 0;
+	cursor: pointer;
+}
+
 .title-username {
+	font-family: "Songti SC", SimSun, serif;
 	flex: 1;
 	min-width: 0;
 	font-size: 28rpx;
@@ -113,7 +129,7 @@ function copyUid() {
 }
 
 .title-uid {
-	font-size: 18rpx;
+	font-size: 22rpx;
 	color: var(--vus-primary);
 	word-break: break-all;
 }
@@ -172,7 +188,7 @@ function copyUid() {
 }
 
 .title-uid {
-	font-size: 11px;
+	font-size: 12px;
 }
 
 .title-uid-copy {

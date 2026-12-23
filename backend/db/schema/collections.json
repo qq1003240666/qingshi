@@ -891,7 +891,7 @@
         {"name": "expire_at", "type": "date", "required": false, "desc": "TTL 到期时间（跟随会话）"}
       ],
       "indexes": [
-        {"name": "session_item_unique", "keys": [["session_id", "ASC"], ["item_id", "ASC"]], "unique": true, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "同一会话内 item_id 唯一（幂等）"},
+        {"name": "session_item_unique", "keys": [["session_id", "ASC"], ["item_id", "ASC"]], "unique": true, "sparse": false, "partialFilterExpression": {"item_id": {"$type": "string"}}, "expireAfterSeconds": null, "desc": "同一会话内 item_id 唯一（幂等）；仅约束 item_id 为字符串的记录，缺失 item_id 的历史行不参与"},
         {"name": "session_status_idx", "keys": [["session_id", "ASC"], ["status", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "按会话+状态查图片"},
         {"name": "object_key_sparse", "keys": [["object_key", "ASC"]], "unique": false, "sparse": true, "partialFilterExpression": null, "expireAfterSeconds": null, "desc": "object_key 稀疏索引（手机直传查重）"},
         {"name": "expire_at_ttl", "keys": [["expire_at", "ASC"]], "unique": false, "sparse": false, "partialFilterExpression": null, "expireAfterSeconds": 0, "desc": "图片记录过期自动清理"}

@@ -2,10 +2,7 @@
 	<uni-popup ref="popupRef" type="center" :mask-click="true" @change="handlePopupChange">
 		<view class="add-popup">
 			<!-- 标题栏 -->
-			<view class="popup-header">
-				<text class="popup-title">添加{{ addTargetLabel }}成员</text>
-				<text class="popup-close" @click="handleClose">×</text>
-			</view>
+			<FamilyDialogHeader :title="'添加' + addTargetLabel" @close="handleClose" />
 
 			<!-- 分段器 -->
 			<view class="tab-bar">
@@ -114,10 +111,10 @@
 						<text class="form-label">性别</text>
 						<radio-group class="radio-row" @change="handleTmpGenderChange">
 							<label class="radio-label">
-								<radio :value="1" color="#4299e1" :checked="resolvedTmpGenderIndex === 1" :disabled="genderSelectLocked && resolvedTmpGenderIndex !== 1" /> 男
+								<radio :value="1" color="#477467" :checked="resolvedTmpGenderIndex === 1" :disabled="genderSelectLocked && resolvedTmpGenderIndex !== 1" /> 男
 							</label>
 							<label class="radio-label">
-								<radio :value="2" color="#ff6b8b" :checked="resolvedTmpGenderIndex === 2" :disabled="genderSelectLocked && resolvedTmpGenderIndex !== 2" /> 女
+								<radio :value="2" color="#9b4733" :checked="resolvedTmpGenderIndex === 2" :disabled="genderSelectLocked && resolvedTmpGenderIndex !== 2" /> 女
 							</label>
 						</radio-group>
 					</view>
@@ -140,6 +137,7 @@
 </template>
 
 <script setup>
+import FamilyDialogHeader from './FamilyDialogHeader.vue'
 import { ref, computed, watch } from 'vue'
 import HistoryDatePicker from '@/components/history-date-picker/HistoryDatePicker.vue'
 import { calculateHistoryAge, formatHistoryDate, parseHistoryDate } from '@/utils/historyDate'
@@ -194,7 +192,7 @@ const addTargetLabel = computed(() => {
 		if (rel === 'woman') return '妻子'
 		if (rel === 'child') return '子女'
 	}
-	return '家庭'
+	return '家庭成员'
 })
 
 // 性别锁定（某些角色性别固定，如父亲=男、母亲=女）
@@ -334,63 +332,45 @@ watch(
 	height: 80vh;
 	max-height: 85vh;
 	border-radius: 28rpx;
-	background: var(--vus-text-inverse);
+	background: var(--vus-bg-card);
+	box-shadow: var(--vus-shadow-lg);
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
 }
 
-.popup-header {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	padding: 28rpx 32rpx;
-	border-bottom: 2rpx solid rgba(138, 109, 59, 0.12);
-	background: linear-gradient(135deg, rgba(138, 75, 42, 0.06), rgba(200, 150, 101, 0.06));
-}
 
-.popup-title {
-	font-size: 34rpx;
-	font-weight: 700;
-	color: var(--vus-text-title);
-}
 
-.popup-close {
-	font-size: 44rpx;
-	color: var(--vus-accent);
-	width: 56rpx;
-	height: 56rpx;
-	line-height: 50rpx;
-	text-align: center;
-}
 
 .tab-bar {
 	display: flex;
-	padding: 0 24rpx;
-	background: var(--vus-text-inverse);
-	border-bottom: 2rpx solid rgba(138, 109, 59, 0.1);
+	flex-shrink: 0;
+	margin: 24rpx 24rpx 0;
+	padding: 6rpx;
+	background: var(--vus-bg-deep);
+	border-radius: 999rpx;
 }
 
 .tab-item {
 	flex: 1;
 	text-align: center;
-	padding: 24rpx 0;
-	font-size: 28rpx;
-	color: var(--vus-primary);
-	border-bottom: 4rpx solid transparent;
-	transition: all 0.2s;
+	padding: 16rpx 0;
+	border-radius: 999rpx;
+	font-size: 26rpx;
+	color: var(--vus-text-secondary);
 }
 
 .tab-item.active {
-	color: var(--vus-accent);
+	background: linear-gradient(135deg, var(--vus-primary), var(--vus-primary-dark));
+	color: #fff;
 	font-weight: 600;
-	border-bottom-color: #c89665;
 }
 
 .popup-body {
 	flex: 1;
+	min-height: 0;
 	overflow-y: auto;
-	padding: 32rpx;
+	padding: 26rpx;
 }
 
 .tab-content {
@@ -401,10 +381,9 @@ watch(
 
 /* 场景提示 */
 .scene-hint {
-	padding: 18rpx 22rpx;
-	border-radius: 14rpx;
-	background: rgba(255, 241, 224, 0.7);
-	border: 2rpx solid rgba(138, 75, 42, 0.12);
+	padding: 14rpx 20rpx;
+	border-left: 4rpx solid #b4905f;
+	background: #f7eedf;
 }
 
 .scene-hint-text {
@@ -479,7 +458,7 @@ watch(
 
 .qr-placeholder-text {
 	font-size: 26rpx;
-	color: #b09c84;
+	color: var(--vus-text-secondary);
 }
 
 .qr-hint {
@@ -541,6 +520,7 @@ watch(
 }
 
 .search-input {
+	min-width: 0;
 	flex: 1;
 	height: 72rpx;
 	padding: 0 20rpx;
@@ -580,6 +560,8 @@ watch(
 }
 
 .result-copy {
+	min-width: 0;
+	overflow-wrap: anywhere;
 	flex: 1;
 	display: flex;
 	flex-direction: column;
@@ -609,13 +591,13 @@ watch(
 }
 
 .meta-gender.gender-male {
-	color: #2d6cdf;
-	background: rgba(45, 108, 223, 0.1);
+	color: #35675d;
+	background: #e6f0eb;
 }
 
 .meta-gender.gender-female {
-	color: #d24b6b;
-	background: rgba(210, 75, 107, 0.1);
+	color: #93452e;
+	background: #f7e7dc;
 }
 
 .meta-gender.gender-unknown {
@@ -628,14 +610,14 @@ watch(
 }
 
 .meta-uid {
-	color: #b09c84;
+	color: var(--vus-text-secondary);
 	font-family: monospace;
 }
 
 .empty-tips {
 	text-align: center;
 	font-size: 26rpx;
-	color: #b09c84;
+	color: var(--vus-text-secondary);
 	padding: 60rpx 0;
 }
 
@@ -684,7 +666,8 @@ watch(
 
 /* 通用按钮 */
 .action-button {
-	background: linear-gradient(135deg, var(--vus-accent), #c89665);
+	flex-shrink: 0;
+	background: linear-gradient(135deg, var(--vus-primary), var(--vus-primary-dark));
 	color: #fff;
 	font-size: 28rpx;
 	border-radius: 12rpx;

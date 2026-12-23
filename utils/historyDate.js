@@ -142,6 +142,14 @@ export function calculateHistoryAge(birthDate, endDate = '') {
 	return Math.max(age, 0)
 }
 
+// 月刻度按月末计算周岁，最后一个月最多算到今天或档案的结束日。
+export function calculateTimelineAge(birthday, year, month, endDate = '') {
+	if (!birthday || !year || !month) return 0
+	const monthEnd = [year, month, getDaysInHistoryMonth(year, month)].join('-')
+	const limit = endDate || getTodayHistoryDate()
+	return calculateHistoryAge(birthday, compareHistoryDates(monthEnd, limit) > 0 ? limit : monthEnd)
+}
+
 export function getTotalMonthsBetweenHistoryDates(startDate, endDate) {
 	const start = parseHistoryDate(startDate)
 	const end = parseHistoryDate(endDate)

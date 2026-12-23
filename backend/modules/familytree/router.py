@@ -44,7 +44,9 @@ async def get_family_data(request_data: dict = Body(...), token: Optional[str] =
             return build_api_response(404, '当前成员族谱索引不存在')
         layer_id = get_selected_family_layer_id(family_uid_document, select_family_type, select_child_family_index)
         if not layer_id:
-            return build_api_response(404, '未找到对应家庭层')
+            if select_family_type == 'parent':
+                return build_api_response(404, '暂未添加父母关系')
+            return build_api_response(404, '暂未添加配偶或子女关系')
         layer_document = get_family_layer_document(layer_id)
         if not layer_document:
             return build_api_response(404, '家庭层不存在')

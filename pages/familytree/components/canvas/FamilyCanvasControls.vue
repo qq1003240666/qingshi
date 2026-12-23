@@ -1,14 +1,18 @@
 <template>
-	<view class="controls-panel" :style="{ top: topOffset }">
-		<view class="control-btn" @click="$emit('zoom-in')">
+	<view class="controls-panel" :class="{ labelled: showLabels }" :style="{ top: topOffset }">
+		<view class="control-btn" aria-label="放大" @click="$emit('zoom-in')">
 			<image class="control-btn-icon" :src="CANVAS_ICON_ZOOM_IN" mode="aspectFit" />
+			<text v-if="showLabels">放大</text>
 		</view>
-		<view class="control-btn" @click="$emit('center')">
+		<view class="control-btn" aria-label="居中" @click="$emit('center')">
 			<image class="control-btn-icon" :src="CANVAS_ICON_CENTER" mode="aspectFit" />
+			<text v-if="showLabels">居中</text>
 		</view>
-		<view class="control-btn" @click="$emit('zoom-out')">
+		<view class="control-btn" aria-label="缩小" @click="$emit('zoom-out')">
 			<image class="control-btn-icon" :src="CANVAS_ICON_ZOOM_OUT" mode="aspectFit" />
+			<text v-if="showLabels">缩小</text>
 		</view>
+		<slot />
 	</view>
 </template>
 
@@ -16,6 +20,7 @@
 import { CANVAS_ICON_ZOOM_IN, CANVAS_ICON_CENTER, CANVAS_ICON_ZOOM_OUT } from '@/common/canvasControlIcons'
 
 defineProps({
+	showLabels: Boolean,
 	// 面板顶部偏移，默认与 familytree 保持一致；其他页面可传入 px/rpx 值下移
 	topOffset: {
 		type: String,
@@ -65,6 +70,28 @@ defineEmits(['zoom-out', 'center', 'zoom-in'])
 .control-btn-icon {
 	width: 20px;
 	height: 20px;
+}
+
+.controls-panel.labelled {
+	padding: 6rpx;
+	border-radius: 26rpx;
+	box-shadow: var(--vus-shadow-base);
+}
+
+.labelled .control-btn {
+	width: 86rpx;
+	height: 88rpx;
+	flex-direction: column;
+	gap: 4rpx;
+	font-size: 21rpx;
+	line-height: 1.2;
+	color: var(--vus-primary-dark);
+	cursor: pointer;
+}
+
+.labelled .control-btn-icon {
+	width: 38rpx;
+	height: 38rpx;
 }
 
 /* #ifdef H5 */

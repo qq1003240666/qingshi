@@ -3,7 +3,7 @@ from shared.response import build_api_response
 from shared.time_utils import now_ts
 from shared.uid_utils import generate_share_id
 from shared.wechat_openapi import generate_platform_qrcode
-from modules.career.service import can_manage_career_target
+from modules.career.service import can_manage_career_target, get_career_timeline_document
 from utils.mongodb_utils import db_operator
 from utils.logging_utils import get_logger
 
@@ -171,7 +171,7 @@ def update_share(uid: str, share_id: str, title: str = None, event_ids: list = N
     return build_api_response(200, '分享已更新')
 
 
-def get_shared_career(share_id: str) -> dict:
+def get_shared_career(share_id: str, event_id: str = '') -> dict:
     """公开接口：根据 share_id 获取分享内容（无需登录）"""
     share_result = db_operator.find_one(
         'share_career',
@@ -181,12 +181,24 @@ def get_shared_career(share_id: str) -> dict:
     if not share:
         return build_api_response(404, '分享不存在或已删除')
 
-    # 获取事件列表
-    events_result = db_operator.find_many(
-        'career_events',
-        {'event_id': {'$in': share.get('event_ids', [])}}
-    )
-    events = events_result.get('data', []) if events_result.get('success') else []
+    # 分享只展示仍在归属时间轴上的事件，退出共同经历后旧分享也同步失效。
+    owner = str(share.get('uid') or '').strip()
+    if not owner:
+        return build_api_response(404, '分享不存在或已删除')
+    kind = 'organization' if owner.startswith('org_') else 'user'
+    timeline = get_career_timeline_document(owner, kind, owner)
+    linked = {item.get('event_id') for item in timeline.get('event_list', []) if isinstance(item, dict)}
+    allowed = [key for key in (share.get('event_ids') or []) if isinstance(key, str) and key in linked]
+    if event_id:
+        if event_id not in allowed:
+            return build_api_response(404, '事件不存在或已移出分享')
+        allowed = [event_id]
+    events_result = db_operator.find_many('career_events', {'event_id': {'$in': allowed}})
+    if not events_result.get('success'):
+        return build_api_response(500, '查询分享事件失败')
+    events = events_result.get('data') or []
+    if event_id and not events:
+        return build_api_response(404, '事件不存在或已移出分享')
 
     return build_api_response(200, '查询成功', {
         'share_info': {

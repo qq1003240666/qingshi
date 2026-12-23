@@ -34,7 +34,8 @@
 				<!-- AI 提示 -->
 				<view class="ai-hint-bar" @click="openAiAssistant">
 					<image class="ai-hint-icon" src="/static/base/qingling.png" mode="aspectFit" />
-					<text class="ai-hint-text">青灵可以帮你查询内容、分析生涯，点击试试～</text>
+					<text class="ai-hint-text vus-flex-1">问青灵，查找或梳理生涯经历</text>
+					<uni-icons type="right" size="16" color="var(--vus-primary)" />
 				</view>
 
 				<!-- 分类筛选 -->
@@ -107,7 +108,7 @@
 				</view>
 
 				<!-- 事件列表 -->
-				<view class="nearest-event-box vus-radius-22">
+				<view v-if="(filteredLifeExperiences.length || nearestExperiences.length) && (isCalendarMode || (currentLeftYear && currentLeftMonth))" class="nearest-event-box vus-radius-22">
 					<text class="box-title vus-fw-700">
 						{{ isCalendarMode ? `【${formatCareerYear(calendarYear)}年${calendarMonth}月】事件列表` : (currentGranularity === 1 ? `【${formatCareerYear(currentLeftYear)}年${currentLeftMonth}月】事件列表` : `【${formatCareerYear(nearest5YearScale)}年】事件列表`) }}
 					</text>
@@ -129,7 +130,6 @@
 								<text class="event-date vus-lh-1-7" user-select>{{ getExperienceDateDesc(experience) }}</text>
 								<view class="event-content-wrap">
 									<text class="event-content vus-lh-1-7" user-select>{{ experience.content || '暂无内容' }}</text>
-									<view v-if="experience.content" class="event-content-fade"></view>
 								</view>
 							</view>
 						</template>
@@ -140,7 +140,7 @@
 				</view>
 			</view>
 		</scroll-view>
-		<AiFloatingAssistant ref="aiAssistantRef" />
+		<AiFloatingAssistant hide-trigger ref="aiAssistantRef" />
 	</view>
 
 	<!-- 收藏面板：分组 + 备注（可空）；已收藏时可换分组、取消关注 -->
@@ -161,6 +161,7 @@ import { getOrgInfo } from '@/utils/orgCache'
 import { APP_CONFIG } from '@/config/app'
 import FollowGroupPicker from '@/components/follow-group-picker/follow-group-picker.vue'
 import { followState, loadFollowCache } from '@/utils/followCache'
+import { addHistoryMonths, calculateTimelineAge } from '@/utils/historyDate'
 import { useCareerDateTools } from './useCareerDateTools.js'
 import { CAREER_EVENT_TYPE_OPTIONS, getCareerLabelIcon, getCareerLabelText, getCareerLabelTheme, getCareerLabelOpaqueBg, getCareerPhaseColor, formatCareerDate, formatCareerYear } from './useCareerDisplay.js'
 import { useCareerTimelineScroll2 } from './useCareerTimelineScroll2.js'
@@ -270,11 +271,10 @@ const filteredLifeExperiences = computed(() => {
 	})
 })
 
-const currentAge = computed(() => {
-	if (!currentLeftYear.value || !character.value.birthYear) return 0
-	return currentLeftYear.value - character.value.birthYear
-})
-const currentAgeLabel = computed(() => `${Math.max(currentAge.value, 0)}岁`)
+const currentAge = computed(() => calculateTimelineAge(
+	character.value.birthday, currentLeftYear.value, currentLeftMonth.value, character.value.deathday
+))
+const currentAgeLabel = computed(() => shareHideAge.value ? '' : `${Math.max(currentAge.value, 0)}岁`)
 const lifeSpanText = computed(() => {
 	if (isOrganizationMode.value) {
 		if (!character.value.birthday) return '暂无组织成立时间'
@@ -499,6 +499,10 @@ function processPhaseExperiences() {
 	}).filter(Boolean)
 }
 function isExperienceInCurrentRange(exp) {
+	if (isCalendarMode.value) {
+		if (exp.is_phase_event) return isPhaseEventInMonth(exp, calendarYear.value, calendarMonth.value)
+		return getYearFromDate(exp.date) === calendarYear.value && getMonthFromDate(exp.date) === calendarMonth.value
+	}
 	if (exp.is_phase_event) {
 		return isPhaseEventInMonth(exp, currentLeftYear.value, currentLeftMonth.value)
 	}
@@ -563,7 +567,7 @@ function openExperienceDetail(experience) {
 	const targetQuery = isOrganizationMode.value
 		? `org_id=${encodeURIComponent(targetUid.value)}&type=organization`
 		: `uid=${encodeURIComponent(targetUid.value)}`
-	uni.navigateTo({ url: `/pages/career/sub/eventDetail?event_id=${safeExperience.id || safeExperience.event_id || ''}&${targetQuery}&readonly=1` })
+	uni.navigateTo({ url: `/pages/career/sub/eventDetail?event_id=${safeExperience.id || safeExperience.event_id || ''}&${targetQuery}&readonly=1&share_id=${encodeURIComponent(shareId.value)}` })
 }
 
 const profileLabelPalette = [
@@ -615,7 +619,8 @@ watch(loading, async (val) => {
 })
 
 function switchGranularity(index) {
-	if (granularityIndex.value === index) return
+	if (!isCalendarMode.value && granularityIndex.value === index) return
+	isCalendarMode.value = false
 	granularityIndex.value = index
 	nextTick(() => { processPhaseExperiences(); scrollToTargetYear(currentLeftYear.value, currentLeftMonth.value); calculateNearestExperiences() })
 }
@@ -625,11 +630,13 @@ function toggleCalendarMode() {
 	calculateNearestExperiences()
 }
 function changeCalendarMonth(step) {
-	let m = calendarMonth.value + step; let y = calendarYear.value
-	if (m > 12) { m = 1; y += 1 }; if (m < 1) { m = 12; y -= 1 }
-	calendarYear.value = y; calendarMonth.value = m
-	currentLeftYear.value = y; currentLeftMonth.value = m
-	currentDate.value = `${y}-${String(m).padStart(2, '0')}-01`
+	const { year, month } = addHistoryMonths(`${calendarYear.value}-${calendarMonth.value}-01`, step)
+	if (!year || Math.abs(year) > 9999) return
+	calendarYear.value = year
+	calendarMonth.value = month
+	currentLeftYear.value = year
+	currentLeftMonth.value = month
+	currentDate.value = `${year}-${String(month).padStart(2, '0')}-01`
 	calculateNearestExperiences()
 }
 
@@ -663,9 +670,10 @@ function initCharacterInfo() {
 	}
 	startDate.value = character.value.birthday
 	endDate.value = `${character.value.endYear}-${String(character.value.endMonth).padStart(2, '0')}-01`
-	currentLeftYear.value = character.value.endYear; currentLeftMonth.value = character.value.endMonth
-	currentDate.value = `${character.value.endYear}-${String(character.value.endMonth).padStart(2, '0')}-01`
-	nearest5YearScale.value = character.value.endYear
+	// endYear / endMonth 是标尺右侧留白。首屏选中今天或生涯结束所在的月份。
+	currentLeftYear.value = character.value.deathYear; currentLeftMonth.value = character.value.deathMonth
+	currentDate.value = `${character.value.deathYear}-${String(character.value.deathMonth).padStart(2, '0')}-01`
+	nearest5YearScale.value = character.value.deathYear
 	scrollLeftValue.value = 0
 	processPhaseExperiences()
 	calculateNearestExperiences()
@@ -743,7 +751,7 @@ onUnload(() => {
 
 <style scoped>
 .life-container {
-	width: 100vw;
+	width: 100%;
 	min-height: 100vh;
 	background:
 		radial-gradient(120% 68% at 50% -8%, #fffdf8 0%, rgba(255, 253, 248, 0) 58%),
@@ -890,8 +898,8 @@ onUnload(() => {
 	flex-shrink: 0;
 }
 .ai-hint-text {
-	font-size: 24rpx;
-	color: var(--vus-primary);
+	font-size: 26rpx;
+	color: var(--vus-primary-dark);
 }
 
 .calendar-container {
@@ -1096,20 +1104,13 @@ onUnload(() => {
 	margin-top: 10rpx;
 }
 .event-content {
-	display: block;
-	font-size: 24rpx;
-	max-height: 164rpx;
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 4;
+	font-size: 26rpx;
+	max-height: 6.8em;
 	overflow: hidden;
 	color: var(--vus-text-muted);
-}
-.event-content-fade {
-	position: absolute;
-	left: 0;
-	right: 0;
-	bottom: 0;
-	height: 56rpx;
-	background: linear-gradient(180deg, rgba(246,236,223,0) 0%, rgba(246,236,223,0.92) 72%, var(--vus-bg-panel) 100%);
-	pointer-events: none;
 }
 .empty-event-tip {
 	padding: 32rpx 24rpx;
@@ -1121,6 +1122,16 @@ onUnload(() => {
 	border-radius: 18rpx;
 }
 /* #ifdef H5 */
+@media screen and (max-width: 767px) {
+	.life-container {
+		min-height: 0;
+	}
+
+	.page-scroll {
+		height: calc(100vh - var(--window-top, 0px) - var(--window-bottom, 0px));
+	}
+}
+
 @media screen and (min-width: 768px) {
 	.life-container {
 		width: 100%;

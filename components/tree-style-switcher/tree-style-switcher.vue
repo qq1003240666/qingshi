@@ -1,14 +1,17 @@
 <template>
-	<view v-if="visible" class="style-switcher-overlay" @click="$emit('update:visible', false)">
+	<view v-if="visible" class="style-switcher-overlay" :class="{ 'family-styles': family }" @click="$emit('update:visible', false)">
 		<view class="style-switcher-dialog" @click.stop>
 			<view class="style-switcher-header">
-				<text class="style-switcher-title">星空</text>
-				<view class="style-switcher-close" @click="$emit('update:visible', false)">x</view>
+				<text class="style-switcher-title">{{ family ? '族谱样式' : '星空' }}</text>
+				<view class="style-switcher-close" @click="$emit('update:visible', false)">
+					<uni-icons v-if="family" type="closeempty" size="20" color="var(--vus-primary-dark)" />
+					<text v-else>x</text>
+				</view>
 			</view>
 
 			<view class="style-switcher-tabs">
 				<view class="style-switcher-tab" :class="{ active: tab === 'canvas' }" @click="tab = 'canvas'">
-					<text class="style-switcher-tab-text">画布</text>
+					<text class="style-switcher-tab-text">{{ family ? '背景' : '画布' }}</text>
 				</view>
 				<view class="style-switcher-tab" :class="{ active: tab === 'card' }" @click="tab = 'card'">
 					<text class="style-switcher-tab-text">卡片</text>
@@ -18,7 +21,13 @@
 			<view v-if="tab === 'canvas'" class="style-preset-list">
 				<view v-for="preset in canvasPresets" :key="preset.id" class="style-preset-card" :class="{ active: preset.id === canvasId }" @click="$emit('select-canvas', preset.id)">
 					<view class="preset-canvas-preview" :style="buildCanvasStyle(preset.canvas)">
-						<view class="preset-line" :style="{ background: preset.lineColor }" />
+						<FamilyScenery v-if="family && preset.id !== STARRY_STYLE_ID" :theme="preset.id" />
+						<view v-else-if="family && preset.id === STARRY_STYLE_ID" class="night-preview"></view>
+						<view v-if="family" class="line-preview" :style="{ color: preset.lineColor }">
+							<view class="line-end"></view>
+							<view class="line-end"></view>
+						</view>
+						<view v-else class="preset-line" :style="{ background: preset.lineColor }" />
 					</view>
 					<view class="preset-info">
 						<view class="preset-name-row">
@@ -32,7 +41,13 @@
 
 			<view v-if="tab === 'card'" class="style-preset-list">
 				<view v-for="preset in cardPresets" :key="preset.id" class="style-preset-card" :class="{ active: preset.id === cardId }" @click="$emit('select-card', preset.id)">
-					<view class="preset-card-preview-row">
+					<view v-if="family" class="preset-card-preview-row">
+						<view v-for="gender in [1, 2]" :key="gender" class="plate-preview">
+							<FamilyPlaque preview :theme="preset.id" :gender="gender" avatar="/static/navigationbar/profile.png"
+								:name="gender === 1 ? '知远' : '清禾'" :relation="gender === 1 ? '父亲' : '母亲'" />
+						</view>
+					</view>
+					<view v-else class="preset-card-preview-row">
 						<view class="preset-card-mini" :style="buildCardStyle(preset.card.male, preset.card.plateBase ? preset.card.plateBase + '_m.png' : preset.card.texture)" />
 						<view class="preset-card-mini" :style="buildCardStyle(preset.card.female, preset.card.plateBase ? preset.card.plateBase + '_f.png' : preset.card.texture)" />
 					</view>
@@ -50,8 +65,12 @@
 
 <script setup>
 import { ref } from 'vue'
+import FamilyPlaque from './FamilyPlaque.vue'
+import FamilyScenery from './FamilyScenery.vue'
+import { STARRY_STYLE_ID } from './stylePresets'
 
 defineProps({
+	family: Boolean,
 	visible: { type: Boolean, default: false },
 	canvasPresets: { type: Array, default: () => [] },
 	cardPresets: { type: Array, default: () => [] },
@@ -260,4 +279,125 @@ function buildCardStyle(cardStyle, texture) {
 	color: #c47a3a;
 	line-height: 1.4;
 }
+
+/* 组织树共用此组件，仅族谱展示成双列预览。 */
+.family-styles {
+	justify-content: center;
+	background: rgba(47, 32, 22, 0.42);
+}
+.family-styles .style-switcher-dialog {
+	box-sizing: border-box;
+	max-width: 540px;
+	max-height: 82vh;
+	padding: 24rpx 28rpx calc(30rpx + env(safe-area-inset-bottom));
+	background: linear-gradient(160deg, #f5e8d3, var(--vus-bg-card) 32%);
+}
+.family-styles .style-switcher-title {
+	font: 700 34rpx/1.4 "Songti SC", SimSun, serif;
+	border-left: 5rpx solid #9b4733;
+	padding-left: 14rpx;
+	color: var(--vus-text-title);
+}
+.family-styles .style-switcher-close {
+	width: 60rpx;
+	height: 60rpx;
+	border-radius: 50%;
+	background: rgba(138, 109, 59, 0.09);
+}
+.family-styles .style-switcher-tab-text {
+	font-size: 27rpx;
+}
+.family-styles .style-preset-list {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	flex: 0 1 auto;
+	min-height: 0;
+}
+.family-styles .style-preset-card {
+	flex-direction: column;
+	align-items: stretch;
+	padding: 10rpx;
+	gap: 10rpx;
+	background: #fffdf8;
+	border-color: var(--vus-hairline);
+}
+.family-styles .style-preset-card.active {
+	background: #fbf1df;
+	border-color: var(--vus-primary);
+}
+.family-styles .preset-canvas-preview,
+.family-styles .preset-card-preview-row {
+	width: 100%;
+	height: 116rpx;
+	border-radius: 12rpx;
+}
+.family-styles .preset-card-preview-row {
+	justify-content: center;
+	align-items: center;
+	background: #f6eee0;
+	gap: 24rpx;
+}
+.plate-preview {
+	position: relative;
+	width: 38px;
+	height: 66px;
+}
+.family-styles .preset-card-preview-row {
+	height: 74px;
+}
+.family-styles .preset-name-row {
+	justify-content: space-between;
+	padding: 0 6rpx 4rpx;
+	min-height: 40rpx;
+}
+.family-styles .preset-active-tag {
+	font-size: 21rpx;
+	background: #94442f;
+	border-radius: 8rpx;
+}
+.night-preview {
+	height: 100%;
+	background: radial-gradient(circle at 18% 24%, #fff 1rpx, transparent 3rpx) 0 0/56rpx 42rpx,
+		radial-gradient(ellipse at 52% 108%, #38496e, #0d1325 75%);
+}
+.line-preview {
+	position: absolute;
+	top: 46%;
+	left: 36%;
+	width: 28%;
+	height: 22%;
+	border: 3rpx solid currentColor;
+	border-bottom: none;
+}
+.line-preview::before, .line-end {
+	position: absolute;
+	width: 11rpx;
+	height: 11rpx;
+	background: currentColor;
+	border-radius: 50%;
+}
+.line-preview::before {
+	content: '';
+	left: 50%;
+	top: -12rpx;
+	transform: translateX(-50%);
+}
+.line-end {
+	bottom: -4rpx;
+	left: -7rpx;
+}
+.line-end:last-child {
+	left: auto;
+	right: -7rpx;
+}
+/* #ifdef H5 */
+.family-styles {
+	bottom: var(--window-bottom, 0px);
+}
+.family-styles .style-preset-card,
+.family-styles .style-switcher-tab,
+.family-styles .style-switcher-close {
+	cursor: pointer;
+}
+/* #endif */
 </style>

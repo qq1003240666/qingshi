@@ -1,7 +1,7 @@
 <template>
 	<uni-popup ref="popupRef" type="center" :mask-click="true" @change="handlePopupChange">
 		<view class="replace-invite-modal">
-			<text class="replace-invite-title">替换邀请</text>
+			<FamilyDialogHeader title="替换邀请" @close="emit('update:visible', false)" />
 			<text class="replace-invite-desc">请让新用户扫描小程序码或 H5 网页二维码完成替换绑定。</text>
 			<view class="replace-invite-scene-hint">
 				<text class="replace-invite-scene-text">将族谱中的虚拟占位用户替换为真实注册用户。该成员此前未注册青史，现通过微信扫码注册后，将自动继承虚拟用户在族谱中的位置、关系以及生涯内容。</text>
@@ -28,6 +28,7 @@
 </template>
 
 <script setup>
+import FamilyDialogHeader from './FamilyDialogHeader.vue'
 import { ref, watch } from 'vue'
 
 const props = defineProps({
@@ -59,22 +60,28 @@ function handlePopupChange(event) {
 
 <style scoped>
 .replace-invite-modal {
-	width: 620rpx;
-	padding: 28rpx;
+	width: 670rpx;
+	max-height: 84vh;
+	overflow-y: auto;
 	border-radius: 28rpx;
-	background: var(--vus-text-inverse);
+	background: var(--vus-bg-card);
+	box-shadow: var(--vus-shadow-lg);
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	gap: 18rpx;
+	padding-bottom: 26rpx;
 }
 
-.replace-invite-title {
-	font-size: 30rpx;
-	font-weight: 700;
-	color: #5b3a21;
-}
 
+.replace-invite-desc,
+.replace-invite-scene-hint,
+.replace-invite-qrcode-list,
+.replace-invite-code-row {
+	box-sizing: border-box;
+	max-width: 90%;
+	flex-shrink: 0;
+}
 .replace-invite-desc {
 	font-size: 22rpx;
 	line-height: 1.6;

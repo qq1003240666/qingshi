@@ -3,25 +3,24 @@
 	<view v-if="visible" class="edit-mask" @click="handleClose">
 		<view class="edit-popup" @click.stop>
 			<!-- 标题栏 -->
-			<view class="popup-header">
-				<view class="popup-header-left">
-					<text class="popup-title">修改关系</text>
-					<view class="switch-family-btn" @click="toggleSwitchPanel">
-						<text class="switch-family-label">切换子家庭</text>
-						<text class="question-mark" @click.stop="showSwitchHint = true">?</text>
-					</view>
+			<FamilyDialogHeader title="修改关系" @close="handleClose">
+				<view class="switch-family-btn" @click="toggleSwitchPanel">
+					<text class="switch-family-label">切换子家庭</text>
+					<uni-icons :type="showFamilySwitchPanel ? 'up' : 'down'" size="12" color="var(--vus-primary-dark)" />
 				</view>
-				<text class="popup-close" @click="handleClose">×</text>
-			</view>
+				<view class="question-mark" aria-label="子家庭说明" @click.stop="showSwitchHint = true">?</view>
+			</FamilyDialogHeader>
 
 			<!-- 共享编辑提示 -->
 			<view v-if="!familySnapshotLoading" class="edit-tip">
-				<text class="edit-tip-text">点击关系图中的空白卡片可添加家庭成员；本族谱由多人共享编辑，发送添加申请后需由该家庭中的父母（结婚组成家庭的男女）及被添加人同意后才会加入，请关注消息中心的审批进度。</text>
+				<text class="edit-tip-lead">点空白卡片添加成员，拖动查看关系图</text>
+				<text class="edit-tip-text">族谱由家人共同编辑。添加申请需该家庭的父母和被添加人同意，可在消息中心查看审批进度。</text>
 			</view>
 
 			<!-- 切换子家庭问号提示 -->
 			<view v-if="showSwitchHint" class="switch-hint-mask" @click="showSwitchHint = false">
 				<view class="switch-hint-card" @click.stop>
+					<text class="edit-tip-lead">子家庭说明</text>
 					<text class="switch-hint-text">针对重组过家庭的情况，可切换查看/编辑不同的子家庭。新建家庭用于建立全新的子家庭关系。</text>
 					<text class="switch-hint-close" @click="showSwitchHint = false">知道了</text>
 				</view>
@@ -51,6 +50,7 @@
 			<view v-else class="popup-body">
 				<view class="relation-scroll">
 					<RelationGraph
+						:card-style-config="paperCard"
 						:relation-data="relationData"
 						:canvas-width="canvasWidth"
 						:canvas-height="canvasHeight"
@@ -69,7 +69,9 @@
 </template>
 
 <script setup>
+import FamilyDialogHeader from './FamilyDialogHeader.vue'
 import { ref, computed, watch } from 'vue'
+import { CARD_STYLE_PRESETS } from '@/components/tree-style-switcher/stylePresets'
 import RelationGraph from '@/components/relation-graph/RelationGraph.vue'
 import { requestSetPrimaryChildFamily } from '../../adapters/familyTreeApi'
 
@@ -91,6 +93,7 @@ const emit = defineEmits([
 ])
 
 // 子家庭切换状态：'' = 默认（首个含当前用户的子家庭），'new' = 新建子家庭，其它 = 指定 family_id
+const paperCard = CARD_STYLE_PRESETS.find(item => item.id === 'paper')?.card
 const activeFamilyKey = ref('')
 const showFamilySwitchPanel = ref(false)
 const showSwitchHint = ref(false)
@@ -299,40 +302,24 @@ function findMemberContext(uid) {
 	height: 80vh;
 	max-height: 85vh;
 	border-radius: 28rpx;
-	background: var(--vus-text-inverse);
+	background: var(--vus-bg-card);
+	box-shadow: var(--vus-shadow-lg);
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
 	position: relative;
 }
 
-.popup-header {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	padding: 24rpx 28rpx;
-	border-bottom: 2rpx solid rgba(138, 109, 59, 0.1);
-}
 
-.popup-header-left {
-	display: flex;
-	align-items: center;
-	gap: 16rpx;
-}
 
-.popup-title {
-	font-size: 32rpx;
-	font-weight: 700;
-	color: var(--vus-primary-dark);
-}
 
 .switch-family-btn {
 	display: flex;
 	align-items: center;
-	gap: 6rpx;
-	padding: 6rpx 14rpx;
-	border-radius: 20rpx;
-	background: rgba(138, 75, 42, 0.08);
+	padding: 12rpx 16rpx;
+	gap: 8rpx;
+	border-radius: 30rpx;
+	background: rgba(138, 109, 59, 0.1);
 }
 
 .switch-family-label {
@@ -341,14 +328,14 @@ function findMemberContext(uid) {
 }
 
 .question-mark {
-	width: 28rpx;
-	height: 28rpx;
-	line-height: 28rpx;
+	width: 52rpx;
+	height: 52rpx;
 	text-align: center;
+	line-height: 52rpx;
 	border-radius: 50%;
-	background: rgba(138, 109, 59, 0.22);
-	color: var(--vus-text-inverse);
-	font-size: 20rpx;
+	background: #efe2ca;
+	color: var(--vus-primary-dark);
+	font-size: 28rpx;
 }
 
 .switch-hint-mask {
@@ -367,7 +354,8 @@ function findMemberContext(uid) {
 
 .switch-hint-card {
 	width: 100%;
-	background: var(--vus-text-inverse);
+	background: var(--vus-bg-card);
+	box-sizing: border-box;
 	border-radius: 20rpx;
 	padding: 32rpx 28rpx 24rpx;
 	display: flex;
@@ -384,11 +372,11 @@ function findMemberContext(uid) {
 }
 
 .switch-hint-close {
-	padding: 10rpx 40rpx;
-	border-radius: 14rpx;
-	background: rgba(138, 75, 42, 0.14);
-	color: #6d4020;
-	font-size: 24rpx;
+	padding: 18rpx 64rpx;
+	border-radius: 18rpx;
+	background: var(--vus-primary-dark);
+	color: #fff;
+	font-size: 26rpx;
 }
 
 .family-switch-panel {
@@ -398,7 +386,8 @@ function findMemberContext(uid) {
 	display: flex;
 	flex-direction: column;
 	gap: 10rpx;
-	max-height: 320rpx;
+	max-height: 24vh;
+	flex-shrink: 0;
 	overflow-y: auto;
 }
 
@@ -418,6 +407,9 @@ function findMemberContext(uid) {
 }
 
 .family-switch-label {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
 	font-size: 26rpx;
 	color: var(--vus-primary-dark);
 	font-weight: 600;
@@ -439,23 +431,24 @@ function findMemberContext(uid) {
 	border-radius: 12rpx;
 }
 
-.popup-close {
-	font-size: 40rpx;
-	color: var(--vus-primary);
-	line-height: 1;
-	padding: 0 8rpx;
-}
 
 .edit-tip {
-	padding: 14rpx 28rpx;
-	background: rgba(138, 75, 42, 0.05);
-	border-bottom: 2rpx solid rgba(138, 109, 59, 0.08);
+	padding: 20rpx 28rpx;
+	border-bottom: 1rpx solid var(--vus-hairline);
 }
 
+.edit-tip-lead {
+	display: block;
+	margin-bottom: 8rpx;
+	font-size: 26rpx;
+	font-weight: 600;
+	color: var(--vus-text-title);
+}
 .edit-tip-text {
-	font-size: 22rpx;
-	line-height: 1.7;
-	color: var(--vus-primary);
+	display: block;
+	font-size: 23rpx;
+	line-height: 1.55;
+	color: var(--vus-text-secondary);
 }
 
 .popup-loading {
@@ -473,6 +466,7 @@ function findMemberContext(uid) {
 }
 
 .relation-scroll {
+	background: radial-gradient(ellipse at center, #fffdf7, #f5ead8);
 	width: 100%;
 	flex: 1;
 	overflow: hidden;

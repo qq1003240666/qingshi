@@ -1,6 +1,6 @@
 <template>
 	<view class="detail-page">
-		<view class="top-nav" :style="{ paddingTop: statusBarHeight + 'px' }">
+		<view class="top-nav" :style="navigationInsets">
 			<view class="nav-left" @click="goBack">
 				<uni-icons type="left" size="22" color="var(--vus-primary-dark)"></uni-icons>
 			</view>
@@ -19,7 +19,6 @@
 			show-scrollbar="false"
 			:scroll-into-view="commentScrollTarget"
 			scroll-with-animation
-			:style="{ paddingTop: navBarHeight + 'px' }"
 		>
 			<view class="media-area" v-if="mediaList.length">
 				<swiper
@@ -93,22 +92,23 @@
 			</view>
 
 			<view class="content-area">
-				<view class="tag-row">
-					<view class="tag-badge" :style="{ backgroundColor: tagColor + '1a', borderColor: tagColor + '33', color: tagColor }">
-						<image class="tag-icon" :src="tagIcon" mode="aspectFit"></image>
-						<text class="tag-text">{{ tagLabel }}</text>
+				<view class="archive-page">
+					<view class="tag-row">
+						<view class="tag-badge" :style="{ backgroundColor: tagColor + '1a', borderColor: tagColor + '33', color: tagColor }">
+							<image class="tag-icon" :src="tagIcon" mode="aspectFit"></image>
+							<text class="tag-text">{{ tagLabel }}</text>
+						</view>
+						<view class="event-meta">
+							<uni-icons type="calendar" size="16" color="var(--vus-text-secondary)" />
+							<text class="meta-text">{{ displayDateText }}</text>
+						</view>
 					</view>
-				</view>
 
-				<text class="event-title">{{ eventData.title || '未命名事件' }}</text>
+					<text class="event-title">{{ eventData.title || '未命名事件' }}</text>
 
-				<view class="event-meta">
-					<uni-icons type="calendar" size="16" color="#b8a698"></uni-icons>
-					<text class="meta-text">{{ displayDateText }}</text>
-				</view>
-
-				<view v-if="eventData.content" class="event-body">
-					<text class="body-text" user-select>{{ eventData.content }}</text>
+					<view v-if="eventData.content" class="event-body">
+						<text class="body-text" user-select>{{ eventData.content }}</text>
+					</view>
 				</view>
 
 				<view v-if="hasLocation" class="location-row" @click="openLocation">
@@ -120,7 +120,10 @@
 				</view>
 
 				<view v-if="shareUserCardList.length" class="share-section">
-					<text class="section-title">共同经历人</text>
+					<view class="section-title vus-box items-center vus-gap-sm">
+						<image class="section-symbol" src="/static/icons/userManage.png" mode="aspectFit" />
+						<text>共同经历人</text>
+					</view>
 					<view class="share-list">
 						<view v-for="userItem in shareUserCardList" :key="userItem.uid" class="share-user">
 							<image class="share-avatar" :src="userItem.avatar" mode="aspectFill"></image>
@@ -133,17 +136,20 @@
 					<view class="event-interaction-bar">
 						<view class="event-like-btn" :class="{ liked: isTargetLiked('event', eventId), popping: likePopKey === 'event:' + eventId }" @click="handleLike('event', eventId)">
 							<uni-icons :type="isTargetLiked('event', eventId) ? 'heart-filled' : 'heart'" size="22" :color="isTargetLiked('event', eventId) ? '#c05454' : 'var(--vus-primary)'"></uni-icons>
-							<text>{{ eventLikeCount }}</text>
+							<text>{{ isTargetLiked('event', eventId) ? '已赞' : '点赞' }} {{ eventLikeCount }}</text>
 						</view>
 						<view class="event-comment-total" @click="scrollToComments">
 							<uni-icons type="chat" size="22" color="var(--vus-primary)"></uni-icons>
-							<text>共 {{ eventCommentCount }} 条</text>
+							<text>评论 {{ eventCommentCount }}</text>
 						</view>
 					</view>
 
 					<view id="comment-section" class="comment-section">
 						<view class="comment-header">
-							<text class="comment-title">评论</text>
+							<view class="comment-title vus-box items-center vus-gap-sm">
+								<image class="section-symbol" src="/static/icons/comment.png" mode="aspectFit" />
+								<text>评论</text>
+							</view>
 							<text class="comment-total">共 {{ eventCommentCount }} 条</text>
 						</view>
 
@@ -184,9 +190,8 @@
 							<text class="comment-error-text">评论加载失败，点击重试</text>
 						</view>
 						<view v-else-if="!commentList.length" class="comment-empty">
-							<uni-icons type="chat" size="40" color="#c4b8a8"></uni-icons>
 							<text class="comment-empty-title">还没有评论</text>
-							<view class="comment-empty-btn" @click="focusCommentComposer">写下第一条评论</view>
+							<view v-if="!isExperienceUser && !commentQuotaTip" class="comment-empty-btn" @click="focusCommentComposer">写下第一条评论</view>
 						</view>
 						<view v-else class="comment-list">
 							<view
@@ -317,11 +322,11 @@
 
 		<view v-if="canDeleteEvent && !isReadonly" class="bottom-bar">
 			<view v-if="canManageEvent" class="bottom-btn edit-btn" @click="goToEditEvent">
-				<uni-icons type="compose" size="18" color="var(--vus-primary)"></uni-icons>
+				<uni-icons type="compose" size="18" color="#fff"></uni-icons>
 				<text>修改</text>
 			</view>
 			<view class="bottom-btn delete-btn" @click="handleDelete">
-				<uni-icons type="trash" size="18" color="#fff"></uni-icons>
+				<uni-icons :type="isOwnerCareerContext ? 'trash' : 'undo'" size="18" color="#984d39" />
 				<text>{{ deleteActionLabel }}</text>
 			</view>
 		</view>
@@ -341,14 +346,25 @@ import { formatCareerDateRange, getCareerTagColor, getCareerTagIcon, getCareerTa
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 import { APP_CONFIG } from '@/config/app'
 
-const statusBarHeight = ref(uni.getSystemInfoSync().statusBarHeight || 44)
-const navBarHeight = computed(() => statusBarHeight.value + 56)
+// 让导航栏按实际高度占位，微信端再为系统胶囊留出右侧空间。
+const navigationInsets = {}
+// #ifndef H5
+const windowInfo = uni.getWindowInfo ? uni.getWindowInfo() : uni.getSystemInfoSync()
+navigationInsets.paddingTop = `calc(${windowInfo.statusBarHeight || 0}px + 12rpx)`
+// #endif
+// #ifdef MP-WEIXIN
+const capsule = uni.getMenuButtonBoundingClientRect?.()
+if (capsule?.left && windowInfo.windowWidth > capsule.left) {
+	navigationInsets.paddingRight = `calc(${windowInfo.windowWidth - capsule.left}px + 16rpx)`
+}
+// #endif
 
 const eventId = ref('')
 const targetUid = ref('')
 const entry = ref('')
 const isOrganizationMode = ref(false)
 const isReadonly = ref(false)
+const shareId = ref('')
 const orgId = ref('')
 const eventData = ref({})
 const ownerUid = ref('')
@@ -461,6 +477,7 @@ function decorateComment(comment) {
 
 function buildEventAccessPayload(extra = {}) {
 	const payload = { ...extra }
+	if (targetUid.value && !isOrganizationMode.value) payload.career_uid = targetUid.value
 	if (entry.value) payload.entry = entry.value
 	if (orgId.value) payload.org_id = orgId.value
 	return payload
@@ -852,13 +869,24 @@ async function loadTargetCareerManager() {
 }
 
 async function loadEventDetail() {
-	const response = await httpRequest('/get_event', buildEventAccessPayload({ event_id: eventId.value }), { showErrorToast: false })
+	// 分享链接仅在分享范围内读取，不能因访问者有其他权限而回退到普通详情。
+	const response = shareId.value
+		? await httpRequest('/get_shared_career', { share_id: shareId.value, event_id: eventId.value }, { needAccessToken: false, autoRefreshAccessToken: false, showErrorToast: false })
+		: await httpRequest('/get_event', buildEventAccessPayload({ event_id: eventId.value }), { showErrorToast: false })
 	if (response.code !== 200) {
 		uni.showToast({ title: response.message || '加载事件失败', icon: 'none' })
 		setTimeout(() => uni.navigateBack(), 800)
 		return
 	}
-	eventData.value = response.event_data || response.data?.event_data || response.data || {}
+	const detail = shareId.value
+		? response.data?.events?.find(item => item.event_id === eventId.value)
+		: response.event_data || response.data?.event_data || response.data
+	if (!detail?.event_id) {
+		uni.showToast({ title: '事件不存在或已移出分享', icon: 'none' })
+		setTimeout(() => uni.navigateBack(), 800)
+		return
+	}
+	eventData.value = detail
 	const eventOfType = String(eventData.value.of_type || '').trim().toLowerCase()
 	if (eventOfType) isOrganizationMode.value = eventOfType === 'organization'
 	await Promise.all([loadOwnerInfo(eventData.value.of_uid), loadTargetCareerManager()])
@@ -998,7 +1026,8 @@ onLoad(async options => {
 	const passedType = String(options?.type || options?.of_type || '').trim().toLowerCase()
 	const hasPersonalTarget = passedType === 'user' || !!String(options?.uid || '').trim()
 	isOrganizationMode.value = passedType === 'organization' || (!hasPersonalTarget && orgId.value.startsWith('org_'))
-	isReadonly.value = String(options?.readonly || '') === '1'
+	shareId.value = String(options?.share_id || '').trim()
+	isReadonly.value = !!shareId.value || String(options?.readonly || '') === '1'
 	if (!eventId.value) {
 		uni.showToast({ title: '缺少 event_id', icon: 'none' })
 		setTimeout(() => uni.navigateBack(), 600)
@@ -1026,19 +1055,20 @@ onUnmounted(() => {
 
 <style scoped>
 .detail-page {
-	width: 100vw;
-	min-height: 100vh;
+	width: 100%;
+	height: 100vh;
+	/* #ifdef H5 */
+	height: 100dvh;
+	/* #endif */
+	display: flex;
+	flex-direction: column;
 	background: linear-gradient(180deg, var(--vus-bg-panel) 0%, var(--vus-bg-deep) 100%);
 	position: relative;
 }
 
 /* ===== 顶部导航栏 ===== */
 .top-nav {
-	position: fixed;
-	top: 0;
-	left: 0;
-	right: 0;
-	z-index: 50;
+	flex-shrink: 0;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -1087,6 +1117,7 @@ onUnmounted(() => {
 
 .nav-right {
 	min-width: 80rpx;
+	flex-shrink: 0;
 	display: flex;
 	justify-content: flex-end;
 }
@@ -1102,13 +1133,14 @@ onUnmounted(() => {
 
 /* ===== 页面主体 ===== */
 .page-body {
-	height: 100vh;
-	padding-bottom: calc(140rpx + env(safe-area-inset-bottom));
+	height: 0;
+	min-height: 0;
+	flex: 1;
 }
 
 /* ===== 媒体区域 ===== */
 .media-area {
-	width: 100vw;
+	width: 100%;
 	height: 420rpx;
 	background: #faf6ef;
 	position: relative;
@@ -1266,10 +1298,25 @@ onUnmounted(() => {
 
 /* ===== 内容区域 ===== */
 .content-area {
-	padding: 32rpx 28rpx 0;
+	padding: 32rpx 28rpx calc(28rpx + env(safe-area-inset-bottom));
+}
+
+.archive-page {
+	margin-bottom: 28rpx;
+	padding: 30rpx 26rpx 34rpx 38rpx;
+	background:
+		linear-gradient(90deg, transparent 14rpx, rgba(155, 71, 51, 0.26) 14rpx 16rpx, transparent 16rpx),
+		linear-gradient(110deg, #fff9ee, #fffdf8 68%, #fcf4e5);
+	border-top: 6rpx double #cdb48e;
+	border-bottom: 6rpx double #cdb48e;
+	box-shadow: var(--vus-shadow-sm);
 }
 
 .tag-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12rpx 20rpx;
 	margin-bottom: 18rpx;
 }
 
@@ -1294,44 +1341,41 @@ onUnmounted(() => {
 
 .event-title {
 	display: block;
-	font-size: 38rpx;
+	font-size: 40rpx;
+	font-family: "Songti SC", SimSun, serif;
+	letter-spacing: 0.04em;
+	overflow-wrap: anywhere;
 	font-weight: 700;
-	color: #3d2817;
-	line-height: 1.4;
-	margin-bottom: 16rpx;
+	color: var(--vus-text-title);
+	line-height: 1.5;
 }
 
 .event-meta {
 	display: flex;
 	align-items: center;
 	gap: 8rpx;
-	margin-bottom: 24rpx;
+	min-width: 0;
 }
 
 .meta-text {
-	font-size: 24rpx;
-	color: #9c8879;
+	font-size: 25rpx;
+	color: var(--vus-text-secondary);
 }
 
 .event-body {
-	padding: 28rpx;
-	margin-bottom: 24rpx;
-	background: rgba(255, 251, 244, 0.96);
-	border: 1rpx solid rgba(138, 109, 59, 0.12);
-	border-radius: 20rpx;
-	overflow: hidden;
-	word-break: break-all;
-	overflow-wrap: break-word;
-	box-shadow: 0 4rpx 16rpx rgba(93, 64, 55, 0.04);
+	margin-top: 18rpx;
+	padding-top: 20rpx;
+	border-top: 1rpx solid var(--vus-hairline);
 }
 
 .body-text {
 	display: block;
-	font-size: 28rpx;
-	line-height: 1.85;
-	color: #6b5848;
-	word-break: break-all;
-	overflow-wrap: break-word;
+	font-size: 31rpx;
+	line-height: 1.9;
+	color: var(--vus-text-body);
+	white-space: pre-wrap;
+	word-break: normal;
+	overflow-wrap: anywhere;
 }
 
 /* ===== 位置 ===== */
@@ -1371,11 +1415,15 @@ onUnmounted(() => {
 }
 
 .section-title {
-	display: block;
-	font-size: 26rpx;
+	font-size: 29rpx;
 	font-weight: 600;
 	color: var(--vus-primary-dark);
 	margin-bottom: 16rpx;
+}
+
+.section-symbol {
+	width: 38rpx;
+	height: 38rpx;
 }
 
 .share-list {
@@ -1385,6 +1433,7 @@ onUnmounted(() => {
 }
 
 .share-user {
+	max-width: 100%;
 	display: flex;
 	align-items: center;
 	gap: 10rpx;
@@ -1395,12 +1444,15 @@ onUnmounted(() => {
 }
 
 .share-avatar {
+	flex-shrink: 0;
 	width: 44rpx;
 	height: 44rpx;
 	border-radius: 50%;
 }
 
 .share-name {
+	min-width: 0;
+	overflow-wrap: anywhere;
 	font-size: 24rpx;
 	color: #5f3e28;
 }
@@ -1415,7 +1467,8 @@ onUnmounted(() => {
 	display: flex;
 	align-items: center;
 	gap: 20rpx;
-	margin-bottom: 32rpx;
+	margin-bottom: 24rpx;
+	flex-wrap: wrap;
 }
 
 .event-like-btn,
@@ -1454,14 +1507,14 @@ onUnmounted(() => {
 }
 
 .comment-title {
-	font-size: 26rpx;
+	font-size: 29rpx;
 	font-weight: 600;
 	color: var(--vus-primary-dark);
 }
 
 .comment-total {
 	font-size: 23rpx;
-	color: #b2a294;
+	color: var(--vus-text-secondary);
 }
 
 .comment-skeleton {
@@ -1525,12 +1578,12 @@ onUnmounted(() => {
 	flex-direction: column;
 	align-items: center;
 	gap: 14rpx;
-	padding: 48rpx 0 36rpx;
+	padding: 16rpx 0;
 }
 
 .comment-empty-title {
 	font-size: 25rpx;
-	color: #a08e7d;
+	color: var(--vus-text-secondary);
 }
 
 .comment-empty-btn {
@@ -1831,15 +1884,13 @@ onUnmounted(() => {
 
 /* ===== 底部操作栏 ===== */
 .bottom-bar {
-	position: fixed;
-	bottom: 0;
-	left: 0;
-	right: 0;
-	z-index: 40;
+	flex-shrink: 0;
+	width: 100%;
 	display: flex;
 	gap: 20rpx;
 	padding: 18rpx 28rpx calc(18rpx + env(safe-area-inset-bottom));
-	background: linear-gradient(180deg, rgba(245, 236, 222, 0) 0%, rgba(245, 236, 222, 0.95) 30%);
+	background: var(--vus-bg-card);
+	border-top: 1rpx solid var(--vus-hairline);
 	backdrop-filter: blur(10px);
 }
 
@@ -1861,17 +1912,14 @@ onUnmounted(() => {
 }
 
 .edit-btn {
-	background: #fff;
-	color: var(--vus-primary);
-	border: 1rpx solid rgba(138, 109, 59, 0.2);
-	box-shadow: 0 4rpx 12rpx rgba(138, 109, 59, 0.08);
+	background: linear-gradient(135deg, var(--vus-primary), var(--vus-primary-dark));
+	color: #fff;
 }
 
 .delete-btn {
-	background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
-	color: #fff;
-	border: none;
-	box-shadow: 0 6rpx 16rpx rgba(192, 57, 43, 0.25);
+	color: #984d39;
+	border: 2rpx solid rgba(152, 77, 57, 0.24);
+	background: #fff7ef;
 }
 /* #ifdef H5 */
 @media screen and (min-width: 768px) {
@@ -1880,8 +1928,6 @@ onUnmounted(() => {
 	}
 
 	.top-nav {
-		left: calc(max(0px, (100vw - 960px) / 2));
-		right: calc(max(0px, (100vw - 960px) / 2));
 		padding: 12px 24px;
 		box-sizing: border-box;
 	}

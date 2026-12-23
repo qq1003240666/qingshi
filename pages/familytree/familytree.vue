@@ -1,7 +1,10 @@
 <template>
 	<view class="tree-page" :style="isStarryMode ? 'background:#050810' : ''">
 		<FamilyCanvasBoard
+			family-badges
 			:canvas-container-style="canvasContainerStyle"
+			:canvas-theme="canvasStyleId"
+			:card-theme="cardStyleId"
 			:starry-bg-src="isStarryMode ? starryBgSrc : ''"
 			:line-color="canvasLineColor"
 			:card-style-config="cardStyleConfig"
@@ -25,14 +28,17 @@
 		/>
 
 		<FamilyCanvasControls
+			show-labels
+			top-offset="calc(var(--window-top, 0rpx) + 20rpx)"
 			@zoom-out="handleMagnifierTap('small')"
 			@center="handleCenterCanvas"
 			@zoom-in="handleMagnifierTap('big')"
-		/>
-
-		<view class="style-switch-btn" @click="styleSwitcherVisible = true">
-			<uni-icons type="color-filled" size="22" color="#7b5636"></uni-icons>
-		</view>
+		>
+			<view class="style-switch-btn vus-flex-col" @click="styleSwitcherVisible = true">
+				<image class="style-symbol" src="/static/icons/brush.png" mode="aspectFit" />
+				<text>样式</text>
+			</view>
+		</FamilyCanvasControls>
 
 		<FamilyRightMenu
 			:visible="popupVisible"
@@ -131,6 +137,7 @@
 		/>
 
 		<TreeStyleSwitcher
+			family
 			:visible="styleSwitcherVisible"
 			:canvas-presets="canvasStylePresets"
 			:card-presets="cardStylePresets"
@@ -151,7 +158,10 @@
 		/>
 
 		<experience-login-banner :visible="showExperienceLoginBanner" />
-		<AiFloatingAssistant ref="aiFabRef" />
+		<!-- 弹窗期间收起悬浮入口，保留助手实例和会话。 -->
+		<view v-show="!familyOverlayVisible">
+			<AiFloatingAssistant ref="aiFabRef" />
+		</view>
 		<AiAvatarFloatingAssistant
 			:visible="aiAvatarChatVisible"
 			:avatar-id="aiAvatarChatId"
@@ -282,6 +292,8 @@ const { initRootCard, getCardUserinfo } = useCard({
 })
 
 const styleSwitcherVisible = ref(false)
+const familyOverlayVisible = computed(() => styleSwitcherVisible.value || popupVisible.value ||
+	familyEditPopupVisible.value || familyAddPopupVisible.value || replaceInvitePopupVisible.value)
 
 const canvasContainerStyle = computed(() => store.canvasContainerStyle.value)
 const canvasLineColor = computed(() => store.canvasLineColor.value)
@@ -575,22 +587,23 @@ onUnload(() => {
 }
 
 .style-switch-btn {
-	position: fixed;
-	right: 24rpx;
-	top: 370rpx;
-	width: 48px;
-	height: 48px;
-	border-radius: 14px;
-	background: rgba(255, 252, 246, 0.94);
-	border: 1px solid rgba(138, 109, 59, 0.14);
-	box-shadow: 0 12px 28px rgba(62, 35, 23, 0.14), inset 0 1rpx 0 rgba(255, 255, 255, 0.9);
-	display: flex;
+	width: 86rpx;
+	height: 88rpx;
+	gap: 4rpx;
+	border-top: 1rpx solid var(--vus-hairline);
+	color: var(--vus-primary-dark);
+	font-size: 21rpx;
+	line-height: 1.2;
 	align-items: center;
 	justify-content: center;
-	z-index: 20;
+	cursor: pointer;
 	transition: transform 0.15s ease;
 }
 
+.style-symbol {
+	width: 38rpx;
+	height: 38rpx;
+}
 .style-switch-btn:active {
 	transform: scale(0.94);
 }

@@ -4,11 +4,8 @@
 		<view class="hero-shell">
 			<image class="ai-avatar" src="/static/base/qingling.png" mode="aspectFit" />
 			<view class="hero-title-box">
-				<text class="hero-title vus-fw-700" style="font-size:30rpx">青灵助手</text>
-					<text class="hero-subtitle vus-fs-10">长按按钮说话 或输入文字</text>
-					<view class="hero-ai-label">
-						<text class="hero-ai-label-text vus-fw-500" style="font-size:18rpx;letter-spacing:2rpx">内容由AI生成 仅供参考</text>
-				</view>
+				<text class="hero-title vus-fw-700">青灵助手</text>
+				<text class="hero-subtitle">AI 生成，仅供参考</text>
 			</view>
 			<!-- 语音回复开关 -->
 			<view
@@ -17,10 +14,10 @@
 			>
 				<view class="voice-switch-track" :class="{ 'voice-switch-on': voiceEnabled }">
 					<view class="voice-switch-thumb">
-						<text class="voice-switch-icon">{{ voiceEnabled ? '🔊' : '🔇' }}</text>
+						<image class="voice-switch-icon" :src="voiceEnabled ? '/static/icons/sound.png' : '/static/icons/muted.png'" mode="aspectFit" :aria-label="voiceEnabled ? '语音已开启' : '语音已关闭'" />
 					</view>
 				</view>
-				<text class="voice-switch-label vus-fs-10 vus-fw-600">语音</text>
+				<text class="voice-switch-label vus-fs-10 vus-fw-600">朗读</text>
 			</view>
 			<view class="hero-interview-btn" @click="openInterviewMode">
 				<text class="hero-interview-btn-text vus-fs-10" style="letter-spacing:2rpx">访谈</text>
@@ -64,8 +61,8 @@
 							@click.stop="handleSpeakerClick(item)"
 						>
 							<text v-if="getTtsState(item.audioId) === 'synthesizing'" class="tts-icon tts-icon-spinner vus-fs-12">◌</text>
-								<text v-else-if="getTtsState(item.audioId) === 'playing'" class="tts-icon vus-fs-12">⏸</text>
-								<text v-else class="tts-icon vus-fs-12">🔊</text>
+								<image v-else-if="getTtsState(item.audioId) === 'playing'" class="tts-symbol" src="/static/icons/pause.png" mode="aspectFit" aria-label="暂停朗读" />
+								<image v-else class="tts-symbol" src="/static/icons/sound.png" mode="aspectFit" aria-label="朗读" />
 						</view>
 						<text v-if="getTtsError(item.audioId)" class="tts-error-text">{{ getTtsError(item.audioId) }}</text>
 						<!-- 消息内联按钮（找人确认等） -->
@@ -175,7 +172,7 @@
 					<textarea
 						v-model="inputText"
 						class="text-input"
-						placeholder="输入文字或按住说话"
+						:placeholder="assistantPlaceholder"
 						placeholder-style="color:var(--vus-text-placeholder)"
 						confirm-type="send"
 						:auto-height="true"
@@ -210,7 +207,7 @@
 					@touchmove="handleTouchMove"
 				>
 					<view class="voice-btn-inner">
-						<text class="voice-icon vus-fs-18">{{ isRecording ? '🎙️' : '🎤' }}</text>
+						<image class="voice-icon" :src="isRecording ? '/static/icons/recording.png' : '/static/icons/microphone.png'" mode="aspectFit" aria-hidden="true" />
 							<text class="voice-text vus-fs-10 vus-fw-600">{{ isRecording ? '滑动选择操作' : '按住说话' }}</text>
 					</view>
 				</view>
@@ -220,6 +217,7 @@
 </template>
 
 <script setup>
+import { assistantWelcome, assistantPlaceholder } from '@/common/assistantText'
 import { ref, nextTick, onUnmounted, computed, inject } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { httpRequest } from '@/utils/request'
@@ -443,7 +441,7 @@ function loadHistory() {
 	const welcome = [{
 		id: 1,
 		role: 'ai',
-		content: '你好！我是青灵助手，可以帮你：\n\n1. 查生涯 - 说"看看我2020年的工作经历"，也能看家人（如"看看我爷爷的故事"）\n2. 记生涯 - 说"帮我记录2025年8月的故事：xxx"，我会帮你打开记录页并填好内容，你只需补全照片即可\n3. 生涯分析 - 说"总结我2024年的经历"即可生成分析\n4. 找人与导航 - 说"打开族谱""去时光胶囊""二姑是谁"即可跳转或找人\n5. 文本润色 - 在编辑生涯事件或时光胶囊时，说"帮我润色一下内容"即可优化文字\n6. 帮助与使用 - 不明白"小程序是做什么的""怎么使用""怎么收费"等问题，也可以直接问我\n\n按住按钮说话或输入文字，我来帮你～',
+		content: assistantWelcome,
 		action: null,
 		audioId: generateAudioId(),
 	}]
@@ -1323,8 +1321,7 @@ onUnmounted(() => {
 
 /* Hero区域 */
 .hero-shell {
-	padding: 24rpx 28rpx;
-	padding-top: calc(var(--status-bar-height, 0px) + 10rpx);
+	padding: 20rpx 24rpx;
 	display: flex;
 	align-items: center;
 	gap: 16rpx;
@@ -1334,6 +1331,7 @@ onUnmounted(() => {
 }
 
 .ai-avatar {
+	flex-shrink: 0;
 	width: 72rpx;
 	height: 72rpx;
 	border-radius: 50%;
@@ -1345,39 +1343,27 @@ onUnmounted(() => {
 }
 
 .hero-title-box {
+	flex: 1;
 	display: flex;
 	flex-direction: column;
 	gap: 4rpx;
 }
 
 .hero-title {
+	font-size: 30rpx;
 	color: var(--vus-text-title);
 }
 
 .hero-subtitle {
-	color: var(--vus-primary);
-}
-
-.hero-ai-label {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	padding: 6rpx 16rpx;
-	border-radius: 20rpx;
-	background: linear-gradient(135deg, rgba(138, 75, 42, 0.15), rgba(138, 75, 42, 0.08));
-	margin-top: 8rpx;
-	border: 2rpx solid rgba(138, 75, 42, 0.15);
-}
-
-.hero-ai-label-text {
-	color: var(--vus-accent);
+	font-size: 21rpx;
+	color: var(--vus-text-secondary);
 }
 
 .hero-interview-btn {
 	padding: 10rpx 20rpx;
 	border-radius: 24rpx;
-	border: 2rpx solid rgba(61, 43, 122, 0.28);
-	background: linear-gradient(135deg, rgba(27, 42, 91, 0.1), rgba(61, 43, 122, 0.08));
+	border: 2rpx solid rgba(52, 104, 95, 0.28);
+	background: rgba(52, 104, 95, 0.06);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -1385,7 +1371,7 @@ onUnmounted(() => {
 }
 
 .hero-interview-btn-text {
-	color: #3d2b7a;
+	color: #34685f;
 }
 
 .hero-clear-btn {
@@ -1407,6 +1393,7 @@ onUnmounted(() => {
 /* 聊天记录 */
 .chat-scroll {
 	flex: 1;
+	min-height: 0;
 	overflow: hidden;
 }
 
@@ -1597,7 +1584,7 @@ onUnmounted(() => {
 	gap: 12rpx;
 	padding: 12rpx 16rpx;
 	margin-bottom: 12rpx;
-	background: rgba(102, 126, 234, 0.08);
+	background: rgba(52, 104, 95, 0.08);
 	border-radius: 12rpx;
 }
 
@@ -1607,7 +1594,7 @@ onUnmounted(() => {
 }
 
 .status-text {
-	color: #667eea;
+	color: #386b60;
 }
 
 .status-dots {
@@ -1619,7 +1606,7 @@ onUnmounted(() => {
 	width: 8rpx;
 	height: 8rpx;
 	border-radius: 50%;
-	background: #667eea;
+	background: #386b60;
 	animation: dotBounce 1.4s ease-in-out infinite;
 }
 
@@ -1646,7 +1633,7 @@ onUnmounted(() => {
 .status-waves .wave-bar {
 	width: 6rpx;
 	height: 14rpx;
-	background: linear-gradient(180deg, #667eea 0%, #764ba2 100%);
+	background: linear-gradient(180deg, #386b60 0%, #295448 100%);
 	border-radius: 3rpx;
 	animation: waveBar 0.8s ease-in-out infinite;
 }
@@ -1690,7 +1677,7 @@ onUnmounted(() => {
 }
 
 .option-send {
-	border-color: rgba(82, 196, 26, 0.2);
+	border-color: rgba(138, 75, 42, 0.2);
 }
 
 .option-send .option-bar-icon {
@@ -1711,7 +1698,7 @@ onUnmounted(() => {
 .option-bar-active.option-send {
 	background: linear-gradient(135deg, #52c41a 0%, #3cb371 100%);
 	border-color: #52c41a;
-	box-shadow: 0 4rpx 16rpx rgba(82, 196, 26, 0.3);
+	box-shadow: 0 4rpx 16rpx rgba(138, 75, 42, 0.3);
 }
 
 .option-bar-active.option-send .option-bar-icon,
@@ -1732,19 +1719,19 @@ onUnmounted(() => {
 	gap: 8rpx;
 	padding: 12rpx 16rpx;
 	margin-bottom: 12rpx;
-	background: rgba(102, 126, 234, 0.1);
+	background: rgba(52, 104, 95, 0.1);
 	border-radius: 12rpx;
-	border: 1rpx solid rgba(102, 126, 234, 0.2);
+	border: 1rpx solid rgba(52, 104, 95, 0.2);
 }
 
 .recognized-text-box.recording-active {
-	background: rgba(102, 126, 234, 0.15);
-	border-color: rgba(102, 126, 234, 0.3);
+	background: rgba(52, 104, 95, 0.15);
+	border-color: rgba(52, 104, 95, 0.3);
 }
 
 .recognized-text {
 	flex: 1;
-	color: #667eea;
+	color: #386b60;
 	line-height: 1.5;
 }
 
@@ -1793,6 +1780,7 @@ onUnmounted(() => {
 
 .send-btn {
 	height: 72rpx;
+	line-height: 72rpx;
 	padding: 0 28rpx;
 	border-radius: 36rpx;
 	background: linear-gradient(135deg, var(--vus-primary) 0%, var(--vus-primary-dark) 100%);
@@ -1800,8 +1788,9 @@ onUnmounted(() => {
 	border: none;
 }
 
-.send-btn:disabled {
-	background: #ccc;
+.send-btn[disabled] {
+	background: #ebe2d6;
+	color: #786352;
 }
 
 .voice-area {
@@ -1815,18 +1804,18 @@ onUnmounted(() => {
 	width: 140rpx;
 	height: 140rpx;
 	border-radius: 50%;
-	background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+	background: linear-gradient(135deg, #386b60 0%, #295448 100%);
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	box-shadow: 0 12rpx 32rpx rgba(102, 126, 234, 0.35);
+	box-shadow: 0 12rpx 32rpx rgba(52, 104, 95, 0.35);
 	transition: all 0.2s ease;
 }
 
 .voice-btn:active,
 .voice-btn-active {
 	transform: scale(0.95);
-	box-shadow: 0 6rpx 16rpx rgba(102, 126, 234, 0.4);
+	box-shadow: 0 6rpx 16rpx rgba(52, 104, 95, 0.4);
 }
 
 .voice-btn-disabled {
@@ -1843,6 +1832,8 @@ onUnmounted(() => {
 }
 
 .voice-icon {
+	width: 42rpx;
+	height: 42rpx;
 }
 
 .voice-text {
@@ -1928,8 +1919,8 @@ onUnmounted(() => {
 	box-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.12);
 }
 .voice-switch-icon {
-	font-size: 18rpx;
-	line-height: 1;
+	width: 22rpx;
+	height: 22rpx;
 }
 .voice-switch-label {
 	color: var(--vus-accent);
@@ -1956,22 +1947,20 @@ onUnmounted(() => {
 	background: linear-gradient(135deg, var(--vus-primary), var(--vus-primary-dark));
 	border-color: transparent;
 }
-.tts-replay-btn.tts-replay-playing .tts-icon {
-	color: #fff;
+.tts-symbol {
+	width: 28rpx;
+	height: 28rpx;
 }
 .tts-replay-btn.tts-replay-paused {
-	background: rgba(82, 196, 26, 0.12);
-	border-color: rgba(82, 196, 26, 0.3);
-}
-.tts-replay-btn.tts-replay-paused .tts-icon {
-	color: #52c41a;
+	background: rgba(138, 75, 42, 0.12);
+	border-color: rgba(138, 75, 42, 0.3);
 }
 .tts-replay-btn.tts-replay-synthesizing {
-	background: rgba(102, 126, 234, 0.1);
-	border-color: rgba(102, 126, 234, 0.3);
+	background: rgba(52, 104, 95, 0.1);
+	border-color: rgba(52, 104, 95, 0.3);
 }
 .tts-replay-btn.tts-replay-synthesizing .tts-icon {
-	color: #667eea;
+	color: #386b60;
 }
 .tts-replay-btn.tts-replay-error {
 	opacity: 0.5;
@@ -2005,9 +1994,14 @@ onUnmounted(() => {
 	margin-bottom: 0;
 }
 
-/* H5 tabBar 页：减去底部 tabbar 高度，避免输入区被固定 tabbar 遮挡（全宽度生效） */
+/* H5 的原生标题和底栏都在页面内容区以外。 */
 .ai-page {
-	height: calc(100vh - max(50px, var(--tab-bar-height, 50px)));
+	height: calc(100vh - var(--window-top) - var(--window-bottom));
+	height: calc(100dvh - var(--window-top) - var(--window-bottom));
+}
+
+.bottom-area {
+	padding-bottom: 20rpx;
 }
 
 @media screen and (min-width: 768px) {
@@ -2043,7 +2037,7 @@ onUnmounted(() => {
 		margin: 0 auto;
 		padding-left: 32px;
 		padding-right: 32px;
-		padding-bottom: 60px;
+		padding-bottom: 20rpx;
 		box-sizing: border-box;
 	}
 

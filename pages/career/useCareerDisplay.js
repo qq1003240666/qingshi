@@ -1,8 +1,10 @@
 import { formatHistoryDate } from '@/utils/historyDate'
 
+const RECORD_ICON = '/static/icons/journal.png'
+
 export const CAREER_EVENT_TAG_OPTIONS = [
 	// 记录类
-	{ value: 'record', label: '记录', icon: '/static/event/记录.png' },
+	{ value: 'record', label: '记录', icon: RECORD_ICON },
 	// 情感类
 	{ value: 'happy', label: '开心', icon: '/static/event/开心.png' },
 	{ value: 'sad', label: '伤心', icon: '/static/event/伤心.png' },
@@ -75,7 +77,7 @@ export function getCareerLabelText(tag) {
 }
 
 export function getCareerTagIcon(tag) {
-	return CAREER_EVENT_TAG_OPTIONS.find(item => item.value === tag)?.icon || '/static/images/record.png'
+	return CAREER_EVENT_TAG_OPTIONS.find(item => item.value === tag)?.icon || RECORD_ICON
 }
 
 export function getCareerLabelIcon(tag) {

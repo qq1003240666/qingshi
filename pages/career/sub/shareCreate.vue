@@ -85,7 +85,7 @@
 						:currentLeftYear="currentLeftYear"
 						:currentLeftMonth="currentLeftMonth"
 						:currentAgeLabel="currentAgeLabel"
-						:isCalendarMode="false"
+						:calendar-enabled="false"
 						:granularityIndex="granularityIndex"
 						:isBirthdayMissingForEdit="isBirthdayMissingForEdit"
 						:loading="loading"
@@ -168,6 +168,7 @@ import { onLoad, onUnload } from '@dcloudio/uni-app'
 import { httpRequest } from '@/utils/request'
 import { getUserinfo } from '@/utils/userCache'
 import { getOrgInfo } from '@/utils/orgCache'
+import { calculateTimelineAge } from '@/utils/historyDate'
 import { useCareerDateTools } from '../useCareerDateTools.js'
 import { CAREER_EVENT_TYPE_OPTIONS, getCareerLabelIcon, getCareerLabelText, getCareerLabelTheme, getCareerLabelOpaqueBg, getCareerPhaseColor, formatCareerDate } from '../useCareerDisplay.js'
 import { useCareerTimelineScroll2 } from '../useCareerTimelineScroll2.js'
@@ -331,10 +332,9 @@ const nearestEventDateKey = computed(() => {
 	return nearestKey
 })
 const displayExperiences = computed(() => rangeExperiences.value.sort((a, b) => toDateNumber(a.date) - toDateNumber(b.date)))
-const currentAge = computed(() => {
-	if (!currentLeftYear.value || !character.value.birthYear) return 0
-	return currentLeftYear.value - character.value.birthYear
-})
+const currentAge = computed(() => calculateTimelineAge(
+	character.value.birthday, currentLeftYear.value, currentLeftMonth.value, character.value.deathday
+))
 const currentAgeLabel = computed(() => (hideAge.value ? '' : `${Math.max(currentAge.value, 0)}岁`))
 const totalCount = computed(() => rangeExperiences.value.length)
 const selectedCount = computed(() => selectedEventIds.value.size)
@@ -797,7 +797,7 @@ onUnload(() => {
 
 <style scoped>
 .share-create-container {
-	width: 100vw;
+	width: 100%;
 	height: 100vh;
 	display: flex;
 	flex-direction: column;

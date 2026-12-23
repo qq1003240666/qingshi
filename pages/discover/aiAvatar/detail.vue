@@ -1131,7 +1131,7 @@ async function loadMyOrgList() {
 	entryOrgLoading.value = true
 	entryOrgList.value = []
 	try {
-		const resp = await httpRequest('/get_my_org_list', {}, { showErrorToast: false })
+		const resp = await httpRequest('/organization/get_my_org_list', {}, { showErrorToast: false })
 		if (resp && resp.code === 200 && resp.data && Array.isArray(resp.data.list)) {
 			entryOrgList.value = resp.data.list.map(item => ({
 				org_id: String(item.org_id || '').trim(),

@@ -45,12 +45,20 @@ def build_event_participant_invite_message(event_document: Dict[str, Any], sende
     }
 
 
-def create_event_invite_messages(event_document: Dict[str, Any], sender_uid: str, invite_uids: Any) -> None:
-    """为每个被邀请人创建一条 event_participant_invite 消息（按 biz_key 防重复）"""
-    for target_uid in [str(item).strip() for item in (invite_uids or []) if str(item).strip()]:
-        biz_key = f"event_participant_invite:{str(event_document.get('event_id', '')).strip()},{target_uid}"
-        existing = db_operator.find_one('messages', {'biz_key': biz_key, 'executed_status': False})
-        if existing['success'] and existing['data']:
-            continue
-        message_document = build_event_participant_invite_message(event_document, sender_uid, target_uid)
-        db_operator.insert_one('messages', message_document)
+def create_event_invite_messages(event_document: Dict[str, Any], sender_uid: str, invite_uids: Any) -> Dict[str, Any]:
+    """同时记录邀请名单与审批消息，名单并发变化时由发起人刷新后重试。"""
+    targets = list(dict.fromkeys(invite_uids))
+    messages = [build_event_participant_invite_message(event_document, sender_uid, uid) for uid in targets]
+    if not messages or any(not message['recv_uids'] for message in messages):
+        return {'success': False, 'message': '找不到可接收邀请的用户'}
+    result = db_operator.transaction_operation([
+        {'collection': 'career_events', 'operation': 'update_one', 'require_match': True,
+         'query': {'event_id': event_document['event_id'],
+                   'invite_uids': event_document.get('invite_uids') if 'invite_uids' in event_document else {'$exists': False},
+                   'share_uids': {'$nin': targets}},
+         'update_data': {'$addToSet': {'invite_uids': {'$each': targets}}}},
+        {'collection': 'messages', 'operation': 'insert_many', 'documents': messages},
+    ])
+    if not result.get('success'):
+        return {'success': False, 'message': '邀请未保存，请刷新后重试'}
+    return {'success': True}

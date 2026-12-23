@@ -1,82 +1,25 @@
 <template>
 	<view class="discover-page">
-		<view class="discover-hero">
-			<text class="discover-title">发现</text>
-			<text class="discover-subtitle">这里是一些小程序的附带功能，希望可以给您带来惊喜</text>
-		</view>
-
-		<view class="discover-grid">
-				<view class="discover-card card-user" @click="openTmpUserManagerPopup">
-					<text class="card-tag">USER MANAGE</text>
-					<view class="card-title-row">
-						<text class="card-title">用户管理</text>
-						<view class="card-help-btn" @click.stop="openFeatureHelp('userManage')">
-							<text class="card-help-icon">?</text>
+		<view class="feature-sections">
+			<view v-for="section in featureSections" :key="section.title" class="feature-section">
+				<text class="feature-heading vus-show vus-fw-700">{{ section.title }}</text>
+				<view class="feature-list">
+					<view v-for="item in section.items" :key="item.key" class="feature-row vus-box nowrap items-center">
+						<view class="feature-main vus-flex-1 vus-box nowrap items-center" hover-class="feature-pressed" @click="openFeature(item.key)">
+							<image class="feature-icon" :src="item.icon" mode="aspectFit" lazy-load aria-hidden="true" />
+							<view class="feature-copy vus-flex-1">
+								<text class="feature-title vus-show vus-fw-700">{{ item.title }}</text>
+								<text class="feature-summary vus-show">{{ item.summary }}</text>
+							</view>
 						</view>
+						<button class="feature-help-btn vus-box items-center justify-center" hover-class="feature-pressed"
+							:aria-label="item.title + '使用说明'" @click.stop="openFeatureHelp(item.key)">
+							<uni-icons type="help" size="20" color="var(--vus-text-secondary)" />
+						</button>
 					</view>
-					<text class="card-desc">查看当前账号可管理的全部用户与我关注的好友（含虚拟用户与正式用户），快速区分用户类型，并直接进入对应生涯页面。</text>
-				</view>
-				<view class="discover-card card-message" @click="goToMessagePage">
-					<text class="card-tag">MESSAGE</text>
-					<view class="card-title-row">
-						<text class="card-title">消息管理</text>
-						<view class="card-help-btn" @click.stop="openFeatureHelp('message')">
-							<text class="card-help-icon">?</text>
-						</view>
-					</view>
-					<text class="card-desc">查看你的全部消息通知，包括系统通知、审批消息和邀请信息。</text>
-				</view>
-				<view class="discover-card card-avatar" @click="goToAvatarList">
-					<text class="card-tag">AI AVATAR</text>
-					<view class="card-title-row">
-						<text class="card-title">AI分身</text>
-						<view class="card-help-btn" @click.stop="openFeatureHelp('avatar')">
-							<text class="card-help-icon">?</text>
-						</view>
-					</view>
-					<text class="card-desc">为本人或可管理的用户制作 AI 分身：上传录音、填写问卷，让分身以预设音色和性格回复。</text>
-				</view>
-				<view class="discover-card card-capsule" @click="goToTimeCapsule">
-					<text class="card-tag">TIME CAPSULE</text>
-					<view class="card-title-row">
-						<text class="card-title">时光胶囊</text>
-						<view class="card-help-btn" @click.stop="openFeatureHelp('capsule')">
-							<text class="card-help-icon">?</text>
-						</view>
-					</view>
-					<text class="card-desc">把此刻的文字、照片或视频封存起来，约定一个解锁日期，让这份心意在未来被打开。</text>
-				</view>
-				<view class="discover-card card-org" @click="goToOrganization">
-					<text class="card-tag">ORGANIZATION</text>
-					<view class="card-title-row">
-						<text class="card-title">组织管理</text>
-						<view class="card-help-btn" @click.stop="openFeatureHelp('org')">
-							<text class="card-help-icon">?</text>
-						</view>
-					</view>
-					<text class="card-desc">建立组织、添加成员，并以关系树的形式组织你管理的人脉资源。</text>
-				</view>
-				<view class="discover-card card-engraving" @click="goToEngraving">
-					<text class="card-tag">INFINITE CANVAS</text>
-					<view class="card-title-row">
-						<text class="card-title">无限画布</text>
-						<view class="card-help-btn" @click.stop="openFeatureHelp('engraving')">
-							<text class="card-help-icon">?</text>
-						</view>
-					</view>
-					<text class="card-desc">在一张无边界的画布上摆放照片、绘制连线、关联生涯与事迹，用坐标把回忆连成一片。</text>
-				</view>
-				<view class="discover-card card-myspace" @click="goToMySpace">
-					<text class="card-tag">PERSONAL HOMEPAGE</text>
-					<view class="card-title-row">
-						<text class="card-title">个人主页</text>
-						<view class="card-help-btn" @click.stop="openFeatureHelp('myspace')">
-							<text class="card-help-icon">?</text>
-						</view>
-					</view>
-					<text class="card-desc">用 AI 制作专属个人主页，上传打包好的网页，生成二维码分享，还可关联到无限画布。</text>
 				</view>
 			</view>
+		</view>
 
 		<!-- 功能说明弹窗 -->
 		<uni-popup ref="featureHelpPopupRef" type="center" :mask-click="true">
@@ -440,7 +383,7 @@ const FEATURE_HELP_MAP = {
 		content: '这里汇总当前账号可以管理的用户，包含你自己、代管用户和虚拟用户。\n\n你可以按姓名或标签搜索，查看资料、进入对应生涯，也可以创建虚拟用户。\n\n切换到「好友管理」可以管理你关注的人：分组、备注、取消关注，或直接进入对方生涯。',
 	},
 	message: {
-		title: '消息管理',
+		title: '消息中心',
 		content: '系统通知、审批消息、邀请信息会集中显示在这里。\n\n支持按类型筛选，点击可查看详情；审批类消息可以直接同意或拒绝。\n\n未读消息数量会同步显示在入口角标上。',
 	},
 	avatar: {
@@ -464,6 +407,46 @@ const FEATURE_HELP_MAP = {
 		content: '您可以使用 AI 制作一个专属于你的个人主页。\n\n小程序会给出预设的部分提示词，您可以将制作好的网页打包上传到这里。\n\n上传后可以生成二维码分享，并且可以关联到无限画布上。',
 	},
 }
+
+// 标题与说明共用同一份数据，入口只展示一行摘要。
+const featureActions = {
+	userManage: openTmpUserManagerPopup,
+	message: goToMessagePage,
+	org: goToOrganization,
+	avatar: goToAvatarList,
+	capsule: goToTimeCapsule,
+	engraving: goToEngraving,
+	myspace: goToMySpace,
+}
+
+function feature(key, summary) {
+	return { key, title: FEATURE_HELP_MAP[key].title, summary, icon: '/static/icons/' + key + '.png' }
+}
+
+const featureSections = [
+	{
+		title: '人物与关系',
+		items: [
+			feature('userManage', '管理人物档案和关注的好友'),
+			feature('message', '查看通知、审批和邀请'),
+			feature('org', '用关系树整理组织成员'),
+		],
+	},
+	{
+		title: '记录与分享',
+		items: [
+			feature('avatar', '用声音和故事创建分身'),
+			feature('capsule', '封存照片和文字，约定开启日期'),
+			feature('engraving', '用连线串起照片和生涯事件'),
+			feature('myspace', '上传个人网页，生成分享二维码'),
+		],
+	},
+]
+
+function openFeature(key) {
+	featureActions[key]()
+}
+
 function openFeatureHelp(key) {
 	const helpItem = FEATURE_HELP_MAP[key]
 	if (!helpItem) {
@@ -1201,276 +1184,102 @@ onShow(() => {
 
 <style scoped>
 .discover-page {
-	min-height: 100vh;
-	padding: 28rpx;
-	background-color: #F5F0E8;
+	padding: 28rpx 28rpx calc(32rpx + env(safe-area-inset-bottom));
 }
 
-.discover-hero {
-	display: flex;
-	flex-direction: column;
-	gap: 14rpx;
-	margin-bottom: 28rpx;
+.feature-section + .feature-section {
+	margin-top: 36rpx;
 }
 
-.discover-title {
-	font-size: 48rpx;
-	font-weight: 700;
-	color: #5f2e18;
+.feature-heading {
+	margin: 0 8rpx 16rpx;
+	font-size: 32rpx;
+	letter-spacing: 2rpx;
+	color: var(--vus-text-title);
 }
 
-.discover-subtitle {
-	font-size: 26rpx;
-	line-height: 1.8;
-	color: #7c6a58;
-}
-
-.discover-grid {
-	display: grid;
-	gap: 22rpx;
-}
-
-.discover-card {
-	position: relative;
-	overflow: hidden;
-	padding: 34rpx 34rpx 34rpx 48rpx;
-	display: flex;
-	flex-direction: column;
-	gap: 14rpx;
+.feature-list {
+	background: var(--vus-bg-card);
+	border: 2rpx solid rgba(138, 75, 42, 0.12);
 	border-radius: 28rpx;
-	background: #fbf7f1;
-	border: 2rpx solid rgba(160, 127, 87, 0.16);
-	box-shadow: 0 10rpx 26rpx rgba(95, 46, 24, 0.06);
+	overflow: hidden;
 }
 
-/* 功能识别竖条：颜色随功能变化 */
-.discover-card::before {
-	content: '';
-	position: absolute;
-	left: 22rpx;
-	top: 34rpx;
-	bottom: 34rpx;
-	width: 6rpx;
-	border-radius: 999rpx;
-	background-color: #a07f57;
+.feature-row + .feature-row {
+	border-top: 1rpx solid rgba(138, 75, 42, 0.11);
 }
 
-/* 右上角图形：每张卡片一套独立造型（形状由各功能类各自定义） */
-.discover-card::after {
-	content: '';
-	position: absolute;
-	right: 26rpx;
-	top: 26rpx;
-	width: 84rpx;
-	height: 84rpx;
+.feature-main {
+	min-width: 0;
+	min-height: 132rpx;
+	padding: 20rpx 0 20rpx 26rpx;
+	gap: 26rpx;
 }
 
-.card-tag {
-	font-size: 22rpx;
-	letter-spacing: 6rpx;
-	color: #a07f57;
-}
-
-.card-title {
-	font-size: 36rpx;
-	font-weight: 700;
-	color: #5f2e18;
-}
-
-.card-title-row {
-	display: flex;
-	align-items: center;
-	gap: 12rpx;
-}
-
-.card-help-btn {
+.feature-icon {
+	width: 62rpx;
+	height: 62rpx;
 	flex-shrink: 0;
-	width: 32rpx;
-	height: 32rpx;
+}
+
+.feature-copy {
+	min-width: 0;
+}
+
+.feature-title {
+	font-size: 30rpx;
+	line-height: 1.4;
+	color: var(--vus-text-title);
+}
+
+.feature-summary {
+	margin-top: 6rpx;
+	font-size: 25rpx;
+	line-height: 1.45;
+	color: var(--vus-text-secondary);
+}
+
+.feature-help-btn {
+	width: 88rpx;
+	height: 88rpx;
+	flex-shrink: 0;
+	background: transparent;
+	margin: 0 6rpx 0 0;
+	padding: 0;
 	border-radius: 50%;
-	border: 2rpx solid rgba(160, 127, 87, 0.38);
-	display: flex;
-	align-items: center;
-	justify-content: center;
-}
-
-.card-help-btn:active {
-	background: rgba(160, 127, 87, 0.12);
-}
-
-.card-help-icon {
-	font-size: 22rpx;
 	line-height: 1;
-	font-weight: 700;
-	color: #a07f57;
 }
 
-.card-desc {
-	font-size: 26rpx;
-	line-height: 1.8;
-	color: #6b6055;
+.feature-help-btn::after {
+	border: 0;
 }
 
-/* 用户管理 —— 黛蓝 */
-.card-user {
-	background: linear-gradient(150deg, #f5f8fc 0%, #e7eff7 100%);
-	border-color: rgba(78, 108, 140, 0.18);
-}
-.card-user::before {
-	background-color: #4e6c8c;
-}
-/* 用户管理造型：正圆环 + 中心点（人即圆心） */
-.card-user::after {
-	right: -30rpx;
-	top: -30rpx;
-	width: 200rpx;
-	height: 200rpx;
-	border-radius: 50%;
-	border: 2rpx solid rgba(78, 108, 140, 0.34);
-	background: radial-gradient(circle at 50% 50%, rgba(78, 108, 140, 0.34) 0 22%, transparent 23%), rgba(78, 108, 140, 0.08);
-}
-.card-user .card-tag {
-	color: #4e6c8c;
+.feature-pressed {
+	background: rgba(138, 75, 42, 0.08);
 }
 
-/* 消息管理 —— 琥珀 */
-.card-message {
-	background: linear-gradient(150deg, #fffaf1 0%, #f8edda 100%);
-	border-color: rgba(169, 118, 47, 0.18);
-}
-.card-message::before {
-	background-color: #a9762f;
-}
-/* 消息管理造型：斜置圆角方块（斜贴的信笺） */
-.card-message::after {
-	right: -42rpx;
-	top: -42rpx;
-	width: 200rpx;
-	height: 200rpx;
-	border-radius: 12rpx;
-	border: 2rpx solid rgba(169, 118, 47, 0.34);
-	background: rgba(169, 118, 47, 0.08);
-	box-shadow: inset 0 0 0 6rpx rgba(169, 118, 47, 0.12);
-	transform: rotate(45deg);
-}
-.card-message .card-tag {
-	color: #a9762f;
-}
+/* #ifdef H5 */
+@media screen and (min-width: 768px) {
+	.feature-sections {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		align-items: start;
+		gap: 32rpx;
+	}
 
-/* AI 分身 —— 青莲 */
-.card-avatar {
-	background: linear-gradient(150deg, #f8f5fc 0%, #ede7f5 100%);
-	border-color: rgba(110, 90, 143, 0.18);
-}
-.card-avatar::before {
-	background-color: #6e5a8f;
-}
-/* AI 分身造型：同心双环（镜像回声） */
-.card-avatar::after {
-	right: -30rpx;
-	top: -30rpx;
-	width: 200rpx;
-	height: 200rpx;
-	border-radius: 50%;
-	border: 2rpx solid rgba(110, 90, 143, 0.34);
-	background: rgba(110, 90, 143, 0.08);
-	box-shadow: inset 0 0 0 50rpx rgba(110, 90, 143, 0.16);
-}
-.card-avatar .card-tag {
-	color: #6e5a8f;
-}
+	.feature-section + .feature-section {
+		margin-top: 0;
+	}
 
-/* 时光胶囊 —— 朱砂 */
-.card-capsule {
-	background: linear-gradient(150deg, #fdf6f3 0%, #f8e6e0 100%);
-	border-color: rgba(176, 87, 74, 0.18);
-}
-.card-capsule::before {
-	background-color: #b0574a;
-}
-/* 时光胶囊造型：十二芒时轮星（十二时辰，封存待启） */
-.card-capsule::after {
-	right: -26rpx;
-	top: -26rpx;
-	width: 200rpx;
-	height: 200rpx;
-	background-color: rgba(176, 87, 74, 0.24);
-	clip-path: polygon(50% 0%, 45.6% 33.6%, 25% 6.7%, 38% 38%, 6.7% 25%, 33.6% 45.6%, 0% 50%, 33.6% 54.4%, 6.7% 75%, 38% 62%, 25% 93.3%, 45.6% 66.4%, 50% 100%, 54.4% 66.4%, 75% 93.3%, 62% 62%, 93.3% 75%, 66.4% 54.4%, 100% 50%, 66.4% 45.6%, 93.3% 25%, 62% 38%, 75% 6.7%, 54.4% 33.6%);
-}
-.card-capsule .card-tag {
-	color: #b0574a;
-}
+	.feature-main, .feature-help-btn {
+		cursor: pointer;
+	}
 
-/* 组织管理 —— 松绿 */
-.card-org {
-	background: linear-gradient(150deg, #f4f8f5 0%, #e3efe8 100%);
-	border-color: rgba(79, 122, 99, 0.18);
+	.feature-main:hover, .feature-help-btn:hover {
+		background: rgba(138, 75, 42, 0.05);
+	}
 }
-.card-org::before {
-	background-color: #4f7a63;
-}
-/* 组织管理造型：层叠错位双方块（上下成序，层级分明） */
-.card-org::after {
-	right: 30rpx;
-	top: 10rpx;
-	width: 150rpx;
-	height: 150rpx;
-	border-radius: 50rpx;
-	border: 2rpx solid rgba(79, 122, 99, 0.34);
-	background: rgba(79, 122, 99, 0.08);
-	box-shadow: 32rpx 32rpx 0 -2rpx rgba(79, 122, 99, 0.16);
-}
-.card-org .card-tag {
-	color: #4f7a63;
-}
-
-/* 无限画布 —— 石青 */
-.card-engraving {
-	background: linear-gradient(150deg, #f4f8fa 0%, #e3edf1 100%);
-	border-color: rgba(63, 106, 120, 0.18);
-}
-.card-engraving::before {
-	background-color: #3f6a78;
-}
-/* 无限画布造型：点阵坐标网格（无界平面上的坐标点） */
-.card-engraving::after {
-	right: -34rpx;
-	top: -34rpx;
-	width: 200rpx;
-	height: 200rpx;
-	border-radius: 36rpx;
-	border: 2rpx solid rgba(63, 106, 120, 0.34);
-	background-color: rgba(63, 106, 120, 0.06);
-	background-image: radial-gradient(rgba(63, 106, 120, 0.34) 2rpx, transparent 3rpx);
-	background-size: 24rpx 24rpx;
-	transform: rotate(12deg);
-}
-.card-engraving .card-tag {
-	color: #3f6a78;
-}
-
-/* 个人主页 —— 赭石 */
-.card-myspace {
-	background: linear-gradient(150deg, #fbf5ef 0%, #f1e2d4 100%);
-	border-color: rgba(149, 81, 51, 0.18);
-}
-.card-myspace::before {
-	background-color: #955133;
-}
-/* 个人主页造型：卷轴圆角矩形 + 内描边（一方个人天地） */
-.card-myspace::after {
-	right: -36rpx;
-	top: -36rpx;
-	width: 200rpx;
-	height: 200rpx;
-	border-radius: 40rpx;
-	border: 2rpx solid rgba(149, 81, 51, 0.34);
-	background: rgba(149, 81, 51, 0.08);
-	box-shadow: inset 0 0 0 16rpx rgba(149, 81, 51, 0.12);
-}
-.card-myspace .card-tag {
-	color: #955133;
-}
+/* #endif */
 
 /* 用户列表弹窗 */
 .tmp-user-panel {

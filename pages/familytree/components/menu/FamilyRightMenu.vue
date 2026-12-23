@@ -6,6 +6,7 @@
 				:userinfo="userinfo"
 				:show-back="menuType !== 'menu'"
 				@back="$emit('back')"
+				@close="$emit('close')"
 			/>
 
 			<MainMenu
@@ -92,7 +93,7 @@ defineEmits([
 	top: 0;
 	right: 0;
 	bottom: 0;
-	background: rgba(10, 18, 28, 0.26);
+	background: rgba(47, 32, 22, 0.4);
 	z-index: 50;
 	display: flex;
 	justify-content: flex-end;
@@ -105,22 +106,15 @@ defineEmits([
 }
 
 .tree-right-menu-popup {
-	width: 50vw;
-	min-width: 320rpx;
-	max-width: 520rpx;
-	height: 100vh;
+	width: 76vw;
+	max-width: 620rpx;
+	height: 100%;
+	box-sizing: border-box;
 	overflow-y: auto;
-	padding: 26rpx 22rpx 34rpx;
-	border-left: 2rpx solid rgba(138, 109, 59, 0.18);
-	border-top-left-radius: 20rpx;
-	border-bottom-left-radius: 20rpx;
-	/* 顶部金线 + 右上柔光 + 竖向纸纹 + 米色底 */
-	background:
-		linear-gradient(90deg, rgba(185, 141, 78, 0) 0%, rgba(185, 141, 78, 0.85) 18%, rgba(223, 192, 138, 0.95) 50%, rgba(185, 141, 78, 0.85) 82%, rgba(185, 141, 78, 0) 100%) top left / 100% 3px no-repeat,
-		radial-gradient(120% 60% at 100% 0%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 60%),
-		repeating-linear-gradient(90deg, rgba(138, 109, 59, 0.035) 0, rgba(138, 109, 59, 0.035) 1px, rgba(138, 109, 59, 0) 1px, rgba(138, 109, 59, 0) 7rpx),
-		linear-gradient(180deg, rgba(255, 251, 244, 0.99) 0%, rgba(247, 238, 227, 0.99) 100%);
-	box-shadow: -18rpx 0 42rpx rgba(39, 25, 17, 0.18), inset 1px 0 0 rgba(255, 255, 255, 0.55);
+	padding: 32rpx 24rpx calc(36rpx + env(safe-area-inset-bottom));
+	border-radius: 30rpx 0 0 30rpx;
+	background: linear-gradient(160deg, #f3e4ce, var(--vus-bg-card) 28%, #f6eddd);
+	box-shadow: -12rpx 0 40rpx rgba(63, 38, 19, 0.14);
 	animation: menuSlideIn 0.26s ease;
 }
 
@@ -132,16 +126,12 @@ defineEmits([
 /* #ifdef H5 */
 /* H5 端顶部有 44px 原生导航栏，遮罩和侧边栏需从其下方开始，避免被标题栏遮挡 */
 .tree-right-menu-mask {
-	top: 44px;
+	top: var(--window-top, 44px);
+	bottom: var(--window-bottom, 0px);
 }
-
 .tree-right-menu-popup {
 	width: min(320px, 86vw);
-	min-width: 0;
 	max-width: none;
-	height: 100%;
-	padding: 16px 14px 20px;
-	box-shadow: -8px 0 20px rgba(39, 25, 17, 0.18), inset 1px 0 0 rgba(255, 255, 255, 0.55);
 }
 /* #endif */
 </style>

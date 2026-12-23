@@ -1,76 +1,53 @@
 <template>
 	<view class="qs-page profile-page">
-		<view class="hero-shell">
-			<view class="hero-glow hero-glow-left"></view>
-			<view class="hero-glow hero-glow-right"></view>
-			<view class="qs-panel hero-panel" @click="handleUserAreaClick">
-				<view class="hero-top">
-					<image class="avatar" :src="displayAvatar" mode="aspectFill"></image>
-					<view class="hero-copy">
-					<text class="hero-kicker">PERSONAL ARCHIVE</text>
-					<text class="hero-name">{{ displayUsername }}</text>
-					<view class="uid-row">
-						<text class="uid-text">UID {{ displayUid || '未登录' }}</text>
-						<text v-if="shouldShowRegisteredProfile" class="copy-text" @click.stop="copyUid">复制</text>
-					</view>
-				</view>
+		<view class="qs-panel hero-panel vus-box nowrap items-center" @click="handleUserAreaClick">
+			<image class="avatar" :src="displayAvatar" mode="aspectFill" lazy-load />
+			<view class="hero-copy vus-flex-1">
+				<text class="hero-name vus-show vus-fw-700">{{ displayUsername }}</text>
+				<view v-if="shouldShowRegisteredProfile" class="uid-row vus-box items-center">
+					<text class="uid-text">UID {{ displayUid }}</text>
+					<text class="copy-text" @click.stop="copyUid">复制</text>
 				</view>
 			</view>
+			<view class="archive-seal" aria-hidden="true">青史</view>
+			<uni-icons type="right" color="var(--vus-text-muted)" size="16" />
 		</view>
 
 		<view v-if="isRealLogin" class="qs-panel quota-panel" @click="navigateToStorageGallery">
-			<view class="quota-head">
-				<view>
-					<text class="quota-title">云端存储空间</text>
-					<!-- <text class="quota-subtitle">集中查看上传资源与可用容量</text> -->
-				</view>
-				<view class="quota-badge">
-					<text class="quota-kicker">已使用空间配额  </text>
-					<text class="quota-percent">{{ usedQuotaPercentText }}</text>
-				</view>
+			<view class="quota-head vus-box items-center">
+				<text class="quota-title vus-flex-1 vus-fw-700">云端存储</text>
+				<text class="quota-percent">已用 {{ usedQuotaPercentText }}</text>
+				<uni-icons type="right" color="var(--vus-text-muted)" size="16" />
 			</view>
 			<view class="progress-track">
-				<view class="progress-fill" :style="{ width: `${usedPercent}%` }"></view>
+				<view class="progress-fill" :style="{ width: usedPercent + '%' }"></view>
 			</view>
 			<view class="quota-meta-grid">
-				<view class="quota-meta-card">
-					<text class="quota-meta-line">已用 {{ usedQuotaText }}</text>
-				</view>
-				<view class="quota-meta-card">
-					<text class="quota-meta-line">剩余 {{ quotaSummaryText }}</text>
-				</view>
-				<view class="quota-meta-card">
-					<text class="quota-meta-line">总额 {{ totalQuotaText }}</text>
+				<view v-for="item in quotaItems" :key="item.label">
+					<text class="quota-meta-label vus-show">{{ item.label }}</text>
+					<text class="quota-meta-value vus-show vus-fw-600">{{ item.value }}</text>
 				</view>
 			</view>
 		</view>
 
-		<view class="section-block">
-			<view class="section-head">
-				<text class="section-title">个人中心</text>
-			</view>
+		<view class="qs-panel section-block">
+			<text class="section-title vus-show vus-fw-700">常用服务</text>
 			<view class="icon-menu-grid">
 				<view v-for="item in profileMenuList" :key="item.key" class="icon-menu-item-wrap">
 					<button v-if="item.key === 'contact' && isWechatMiniProgram" class="contact-menu-button" open-type="contact" @contact="handleWechatContact">
-						<view class="icon-menu-item">
-							<view class="icon-menu-badge" :style="{ background: item.bg }">
-								<uni-icons :type="item.icon" :size="28" :color="item.color"></uni-icons>
-							</view>
+						<view class="icon-menu-item vus-box column items-center justify-center">
+							<image class="menu-symbol" :src="item.icon" mode="aspectFit" lazy-load aria-hidden="true" />
 							<text class="icon-menu-title">{{ item.title }}</text>
 						</view>
 					</button>
 					<button v-else-if="item.key === 'contact' && isToutiaoMiniProgram" class="contact-menu-button" @click="openToutiaoCustomerService">
-						<view class="icon-menu-item">
-							<view class="icon-menu-badge" :style="{ background: item.bg }">
-								<uni-icons :type="item.icon" :size="28" :color="item.color"></uni-icons>
-							</view>
+						<view class="icon-menu-item vus-box column items-center justify-center">
+							<image class="menu-symbol" :src="item.icon" mode="aspectFit" lazy-load aria-hidden="true" />
 							<text class="icon-menu-title">{{ item.title }}</text>
 						</view>
 					</button>
-					<view v-else class="icon-menu-item" @click="handleProfileMenuClick(item.key)">
-						<view class="icon-menu-badge" :style="{ background: item.bg }">
-							<uni-icons :type="item.icon" :size="28" :color="item.color"></uni-icons>
-						</view>
+					<view v-else class="icon-menu-item vus-box column items-center justify-center" @click="handleProfileMenuClick(item.key)">
+						<image class="menu-symbol" :src="item.icon" mode="aspectFit" lazy-load aria-hidden="true" />
 						<text class="icon-menu-title">{{ item.title }}</text>
 					</view>
 				</view>
@@ -226,7 +203,7 @@ const currentUserinfo = computed(() => {
 	return userCache.value[myUid.value]?.data || {}
 })
 
-const displayUsername = computed(() => currentUserinfo.value.nickname || '未注册/登录')
+const displayUsername = computed(() => currentUserinfo.value.nickname || '点击登录')
 const displayAvatar = computed(() => currentUserinfo.value.avatar_display_url || currentUserinfo.value.avatar || currentUserinfo.value.avatar_url || defaultAvatar)
 	const displayUid = computed(() => shouldShowRegisteredProfile.value ? myUid.value : '')
 const usedQuotaText = computed(() => formatBytes(quotaState.usedBytes))
@@ -248,85 +225,25 @@ const usedPercent = computed(() => {
 	return Math.min(Math.max(Number(percent.toFixed(2)), 0), 100)
 })
 const usedQuotaPercentText = computed(() => `${usedPercent.value.toFixed(2)}%`)
-const profileMenuList = computed(() => [
-	{
-		key: 'message',
-		title: '消息中心',
-		icon: 'chat-filled',
-		color: '#667eea',
-		bg: 'linear-gradient(135deg, rgba(237, 240, 255, 0.95) 0%, rgba(248, 249, 255, 1) 100%)'
-	},
-	{
-		key: 'setting',
-		title: '资料设置',
-		icon: 'person-filled',
-		color: '#9a4f2f',
-		bg: 'linear-gradient(135deg, rgba(244, 219, 196, 0.95) 0%, rgba(255, 244, 233, 1) 100%)'
-	},
-	{
-		key: 'storage',
-		title: '存储相册',
-		icon: 'image-filled',
-		color: '#7f5a21',
-		bg: 'linear-gradient(135deg, rgba(249, 231, 191, 0.95) 0%, rgba(255, 248, 230, 1) 100%)'
-	},
-	{
-		key: 'recharge',
-		title: '在线充值',
-		icon: 'wallet-filled',
-		color: '#8b4b2f',
-		bg: 'linear-gradient(135deg, rgba(245, 223, 202, 0.96) 0%, rgba(255, 244, 237, 1) 100%)'
-	},
-	{
-		key: 'invite',
-		title: '邀请好友',
-		icon: 'personadd',
-		color: '#7f4f1d',
-		bg: 'linear-gradient(135deg, rgba(248, 230, 191, 0.96) 0%, rgba(255, 248, 232, 1) 100%)'
-	},
-	{
-		key: 'redeem',
-		title: '兑换码',
-		icon: 'gift-filled',
-		color: '#7f4f1d',
-		bg: 'linear-gradient(135deg, rgba(248, 230, 191, 0.96) 0%, rgba(255, 248, 232, 1) 100%)'
-	},
-	{
-		key: 'guide',
-		title: '使用说明',
-		icon: 'help-filled',
-		color: '#7b4531',
-		bg: 'linear-gradient(135deg, rgba(241, 225, 217, 0.96) 0%, rgba(255, 244, 240, 1) 100%)'
-	},
-	{
-		key: 'receiveInvite',
-		title: '接收邀请',
-		icon: 'paperplane-filled',
-		color: '#4f6b2f',
-		bg: 'linear-gradient(135deg, rgba(225, 243, 209, 0.96) 0%, rgba(255, 255, 240, 1) 100%)'
-	},
-	{
-		key: 'contact',
-		title: '联系客服',
-		icon: 'weixin',
-		color: '#7d5637',
-		bg: 'linear-gradient(135deg, rgba(235, 231, 213, 0.96) 0%, rgba(252, 249, 238, 1) 100%)'
-	},
-	{
-		key: 'addToDesktop',
-		title: '添加到桌面',
-		icon: 'home-filled',
-		color: '#6b4423',
-		bg: 'linear-gradient(135deg, rgba(243, 225, 200, 0.96) 0%, rgba(255, 246, 233, 1) 100%)'
-	},
-	{
-		key: 'about',
-		title: '关于我们',
-		icon: 'info-filled',
-		color: '#8d4f45',
-		bg: 'linear-gradient(135deg, rgba(243, 225, 225, 0.96) 0%, rgba(255, 244, 244, 1) 100%)'
-	}
+const quotaItems = computed(() => [
+	{ label: '已用', value: usedQuotaText.value },
+	{ label: '剩余', value: quotaSummaryText.value },
+	{ label: '总容量', value: totalQuotaText.value },
 ])
+
+const profileMenuList = [
+	{ key: 'message', title: '消息中心' },
+	{ key: 'setting', title: '资料设置' },
+	{ key: 'storage', title: '存储相册' },
+	{ key: 'recharge', title: '在线充值' },
+	{ key: 'invite', title: '邀请好友' },
+	{ key: 'redeem', title: '兑换码' },
+	{ key: 'guide', title: '使用说明' },
+	{ key: 'receiveInvite', title: '接收邀请' },
+	{ key: 'contact', title: '联系客服' },
+	{ key: 'addToDesktop', title: '添加到桌面' },
+	{ key: 'about', title: '关于我们' },
+].map(item => ({ ...item, icon: '/static/icons/' + item.key + '.png' }))
 
 async function syncUserStorageQuota() {
 	if (!isRealLogin.value) {
@@ -654,235 +571,158 @@ onShareAppMessage(() => {
 
 <style scoped>
 .profile-page {
-	padding-bottom: 36rpx;
-	background:
-		radial-gradient(circle at top left, rgba(240, 212, 185, 0.35) 0, rgba(240, 212, 185, 0) 34%),
-		linear-gradient(180deg, var(--vus-bg-card) 0%, var(--vus-bg-hover) 100%);
-}
-
-.hero-shell {
-	position: relative;
-	margin-bottom: 26rpx;
-}
-
-.hero-glow {
-	position: absolute;
-	z-index: 0;
-	width: 220rpx;
-	height: 220rpx;
-	border-radius: 50%;
-	filter: blur(28rpx);
-	opacity: 0.35;
-}
-
-.hero-glow-left {
-	top: 20rpx;
-	left: 10rpx;
-	background: rgba(205, 143, 74, 0.35);
-}
-
-.hero-glow-right {
-	right: 20rpx;
-	top: 70rpx;
-	background: rgba(138, 75, 42, 0.22);
+	padding-bottom: calc(36rpx + env(safe-area-inset-bottom));
 }
 
 .hero-panel,
 .quota-panel {
-	position: relative;
-	z-index: 1;
-	padding: 30rpx;
-	margin-bottom: 22rpx;
+	padding: 28rpx;
+	margin-bottom: 24rpx;
 }
 
 .hero-panel {
-	background: linear-gradient(135deg, rgba(255, 248, 235, 0.96) 0%, rgba(255, 252, 247, 0.92) 100%);
-	border-radius: 34rpx;
-	box-shadow: 0 18rpx 42rpx rgba(103, 65, 35, 0.08);
+	gap: 16rpx;
+	background:
+		linear-gradient(90deg, #b28b58, #f2d9ac 7rpx, #be9e70 12rpx, transparent 13rpx, transparent calc(100% - 13rpx), #be9e70 calc(100% - 12rpx), #f2d9ac calc(100% - 7rpx), #b28b58),
+		linear-gradient(105deg, #f5e6d4, var(--vus-bg-card) 62%, #f5e9d6);
+	box-shadow: var(--vus-shadow-sm);
 }
 
-.hero-top {
-	display: flex;
-	align-items: center;
-	gap: 24rpx;
+.archive-seal {
+	box-sizing: content-box;
+	width: 1em;
+	flex-shrink: 0;
+	padding: 6rpx 5rpx;
+	border: 3rpx solid #9b4733;
+	border-radius: 7rpx 5rpx 8rpx 6rpx;
+	color: #9b4733;
+	font: 700 29rpx/1.05 "Songti SC", SimSun, serif;
+	text-align: center;
+	transform: rotate(-5deg);
 }
 
 .avatar {
-	width: 148rpx;
-	height: 148rpx;
+	width: 118rpx;
+	height: 118rpx;
 	border-radius: 50%;
-	border: 8rpx solid rgba(138, 75, 42, 0.1);
-	box-shadow: 0 18rpx 36rpx rgba(95, 46, 24, 0.12);
+	border: 5rpx solid rgba(255, 255, 255, 0.8);
+	flex-shrink: 0;
 }
 
 .hero-copy {
-	flex: 1;
-	display: flex;
-	flex-direction: column;
-	gap: 10rpx;
-}
-
-.hero-kicker {
-	font-size: 20rpx;
-	letter-spacing: 6rpx;
-	color: var(--vus-text-muted);
+	min-width: 0;
 }
 
 .hero-name {
-	font-size: 42rpx;
-	font-weight: 700;
-	line-height: 1.2;
+	font-family: "Songti SC", SimSun, serif;
+	font-size: 38rpx;
+	line-height: 1.35;
 	color: var(--vus-text-title);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .uid-row {
-	display: flex;
-	align-items: center;
-	gap: 16rpx;
-}
-
-.uid-text,
-.hero-desc,
-.copy-text,
-.section-subtitle,
-.quota-kicker,
-.quota-meta-label,
-.action-card-desc,
-.action-card-link {
+	flex-wrap: wrap;
+	column-gap: 14rpx;
+	font-size: 23rpx;
 	color: var(--vus-text-secondary);
 }
 
-.uid-text,
-.copy-text,
-.section-subtitle,
-.quota-kicker,
-.quota-meta-label,
-.action-card-desc,
-.action-card-link {
-	font-size: 24rpx;
+.uid-text {
+	overflow-wrap: anywhere;
 }
 
 .copy-text {
+	padding: 12rpx 6rpx;
 	color: var(--vus-accent);
 }
 
-.hero-desc {
-	font-size: 25rpx;
-	line-height: 1.5;
-}
-
-.quota-panel {
-	background: linear-gradient(145deg, rgba(255, 251, 244, 0.95) 0%, rgba(247, 238, 226, 0.96) 100%);
-}
-
 .quota-head {
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	gap: 18rpx;
-	margin-bottom: 16rpx;
+	gap: 14rpx;
+	margin-bottom: 20rpx;
 }
 
-.quota-title {
-	font-size: 34rpx;
-	font-weight: 700;
+.quota-title,
+.section-title {
+	font-size: 30rpx;
 	color: var(--vus-text-title);
 }
 
-.quota-subtitle {
-	display: block;
-	margin-top: 8rpx;
-	font-size: 22rpx;
-	color: var(--vus-text-muted);
-}
-
-.quota-badge {
-	padding: 14rpx 18rpx;
-	border-radius: 999rpx;
-	background: rgba(138, 75, 42, 0.08);
-}
-
 .quota-percent {
-	font-size: 36rpx;
-	font-weight: 700;
+	font-size: 25rpx;
 	color: var(--vus-accent);
 }
 
 .progress-track {
-	height: 14rpx;
+	height: 12rpx;
 	border-radius: 999rpx;
-	background: rgba(138, 75, 42, 0.08);
+	background: rgba(138, 75, 42, 0.09);
 	overflow: hidden;
-	margin-bottom: 14rpx;
+	margin-bottom: 20rpx;
 }
 
 .progress-fill {
 	height: 100%;
-	border-radius: 999rpx;
+	border-radius: inherit;
 	background: var(--vus-gradient-gold);
 }
 
 .quota-meta-grid {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 10rpx 14rpx;
+	gap: 12rpx;
 }
 
-.quota-meta-card {
-	padding: 14rpx 18rpx;
-	border-radius: 16rpx;
-	background: rgba(255, 255, 255, 0.48);
+.quota-meta-label {
+	font-size: 23rpx;
+	color: var(--vus-text-secondary);
 }
 
-
-.quota-meta-line {
-	font-size: 24rpx;
-	font-weight: 600;
+.quota-meta-value {
+	font-size: 27rpx;
+	margin-top: 4rpx;
 	color: var(--vus-text-body);
+	overflow-wrap: anywhere;
 }
 
 .section-block {
-	margin-top: 10rpx;
-	padding: 24rpx 20rpx 18rpx;
-	border-radius: 30rpx;
-	background: rgba(255, 253, 249, 0.72);
-	border: 1rpx solid rgba(161, 122, 83, 0.12);
-	box-shadow: 0 14rpx 34rpx rgba(103, 65, 35, 0.05);
-	backdrop-filter: blur(10rpx);
-}
-
-.section-head {
-	display: flex;
-	justify-content: flex-start;
-	align-items: center;
-	margin: 0 4rpx 24rpx;
+	padding: 28rpx 16rpx 20rpx;
 }
 
 .section-title {
-	font-size: 34rpx;
-	font-weight: 700;
-	color: var(--vus-text-title);
+	margin: 0 12rpx 20rpx;
+	padding-left: 14rpx;
+	border-left: 5rpx solid #9b4733;
 }
 
 .icon-menu-grid {
 	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 22rpx 10rpx;
-}
-
-.icon-menu-item-wrap {
-	min-width: 0;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	row-gap: 14rpx;
 }
 
 .icon-menu-item {
-	min-height: 150rpx;
-	padding: 8rpx 4rpx;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	text-align: center;
+	min-height: 126rpx;
+	gap: 12rpx;
+	border-radius: 20rpx;
 }
+
+.icon-menu-item:active {
+	background: rgba(138, 75, 42, 0.07);
+}
+
+/* #ifdef H5 */
+.hero-panel, .quota-panel, .icon-menu-item {
+	cursor: pointer;
+}
+@media (hover: hover) {
+	.icon-menu-item:hover {
+		background: rgba(138, 75, 42, 0.05);
+	}
+}
+/* #endif */
 
 .contact-menu-button {
 	padding: 0;
@@ -898,22 +738,16 @@ onShareAppMessage(() => {
 	border: none;
 }
 
-.icon-menu-badge {
-	width: 92rpx;
-	height: 92rpx;
-	border-radius: 50%;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	margin-bottom: 14rpx;
-	box-shadow: 0 10rpx 24rpx rgba(118, 83, 50, 0.08);
+.menu-symbol {
+	width: 56rpx;
+	height: 56rpx;
 }
 
 .icon-menu-title {
 	font-size: 24rpx;
-	font-weight: 600;
-	line-height: 1.35;
+	line-height: 1.4;
 	color: var(--vus-text-body);
+	text-align: center;
 }
 
 .redeem-popup-overlay {

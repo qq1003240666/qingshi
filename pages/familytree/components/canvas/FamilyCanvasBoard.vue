@@ -17,6 +17,9 @@
 		@mouseup.stop()="onPointerEnd"
 		@mouseleave.stop()="onPointerEnd"
 	>
+		<view v-if="familyBadges && canvasTheme && canvasTheme !== 'starry'" class="paper-canvas" aria-hidden="true">
+			<FamilyScenery :theme="canvasTheme" />
+		</view>
 		<!-- 星空背景图（image标签方式，避免CSS background-image长度限制） -->
 		<image
 			v-if="starryBgSrc"
@@ -32,17 +35,18 @@
 			class="card board-card"
 			:class="[
 				`card-gender-${resolveGenderIndex(cardInfo.uid)}`,
+				familyBadges ? 'family-card' : '',
 				draggingCards.includes(cardInfo) || cardInfo.isZoomed ? 'zoomed' : '',
 				focusLineage.active && focusLineage.uids.has(String(cardInfo.uid || '')) ? 'lineage' : '',
 				String(cardInfo.uid || '') === String(activeUid || '') ? 'active' : '',
-				getCardPlate(cardInfo) ? 'has-plate' : '',
+				familyBadges || getCardPlate(cardInfo) ? 'has-plate' : '',
 			]"
 			:style="{
 				left: `${cardInfo.x}px`,
 				top: `${cardInfo.y}px`,
 				width: `${cardWidth}px`,
 				height: `${cardHeight}px`,
-				...getCardBoxStyle(cardInfo),
+				...(familyBadges ? {} : getCardBoxStyle(cardInfo)),
 			}"
 		>
 			<view
@@ -54,39 +58,55 @@
 				@mousemove.stop="onCardPressMove && onCardPressMove($event)"
 				@mouseup.stop="onCardPressEnd && onCardPressEnd(cardInfo, $event)"
 			>
-				<image
-					v-if="getCardPlate(cardInfo)"
-					class="card-plate"
-					:src="getCardPlate(cardInfo)"
-					mode="scaleToFill"
+				<FamilyPlaque v-if="familyBadges"
+					:theme="cardTheme"
+					:gender="resolveGenderIndex(cardInfo.uid)"
+					:avatar="resolveAvatarUrl(cardInfo.uid)"
+					:name="resolveUsername(cardInfo.uid)"
+					:relation="cardInfo.appellation || cardInfo.relationship || ''"
+					:manage="resolveManage(cardInfo.uid)"
+					@avatar-error="handleAvatarError(cardInfo.uid)"
 				/>
 				<template v-else>
-					<image v-if="cardTexture" class="card-texture" :src="cardTexture" mode="aspectFill" />
-					<view v-if="cardTint" class="card-tint" :style="{ background: cardTint }"></view>
-					<image v-if="cardCrown" class="card-crown" :src="cardCrown" mode="scaleToFill" />
+					<image
+						v-if="getCardPlate(cardInfo)"
+						class="card-plate"
+						:src="getCardPlate(cardInfo)"
+						mode="scaleToFill"
+					/>
+					<template v-else>
+						<image v-if="cardTexture" class="card-texture" :src="cardTexture" mode="aspectFill" />
+						<view v-if="cardTint" class="card-tint" :style="{ background: cardTint }"></view>
+						<image v-if="cardCrown" class="card-crown" :src="cardCrown" mode="scaleToFill" />
+					</template>
+					<view class="card-avatar" :style="[getCardAvatarStyle(cardInfo), getAvatarBoxStyle(cardInfo)]">
+						<image class="card-avatar-img" :src="resolveAvatarUrl(cardInfo.uid)" mode="aspectFill" @error="handleAvatarError(cardInfo.uid)" />
+					</view>
+					<view class="card-username" :class="{ 'has-plate': !!getCardPlate(cardInfo) }" :style="[getCardTextStyle(cardInfo), getCardNamePlateStyle()]">
+						{{ resolveUsername(cardInfo.uid) }}
+					</view>
+					<view v-if="cardInfo.appellation || cardInfo.relationship" class="card-relationship" :style="getCardTextStyle(cardInfo)">
+						<text>{{ (cardInfo.appellation || cardInfo.relationship || '') }}</text>
+					</view>
+					<view class="card-title" :style="getCardTitleStyle(cardInfo)">
+						<text v-if="resolveManage(cardInfo.uid)">可管理</text>
+					</view>
 				</template>
-				<view class="card-avatar" :style="[getCardAvatarStyle(cardInfo), getAvatarBoxStyle(cardInfo)]">
-					<image class="card-avatar-img" :src="resolveAvatarUrl(cardInfo.uid)" mode="aspectFill" @error="handleAvatarError(cardInfo.uid)" />
-				</view>
-				<view class="card-username" :class="{ 'has-plate': !!getCardPlate(cardInfo) }" :style="[getCardTextStyle(cardInfo), getCardNamePlateStyle()]">
-					{{ resolveUsername(cardInfo.uid) }}
-				</view>
-				<view class="card-relationship" :style="getCardTextStyle(cardInfo)">
-					<text>{{ cardInfo.appellation || cardInfo.relationship || '' }}</text>
-				</view>
-				<view class="card-title" :style="getCardTitleStyle(cardInfo)">
-					<text v-if="resolveManage(cardInfo.uid)">可管理</text>
-				</view>
 			</view>
 		</view>
 	</view>
 </template>
 
 <script setup>
+import FamilyPlaque from '@/components/tree-style-switcher/FamilyPlaque.vue'
+import FamilyScenery from '@/components/tree-style-switcher/FamilyScenery.vue'
 import { computed, reactive } from 'vue'
 import { CANVAS_STYLE_PRESETS, CARD_STYLE_PRESETS } from '../../constants'
 
 const props = defineProps({
+	familyBadges: Boolean,
+	canvasTheme: String,
+	cardTheme: String,
 	canvasContainerStyle: { type: Object, default: () => (CANVAS_STYLE_PRESETS[0] || {}).canvas || {} },
 	starryBgSrc: { type: String, default: '' },
 	offsetX: { type: Number, default: 0 },
@@ -412,6 +432,16 @@ const lineSegments = computed(() => {
 	touch-action: none;
 }
 
+.paper-canvas {
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: 660px;
+	height: 220px;
+	margin: 52px 0 0 -268px;
+	pointer-events: none;
+}
+
 .starry-bg-image {
 	position: absolute;
 	top: 0;
@@ -628,5 +658,11 @@ const lineSegments = computed(() => {
 	text-align: right;
 	opacity: 0.85;
 	z-index: 2;
+}
+
+/* 只调整牌内的对比度，保持 90 × 160 画布坐标和关系线锚点。 */
+.family-card .card-body {
+	padding: 0;
+	border-radius: 0;
 }
 </style>

@@ -203,6 +203,14 @@ def resolve_career_event_read_access(current_uid: str, event_id: str, request_da
     event_of_type = str(event_document.get('of_type', 'user')).strip() or 'user'
     event_of_id = str(event_document.get('of_id', event_document.get('of_uid', ''))).strip() or str(event_document.get('of_uid', '')).strip()
     owner_uid = str(event_document.get('of_uid', '')).strip()
+    # 共同经历人可从自己或受托管理的时间轴进入此事件，不授予原作者其他生涯的读取权限。
+    if event_of_type == 'user' and current_uid:
+        career_uid = str(request_data.get('career_uid') or current_uid).strip()
+        if (career_uid != owner_uid and career_uid in (event_document.get('share_uids') or [])
+                and can_manage_target_user(current_uid, career_uid)):
+            participant_link = get_career_event_link_item(career_uid, safe_event_id)
+            if participant_link:
+                return {'code': 200, 'message': '', 'event_data': event_document, 'career_link_item': participant_link}
     career_link_item = get_career_event_link_item(owner_uid, safe_event_id, event_of_type, event_of_id)
     if event_of_type == 'organization':
         # 组织事件不再要求"必须是组织成员"：由组织级 career_visibility 决定
@@ -705,7 +713,11 @@ def _career_date_numeric_key(date_str: Any):
 def build_career_event_list_from_link_items(career_link_list: Any, current_uid: str, target_uid: str, of_type: str = 'user', of_id: str = '', content_preview_limit: Any = None, apply_privacy_filter: bool = True, date_filter: Any = None) -> List[Dict[str, Any]]:
     if not isinstance(career_link_list, list) or not career_link_list:
         return []
-    event_id_list = [str(item.get('event_id', '')).strip() for item in career_link_list if isinstance(item, dict) and str(item.get('event_id', '')).strip()]
+    # 请求已经加载并筛选过的时间轴。按事件索引，避免每条重复读整条时间轴和线性查找排序。
+    links = {str(item['event_id']).strip(): item for item in career_link_list
+             if isinstance(item, dict) and str(item.get('event_id') or '').strip()}
+    positions = {event_id: index for index, event_id in enumerate(links)}
+    event_id_list = list(links)
     if not event_id_list:
         return []
     collection = db_operator.get_collection('career_events')
@@ -719,6 +731,21 @@ def build_career_event_list_from_link_items(career_link_list: Any, current_uid: 
         date_lower = _parse_career_year_bound(date_filter.get('year_start'), is_end=False)
         date_upper = _parse_career_year_bound(date_filter.get('year_end'), is_end=True)
     document_list = list(collection.find(query_filter))
+    # 共同经历的历史副本可能没有同步最新隐私。按归属人批量核对，不逐事件读时间轴。
+    other_owners = {str(doc['of_uid']).strip() for doc in document_list
+                    if doc.get('of_uid') and doc.get('of_uid') != target_uid
+                    and doc.get('of_type', 'user') == 'user'}
+    owner_links = {}
+    if other_owners:
+        owner_ids = list(other_owners)
+        timelines = db_operator.find_many('career_timeline', {
+            '$or': [{'uid': {'$in': owner_ids}}, {'of_type': 'user', 'of_id': {'$in': owner_ids}}],
+        }, projection={'uid': 1, 'of_id': 1, 'event_list': 1})
+        for timeline in timelines.get('data') or []:
+            owner = timeline.get('uid') or timeline.get('of_id')
+            for link in timeline.get('event_list') or []:
+                if isinstance(link, dict) and link.get('event_id') in links:
+                    owner_links[(owner, link['event_id'])] = link
     event_list = []
     for item in document_list:
         if not isinstance(item, dict):
@@ -748,16 +775,24 @@ def build_career_event_list_from_link_items(career_link_list: Any, current_uid: 
         item.pop('_id', None)
         event_of_type = str(item.get('of_type', 'user')).strip() or 'user'
         event_of_id = str(item.get('of_id', item.get('of_uid', ''))).strip() or str(item.get('of_uid', '')).strip()
-        career_link_item = get_career_event_link_item(str(item.get('of_uid', '')).strip(), str(item.get('event_id', '')).strip(), event_of_type, event_of_id)
-        if apply_privacy_filter and career_link_item and not can_view_career_event_link_item(current_uid, target_uid, career_link_item, event_of_type, event_of_id):
+        event_id = str(item.get('event_id') or '').strip()
+        owner = str(item.get('of_uid') or '').strip()
+        if event_of_type == 'user' and owner in other_owners:
+            if target_uid not in (item.get('share_uids') or []):
+                continue
+            career_link_item = owner_links.get((owner, event_id))
+        else:
+            career_link_item = links.get(event_id)
+        if not career_link_item:
             continue
-        if career_link_item:
-            item['privacy_setting'] = str(career_link_item.get('privacy_setting', 'all')).strip() or 'all'
-            item['designated_uid'] = [str(uid).strip() for uid in (career_link_item.get('designated_uid') or []) if str(uid).strip()]
+        if apply_privacy_filter and not can_view_career_event_link_item(current_uid, target_uid, career_link_item, event_of_type, event_of_id):
+            continue
+        item['privacy_setting'] = str(career_link_item.get('privacy_setting', 'all')).strip() or 'all'
+        item['designated_uid'] = [str(uid).strip() for uid in (career_link_item.get('designated_uid') or []) if str(uid).strip()]
         item = build_career_event_summary_for_list(item, content_preview_limit=content_preview_limit)
         item['media_list'] = sanitize_career_media_list_for_output(item.get('media_list', []), str(item.get('of_uid', '')).strip())
         event_list.append(item)
-    event_list.sort(key=lambda item: event_id_list.index(str(item.get('event_id', '')).strip()) if str(item.get('event_id', '')).strip() in event_id_list else 999999)
+    event_list.sort(key=lambda item: positions[str(item['event_id']).strip()])
     return event_list
 
 
@@ -996,58 +1031,51 @@ def validate_event_invitee_date_range(event_document: Dict[str, Any], invite_uid
     return {'success': True, 'invalid_users': []}
 
 
-def add_invite_uids_to_event(event_id: str, next_invite_uids: Any) -> Dict[str, Any]:
-    """将邀请人 uid 追加到 career_events.invite_uids"""
-    safe_event_id = str(event_id or '').strip()
-    event_result = db_operator.find_one('career_events', {'event_id': safe_event_id})
-    if not event_result['success']:
-        return {'success': False, 'message': '查询事件失败', 'data': {}}
-    event_document = event_result['data'] or {}
-    if not event_document:
-        return {'success': False, 'message': '事件不存在', 'data': {}}
-    invite_uids = [str(item).strip() for item in (event_document.get('invite_uids') or []) if str(item).strip()]
-    share_uids = [str(item).strip() for item in (event_document.get('share_uids') or []) if str(item).strip()]
-    safe_next = [str(item).strip() for item in (next_invite_uids or []) if str(item).strip()]
-    merged_invite_uids = invite_uids + [uid for uid in safe_next if uid not in invite_uids and uid not in share_uids]
-    update_result = db_operator.update_one('career_events', {'event_id': safe_event_id}, {'invite_uids': merged_invite_uids}, upsert=False, use_set=True)
-    if not update_result['success']:
-        return {'success': False, 'message': '更新邀请列表失败', 'data': {}}
-    return {'success': True, 'message': '更新邀请列表成功', 'data': {'invite_uids': merged_invite_uids, 'event_document': event_document}}
-
-
-# 事件参与邀请消息构建已迁移至 modules.message.builders.career_event_invite
-# build_event_participant_invite_message / create_event_invite_messages 通过顶部 import 引入
+def pending_event_invite_uids(event: Dict[str, Any]) -> list:
+    """兼容旧版本拒绝后留在 invite_uids 的人，已有新邀请时仍按待处理显示。"""
+    uids = list(dict.fromkeys(event.get('invite_uids') or []))
+    if not uids:
+        return []
+    prefix = f"event_participant_invite:{event['event_id']},"
+    result = db_operator.find_many(
+        'messages', {'biz_key': {'$in': [prefix + uid for uid in uids]}},
+        projection={'biz_key': 1, 'message_status': 1, 'executed_status': 1},
+    )
+    rows = result.get('data') or []
+    pending = {row['biz_key'] for row in rows if not row.get('executed_status')}
+    refused = {row['biz_key'] for row in rows if row.get('message_status') == 'refuse'}
+    return [uid for uid in uids if prefix + uid not in refused or prefix + uid in pending]
 
 
 def apply_event_participant_invite_action(message_document: Dict[str, Any], approved: bool) -> Dict[str, Any]:
-    """
-    事件参与邀请审批通过时的业务执行：
-    - 从 invite_uids 移除目标用户
-    - 若同意则追加到 share_uids，并将事件加入目标用户生涯
-    """
-    payload = message_document.get('payload', {}) if isinstance(message_document.get('payload'), dict) else {}
-    event_id = str(payload.get('event_id', '')).strip()
-    target_uid = str(payload.get('target_uid', '')).strip()
+    """生成共同经历审批的数据库操作，由消息调度层连同审批状态一起提交。"""
+    payload = message_document.get('payload') or {}
+    event_id = str(payload.get('event_id') or '').strip()
+    target_uid = str(payload.get('target_uid') or '').strip()
     if not event_id or not target_uid:
-        return {'success': False, 'message': '消息 payload 缺少 event_id 或 target_uid', 'data': {'executed_status': False}}
-    event_result = db_operator.find_one('career_events', {'event_id': event_id})
-    if not event_result['success']:
-        return {'success': False, 'message': '查询事件失败', 'data': {'executed_status': False}}
-    event_document = event_result['data'] or {}
-    if not event_document:
-        return {'success': False, 'message': '事件不存在', 'data': {'executed_status': False}}
-    share_uids = [str(item).strip() for item in (event_document.get('share_uids') or []) if str(item).strip()]
-    invite_uids = [str(item).strip() for item in (event_document.get('invite_uids') or []) if str(item).strip()]
-    invite_uids = [uid for uid in invite_uids if uid != target_uid]
-    if approved and target_uid not in share_uids:
-        share_uids.append(target_uid)
-    update_result = db_operator.update_one('career_events', {'event_id': event_id}, {'share_uids': share_uids, 'invite_uids': invite_uids}, upsert=False, use_set=True)
-    if not update_result['success']:
-        return {'success': False, 'message': '更新事件共同经历人失败', 'data': {'executed_status': False}}
+        return {'success': False, 'message': '邀请缺少事件或参与人', 'data': {'executed_status': False}}
+    change = {'$pull': {'invite_uids': target_uid}}
+    operations = [{
+        'collection': 'career_events', 'operation': 'update_one',
+        'query': {'event_id': event_id, 'invite_uids': target_uid},
+        'update_data': change, 'require_match': approved,
+    }]
     if approved:
-        invitee_timeline = ensure_career_timeline_document(target_uid)
-        invitee_event_list = invitee_timeline.get('event_list', []) if isinstance(invitee_timeline.get('event_list'), list) else []
-        if not any(isinstance(item, dict) and str(item.get('event_id', '')).strip() == event_id for item in invitee_event_list):
-            invitee_event_list = list(invitee_event_list) + [build_career_link_item(event_document)]
-            db_operator.update_one('career_timeline', {'uid': target_uid}, {'event_list': invitee_event_list}, upsert=False, use_set=True)
-    return {'success': True, 'message': '共同经历邀请处理成功', 'data': {'executed_status': True}}
+        event = db_operator.find_one('career_events', {'event_id': event_id}).get('data') or {}
+        if target_uid not in (event.get('invite_uids') or []):
+            return {'success': False, 'message': '事件不存在或邀请已失效', 'data': {'executed_status': False}}
+        timeline = ensure_career_timeline_document(target_uid)
+        if not timeline:
+            return {'success': False, 'message': '参与人生涯不存在', 'data': {'executed_status': False}}
+        change['$addToSet'] = {'share_uids': target_uid}
+        if not any(link.get('event_id') == event_id for link in timeline.get('event_list', []) if isinstance(link, dict)):
+            # 与原时间轴的隐私设置保持一致，避免邀请时把私密事件变为公开。
+            link = get_career_event_link_item(event.get('of_uid'), event_id) or build_career_link_item(event)
+            query = {'uid': target_uid} if timeline.get('uid') else {'of_type': 'user', 'of_id': target_uid}
+            operations.append({
+                'collection': 'career_timeline', 'operation': 'update_one',
+                'query': {**query, 'event_list.event_id': {'$ne': event_id}},
+                'update_data': {'$push': {'event_list': link}}, 'require_match': True,
+            })
+    return {'success': True, 'message': '共同经历邀请处理成功',
+            'data': {'executed_status': True}, 'operations': operations}

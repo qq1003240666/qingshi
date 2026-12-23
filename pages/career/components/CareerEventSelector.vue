@@ -1,5 +1,5 @@
 <template>
-	<view class="selector-container">
+	<view v-if="availableEventTypeOptions.length || activeFilterLabel" class="selector-container">
 		<scroll-view class="filter-tag-scroll" scroll-x="true" :show-scrollbar="false">
 			<view class="filter-tag-list">
 				<view class="filter-tag" :class="{ active: activeFilterLabel === '' }" @click="$emit('select', '')">

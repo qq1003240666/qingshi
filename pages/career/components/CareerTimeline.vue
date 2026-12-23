@@ -1,6 +1,6 @@
 <template>
 	<view>
-		<view class="current-age-container">
+		<view v-if="currentLeftYear && currentLeftMonth" class="current-age-container">
 			<HistoryDatePicker
 				class="date-picker"
 				:model-value="currentDate"
@@ -13,29 +13,34 @@
 				@change="$emit('dateChange', { detail: { value: $event } })"
 			>
 				<view class="picker-btn">
-					<text class="time-label">时间：{{ formatCareerYear(currentLeftYear) }}年{{ currentLeftMonth }}月</text>
-					<uni-icons type="arrowdown" size="20" color="var(--vus-primary)"></uni-icons>
+					<text class="time-label">{{ formatCareerYear(currentLeftYear) }}年{{ currentLeftMonth }}月</text>
+					<uni-icons type="arrow-down" size="16" color="var(--vus-primary)"></uni-icons>
 				</view>
 			</HistoryDatePicker>
 			<view class="age-arrow-group">
-				<uni-icons type="left" size="20" color="#ffffff" @click="$emit('changeYear', -1)"></uni-icons>
+				<view class="age-step vus-flex-center" aria-label="上一年" @click="$emit('changeYear', -1)">
+					<uni-icons type="left" size="18" color="#ffffff" />
+				</view>
 				<text class="age-label">{{ currentAgeLabel }}</text>
-				<uni-icons type="right" size="20" color="#ffffff" @click="$emit('changeYear', 1)"></uni-icons>
+				<view class="age-step vus-flex-center" aria-label="下一年" @click="$emit('changeYear', 1)">
+					<uni-icons type="right" size="18" color="#ffffff" />
+				</view>
 			</view>
 		</view>
 
 		<view class="timeline-card">
 			<view class="timeline-card-header">
-				<view class="timeline-card-header-left">
+				<view class="timeline-card-header-left vus-box nowrap items-center">
+					<view class="year-seal" aria-hidden="true">年谱</view>
 					<text class="timeline-card-title">生涯时间轴</text>
 				</view>
-				<view class="tab-btn calendar-mode-btn" :class="{ active: isCalendarMode }" @click="$emit('toggleCalendarMode')">
-					<uni-icons class="calendar-mode-uni" type="calendar" size="22" color="var(--vus-primary)"></uni-icons>
+				<view v-if="calendarEnabled" class="tab-btn calendar-mode-btn" :class="{ active: isCalendarMode }" @click="$emit('toggleCalendarMode')">
+					<uni-icons type="calendar" size="17" :color="isCalendarMode ? '#fff' : 'var(--vus-primary)'" />
 					<text class="calendar-mode-text">日历</text>
 				</view>
 				<view class="granularity-tabs">
-					<view class="tab-btn" :class="{ active: granularityIndex === 1 }" @click="$emit('switchGranularity', 1)">按月</view>
-					<view class="tab-btn" :class="{ active: granularityIndex === 0 }" @click="$emit('switchGranularity', 0)">按年</view>
+					<view class="tab-btn" :class="{ active: !isCalendarMode && granularityIndex === 1 }" @click="$emit('switchGranularity', 1)">按月</view>
+					<view class="tab-btn" :class="{ active: !isCalendarMode && granularityIndex === 0 }" @click="$emit('switchGranularity', 0)">按年</view>
 				</view>
 			</view>
 			<view v-if="isBirthdayMissingForEdit" class="timeline-warning-box">
@@ -48,8 +53,9 @@
 			<view v-else-if="loadError" class="status-box status-box-error">
 				<text class="status-text">{{ loadError }}</text>
 			</view>
-			<view v-else-if="filteredLifeExperiences.length === 0 && !keepTimelineWhenEmpty" class="status-box">
-				<text class="status-text">暂无人生事件数据</text>
+			<view v-else-if="filteredLifeExperiences.length === 0 && !keepTimelineWhenEmpty" v-show="!isCalendarMode" class="status-box vus-flex-col">
+				<image class="empty-journal" src="/static/icons/first-page.png" mode="aspectFit" lazy-load aria-hidden="true" />
+				<text class="status-text">暂无生涯记录</text>
 			</view>
 			<view
 				v-else
@@ -63,11 +69,11 @@
 					ref="scrollViewRef"
 					scroll-x="true"
 					:show-scrollbar="showTimelineScrollbar"
-					@scroll="$emit('timelineScroll', $event)"
-					scroll-with-animation="true"
+					@scroll="onRulerScroll"
+					:scroll-with-animation="!resizing"
 					:scroll-into-view="scrollIntoViewId"
 					:scroll-left="scrollLeftValue"
-					@touchstart="$emit('scrollTouchStart')"
+					@touchstart="startRulerDrag"
 					@touchend="$emit('scrollTouchEnd')"
 					@touchcancel="$emit('scrollTouchEnd')"
 				>
@@ -132,6 +138,7 @@ defineProps({
 	currentLeftYear: { type: Number, default: 0 },
 	currentLeftMonth: { type: Number, default: 0 },
 	currentAgeLabel: { type: String, default: '' },
+	calendarEnabled: { type: Boolean, default: true },
 	isCalendarMode: { type: Boolean, default: false },
 	granularityIndex: { type: Number, default: 1 },
 	isBirthdayMissingForEdit: { type: Boolean, default: false },
@@ -165,6 +172,35 @@ const emit = defineEmits(['dateChange', 'changeYear', 'toggleCalendarMode', 'swi
 
 const scrollViewRef = ref(null)
 const childInstance = getCurrentInstance()
+
+// 父页在窗口变化后重新测量并定位。期间浏览器会先按旧刻度裁剪滚动位置，
+// 这些中间值不能用于反算选中月份。手动拖动优先。
+const resizing = ref(false)
+let resizeTimer
+// #ifdef H5
+let lastWindowWidth = 0
+// #endif
+function prepareRulerResize() {
+	// #ifdef H5
+	lastWindowWidth = window.innerWidth
+	// #endif
+	resizing.value = true
+	clearTimeout(resizeTimer)
+	resizeTimer = setTimeout(() => { resizing.value = false }, 350)
+}
+
+function onRulerScroll(event) {
+	// #ifdef H5
+	// H5 容器变宽时 scroll 事件可能比 uni 的窗口回调更早到达。
+	if (lastWindowWidth && lastWindowWidth !== window.innerWidth) prepareRulerResize()
+	// #endif
+	if (!resizing.value) emit('timelineScroll', event)
+}
+
+function startRulerDrag() {
+	resizing.value = false
+	emit('scrollTouchStart')
+}
 
 // H5 端隐藏底部横向滚动条（已支持鼠标拖动，不需要滚动条占位）
 let showTimelineScrollbar = true
@@ -263,7 +299,7 @@ function handleDocumentMouseDown(event) {
 	const startScrollLeft = Number(scrollEl.scrollLeft || 0)
 	let movedDistance = 0
 	h5Dragging.value = true
-	emit('scrollTouchStart')
+	startRulerDrag()
 	const handleMouseMove = (moveEvent) => {
 		const deltaX = Number(moveEvent.clientX || 0) - startX
 		if (Math.abs(deltaX) > movedDistance) {
@@ -293,12 +329,16 @@ function handleDocumentMouseDown(event) {
 }
 
 onMounted(() => {
+	uni.onWindowResize(prepareRulerResize)
 	// #ifdef H5
+	lastWindowWidth = window.innerWidth
 	document.addEventListener('mousedown', handleDocumentMouseDown, { passive: false })
 	// #endif
 })
 
 onUnmounted(() => {
+	uni.offWindowResize(prepareRulerResize)
+	clearTimeout(resizeTimer)
 	// #ifdef H5
 	document.removeEventListener('mousedown', handleDocumentMouseDown)
 	// #endif
@@ -353,7 +393,13 @@ defineExpose({ scrollViewRef, queryScrollLeft, queryScrollViewWidth })
 	white-space: nowrap;
 	background: #f8f2e7;
 	border: 1rpx solid rgba(138, 109, 59, 0.12);
-	border-bottom: 3rpx solid var(--vus-primary);
+	border-radius: 18rpx;
+	cursor: pointer;
+}
+
+.time-label {
+	font-size: 28rpx;
+	font-weight: 600;
 }
 
 .time-label,
@@ -367,6 +413,9 @@ defineExpose({ scrollViewRef, queryScrollLeft, queryScrollViewWidth })
 
 .age-arrow-group {
 	flex: 0 0 auto;
+	padding: 0;
+	gap: 0;
+	font-size: 27rpx;
 	min-width: 148rpx;
 	background: linear-gradient(135deg, var(--vus-primary) 0%, var(--vus-primary-dark) 100%);
 	border: none;
@@ -374,9 +423,14 @@ defineExpose({ scrollViewRef, queryScrollLeft, queryScrollViewWidth })
 	box-shadow: 0 6rpx 16rpx rgba(138, 109, 59, 0.16);
 }
 
-.age-arrow-group .age-label,
-.age-arrow-group .uni-icons {
-	color: #ffffff !important;
+.age-step {
+	width: 76rpx;
+	height: 100%;
+	cursor: pointer;
+}
+
+.age-arrow-group .age-label {
+	color: #fff;
 }
 
 .timeline-card {
@@ -385,13 +439,15 @@ defineExpose({ scrollViewRef, queryScrollLeft, queryScrollViewWidth })
 	background: var(--vus-surface-card);
 	border: 1rpx solid var(--vus-hairline);
 	border-radius: 22rpx;
-	box-shadow: var(--vus-shadow-base);
+	box-shadow: var(--vus-shadow-sm);
 }
 
 .timeline-card-header {
-	margin-bottom: 16rpx;
+	padding-bottom: 14rpx;
+	margin-bottom: 8rpx;
+	border-bottom: 1rpx solid var(--vus-hairline);
 	display: flex;
-	align-items: flex-start;
+	align-items: center;
 	justify-content: space-between;
 	gap: 16rpx;
 }
@@ -399,10 +455,25 @@ defineExpose({ scrollViewRef, queryScrollLeft, queryScrollViewWidth })
 .timeline-card-header-left {
 	flex: 1;
 	min-width: 0;
+	gap: 10rpx;
+}
+
+.year-seal {
+	box-sizing: content-box;
+	width: 1em;
+	padding: 4rpx 6rpx;
+	background: #9b4733;
+	color: #fff8ec;
+	border-radius: 6rpx;
+	font: 600 22rpx/1.05 "Songti SC", SimSun, serif;
+	text-align: center;
+	flex-shrink: 0;
 }
 
 .timeline-card-title {
 	display: block;
+	font-family: "Songti SC", SimSun, serif;
+	letter-spacing: 0.06em;
 	font-size: 30rpx;
 	font-weight: 700;
 	color: var(--vus-primary-dark);
@@ -416,14 +487,15 @@ defineExpose({ scrollViewRef, queryScrollLeft, queryScrollViewWidth })
 }
 
 .tab-btn {
-	height: 52rpx;
-	padding: 0 24rpx;
+	height: 64rpx;
+	padding: 0 20rpx;
+	cursor: pointer;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	font-size: 22rpx;
-	color: var(--vus-text-muted);
-	border-radius: 25rpx;
+	font-size: 25rpx;
+	color: var(--vus-text-secondary);
+	border-radius: 32rpx;
 	box-sizing: border-box;
 }
 
@@ -443,10 +515,6 @@ defineExpose({ scrollViewRef, queryScrollLeft, queryScrollViewWidth })
 .calendar-mode-btn.active {
 	background: linear-gradient(135deg, var(--vus-primary), var(--vus-primary-dark));
 	color: #fff;
-}
-
-.calendar-mode-btn.active .uni-icons {
-	color: #ffffff !important;
 }
 
 .calendar-mode-text {
@@ -469,6 +537,13 @@ defineExpose({ scrollViewRef, queryScrollLeft, queryScrollViewWidth })
 .status-box {
 	padding: 40rpx 0;
 	text-align: center;
+}
+
+.empty-journal {
+	width: 216rpx;
+	height: 108rpx;
+	display: block;
+	margin: 0 auto 18rpx;
 }
 
 .status-box-error {
@@ -573,7 +648,8 @@ defineExpose({ scrollViewRef, queryScrollLeft, queryScrollViewWidth })
 .timeline-container {
 	position: absolute;
 	height: 320rpx;
-	overflow: hidden;
+	/* 首尾刻度和图标可伸入两侧留白，实际可视范围由外层滚动区裁切。 */
+	overflow: visible;
 }
 
 .timeline-line {
@@ -582,13 +658,14 @@ defineExpose({ scrollViewRef, queryScrollLeft, queryScrollViewWidth })
 	right: 0;
 	top: 210rpx;
 	height: 8rpx;
-	border-radius: 999rpx;
-	background: linear-gradient(90deg, #cdb79d 0%, var(--vus-primary) 45%, #cdb79d 100%);
-	box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.35), 0 2rpx 6rpx rgba(93, 64, 55, 0.14);
+	box-sizing: border-box;
+	border-top: 3rpx solid #b49a71;
+	border-bottom: 1rpx solid #cbb894;
 }
 
 .phase-events-container {
 	position: absolute;
+	overflow: hidden;
 	left: 0;
 	top: 25px;
 	right: 0;
@@ -615,6 +692,7 @@ defineExpose({ scrollViewRef, queryScrollLeft, queryScrollViewWidth })
 .ruler-mark,
 .month-ruler-mark {
 	position: absolute;
+	width: max-content;
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
@@ -639,11 +717,17 @@ defineExpose({ scrollViewRef, queryScrollLeft, queryScrollViewWidth })
 	box-shadow: 0 0 10rpx rgba(138, 109, 59, 0.2);
 }
 
+.mark-year,
+.month-mark-text {
+	white-space: nowrap;
+	line-height: 1.1;
+}
+
 .mark-year {
 	display: block;
-	margin-top: 40rpx;
+	margin-top: 44rpx;
 	font-size: 20rpx;
-	color: rgba(125, 106, 88, 0.56);
+	color: var(--vus-text-secondary);
 	text-align: center;
 	/* 让年份文字对准刻度线，而不是从刻度线右侧开始 */
 	transform: translateX(-50%);
@@ -656,9 +740,7 @@ defineExpose({ scrollViewRef, queryScrollLeft, queryScrollViewWidth })
 	padding: 4rpx 12rpx;
 	border-radius: 8rpx;
 	color: #fff8ec;
-	background: linear-gradient(135deg, var(--vus-primary) 0%, var(--vus-primary-dark) 100%);
-	border: 1rpx solid rgba(138, 109, 59, 0.3);
-	box-shadow: 0 4rpx 10rpx rgba(93, 64, 55, 0.18), inset 0 1rpx 0 rgba(255, 255, 255, 0.16);
+	background: #9b4733;
 }
 
 .year-month-ruler {
@@ -678,19 +760,20 @@ defineExpose({ scrollViewRef, queryScrollLeft, queryScrollViewWidth })
 .month-mark-line.active {
 	width: 2rpx;
 	height: 30rpx;
-	background: var(--vus-primary);
+	background: #9b4733;
 }
 
 .month-mark-text {
 	display: block;
-	margin-top: 6rpx;
-	font-size: 18rpx;
-	color: rgba(122, 99, 88, 0.5);
+	transform: translateX(-50%);
+	margin-top: 2rpx;
+	font-size: 20rpx;
+	color: var(--vus-text-secondary);
 }
 
 .month-mark-text.active {
-	color: var(--vus-primary-dark);
-	font-weight: 600;
+	color: #9b4733;
+	font-weight: 700;
 }
 
 .event-node {
@@ -728,7 +811,6 @@ defineExpose({ scrollViewRef, queryScrollLeft, queryScrollViewWidth })
 .node-icon-img {
 	width: 36rpx;
 	height: 36rpx;
-	border-radius: 50%;
 }
 
 .node-vertical-line {
@@ -760,7 +842,7 @@ defineExpose({ scrollViewRef, queryScrollLeft, queryScrollViewWidth })
 }
 
 .event-node.active .node-dot {
-	background: var(--vus-primary);
+	background: #9b4733;
 	border-color: #fff8ec;
 	box-shadow: 0 0 0 5rpx rgba(138, 109, 59, 0.16), 0 0 14rpx rgba(138, 109, 59, 0.3);
 }

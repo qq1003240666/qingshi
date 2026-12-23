@@ -162,7 +162,9 @@ class DBOperator:
                 final_update_data = update_data
                 if bool(operation.get('use_set', True)) and not any(str(key).startswith('$') for key in update_data.keys()):
                     final_update_data = {'$set': update_data}
-                collection.update_one(operation.get('query') or {}, final_update_data, upsert=bool(operation.get('upsert', False)), session=session)
+                result = collection.update_one(operation.get('query') or {}, final_update_data, upsert=bool(operation.get('upsert', False)), session=session)
+                if operation.get('require_match') and not result.matched_count:
+                    raise ValueError('事务更新条件已改变')
                 return
             if action == 'delete_one':
                 collection.delete_one(operation.get('query') or {}, session=session)

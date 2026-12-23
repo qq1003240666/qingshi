@@ -59,7 +59,8 @@ export function useCareerTimelineScroll2(options) {
 		}
 		const screenCenterPos = Number(scrollLeft || 0) + (getViewportWidth() / 2)
 		const timelineCenterPos = screenCenterPos - blankSpace.value
-		return normalizeMonthOffset(Math.floor(timelineCenterPos / monthUnitWidth.value))
+		// 浏览器会将 scrollLeft 取整，避免落在刻度左侧不足半个像素时退回上个月。
+		return normalizeMonthOffset((timelineCenterPos + 0.5) / monthUnitWidth.value)
 	}
 
 	const applyMonthOffsetToCurrentDate = (monthOffset) => {
@@ -152,6 +153,7 @@ export function useCareerTimelineScroll2(options) {
 			scrollLeftValue.value = Math.max(targetScrollLeft - 1, 0)
 			await nextTick()
 		}
+		latestScrollLeft = targetScrollLeft
 		scrollLeftValue.value = targetScrollLeft
 		_setSafeTimeout(() => {
 			runCalculateNearestExperiences()

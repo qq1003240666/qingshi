@@ -35,7 +35,9 @@ async def api_create_share(
     if payload.get('code') != 200:
         return payload
     uid = payload['uid']
-    ensure_experience_user_action_allowed(payload, 'write')
+    blocked = ensure_experience_user_action_allowed(payload, 'write')
+    if blocked:
+        return blocked
 
     title = str(request_data.get('title', '') or '').strip()
     event_ids = request_data.get('event_ids', [])
@@ -93,6 +95,9 @@ async def api_delete_share(
     payload = require_valid_token(token or '')
     if payload.get('code') != 200:
         return payload
+    blocked = ensure_experience_user_action_allowed(payload, 'write')
+    if blocked:
+        return blocked
     uid = payload['uid']
 
     share_id = str(request_data.get('share_id', '') or '').strip()
@@ -110,6 +115,9 @@ async def api_update_share(
     payload = require_valid_token(token or '')
     if payload.get('code') != 200:
         return payload
+    blocked = ensure_experience_user_action_allowed(payload, 'write')
+    if blocked:
+        return blocked
     uid = payload['uid']
 
     share_id = str(request_data.get('share_id', '') or '').strip()
@@ -141,6 +149,9 @@ async def api_set_default_share(
     payload = require_valid_token(token or '')
     if payload.get('code') != 200:
         return payload
+    blocked = ensure_experience_user_action_allowed(payload, 'write')
+    if blocked:
+        return blocked
     uid = payload['uid']
 
     share_id = str(request_data.get('share_id', '') or '').strip()
@@ -190,4 +201,5 @@ async def api_get_shared_career(
     if not share_id:
         return {'code': 400, 'message': 'share_id 不能为空', 'data': {}}
 
-    return get_shared_career(share_id)
+    event_id = str(request_data.get('event_id') or '').strip()
+    return get_shared_career(share_id, event_id)

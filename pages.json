@@ -227,7 +227,7 @@
 			},
 			{
 				"pagePath": "pages/ai/ai",
-				"text": " ",
+				"text": "青灵",
 				"iconPath": "static/navigationbar/ai.png",
 				"selectedIconPath": "static/navigationbar/ai-active.png"
 			},
@@ -240,7 +240,7 @@
 			{
 				"pagePath": "pages/profile/profile",
 				"text": "个人中心",
-				"iconPath": "static/navigationbar/profile.png",
+				"iconPath": "static/navigationbar/account.png",
 				"selectedIconPath": "static/navigationbar/profile-active.png"
 			}
 		]

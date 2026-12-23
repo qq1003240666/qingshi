@@ -1,6 +1,6 @@
 @font-face {
   font-family: "vusuiIcon"; /* Project id 2572125 | 精简版：仅保留 ttf，去除 base64 woff2 与 woff，主包瘦身约187KB */
-  src: url('../../node_modules/@vusui/icon/font/iconfont.ttf') format('truetype');
+  src: url('../node_modules/@vusui/icon/font/iconfont.ttf') format('truetype');
 }
 
 .vusuiIcon {

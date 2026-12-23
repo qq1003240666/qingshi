@@ -3,6 +3,7 @@
 		<scroll-view class="page-scroll" scroll-y="true" :show-scrollbar="false">
 			<view class="life-inner-wrapper">
 				<CareerAvatarBar
+					@add-event="handleAddEvent"
 					:character="character"
 					:current-identity-text="currentIdentityText"
 					:life-span-text="lifeSpanText"
@@ -17,7 +18,8 @@
 
 				<view class="ai-hint-bar" @click="openAiAssistant">
 					<image class="ai-hint-icon" src="/static/base/qingling.png" mode="aspectFit" />
-					<text class="ai-hint-text">青灵可以帮你查询内容、分析生涯，点击试试～</text>
+					<text class="ai-hint-text vus-flex-1">问青灵，查找或梳理生涯经历</text>
+					<uni-icons type="right" size="16" color="var(--vus-primary)" />
 				</view>
 
 				<CareerEventSelector
@@ -86,10 +88,11 @@
 					</view>
 				</view>
 
-				<view class="nearest-event-box">
-					<text class="box-title vus-fw-700">
-						{{ isCalendarMode ? `【${formatCareerYear(calendarYear)}年${calendarMonth}月】事件列表` : (currentGranularity === 1 ? `【${formatCareerYear(currentLeftYear)}年${currentLeftMonth}月】事件列表` : `【${formatCareerYear(nearest5YearScale)}年】事件列表`) }}
-					</text>
+				<view v-if="(filteredLifeExperiences.length || nearestExperiences.length) && (isCalendarMode || (currentLeftYear && currentLeftMonth))" class="nearest-event-box">
+					<view class="box-title vus-flex-between">
+						<text class="vus-fw-700">{{ isCalendarMode ? `${formatCareerYear(calendarYear)}年${calendarMonth}月` : (currentGranularity === 1 ? `${formatCareerYear(currentLeftYear)}年${currentLeftMonth}月` : `${formatCareerYear(nearest5YearScale)}年`) }}</text>
+						<text class="event-summary">共 {{ nearestExperiences.length }} 条经历</text>
+					</view>
 					<view v-if="nearestExperiences.length" class="event-list">
 						<template v-for="(experience, index) in nearestExperiences" :key="experience.id">
 							<view v-if="index === firstPhaseEventIndex && firstPhaseEventIndex > 0" class="event-group-divider">
@@ -113,7 +116,6 @@
 								<text class="event-date vus-lh-1-7" user-select>{{ getExperienceDateDesc(experience) }}</text>
 							<view class="event-content-wrap">
 								<text class="event-content vus-lh-1-7" user-select>{{ experience.content || '暂无内容' }}</text>
-									<view v-if="experience.content" class="event-content-fade"></view>
 								</view>
 								<view class="event-interaction-counts">
 									<text class="event-count-item">评论 {{ experience.fullEventData.comment_count || 0 }}</text>
@@ -228,7 +230,7 @@
 			@update:visible="privacyPickerVisible = $event"
 			@confirm="handleConfirmPrivacyUsers"
 		/>
-		<AiFloatingAssistant ref="aiFabRef" />
+		<AiFloatingAssistant hide-trigger ref="aiFabRef" />
 		<AvatarEntryPicker
 			:visible="aiAvatarEntryVisible"
 			entry="career"
@@ -253,6 +255,7 @@ import { APP_CONFIG } from '@/config/app'
 import { httpRequest } from '@/utils/request'
 import { previewCachedImageUrls } from '@/utils/previewImageCache'
 import { getCachedUser } from '@/utils/userCache'
+import { addHistoryMonths, calculateTimelineAge } from '@/utils/historyDate'
 import { useCareerDateTools } from './useCareerDateTools'
 import { CAREER_EVENT_TYPE_OPTIONS, getCareerLabelIcon, getCareerLabelText, getCareerLabelTheme, getCareerLabelOpaqueBg, getCareerPhaseColor, getCareerVisibilityText, formatCareerDate, formatCareerYear } from './useCareerDisplay'
 import { useCareerPageLoader } from './useCareerPageLoader'
@@ -610,12 +613,9 @@ const nearestEventDateKey = computed(() => {
 	})
 	return nearestKey
 })
-const currentAge = computed(() => {
-	if (!currentLeftYear.value || !character.value.birthYear) {
-		return 0
-	}
-	return currentLeftYear.value - character.value.birthYear
-})
+const currentAge = computed(() => calculateTimelineAge(
+	character.value.birthday, currentLeftYear.value, currentLeftMonth.value, character.value.deathday
+))
 const currentAgeLabel = computed(() => `${Math.max(currentAge.value, 0)}岁`)
 
 const {
@@ -1345,10 +1345,11 @@ function initCharacterInfo() {
 		nearest5YearScale.value = preservedNearest5YearScale || preservedLeftYear
 		scrollLeftValue.value = preservedScrollLeftValue
 	} else {
-		currentLeftYear.value = character.value.endYear
-		currentLeftMonth.value = character.value.endMonth
-		currentDate.value = `${character.value.endYear}-${String(character.value.endMonth).padStart(2, '0')}-01`
-		nearest5YearScale.value = character.value.endYear
+		// endYear / endMonth 是标尺右侧留白。首屏选中今天或生涯结束所在的月份。
+		currentLeftYear.value = character.value.deathYear
+		currentLeftMonth.value = character.value.deathMonth
+		currentDate.value = `${character.value.deathYear}-${String(character.value.deathMonth).padStart(2, '0')}-01`
+		nearest5YearScale.value = character.value.deathYear
 		scrollLeftValue.value = 0
 	}
 	processPhaseExperiences()
@@ -1428,16 +1429,8 @@ function toggleCalendarMode() {
 }
 
 function changeCalendarMonth(step) {
-	let month = calendarMonth.value + step
-	let year = calendarYear.value
-	if (month > 12) {
-		month = 1
-		year += 1
-	}
-	if (month < 1) {
-		month = 12
-		year -= 1
-	}
+	const { year, month } = addHistoryMonths(`${calendarYear.value}-${calendarMonth.value}-01`, step)
+	if (!year || Math.abs(year) > 9999) return
 	calendarYear.value = year
 	calendarMonth.value = month
 	currentLeftYear.value = year
@@ -1451,9 +1444,10 @@ function getEventDotColor(label) {
 }
 
 function switchGranularity(index) {
-	if (granularityIndex.value === index) {
+	if (!isCalendarMode.value && granularityIndex.value === index) {
 		return
 	}
+	isCalendarMode.value = false
 	granularityIndex.value = index
 	nextTick(() => {
 		processPhaseExperiences()
@@ -1541,7 +1535,7 @@ onUnload(() => {
 
 <style scoped>
 .life-container {
-	width: 100vw;
+	width: 100%;
 	min-height: 100vh;
 	background:
 		radial-gradient(120% 68% at 50% -8%, #fffdf8 0%, rgba(255, 253, 248, 0) 58%),
@@ -1565,8 +1559,8 @@ onUnload(() => {
 	padding: 16rpx 24rpx;
 	margin-bottom: 22rpx;
 	border-radius: 18rpx;
-	background: linear-gradient(135deg, #f5e6d3 0%, #e8d5b8 100%);
-	border: 1rpx solid rgba(138, 109, 59, 0.2);
+	background: linear-gradient(110deg, #f3e3cb, #faf3e6);
+	border: 1rpx solid var(--vus-hairline);
 }
 
 .ai-hint-icon {
@@ -1576,8 +1570,8 @@ onUnload(() => {
 }
 
 .ai-hint-text {
-	font-size: 24rpx;
-	color: var(--vus-primary);
+	font-size: 26rpx;
+	color: var(--vus-primary-dark);
 }
 
 .nearest-event-box {
@@ -1585,20 +1579,19 @@ onUnload(() => {
 	background: var(--vus-surface-card);
 	border: 1rpx solid var(--vus-hairline);
 	border-radius: 22rpx;
-	box-shadow: var(--vus-shadow-base);
+	box-shadow: var(--vus-shadow-sm);
 }
 
 .box-title {
-	display: block;
-	font-size: 28rpx;
-	margin-bottom: 16rpx;
+	font-size: 30rpx;
+	margin-bottom: 6rpx;
 	color: var(--vus-primary-dark);
 }
 
 .event-list {
 	display: flex;
 	flex-direction: column;
-	gap: 14rpx;
+	gap: 6rpx;
 }
 
 .event-group-divider {
@@ -1628,10 +1621,17 @@ onUnload(() => {
 }
 
 .event-item {
-	padding: 22rpx;
-	border-radius: 18rpx;
-	background: linear-gradient(180deg, var(--vus-bg-card) 0%, var(--vus-bg-panel) 100%);
-	border: 1rpx solid rgba(138, 109, 59, 0.1);
+	padding: 22rpx 0 16rpx;
+	border-top: 1rpx solid var(--vus-hairline);
+}
+
+.event-summary {
+	font-size: 24rpx;
+	color: var(--vus-text-secondary);
+}
+
+.event-item:active {
+	background: var(--vus-bg-panel);
 }
 
 .event-top-row,
@@ -1675,7 +1675,9 @@ onUnload(() => {
 
 .event-title {
 	font-size: 30rpx;
-	color: var(--vus-primary-dark);
+	color: var(--vus-text-title);
+	overflow-wrap: anywhere;
+	max-width: 100%;
 	display: block;
 	margin-top: 0;
 	line-height: 1.5;
@@ -1719,9 +1721,11 @@ onUnload(() => {
 }
 
 .event-content {
-	display: block;
-	font-size: 24rpx;
-	max-height: 164rpx;
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 4;
+	font-size: 26rpx;
+	max-height: 6.8em;
 	overflow: hidden;
 	color: var(--vus-text-muted);
 }
@@ -1731,26 +1735,19 @@ onUnload(() => {
 	margin-top: 10rpx;
 }
 
-.event-content-fade {
-	position: absolute;
-	left: 0;
-	right: 0;
-	bottom: 0;
-	height: 56rpx;
-	background: linear-gradient(180deg, rgba(246, 236, 223, 0) 0%, rgba(246, 236, 223, 0.92) 72%, var(--vus-bg-panel) 100%);
-	pointer-events: none;
-}
 
 .event-interaction-counts {
 	display: flex;
 	align-items: center;
 	gap: 24rpx;
 	margin-top: 14rpx;
+	border-top: 1rpx solid var(--vus-hairline);
+	padding-top: 12rpx;
 }
 
 .event-count-item {
-	font-size: 22rpx;
-	color: #9c8879;
+	font-size: 24rpx;
+	color: var(--vus-text-secondary);
 }
 
 .empty-event-tip {
@@ -2287,6 +2284,20 @@ onUnload(() => {
 }
 
 /* #ifdef H5 */
+@media screen and (max-width: 767px) {
+	.life-container {
+		min-height: 0;
+	}
+
+	.page-scroll {
+		height: calc(100vh - var(--window-top, 0px) - var(--window-bottom, 0px));
+	}
+
+	.floating-btns {
+		display: none;
+	}
+}
+
 @media screen and (min-width: 768px) {
 	.life-container {
 		width: 100%;
@@ -2315,6 +2326,10 @@ onUnload(() => {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
 		gap: 16px;
+	}
+
+	.event-item {
+		padding: 16px 12px;
 	}
 
 	.event-group-divider {

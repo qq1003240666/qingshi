@@ -1,5 +1,7 @@
 export const APP_CONFIG = {
 	appName: '青史永存',
+	// 生涯与宣纸族谱共用的山水图，留空或加载失败时使用轻量图标。
+	archiveLandscapeUrl: 'https://oss.iyouwc.cn/base/qingshi-landscape.jpg',
 	// 后端API地址
 	apiBaseUrl: 'https://api.iyouwc.cn',
 	// 个人主页静态托管地址

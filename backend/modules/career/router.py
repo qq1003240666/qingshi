@@ -92,6 +92,8 @@ async def get_event(request_data: dict = Body(...), token: Optional[str] = Depen
         if access_result['code'] != 200:
             return build_api_response(access_result['code'], access_result['message'])
         event_document = normalize_career_event_interaction_counts(access_result['event_data'])
+        if event_document.get('invite_uids') and can_manage_target_user(current_uid, event_document.get('of_uid')):
+            event_document['invite_uids'] = pending_event_invite_uids(event_document)
         career_link_item = access_result['career_link_item']
         if career_link_item:
             event_document['privacy_setting'] = str(career_link_item.get('privacy_setting', 'all')).strip() or 'all'
@@ -556,13 +558,14 @@ async def delete_event(request_data: dict = Body(...), token: Optional[str] = De
                 return build_api_response(400, '该用户不在共同经历人中')
             if not can_manage_target_user(current_uid, career_uid):
                 return build_api_response(500, '没有删除该事件的权限')
-            if not remove_career_event_link_from_user_timeline(career_uid, event_id):
-                return build_api_response(500, '清理生涯时间轴失败')
-            next_share_uids = [uid for uid in share_uids if uid != career_uid]
-            share_update_result = db_operator.update_one(
-                'career_events', {'event_id': event_id},
-                {'share_uids': next_share_uids}, upsert=False, use_set=True
-            )
+            share_update_result = db_operator.transaction_operation([
+                {'collection': 'career_events', 'operation': 'update_one', 'require_match': True,
+                 'query': {'event_id': event_id, 'share_uids': career_uid},
+                 'update_data': {'$pull': {'share_uids': career_uid}}},
+                {'collection': 'career_timeline', 'operation': 'update_one',
+                 'query': {'$or': [{'uid': career_uid}, {'of_type': 'user', 'of_id': career_uid}]},
+                 'update_data': {'$pull': {'event_list': {'event_id': event_id}}}},
+            ])
             if not share_update_result['success']:
                 return build_api_response(500, '退出共同经历失败')
             return build_api_response(200, '已退出共同经历', {'event_id': event_id, 'action': 'quit_share'})
@@ -670,18 +673,18 @@ async def add_event_share(request_data: dict = Body(...), token: Optional[str] =
         if not can_manage_target_user(current_uid, target_owner_uid):
             return build_api_response(500, '没有修改该事件共同经历人的权限')
         existing_share_uids = [str(item).strip() for item in (event_document.get('share_uids') or []) if str(item).strip()]
-        existing_invite_uids = [str(item).strip() for item in (event_document.get('invite_uids') or []) if str(item).strip()]
-        filtered_target_uids = [uid for uid in target_uid_list if uid != target_owner_uid and uid not in existing_share_uids and uid not in existing_invite_uids]
+        existing_invite_uids = pending_event_invite_uids(event_document)
+        filtered_target_uids = [uid for uid in dict.fromkeys(target_uid_list)
+                                if uid != target_owner_uid and uid not in existing_share_uids and uid not in existing_invite_uids]
         invitee_date_check = validate_event_invitee_date_range(event_document, filtered_target_uids)
         if not invitee_date_check['success']:
             return build_api_response(400, invitee_date_check['message'])
         if not filtered_target_uids:
             return build_api_response(400, '没有可新增的邀请对象')
-        update_result = add_invite_uids_to_event(event_id, filtered_target_uids)
-        if not update_result['success']:
-            return build_api_response(500, update_result['message'])
-        create_event_invite_messages(event_document, current_uid, filtered_target_uids)
-        return build_api_response(200, '共同经历邀请已发出', {'event_id': event_id, 'invite_uids': update_result['data']['invite_uids']})
+        result = create_event_invite_messages(event_document, current_uid, filtered_target_uids)
+        if not result['success']:
+            return build_api_response(500, result['message'])
+        return build_api_response(200, '共同经历邀请已发出', {'event_id': event_id, 'invite_uids': existing_invite_uids + filtered_target_uids})
     except Exception:
         logger.exception('新增共同经历邀请接口执行失败')
         return build_api_response(500, '内部错误')

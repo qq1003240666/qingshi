@@ -1,7 +1,7 @@
 <template>
 	<!-- 小图标（收起状态） -->
 	<view 
-		v-if="!isExpanded && !isChatOpen"
+		v-if="!hideTrigger && !isExpanded && !isChatOpen"
 		class="ai-fab-small"
 		:style="fabPositionStyle"
 		@touchstart.stop="handleFabTouchStart"
@@ -10,8 +10,8 @@
 		@click="handleFabClick"
 	>
 		<view class="ai-fab-small-inner" :class="{ 'fab-left': fabSide === 'left', 'fab-right': fabSide === 'right' }">
-			<text class="ai-fab-small-icon">A</text>
-			<text class="ai-fab-small-icon">I</text>
+			<image class="ai-fab-symbol" src="/static/icons/assistant.png" mode="aspectFit" aria-hidden="true" />
+			<text class="ai-fab-small-icon">AI</text>
 		</view>
 	</view>
 
@@ -31,7 +31,7 @@
 		>
 			<view class="ai-fab-large-inner">
 				<image class="ai-fab-large-icon" src="/static/base/qingling.png" mode="aspectFit" />
-				<text class="ai-fab-large-text">AI 助手</text>
+				<text class="ai-fab-large-text">青灵助手</text>
 			</view>
 		</view>
 	</view>
@@ -50,7 +50,7 @@
 					</view>
 					<view class="chat-header-info">
 						<text class="chat-header-name">青灵助手</text>
-						<text class="chat-header-desc">语音或文字导航</text>
+						<text class="chat-header-desc">查生涯、记故事</text>
 						<view class="chat-header-ai-label">
 							<text class="chat-header-ai-label-text">内容由AI生成 仅供参考</text>
 						</view>
@@ -61,7 +61,7 @@
 						<view class="voice-switch" @click.stop="toggleVoiceEnabled">
 							<view class="voice-switch-track" :class="{ 'voice-switch-on': voiceEnabled }">
 								<view class="voice-switch-thumb">
-									<text class="voice-switch-icon">{{ voiceEnabled ? '🔊' : '🔇' }}</text>
+									<image class="voice-switch-icon" :src="voiceEnabled ? '/static/icons/sound.png' : '/static/icons/muted.png'" mode="aspectFit" :aria-label="voiceEnabled ? '语音已开启' : '语音已关闭'" />
 								</view>
 							</view>
 							<text class="voice-switch-label">{{ voiceEnabled ? '语音开' : '语音关' }}</text>
@@ -109,8 +109,8 @@
 								@click.stop="handleSpeakerClick(item)"
 							>
 								<text v-if="getTtsState(item.audioId) === 'synthesizing'" class="tts-icon tts-icon-spinner">◌</text>
-								<text v-else-if="getTtsState(item.audioId) === 'playing'" class="tts-icon">⏸</text>
-								<text v-else class="tts-icon">🔊</text>
+								<image v-else-if="getTtsState(item.audioId) === 'playing'" class="tts-symbol" src="/static/icons/pause.png" mode="aspectFit" aria-label="暂停朗读" />
+								<image v-else class="tts-symbol" src="/static/icons/sound.png" mode="aspectFit" aria-label="朗读" />
 							</view>
 							<text v-if="getTtsError(item.audioId)" class="tts-error-text">{{ getTtsError(item.audioId) }}</text>
 							<!-- 消息内联按钮（找人确认等） -->
@@ -217,7 +217,7 @@
 						<textarea
 						v-model="inputText"
 						class="text-input"
-						placeholder="输入文字或按住说话"
+						:placeholder="assistantPlaceholder"
 						confirm-type="send"
 						:auto-height="true"
 						maxlength="200"
@@ -251,7 +251,7 @@
 						@touchmove="handleTouchMove"
 					>
 						<view class="voice-btn-inner">
-							<text class="voice-icon">{{ isRecording ? '🎙️' : '🎤' }}</text>
+							<image class="voice-icon" :src="isRecording ? '/static/icons/recording.png' : '/static/icons/microphone.png'" mode="aspectFit" aria-hidden="true" />
 							<text class="voice-text">{{ isRecording ? '滑动选择操作' : '按住说话' }}</text>
 						</view>
 					</view>
@@ -262,6 +262,7 @@
 </template>
 
 <script setup>
+import { assistantWelcome, assistantPlaceholder } from '@/common/assistantText'
 import { ref, nextTick, onUnmounted, getCurrentInstance, computed, onMounted, inject, watch } from 'vue'
 import { httpRequest } from '@/utils/request'
 import { APP_CONFIG } from '@/config/app'
@@ -409,6 +410,9 @@ function performCacheHousekeeping() {
   }
 }
 
+// 有独立入口的页面只使用聊天弹窗，避免侧边按钮盖住操作区。
+const props = defineProps({ hideTrigger: Boolean })
+
 // 组件状态
 const isExpanded = ref(false)
 const isChatOpen = ref(false)
@@ -425,7 +429,7 @@ const dragStartTop = ref(0)
 const hasMoved = ref(false)
 
 // 按钮尺寸（px）
-const SMALL_BTN_WIDTH = 18
+const SMALL_BTN_WIDTH = 24
 const SMALL_BTN_HEIGHT = 48
 const LARGE_BTN_WIDTH = 80
 const LARGE_BTN_HEIGHT = 80
@@ -441,9 +445,11 @@ const currentBtnHeight = computed(() => isExpanded.value ? LARGE_BTN_HEIGHT : SM
 // 按钮位置样式
 const fabPositionStyle = computed(() => {
 	return {
-		left: `${fabLeft.value}px`,
+		left: isDragging.value ? `${fabLeft.value}px` : (fabSide.value === 'left' ? '0' : 'auto'),
+		width: `${currentBtnWidth.value}px`,
+		height: `${currentBtnHeight.value}px`,
 		top: `${fabTop.value}px`,
-		right: 'auto',
+		right: !isDragging.value && fabSide.value === 'right' ? '0' : 'auto',
 		bottom: 'auto'
 	}
 })
@@ -605,7 +611,7 @@ const chatList = ref([
 	{
 		id: 1,
 		role: 'ai',
-		content: '你好！我是青灵助手，可以帮你：\n\n1. 查生涯 - 说"看看我2020年的工作经历"，也能看家人（如"看看我爷爷的故事"）\n2. 记生涯 - 说"帮我记录2025年8月的故事：xxx"，我会帮你打开记录页并填好内容，你只需补全照片即可\n3. 生涯分析 - 说"总结我2024年的经历"即可生成分析\n4. 找人与导航 - 说"打开族谱""去时光胶囊""二姑是谁"即可跳转或找人\n5. 文本润色 - 在编辑生涯事件或时光胶囊时，说"帮我润色一下内容"即可优化文字\n6. 帮助与使用 - 不明白"小程序是做什么的""怎么使用""怎么收费"等问题，也可以直接问我\n\n按住按钮说话或输入文字，我来帮你～',
+		content: assistantWelcome,
 		action: null
 	}
 ])
@@ -686,7 +692,7 @@ function loadHistory() {
 	const welcome = [{
 		id: 1,
 		role: 'ai',
-		content: '你好！我是青灵助手，可以帮你：\n\n1. 查生涯 - 说"看看我2020年的工作经历"，也能看家人（如"看看我爷爷的故事"）\n2. 记生涯 - 说"帮我记录2025年8月的故事：xxx"，我会帮你打开记录页并填好内容，你只需补全照片即可\n3. 生涯分析 - 说"总结我2024年的经历"即可生成分析\n4. 找人与导航 - 说"打开族谱""去时光胶囊""二姑是谁"即可跳转或找人\n5. 文本润色 - 在编辑生涯事件或时光胶囊时，说"帮我润色一下内容"即可优化文字\n6. 帮助与使用 - 不明白"小程序是做什么的""怎么使用""怎么收费"等问题，也可以直接问我\n\n按住按钮说话或输入文字，我来帮你～',
+		content: assistantWelcome,
 		action: null,
 		audioId: generateAudioId(),
 	}]
@@ -1613,7 +1619,10 @@ function handleAction(action, item) {
 }
 
 onMounted(() => {
-	initPosition()
+	if (!props.hideTrigger) {
+		initPosition()
+		uni.onWindowResize?.(initPosition)
+	}
 	syncUnreadMessageCountToTabBarBadge()
 	loadVoiceEnabledPref()
 	performCacheHousekeeping()
@@ -1621,6 +1630,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+	if (!props.hideTrigger) uni.offWindowResize?.(initPosition)
 	destroyAsr()
 	try { destroyTts() } catch (_) {}
 	try { stopCurrent() } catch (_) {}
@@ -1638,16 +1648,16 @@ defineExpose({ resetToInitial, openChat })
 }
 
 .ai-fab-small-inner {
-	width: 36rpx;
-	height: 96rpx;
+	width: 100%;
+	height: 100%;
 	border-radius: 16rpx;
-	background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+	background: linear-gradient(135deg, #386b60 0%, #295448 100%);
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
 	gap: 4rpx;
-	box-shadow: 0 8rpx 24rpx rgba(102, 126, 234, 0.4);
+	box-shadow: 0 4rpx 12rpx rgba(52, 104, 95, 0.2);
 	transition: all 0.3s ease;
 	position: relative;
 }
@@ -1664,8 +1674,13 @@ defineExpose({ resetToInitial, openChat })
 	transform: scale(0.9);
 }
 
+.ai-fab-symbol {
+	width: 70%;
+	height: 36%;
+}
+
 .ai-fab-small-icon {
-	font-size: 24rpx;
+	font-size: min(22rpx, 0.75rem);
 	font-weight: 700;
 	color: #fff;
 	line-height: 1.2;
@@ -1710,16 +1725,16 @@ defineExpose({ resetToInitial, openChat })
 }
 
 .ai-fab-large-inner {
-	width: 160rpx;
-	height: 160rpx;
+	width: 100%;
+	height: 100%;
 	border-radius: 50%;
-	background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+	background: linear-gradient(135deg, #386b60 0%, #295448 100%);
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
 	gap: 8rpx;
-	box-shadow: 0 16rpx 40rpx rgba(102, 126, 234, 0.4);
+	box-shadow: 0 16rpx 40rpx rgba(52, 104, 95, 0.4);
 	position: relative;
 }
 
@@ -2067,7 +2082,7 @@ defineExpose({ resetToInitial, openChat })
 	gap: 12rpx;
 	padding: 12rpx 16rpx;
 	margin-bottom: 12rpx;
-	background: rgba(102, 126, 234, 0.08);
+	background: rgba(52, 104, 95, 0.08);
 	border-radius: 12rpx;
 }
 
@@ -2079,7 +2094,7 @@ defineExpose({ resetToInitial, openChat })
 .status-text {
 	font-size: 24rpx;
 	font-weight: 600;
-	color: #667eea;
+	color: #386b60;
 }
 
 .status-dots {
@@ -2091,7 +2106,7 @@ defineExpose({ resetToInitial, openChat })
 	width: 8rpx;
 	height: 8rpx;
 	border-radius: 50%;
-	background: #667eea;
+	background: #386b60;
 	animation: dotBounce 1.4s ease-in-out infinite;
 }
 
@@ -2118,7 +2133,7 @@ defineExpose({ resetToInitial, openChat })
 .status-waves .wave-bar {
 	width: 6rpx;
 	height: 14rpx;
-	background: linear-gradient(180deg, #667eea 0%, #764ba2 100%);
+	background: linear-gradient(180deg, #386b60 0%, #295448 100%);
 	border-radius: 3rpx;
 	animation: waveBar 0.8s ease-in-out infinite;
 }
@@ -2162,7 +2177,7 @@ defineExpose({ resetToInitial, openChat })
 }
 
 .option-send {
-	border-color: rgba(82, 196, 26, 0.2);
+	border-color: rgba(138, 75, 42, 0.2);
 }
 
 .option-send .option-bar-icon {
@@ -2183,7 +2198,7 @@ defineExpose({ resetToInitial, openChat })
 .option-bar-active.option-send {
 	background: linear-gradient(135deg, #52c41a 0%, #3cb371 100%);
 	border-color: #52c41a;
-	box-shadow: 0 4rpx 16rpx rgba(82, 196, 26, 0.3);
+	box-shadow: 0 4rpx 16rpx rgba(138, 75, 42, 0.3);
 }
 
 .option-bar-active.option-send .option-bar-icon,
@@ -2208,20 +2223,20 @@ defineExpose({ resetToInitial, openChat })
 	gap: 8rpx;
 	padding: 12rpx 16rpx;
 	margin-bottom: 12rpx;
-	background: rgba(102, 126, 234, 0.1);
+	background: rgba(52, 104, 95, 0.1);
 	border-radius: 12rpx;
-	border: 1rpx solid rgba(102, 126, 234, 0.2);
+	border: 1rpx solid rgba(52, 104, 95, 0.2);
 }
 
 .recognized-text-box.recording-active {
-	background: rgba(102, 126, 234, 0.15);
-	border-color: rgba(102, 126, 234, 0.3);
+	background: rgba(52, 104, 95, 0.15);
+	border-color: rgba(52, 104, 95, 0.3);
 }
 
 .recognized-text {
 	flex: 1;
 	font-size: 24rpx;
-	color: #667eea;
+	color: #386b60;
 	line-height: 1.5;
 }
 
@@ -2272,6 +2287,7 @@ defineExpose({ resetToInitial, openChat })
 
 .send-btn {
 	height: 72rpx;
+	line-height: 72rpx;
 	padding: 0 28rpx;
 	border-radius: 36rpx;
 	background: linear-gradient(135deg, #8a6d3b 0%, #6f5647 100%);
@@ -2281,8 +2297,9 @@ defineExpose({ resetToInitial, openChat })
 	border: none;
 }
 
-.send-btn:disabled {
-	background: #ccc;
+.send-btn[disabled] {
+	background: #ebe2d6;
+	color: #786352;
 }
 
 .voice-area {
@@ -2296,18 +2313,18 @@ defineExpose({ resetToInitial, openChat })
 	width: 140rpx;
 	height: 140rpx;
 	border-radius: 50%;
-	background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+	background: linear-gradient(135deg, #386b60 0%, #295448 100%);
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	box-shadow: 0 12rpx 32rpx rgba(102, 126, 234, 0.35);
+	box-shadow: 0 12rpx 32rpx rgba(52, 104, 95, 0.35);
 	transition: all 0.2s ease;
 }
 
 .voice-btn:active,
 .voice-btn-active {
 	transform: scale(0.95);
-	box-shadow: 0 6rpx 16rpx rgba(102, 126, 234, 0.4);
+	box-shadow: 0 6rpx 16rpx rgba(52, 104, 95, 0.4);
 }
 
 .voice-btn-disabled {
@@ -2324,7 +2341,8 @@ defineExpose({ resetToInitial, openChat })
 }
 
 .voice-icon {
-	font-size: 36rpx;
+	width: 42rpx;
+	height: 42rpx;
 }
 
 .voice-text {
@@ -2412,8 +2430,8 @@ defineExpose({ resetToInitial, openChat })
 	box-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.12);
 }
 .voice-switch-icon {
-	font-size: 18rpx;
-	line-height: 1;
+	width: 22rpx;
+	height: 22rpx;
 }
 .voice-switch-label {
 	font-size: 20rpx;
@@ -2442,22 +2460,20 @@ defineExpose({ resetToInitial, openChat })
 	background: linear-gradient(135deg, #8a6d3b, #6f5647);
 	border-color: transparent;
 }
-.tts-replay-btn.tts-replay-playing .tts-icon {
-	color: #fff;
+.tts-symbol {
+	width: 28rpx;
+	height: 28rpx;
 }
 .tts-replay-btn.tts-replay-paused {
-	background: rgba(82, 196, 26, 0.12);
-	border-color: rgba(82, 196, 26, 0.3);
-}
-.tts-replay-btn.tts-replay-paused .tts-icon {
-	color: #52c41a;
+	background: rgba(138, 75, 42, 0.12);
+	border-color: rgba(138, 75, 42, 0.3);
 }
 .tts-replay-btn.tts-replay-synthesizing {
-	background: rgba(102, 126, 234, 0.1);
-	border-color: rgba(102, 126, 234, 0.3);
+	background: rgba(52, 104, 95, 0.1);
+	border-color: rgba(52, 104, 95, 0.3);
 }
 .tts-replay-btn.tts-replay-synthesizing .tts-icon {
-	color: #667eea;
+	color: #386b60;
 }
 .tts-replay-btn.tts-replay-error {
 	opacity: 0.5;

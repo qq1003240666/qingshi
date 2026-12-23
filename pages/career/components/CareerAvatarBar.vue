@@ -1,5 +1,12 @@
 <template>
 	<view class="life-header">
+		<ArchiveLandscape />
+		<!-- #ifdef H5 -->
+		<view v-if="addVisible" class="header-add-btn" @click.stop="emit('addEvent')">
+			<uni-icons type="plusempty" size="18" color="#fff"></uni-icons>
+			<text>添加</text>
+		</view>
+		<!-- #endif -->
 		<view v-if="aiAvatarVisible || shareVisible || homepageVisible || followVisible" class="header-more-btn" @click.stop="toggleMoreMenu">
 			<uni-icons type="bars" size="24" color="#fff"></uni-icons>
 		</view>
@@ -44,6 +51,7 @@
 
 <script setup>
 import { ref } from 'vue'
+import ArchiveLandscape from '@/components/ArchiveLandscape.vue'
 
 defineProps({
 	character: { type: Object, default: () => ({}) },
@@ -51,6 +59,7 @@ defineProps({
 	lifeSpanText: { type: String, default: '' },
 	defaultAvatar: { type: String, default: '' },
 	aiAvatarVisible: { type: Boolean, default: true },
+	addVisible: { type: Boolean, default: true },
 	shareVisible: { type: Boolean, default: true },
 	homepageVisible: { type: Boolean, default: false },
 	// 是否展示「收藏」菜单项（查看他人生涯时可用）
@@ -59,7 +68,7 @@ defineProps({
 	getProfileLabelStyle: { type: Function, default: () => ({}) }
 })
 
-const emit = defineEmits(['openSharePopup', 'openAiAvatarEntry', 'openHomepagePopup', 'previewAvatar', 'openFollowPopup'])
+const emit = defineEmits(['addEvent', 'openSharePopup', 'openAiAvatarEntry', 'openHomepagePopup', 'previewAvatar', 'openFollowPopup'])
 
 const moreMenuVisible = ref(false)
 
@@ -87,8 +96,8 @@ function handleSelect(type) {
 
 <style scoped>
 .life-header {
-	padding: 32rpx 28rpx 28rpx;
-	margin-bottom: 22rpx;
+	padding: 20rpx 24rpx 18rpx;
+	margin-bottom: 16rpx;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -100,8 +109,31 @@ function handleSelect(type) {
 		linear-gradient(160deg, #fffdf8 0%, #f9f1e4 58%, #f3e8d7 100%);
 	border: 1rpx solid rgba(138, 109, 59, 0.16);
 	border-radius: 28rpx;
-	box-shadow: 0 2rpx 4rpx rgba(93, 64, 55, 0.05), 0 18rpx 40rpx -14rpx rgba(93, 64, 55, 0.2), inset 0 1rpx 0 rgba(255, 255, 255, 0.9);
+	box-shadow: var(--vus-shadow-sm);
 }
+
+/* #ifdef H5 */
+.header-add-btn {
+	display: none;
+}
+
+@media screen and (max-width: 767px) {
+	.header-add-btn {
+		position: absolute;
+		top: 20rpx;
+		left: 20rpx;
+		display: flex;
+		align-items: center;
+		gap: 6rpx;
+		padding: 0 20rpx;
+		height: 64rpx;
+		border-radius: 32rpx;
+		font-size: 26rpx;
+		color: #fff;
+		background: linear-gradient(135deg, var(--vus-primary) 0%, var(--vus-primary-dark) 100%);
+	}
+}
+/* #endif */
 
 .header-more-btn {
 	position: absolute;
@@ -159,16 +191,18 @@ function handleSelect(type) {
 }
 
 .avatar-name-box {
+	position: relative;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	gap: 18rpx;
+	gap: 10rpx;
+	max-width: 100%;
 }
 
 .avatar-img {
-	width: 124rpx;
-	height: 124rpx;
+	width: 94rpx;
+	height: 94rpx;
 	border-radius: 50%;
 	border: 3rpx solid #fffdf8;
 	background: #ede2d2;
@@ -177,6 +211,7 @@ function handleSelect(type) {
 }
 
 .header-copy {
+	max-width: 100%;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -184,6 +219,7 @@ function handleSelect(type) {
 }
 
 .name-row {
+	max-width: 100%;
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -192,6 +228,9 @@ function handleSelect(type) {
 }
 
 .name {
+	font-family: "Songti SC", SimSun, serif;
+	overflow-wrap: anywhere;
+	max-width: 100%;
 	font-size: 42rpx;
 	font-weight: 700;
 	color: var(--vus-text-title);
@@ -209,6 +248,7 @@ function handleSelect(type) {
 }
 
 .profile-label-list {
+	max-width: 100%;
 	display: flex;
 	flex-wrap: wrap;
 	justify-content: center;
@@ -217,6 +257,8 @@ function handleSelect(type) {
 }
 
 .profile-label-chip {
+	max-width: 100%;
+	overflow-wrap: anywhere;
 	padding: 8rpx 18rpx;
 	border-radius: 999rpx;
 	box-sizing: border-box;
@@ -230,11 +272,12 @@ function handleSelect(type) {
 }
 
 .life-span {
+	position: relative;
 	display: block;
-	margin-top: 18rpx;
+	margin-top: 8rpx;
 	font-size: 24rpx;
 	text-align: center;
-	color: var(--vus-text-muted);
+	color: var(--vus-primary-dark);
 	letter-spacing: 0.06em;
 }
 </style>

@@ -143,13 +143,11 @@ async function handleSubmit(payload) {
 			start_date: payload.start_date,
 			end_date: payload.end_date,
 			is_Stage: payload.is_Stage,
-			event_tag: payload.event_tag,
-			share_uids: payload.share_uids,
-			invite_uids: payload.invite_uids,
+			event_tag: payload.event_tag
 		}
 
 		if (isEditMode.value) {
-			// 编辑模式
+			// 共同经历邀请独立处理，保存正文时不覆盖他人刚刚接受或退出后的名单。
 			const response = await httpRequest('/edit_event', {
 				...basePayload,
 				event_id: eventId.value,
@@ -171,6 +169,7 @@ async function handleSubmit(payload) {
 			// 添加模式
 			const response = await httpRequest('/add_event', {
 				...basePayload,
+				share_uids: payload.share_uids,
 				of_type: targetType.value,
 				org_id: targetOrgId.value,
 				of_uid: targetUid.value,

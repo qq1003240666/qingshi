@@ -4,7 +4,7 @@
 1. 校验消息状态与审批人权限
 2. 更新 approval_groups 决策记录
 3. 审批通过时调用对应消息类型的业务执行函数（见 actions/）
-4. 审批拒绝时仅更新消息状态
+4. 拒绝共同经历邀请时同步撤销待邀请状态
 """
 from typing import Any, Dict
 
@@ -73,6 +73,7 @@ def handle_message_action(current_uid: str, message_id: str, action: str, commen
     execute_success = False
     executed_status = bool(message_document.get('executed_status', False))
     execute_message = ''
+    event_ops = []
     if safe_action == 'approved':
         if pending_group_exists:
             updated_status = 'approval'
@@ -85,11 +86,17 @@ def handle_message_action(current_uid: str, message_id: str, action: str, commen
                 executed_status = False
             else:
                 apply_result = applicator(message_document, approved=True)
+                event_ops = apply_result.get('operations', [])
                 execute_success = bool(apply_result.get('success', False))
                 executed_status = bool((apply_result.get('data') or {}).get('executed_status', execute_success))
                 execute_message = str(apply_result.get('message', '')).strip()
                 updated_status = 'approved' if execute_success else 'error'
     else:
+        if message_type == 'event_participant_invite':
+            rejection = apply_event_participant_invite_action(message_document, approved=False)
+            if not rejection.get('success'):
+                return {'code': 500, 'message': rejection.get('message', '拒绝邀请失败'), 'data': {}}
+            event_ops = rejection['operations']
         updated_status = 'refuse'
         executed_status = True
     update_fields = {
@@ -101,7 +108,15 @@ def handle_message_action(current_uid: str, message_id: str, action: str, commen
         update_fields['executed_at'] = now_text
     if execute_message:
         update_fields['execute_message'] = execute_message
-    update_result = db_operator.update_one('messages', {'message_id': safe_message_id}, update_fields, upsert=False, use_set=True)
+    if event_ops:
+        # 首先锁定尚未处理的消息，确保并发的同意/拒绝只有一个生效。
+        update_result = db_operator.transaction_operation([{
+            'collection': 'messages', 'operation': 'update_one',
+            'query': {'message_id': safe_message_id, 'executed_status': {'$ne': True}},
+            'update_data': update_fields, 'require_match': True,
+        }, *event_ops])
+    else:
+        update_result = db_operator.update_one('messages', {'message_id': safe_message_id}, update_fields, upsert=False, use_set=True)
     if not update_result.get('success'):
         return {'code': 500, 'message': '更新消息状态失败', 'data': {}}
     latest_result = db_operator.find_one('messages', {'message_id': safe_message_id})
