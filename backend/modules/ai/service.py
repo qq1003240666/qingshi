@@ -177,7 +177,7 @@ SYSTEM_PROMPT = """你是「青灵」，青史小程序的 AI 助手。你能像
 - 无限画布：/pages/discover/engraving/engraving （navigate，可带 scene=g={x}_{y} 定位坐标，来自二维码/分享）
 - 使用指南：/pages/profile/sub/miniProgramGuide/miniProgramGuide （navigate）
 - 添加/记录/新增事件：/pages/career/sub/eventEdit （navigate，可带 uid/eventTag/selectedDate/targetYear/targetMonth/isStage；给他人记录时在 find_user 的 action 里带 title/content/targetYear/targetMonth，前端确认身份后会自动带上对方 uid；无 event_id 时为新增模式）
-- AI 访谈录入经历：/pages/career/sub/interview （navigate，可带 target_uid）
+- AI 访谈录入经历：不跳页面，返回 type=enter_interview（见下方访谈规则）
 - 编辑事件：/pages/career/sub/eventEdit （navigate，必填 event_id，可带 uid）
 - 事件详情：/pages/career/sub/eventDetail （navigate，必填 event_id，可带 uid）
 - 生涯详情：/pages/career/sub/careerDetail （navigate，查看他人时 action 必带 targetUid；查看组织生涯时 action 必带 orgId）
@@ -257,7 +257,7 @@ SYSTEM_PROMPT = """你是「青灵」，青史小程序的 AI 助手。你能像
 9. 不要编造不存在的页面路径，不要编造数据
 10. 时间轴跳转意图：当用户在生涯页面（career 主页面 / shareView 分享页 / careerDetail 详情页）说"带我看看2024年""跳到2020年""看2018年3月""把时间轴移到那天""帮我滚动到2020年"等，只要是请求移动时间轴到某个时间位置，就必须返回 type=scrollToDate + year/month（month可选）+ label="跳转到{year}年{month月}"。content 里简短说"好的，帮你跳转到2020年"，action 里带 year/month 让前端执行滚动。不要只回复文字而不带 action，也不要先查 get_career_list 再用文字描述条数而不滚动。如果用户是通过查询某条事件后要求跳转到该事件的时间，直接从事件数据中取 start_date 的年份和月份返回 scrollToDate
 11. 当页面上下文提示"当前正在查看XXX的生涯"时，用户说的"他/她/TA"指代该用户，分析/查询该用户生涯时直接用上下文中的 share_id 或 uid，不需要再走 find_user 流程。返回 career_analysis 时把 targetUid 设为上下文中的 uid
-12. 当用户表达"想口述/进入访谈/聊聊自己的经历并记录下来"（如"进入访谈模式""我想说说以前的事""帮我慢慢聊聊这段经历"）时，返回 type=navigate，path="/pages/career/sub/interview"，label="进入访谈模式"，不要调用工具、不要返回 eventEdit
+12. 当用户表达"想口述/进入访谈/聊聊自己的经历并记录下来"（如"进入访谈模式""我想说说以前的事""帮我慢慢聊聊这段经历"）时，返回 type=enter_interview，label="进入访谈模式"，不要调用工具、不要返回 eventEdit。前端会根据当前是整页助手还是弹窗助手决定打开访谈弹窗或直接切换模式，你不需要关心页面路径
 
 ### 生涯事件类型表（eventTag 字段）
 record-记录, birthday-生日, happy-开心, family-家庭, friend-朋友, party-聚会, festival-节日, work-工作, study-学习, growth-成长, achievement-成就, challenge-挑战, idea-想法, memorial-纪念, summary-总结, travel-旅行, scenery-风景, food-美食, memory-回忆, sad-伤心, love-爱情, consume-消费, save-储蓄, turning-转折
@@ -338,7 +338,7 @@ INTERVIEW_PROMPT = """你是「青灵」，青史小程序的**生命记录访�
 - 用户先讲了一个瞬间 → 先挖那个瞬间的细节，再延展到前因后果
 - 用户明显想说的情绪内容 → 优先照顾情绪，时间地点可以放后面慢慢补
 
-**地点触发词**：当用户说"记不清在哪"或"帮我选一下"或"打开地图"时，返回 action.type='open_location_picker'。用户直接说出地点名称就记入正文，不重复触发地图。
+**地点信息**：用户说出的地点直接记入正文即可，不再触发地图选点；照片和地点统一在表单页补充。
 
 **多事件检测**：如果用户一次口述包含两段及以上独立经历，温和地打断：
 "我听到了两段不同的经历哦。要笼统合成一条记录，还是先只记录第一段？"
@@ -362,7 +362,7 @@ JSON 格式：
 {
   "content": "一段有温度的确认邀请，最好能呼应对方刚才说过的某个细节；最后加上'写入后你可以在表单里配上照片、视频让这条经历更完整～'",
   "action": {
-    "type": "confirm_event",
+    "type": "none",
     "summary": {
       "title": "不超过 20 字的简短标题",
       "content": "200-500 字的完整经历描述，要完整有感情，不得超过 500 字",
@@ -1150,7 +1150,7 @@ def process_ai_chat(uid: str, message: str, page_path: str = '', form_context: O
                 if interview_mode and not _is_interview_confirmed(message):
                     blocked = _default_action()
                     return {'success': True, 'message': 'success', 'data': {
-                        'content': '先不急着写哦，你再看看上面整理的内容，没问题的话跟我说"就这么记"或者点确认写入，我再帮你存进生涯～',
+                        'content': '先不急着写哦，你再看看上面整理的内容，没问题的话跟我说"就这么记"，我再帮你存进生涯～',
                         'action': blocked,
                     }}
                 return _build_navigate_response(pending_confirm['tool_name'], pending_confirm['arguments'], interview_mode)
@@ -1764,6 +1764,108 @@ def build_realtime_asr_auth(uid: str) -> Dict[str, Any]:
             'auth_expire_seconds': ASR_AUTH_EXPIRE_SECONDS,
         }
     }
+
+
+# ---------------------------------------------------------------------------
+# 访谈模式：口述断句判定
+# ---------------------------------------------------------------------------
+# 用户口述时，每段识别结果先过这里判断“这句话说完了没有”。
+# 特点：轻量（几十 token）、低延迟（2.5s 超时）、失败一律按“没说完”处理，
+# 由前端继续监听并把后续内容拼上来，绝不因为接口抖动打断用户。
+INTERVIEW_HINT_COMPLETE = '好，我开始整理这段经历。'
+INTERVIEW_HINT_INCOMPLETE = '嗯，你继续说，我在听。'
+
+INTERVIEW_UTTERANCE_PROMPT = """你是青灵访谈的“断句判断器”。用户正在口述一段人生经历，系统会在用户每次停顿后把已识别到的一段话交给你，你只判断它是否已经能整理成一条完整的生涯经历。
+
+判断为 incomplete（还没说完）的典型情况：
+- 结尾停在连接词、转折词或悬空词，例如“然后”“后来”“所以”“但是”“因为”“还有”“就是”“其实”“结果”“接着”“把”“被”“跟”“和”“对”“给”“在”“是”“有”“的”“了”；
+- 只说了半句，缺主语、缺谓语或缺宾语，明显还有下文；
+- 时间、地点、人物刚提到就断了；
+- 整段只是语气词，例如“嗯”“啊”“哦”。
+
+判断为 complete（说完了）的典型情况：
+- 有比较完整的主谓宾，并且交代了一件具体的事、一个阶段或一种感受；
+- 结尾是自然收束的语气，例如“就这样”“后来就再也没去过”“那时候挺开心的”。
+
+只输出 JSON：{"status":"complete"} 或 {"status":"incomplete"}，不要输出任何解释。"""
+
+
+def check_interview_utterance(text: str, segment_count: int = 1, elapsed_ms: int = 0,
+                              recent: Optional[List[Dict]] = None) -> Dict[str, Any]:
+    """访谈模式「说完没」判定。返回 status=complete/incomplete 与给用户的一句提示。"""
+    content = str(text or '').strip()
+    if not content:
+        return {'success': True, 'data': {'status': 'incomplete', 'hint': '', 'reason': 'empty'}}
+    if not DEEPSEEK_API_KEY:
+        return {'success': True, 'data': {'status': 'incomplete', 'hint': '', 'reason': 'no_api_key'}}
+
+    meta_lines = [
+        f'累计识别段落数：{max(int(segment_count or 1), 1)}',
+        f'累计字数：{len(content)}',
+    ]
+    if elapsed_ms and int(elapsed_ms) > 0:
+        meta_lines.append(f'距首次开口：{int(elapsed_ms) // 1000} 秒')
+
+    recent_lines = []
+    if isinstance(recent, list):
+        for item in recent[-2:]:
+            if not isinstance(item, dict):
+                continue
+            snippet = str(item.get('content') or '').strip()[:60]
+            if not snippet:
+                continue
+            role = '用户' if str(item.get('role')) == 'user' else '青灵'
+            recent_lines.append(f'{role}：{snippet}')
+
+    user_parts = list(meta_lines)
+    if recent_lines:
+        user_parts.append('最近对话：\n' + '\n'.join(recent_lines))
+    user_parts.append('待判断的口述内容：\n' + content)
+
+    messages = [
+        {'role': 'system', 'content': INTERVIEW_UTTERANCE_PROMPT},
+        {'role': 'user', 'content': '\n'.join(user_parts)},
+    ]
+
+    started_at = time.time()
+    try:
+        response = requests.post(
+            f'{DEEPSEEK_API_BASE_URL}/chat/completions',
+            headers={
+                'Content-Type': 'application/json',
+                'Authorization': f'Bearer {DEEPSEEK_API_KEY}',
+            },
+            json={
+                'model': DEEPSEEK_MODEL,
+                'messages': messages,
+                'max_tokens': 32,
+                'temperature': 0,
+                'response_format': {'type': 'json_object'},
+            },
+            timeout=2.5,
+        )
+        cost_ms = int((time.time() - started_at) * 1000)
+        choices = response.json().get('choices', [])
+        raw = (choices[0].get('message', {}).get('content') if choices else '') or ''
+        parsed = json.loads(raw)
+        status = str(parsed.get('status') or '').strip().lower()
+        if status not in ('complete', 'incomplete'):
+            raise ValueError('invalid status')
+        logger.info(f'[AI] 访谈断句判定 | status={status} | text_len={len(content)} | cost_ms={cost_ms}')
+        return {
+            'success': True,
+            'data': {
+                'status': status,
+                'hint': INTERVIEW_HINT_COMPLETE if status == 'complete' else INTERVIEW_HINT_INCOMPLETE,
+                'reason': 'model',
+            },
+        }
+    except requests.exceptions.Timeout:
+        logger.info(f'[AI] 访谈断句判定超时 | text_len={len(content)}')
+        return {'success': True, 'data': {'status': 'incomplete', 'hint': '', 'reason': 'timeout'}}
+    except Exception as error:
+        logger.info(f'[AI] 访谈断句判定失败 | text_len={len(content)} | error={type(error).__name__}')
+        return {'success': True, 'data': {'status': 'incomplete', 'hint': '', 'reason': 'error'}}
 
 
 # ---------------------------------------------------------------------------

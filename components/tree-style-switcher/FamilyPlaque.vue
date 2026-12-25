@@ -1,10 +1,11 @@
 <template>
-	<view class="plaque" :class="[theme, { female: gender === 2, miniature: preview }]">
+	<view class="plaque" :class="[theme, { female: gender === 2, miniature: preview, carved: ready }]">
 		<view class="inlay"></view>
 		<view class="crest" :class="{ 'with-title': manage }" aria-hidden="true"></view>
 		<view class="card-avatar">
 			<image class="portrait" :src="avatar" mode="aspectFill" @error="$emit('avatar-error')" />
 		</view>
+		<image :key="plate" class="plate-art" :src="plate" mode="scaleToFill" @load="ready = true" @error="ready = false" />
 		<view class="card-username" :class="{ compact: letters.length > 4 }">
 			<text class="column">{{ letters.slice(0, 4).join('') }}</text>
 			<text class="column" v-if="letters.length > 4">{{ letters.length > 8 ? letters.slice(4, 7).join('') + '…' : letters.slice(4).join('') }}</text>
@@ -15,7 +16,8 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { APP_CONFIG } from '@/config/app'
 const props = defineProps({
 	theme: { type: String, default: 'wood' },
 	gender: Number,
@@ -27,6 +29,9 @@ const props = defineProps({
 })
 defineEmits(['avatar-error'])
 const letters = computed(() => Array.from(props.name || '未知成员'))
+const plate = computed(() => (APP_CONFIG.familyPlaques[props.theme] || APP_CONFIG.familyPlaques.wood)[props.gender === 2 ? 1 : 0])
+const ready = ref(false)
+watch(plate, () => { ready.value = false })
 </script>
 
 <style scoped>
@@ -188,4 +193,35 @@ const letters = computed(() => Array.from(props.name || '未知成员'))
 	top: 95px;
 	left: 15%;
 }
+.plate-art {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	opacity: 0;
+}
+.plaque.carved {
+	background: transparent;
+	border: none;
+	box-shadow: none;
+}
+.carved .plate-art { opacity: 1; }
+.carved .inlay, .carved .crest { display: none; }
+.carved .card-avatar {
+	border: none;
+	box-shadow: none;
+	top: 53px;
+	width: 55px;
+	height: 55px;
+	transform: translate(-50%, -50%);
+}
+.carved.ink .card-avatar { top: 50px; }
+.carved.female .card-avatar { top: 53px; width: 50px; height: 50px; left: 49%; }
+.carved.ink.female { color: #522c26; }
+.carved .card-title { width: 36px; font-size: 10px; line-height: 13px; }
+.carved.wood.female .card-title { top: 10px; }
+.carved .card-username { top: 88px; }
+.carved .card-username.compact { left: 45%; }
+.carved .card-relationship { right: 13px; bottom: 25px; padding: 3px 1px; max-height: 56px; }
+.carved.ink:not(.female) .card-relationship { right: 10px; }
 </style>

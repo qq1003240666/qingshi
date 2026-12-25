@@ -29,6 +29,7 @@
 		{
 			"path": "pages/discover/discover",
 			"style": {
+				"pageOrientation": "auto",
 				"navigationBarTitleText": "发现",
 				"navigationBarBackgroundColor": "#fbf6ea",
 				"backgroundColor": "#fbf6ea"
@@ -118,6 +119,7 @@
 		{
 			"root": "pages/discover/organization",
 			"pages": [
+				{ "path": "create", "style": { "pageOrientation": "auto", "navigationBarTitleText": "新建组织", "navigationBarBackgroundColor": "#fbf6ea" } },
 				{ "path": "list", "style": { "navigationBarTitleText": "我的组织", "navigationBarBackgroundColor": "#fbf6ea", "backgroundColor": "#fbf6ea", "enablePullDownRefresh": true } },
 				{ "path": "orgtree/orgtree", "style": { "navigationBarTitleText": "组织关系树", "navigationBarBackgroundColor": "#fbf6ea", "backgroundColor": "#fbf6ea" } }
 			]
@@ -125,9 +127,9 @@
 		{
 			"root": "pages/discover/aiAvatar",
 			"pages": [
-				{ "path": "create", "style": { "navigationBarTitleText": "创建分身", "navigationBarBackgroundColor": "#fbf6ea", "backgroundColor": "#fbf6ea" } },
+				{ "path": "create", "style": { "pageOrientation": "auto", "navigationBarTitleText": "创建分身", "navigationBarBackgroundColor": "#fbf6ea", "backgroundColor": "#fbf6ea" } },
 				{ "path": "list", "style": { "navigationBarTitleText": "AI分身", "navigationBarBackgroundColor": "#fbf6ea", "backgroundColor": "#fbf6ea", "enablePullDownRefresh": true } },
-				{ "path": "detail", "style": { "navigationBarTitleText": "分身配置", "navigationBarBackgroundColor": "#fbf6ea", "backgroundColor": "#fbf6ea" } }
+				{ "path": "detail", "style": { "pageOrientation": "auto", "navigationBarTitleText": "分身配置", "navigationBarBackgroundColor": "#fbf6ea", "backgroundColor": "#fbf6ea" } }
 			]
 		},
 		{
@@ -135,7 +137,7 @@
 			"pages": [
 				{ "path": "index", "style": { "navigationBarTitleText": "时光胶囊", "navigationBarBackgroundColor": "#fbf6ea", "backgroundColor": "#fbf6ea" } },
 				{ "path": "list", "style": { "navigationBarTitleText": "我的胶囊", "navigationBarBackgroundColor": "#fbf6ea", "backgroundColor": "#fbf6ea", "enablePullDownRefresh": true } },
-				{ "path": "create", "style": { "navigationBarTitleText": "新增胶囊", "navigationBarBackgroundColor": "#fbf6ea", "backgroundColor": "#fbf6ea" } },
+				{ "path": "create", "style": { "pageOrientation": "auto", "navigationBarTitleText": "写时光胶囊", "navigationBarBackgroundColor": "#fbf6ea", "backgroundColor": "#fbf6ea", "navigationStyle": "custom" } },
 				{ "path": "detail", "style": { "navigationBarTitleText": "胶囊详情", "navigationBarBackgroundColor": "#fbf6ea", "backgroundColor": "#fbf6ea", "navigationStyle": "custom" } }
 			]
 		},
@@ -155,8 +157,8 @@
 		{
 			"root": "pages/message",
 			"pages": [
-				{ "path": "message", "style": { "navigationBarTitleText": "消息中心", "navigationBarBackgroundColor": "#fbf6ea", "backgroundColor": "#fbf6ea" } },
-				{ "path": "messageDetail", "style": { "navigationBarTitleText": "消息详情", "navigationBarBackgroundColor": "#fbf6ea", "backgroundColor": "#fbf6ea" } }
+				{ "path": "message", "style": { "pageOrientation": "auto", "navigationBarTitleText": "消息中心", "navigationBarBackgroundColor": "#fbf6ea", "backgroundColor": "#fbf6ea" } },
+				{ "path": "messageDetail", "style": { "pageOrientation": "auto", "navigationBarTitleText": "消息详情", "navigationBarBackgroundColor": "#fbf6ea", "backgroundColor": "#fbf6ea" } }
 			]
 		},
 
@@ -175,12 +177,11 @@
 		{
 			"root": "pages/career/sub",
 			"pages": [
-				{ "path": "eventEdit", "style": { "navigationBarTitleText": "生涯事件", "navigationStyle": "custom", "navigationBarBackgroundColor": "#fbf6ea", "backgroundColor": "#fbf6ea" } },
+				{ "path": "eventEdit", "style": { "pageOrientation": "auto", "navigationBarTitleText": "生涯事件", "navigationStyle": "custom", "navigationBarBackgroundColor": "#fbf6ea", "backgroundColor": "#fbf6ea" } },
 				{ "path": "careerView", "style": { "navigationBarTitleText": "生涯", "navigationBarBackgroundColor": "#fbf6ea", "backgroundColor": "#fbf6ea", "enablePullDownRefresh": true } },
 				{ "path": "eventDetail", "style": { "navigationBarTitleText": "事件详情", "navigationBarBackgroundColor": "#fbf6ea", "backgroundColor": "#fbf6ea", "navigationStyle": "custom" } },
 				{ "path": "shareCreate", "style": { "navigationBarTitleText": "新建分享", "navigationBarBackgroundColor": "#fbf6ea", "backgroundColor": "#fbf6ea" } },
-				{ "path": "careerDetail", "style": { "navigationBarTitleText": "生涯详情", "navigationBarBackgroundColor": "#fbf6ea", "backgroundColor": "#fbf6ea", "enablePullDownRefresh": true } },
-				{ "path": "interview", "style": { "navigationBarTitleText": "AI 访谈", "navigationStyle": "custom", "backgroundColor": "#050a1a" } }
+				{ "path": "careerDetail", "style": { "navigationBarTitleText": "生涯详情", "navigationBarBackgroundColor": "#fbf6ea", "backgroundColor": "#fbf6ea", "enablePullDownRefresh": true } }
 			]
 		}
 	],

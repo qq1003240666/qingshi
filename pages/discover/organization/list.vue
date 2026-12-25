@@ -1,6 +1,5 @@
 <template>
 	<view class="org-list-wrap">
-		<h5-back-btn />
 		<scroll-view
 			scroll-y
 			class="org-page"
@@ -11,27 +10,30 @@
 			@refresherrefresh="handleRefresherRefresh"
 		>
 		<view class="org-hero">
-			<text class="org-eyebrow vus-fs-10">MY ORGANIZATIONS</text>
+			<view class="org-hero-top">
+				<text class="org-eyebrow">人物与关系</text>
+				<image class="org-stamp" src="/static/icons/org.png" mode="aspectFit" lazy-load aria-hidden="true" />
+			</view>
 			<text class="org-title vus-fw-700">我的组织</text>
-			<text class="org-desc vus-fs-10">在这里管理你创建或加入的组织，并查看组织的关系树。</text>
+			<text class="org-desc">选择组织，查看成员与关系树。</text>
 		</view>
 
-		<view class="org-card">
+		<view class="org-toolbar">
 			<view class="org-mode-switch">
 				<view class="org-filter" :class="{ active: currentMode === 'my' }" @click="switchMode('my')">
-					<text class="vus-fs-12 vus-fw-600">我的组织</text>
+					<text class="vus-fw-600">我的组织</text>
 				</view>
 				<view class="org-filter" :class="{ active: currentMode === 'favorite' }" @click="switchMode('favorite')">
-					<text class="vus-fs-12 vus-fw-600">我的收藏</text>
+					<text class="vus-fw-600">我的收藏</text>
 				</view>
 				<view class="org-filter" :class="{ active: currentMode === 'search' }" @click="switchMode('search')">
-					<text class="vus-fs-12 vus-fw-600">搜索组织</text>
+					<text class="vus-fw-600">搜索组织</text>
 				</view>
 			</view>
 
 			<view v-if="currentMode === 'search'" class="org-search-row">
 				<input
-					class="org-search-input vus-fs-12"
+					class="org-search-input"
 					v-model="searchKeyword"
 					placeholder="输入组织名称关键词"
 					placeholder-class="org-search-placeholder"
@@ -39,88 +41,135 @@
 					@confirm="handleSearchConfirm"
 				/>
 				<view class="org-search-btn" @click="handleSearchConfirm">
-					<text class="vus-fs-12 vus-fw-700">搜索</text>
+					<text class="vus-fw-700">搜索</text>
 				</view>
 			</view>
 
 			<view class="org-stat-grid">
 				<view class="org-stat-item" :class="{ active: statFilter === 'all' }" @click="setStatFilter('all')">
-					<text class="org-stat-value vus-fs-16 vus-fw-700">{{ activeList.length }}</text>
-					<text class="org-small-desc vus-fs-10">当前列表</text>
+					<text class="org-stat-value vus-fw-700">{{ activeList.length }}</text>
+					<text class="org-stat-label">当前列表</text>
 				</view>
 				<view class="org-stat-item" :class="{ active: statFilter === 'manage' }" @click="setStatFilter('manage')">
-					<text class="org-stat-value warm vus-fs-16 vus-fw-700">{{ manageCount }}</text>
-					<text class="org-small-desc vus-fs-10">我管理</text>
+					<text class="org-stat-value warm vus-fw-700">{{ manageCount }}</text>
+					<text class="org-stat-label">我管理</text>
 				</view>
 				<view class="org-stat-item" :class="{ active: statFilter === 'joined' }" @click="setStatFilter('joined')">
-					<text class="org-stat-value green vus-fs-16 vus-fw-700">{{ joinedCount }}</text>
-					<text class="org-small-desc vus-fs-10">我加入</text>
+					<text class="org-stat-value green vus-fw-700">{{ joinedCount }}</text>
+					<text class="org-stat-label">我加入</text>
 				</view>
 			</view>
 		</view>
 
 		<view v-if="loading" class="org-status-block">
-			<text class="vus-fs-13">正在加载组织列表...</text>
+			<text>正在加载组织列表...</text>
 		</view>
 		<view v-else-if="!activeList.length" class="org-empty">
-			<text class="org-empty-title vus-fs-14 vus-fw-700">{{ emptyTitle }}</text>
-			<text class="org-empty-desc vus-fs-10">{{ emptyDesc }}</text>
-			<view v-if="currentMode !== 'search'" class="org-secondary-btn vus-fs-12 vus-fw-700" @click="openCreateDialog">
+			<text class="org-empty-title vus-fw-700">{{ emptyTitle }}</text>
+			<text class="org-empty-desc">{{ emptyDesc }}</text>
+			<view v-if="currentMode !== 'search'" class="org-secondary-btn vus-fw-700" @click="openCreateDialog">
 				去新建
 			</view>
 		</view>
 
-		<view v-else>
-			<view v-for="item in activeList" :key="item.org_id" class="org-card org-list-card" @click="openOrgTree(item)">
-				<view class="org-card-head">
-					<view class="org-row">
-						<view class="org-badge"><text class="vus-fs-10">{{ item.is_manager ? '管理' : '成员' }}</text></view>
-						<view class="org-stat-chip">
-							<text class="vus-fs-10">成员 {{ item.member_count || 0 }}</text>
-						</view>
-						<view v-if="item.is_manager" class="org-status warm-tag">
-							<text class="vus-fs-10">我创建</text>
-						</view>
+		<view v-else class="org-list">
+			<view
+				v-for="item in activeList"
+				:key="item.org_id"
+				class="org-list-card"
+				:class="{ expanded: openActionOrgId === item.org_id }"
+				@click="toggleActionSheet(item)"
+			>
+				<view
+					class="org-card-toggle"
+					:class="{ open: openActionOrgId === item.org_id }"
+					@click.stop="toggleActionSheet(item)"
+				>
+					<view class="org-card-chev">
+						<uni-icons type="down" size="18" color="var(--qs-brand)"></uni-icons>
 					</view>
-					<text class="org-meta vus-fs-10">{{ `成立 ${formatDateText(item.establishday)}` }}</text>
 				</view>
 
-				<view class="org-user-row">
-					<image class="org-cover-image" :src="resolveAvatar(item.avatar)" mode="aspectFill"></image>
+				<view class="org-card-main">
+					<view v-if="!item.avatar" class="org-cover-image org-initial">{{ (item.org_name || '组').slice(0,1) }}</view>
+					<image v-else class="org-cover-image" :src="resolveAvatar(item.avatar)" mode="aspectFill"></image>
 					<view class="org-user-info">
 						<view class="org-user-name-row">
-							<text class="org-user-name vus-fs-13 vus-fw-600">{{ item.org_name || '未命名组织' }}</text>
-							<view v-if="item.label && item.label.length" class="org-inline-labels">
-								<text v-for="(label, idx) in item.label.slice(0, 2)" :key="idx" class="org-mini-label vus-fs-10">{{ label }}</text>
-							</view>
+							<text class="org-user-name vus-fw-700">{{ item.org_name || '未命名组织' }}</text>
+							<text
+								class="org-role-tag"
+								:class="item.is_manager ? 'manager' : item.is_member ? 'member' : 'guest'"
+							>{{ item.is_manager ? '我管理' : item.is_member ? '我加入' : '未加入' }}</text>
 						</view>
-						<text class="org-intro vus-fs-10">{{ item.introduction || '暂无组织简介' }}</text>
+						<view v-if="item.label && item.label.length" class="org-inline-labels">
+							<text v-for="(label, idx) in item.label.slice(0, 2)" :key="idx" class="org-mini-label">{{ label }}</text>
+						</view>
+						<text class="org-intro">{{ item.introduction || '暂无组织简介' }}</text>
+						<view class="org-meta-line">
+							<text>{{ item.member_count || 0 }} 位成员</text>
+							<text v-if="item.establishday && formatDateText(item.establishday) !== '--'" class="org-meta-dot">·</text>
+							<text v-if="item.establishday && formatDateText(item.establishday) !== '--'">成立于 {{ formatDateText(item.establishday) }}</text>
+						</view>
 					</view>
 				</view>
 
-				<view
-					class="org-favorite-btn"
-					:class="{ active: item.is_favorite }"
-					@click.stop="toggleFavorite(item)"
-				>
-					<uni-icons :type="item.is_favorite ? 'star-filled' : 'star'" size="24" :color="item.is_favorite ? '#e0a52e' : '#bfae9b'"></uni-icons>
+				<view v-if="openActionOrgId === item.org_id" class="org-action-sheet">
+					<view class="org-action-tile" @click.stop="openOrgCareer(item)">
+						<view class="org-action-icon primary">
+							<uni-icons type="calendar" size="16" color="#fffaf0"></uni-icons>
+						</view>
+						<text class="org-action-label">进入生涯</text>
+					</view>
+					<view class="org-action-tile" @click.stop="openOrgTree(item)">
+						<view class="org-action-icon">
+							<uni-icons type="list" size="16" color="var(--qs-brand)"></uni-icons>
+						</view>
+						<text class="org-action-label">关系树</text>
+					</view>
+					<view class="org-action-tile" @click.stop="openOrgInfo(item)">
+						<view class="org-action-icon">
+							<uni-icons type="info" size="16" color="var(--qs-brand)"></uni-icons>
+						</view>
+						<text class="org-action-label">查看组织信息</text>
+					</view>
+					<view class="org-action-tile" @click.stop="toggleFavorite(item)">
+						<view class="org-action-icon" :class="{ starred: item.is_favorite }">
+							<uni-icons
+								:type="item.is_favorite ? 'star-filled' : 'star'"
+								size="16"
+								:color="item.is_favorite ? '#d9a13c' : 'var(--qs-brand)'"
+							></uni-icons>
+						</view>
+						<text class="org-action-label">{{ item.is_favorite ? '取消收藏' : '收藏' }}</text>
+					</view>
 				</view>
 			</view>
 		</view>
 		</scroll-view>
 
-		<!-- 新建组织悬浮按钮（原 org-hero 内按钮迁移至此） -->
+		<!-- 新建组织悬浮按钮 -->
 		<view class="org-create-fab" @click="openCreateDialog">
-			<uni-icons type="plusempty" size="20" color="var(--vus-bg-card)"></uni-icons>
-			<text class="vus-fs-12 vus-fw-700">新建组织</text>
+			<uni-icons type="plusempty" size="18" color="#fffaf0"></uni-icons>
+			<text class="vus-fw-700">新建组织</text>
 		</view>
 
-		<!-- 新建组织弹窗（原 create.vue 页面改为共用弹窗组件） -->
+		<!-- 组织详情弹窗 -->
+		<OrgInfoDialog
+			:visible="orgInfoVisible"
+			:org-id="orgInfoOrgId"
+			@update:visible="(v) => (orgInfoVisible = v)"
+			@refresh="handleOrgInfoRefresh"
+			@deleted="handleOrgInfoDeleted"
+			@edit="handleOrgInfoEdit"
+		/>
+
+		<!-- 编辑组织信息弹窗 -->
 		<OrgFormDialog
-			:visible="createFormVisible"
-			mode="create"
-			@update:visible="(v) => (createFormVisible = v)"
-			@success="handleCreateSuccess"
+			:visible="orgEditVisible"
+			mode="edit"
+			:org-id="orgEditOrgId"
+			@update:visible="(v) => (orgEditVisible = v)"
+			@success="handleOrgEdited"
 		/>
 
 		<AiFloatingAssistant />
@@ -131,12 +180,14 @@
 	import { computed, ref } from 'vue'
 	import { onPullDownRefresh, onShow } from '@dcloudio/uni-app'
 	import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
+	import OrgInfoDialog from './orgtree/components/OrgInfoDialog.vue'
+	import OrgFormDialog from './components/OrgFormDialog.vue'
 	import { logInfo } from '@/utils/logger'
 	import { formatHistoryDate } from '@/utils/historyDate'
 	import { getCachedUser } from '@/utils/userCache'
 	import { APP_CONFIG } from '@/config/app'
 	import { requestGetMyOrgList, requestGetMyFavoriteOrgList, requestSearchOrgList, requestToggleOrgFavorite } from '@/pages/discover/organization/services/organizationApi'
-	import OrgFormDialog from './components/OrgFormDialog.vue'
+
 
 	const defaultAvatar = '/static/navigationbar/profile.png'
 	const myUid = ref('')
@@ -145,7 +196,12 @@
 	const currentMode = ref('my')
 	const statFilter = ref('all')
 	const searchKeyword = ref('')
-	const createFormVisible = ref(false)
+	const openActionOrgId = ref('')
+	const orgInfoVisible = ref(false)
+	const orgInfoOrgId = ref('')
+	const orgEditVisible = ref(false)
+	const orgEditOrgId = ref('')
+
 	const myOrgList = ref([])
 	const favoriteOrgList = ref([])
 	const searchResultList = ref([])
@@ -174,18 +230,18 @@
 	})
 
 	function openCreateDialog() {
-		createFormVisible.value = true
-	}
-
-	// 创建成功：切回「我的组织」并刷新列表
-	async function handleCreateSuccess() {
-		currentMode.value = 'my'
-		statFilter.value = 'all'
-		await loadMyOrgList()
+		uni.navigateTo({
+			url: '/pages/discover/organization/create',
+			events: { created: () => {
+				currentMode.value = 'my'
+				statFilter.value = 'all'
+			} }
+		})
 	}
 
 	function switchMode(mode) {
 		currentMode.value = mode
+		openActionOrgId.value = ''
 		if (mode !== 'search') {
 			statFilter.value = 'all'
 			if (mode === 'my' && myOrgList.value.length === 0) loadMyOrgList()
@@ -194,7 +250,17 @@
 			searchResultList.value = []
 		}
 	}
-	function setStatFilter(key) { statFilter.value = key || 'all' }
+	function setStatFilter(key) {
+		statFilter.value = key || 'all'
+		openActionOrgId.value = ''
+	}
+
+	// 每张卡片只在点「更多」时展开入口面板，同时只允许一张展开
+	function toggleActionSheet(item) {
+		const orgId = String(item?.org_id || '').trim()
+		if (!orgId) return
+		openActionOrgId.value = openActionOrgId.value === orgId ? '' : orgId
+	}
 
 	function resolveAvatar(avatarUrl) {
 		const safeUrl = String(avatarUrl || '').trim()
@@ -267,6 +333,7 @@
 			item.favorite_count = Number(item.favorite_count || 0) + (previousFavorite ? -1 : 1)
 			if (currentMode.value === 'favorite' && !item.is_favorite) {
 				favoriteOrgList.value = favoriteOrgList.value.filter(org => String(org.org_id || '') !== orgId)
+				openActionOrgId.value = ''
 			}
 			logInfo('OrganizationList', 'toggleFavorite done', { org_id: orgId, is_favorite: item.is_favorite })
 		} catch (error) {
@@ -278,7 +345,48 @@
 	function openOrgTree(item) {
 		const orgId = String(item?.org_id || '').trim()
 		if (!orgId) return
+		openActionOrgId.value = ''
 		uni.navigateTo({ url: `/pages/discover/organization/orgtree/orgtree?org_id=${encodeURIComponent(orgId)}` })
+	}
+
+	function openOrgCareer(item) {
+		const orgId = String(item?.org_id || '').trim()
+		if (!orgId) return
+		openActionOrgId.value = ''
+		uni.navigateTo({ url: `/pages/career/sub/careerDetail?org_id=${encodeURIComponent(orgId)}&type=organization` })
+	}
+
+	// 组织详情弹窗（复用关系树里的 OrgInfoDialog，含收藏、编辑信息、查看组织生涯）
+	function openOrgInfo(item) {
+		const orgId = String(item?.org_id || '').trim()
+		if (!orgId) return
+		openActionOrgId.value = ''
+		orgInfoOrgId.value = orgId
+		orgInfoVisible.value = true
+	}
+
+	async function reloadCurrentList() {
+		if (currentMode.value === 'my') await loadMyOrgList()
+		else if (currentMode.value === 'favorite') await loadFavoriteOrgList()
+	}
+
+	function handleOrgInfoRefresh() {
+		reloadCurrentList()
+	}
+
+	function handleOrgInfoDeleted() {
+		orgInfoVisible.value = false
+		reloadCurrentList()
+	}
+
+	function handleOrgInfoEdit() {
+		orgInfoVisible.value = false
+		orgEditOrgId.value = orgInfoOrgId.value
+		orgEditVisible.value = true
+	}
+
+	function handleOrgEdited() {
+		reloadCurrentList()
 	}
 
 	async function handleRefresherRefresh() {
@@ -310,193 +418,137 @@
 
 .org-page {
 	min-height: 100vh;
-	padding: 24rpx 24rpx 180rpx;
+	padding: 24rpx 24rpx 200rpx;
 	box-sizing: border-box;
 	background:
 		radial-gradient(circle at top right, rgba(214, 170, 122, 0.22), transparent 30%),
 		radial-gradient(circle at left center, rgba(119, 147, 122, 0.12), transparent 28%),
-		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f5f4f8 36%, #f7f8fb 100%);
+		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f9f3e9 36%, #f4ebdc 100%);
 }
 
-.org-hero,
-.org-card,
-.org-empty,
-.org-status-block {
-	box-sizing: border-box;
-	background: rgba(255, 255, 255, 0.94);
-	border-radius: 30rpx;
-	box-shadow: 0 16rpx 38rpx rgba(63, 47, 31, 0.07);
-	border: 2rpx solid rgba(208, 184, 156, 0.18);
-}
-
+/* ---------- 顶部档案封面 ---------- */
 .org-hero {
 	position: relative;
 	overflow: hidden;
-	padding: 40rpx 30rpx;
-	background: linear-gradient(135deg, #f4f8f5 0%, #e8f0e9 48%, #dce7df 100%);
+	padding: 30rpx 30rpx 32rpx;
 	margin-bottom: 22rpx;
-	display: flex;
-	flex-direction: column;
-	gap: 10rpx;
-	animation: hero-fade-in 0.5s ease-out;
+	border-radius: 28rpx;
+	background: linear-gradient(118deg, #fffaf1 0%, #f5e7d3 68%, #eddfc7 100%);
+	border: 2rpx solid rgba(208, 184, 156, 0.32);
+	box-shadow: 0 12rpx 30rpx rgba(126, 94, 58, 0.08);
 }
 
-@keyframes hero-fade-in {
-	from { opacity: 0; transform: translateY(12rpx); }
-	to   { opacity: 1; transform: translateY(0); }
-}
-
-/* 松绿层叠方块装饰（与 discover.vue 入口 card-org 造型呼应） */
 .org-hero::after {
 	content: '';
 	position: absolute;
-	right: 24rpx;
-	top: -10rpx;
-	width: 120rpx;
-	height: 120rpx;
-	border-radius: 40rpx;
-	border: 2rpx solid rgba(79, 122, 99, 0.34);
-	background: rgba(79, 122, 99, 0.08);
-	box-shadow: 28rpx 28rpx 0 -2rpx rgba(79, 122, 99, 0.18);
-	pointer-events: none;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 6rpx;
+	background: linear-gradient(90deg, #9b4733 0%, #cbb28f 42%, rgba(203, 178, 143, 0) 100%);
+}
+
+.org-hero-top {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	margin-bottom: 12rpx;
 }
 
 .org-eyebrow {
-	position: relative;
-	z-index: 1;
-	letter-spacing: 4rpx;
-	color: #4f7a63;
+	border-left: 4rpx solid #9b4733;
+	padding-left: 12rpx;
+	font-size: 22rpx;
+	line-height: 1.2;
+	letter-spacing: 3rpx;
+	color: var(--vus-accent);
+}
+
+.org-stamp {
+	width: 78rpx;
+	height: 78rpx;
+	opacity: 0.72;
+	margin-top: -6rpx;
 }
 
 .org-title {
-	position: relative;
-	z-index: 1;
-	font-size: 42rpx;
-	line-height: 1.3;
-	color: #2d4a3b;
-}
-
-.org-desc,
-.org-meta,
-.org-small-desc,
-.org-empty-desc {
-	line-height: 1.7;
-	color: var(--vus-text-secondary);
+	display: block;
+	font-family: var(--vus-font-serif);
+	font-size: 46rpx;
+	line-height: 1.25;
+	letter-spacing: 2rpx;
+	color: var(--qs-brand-deep);
 }
 
 .org-desc {
-	position: relative;
-	z-index: 1;
-	margin-top: 6rpx;
+	display: block;
+	margin-top: 10rpx;
+	font-size: 24rpx;
+	line-height: 1.6;
+	color: var(--vus-text-secondary);
 }
 
-.org-card,
-.org-empty,
-.org-status-block {
-	padding: 28rpx;
+/* ---------- 筛选工具卡 ---------- */
+.org-toolbar {
+	padding: 22rpx 26rpx 18rpx;
 	margin-bottom: 20rpx;
-	border-radius: 30rpx;
-	background: rgba(255, 255, 255, 0.94);
-	box-shadow: 0 16rpx 38rpx rgba(63, 47, 31, 0.07);
-	border: 2rpx solid rgba(208, 184, 156, 0.18);
-}
-
-.org-status-block,
-.org-empty {
-	text-align: center;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: 12rpx;
-}
-
-.org-row,
-.org-card-head,
-.org-user-row {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 16rpx;
-}
-
-.org-secondary-btn {
-	width: 200rpx;
-	height: 92rpx;
-	line-height: 92rpx;
-	border-radius: 999rpx;
-	background: rgba(79, 122, 99, 0.08);
-	color: #4f7a63;
-	border: 2rpx solid rgba(79, 122, 99, 0.22);
-	margin-top: 12rpx;
-	text-align: center;
-}
-
-.org-secondary-btn::after {
-	border: none;
-}
-
-.org-badge,
-.org-status,
-.org-filter {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	padding: 10rpx 18rpx;
-	border-radius: 999rpx;
-	line-height: 1;
+	border-radius: 26rpx;
+	background: rgba(255, 252, 246, 0.9);
+	border: 2rpx solid rgba(208, 184, 156, 0.26);
+	box-shadow: 0 8rpx 22rpx rgba(126, 94, 58, 0.05);
 }
 
 .org-mode-switch {
 	display: flex;
-	align-items: center;
-	gap: 10rpx;
-	padding: 10rpx;
-	border-radius: 999rpx;
-	background: rgba(79, 122, 99, 0.08);
-	box-shadow: inset 0 0 0 2rpx rgba(79, 122, 99, 0.1);
-	margin-bottom: 20rpx;
-}
-
-.org-badge {
-	background: rgba(79, 122, 99, 0.12);
-	color: #4f7a63;
-}
-
-.org-status.warm-tag {
-	background: rgba(79, 122, 99, 0.1);
-	color: #4f7a63;
+	align-items: stretch;
+	border-bottom: 2rpx solid rgba(138, 75, 42, 0.1);
 }
 
 .org-filter {
+	position: relative;
 	flex: 1;
-	height: 82rpx;
-	background: transparent;
-	color: #6a8879;
-	transition: all 0.2s ease;
+	text-align: center;
+	padding: 10rpx 0 18rpx;
+	font-size: 25rpx;
+	letter-spacing: 1rpx;
+	color: var(--qs-subtle);
+	transition: color 0.2s ease;
 }
 
 .org-filter.active {
-	background: linear-gradient(135deg, #4f7a63 0%, #6b9a80 100%);
-	color: #fff;
-	box-shadow: 0 12rpx 24rpx rgba(79, 122, 99, 0.22);
+	color: var(--qs-brand);
+	font-weight: 700;
+}
+
+.org-filter.active::after {
+	content: '';
+	position: absolute;
+	left: 24%;
+	right: 24%;
+	bottom: -2rpx;
+	height: 4rpx;
+	border-radius: 4rpx;
+	background: var(--qs-action);
 }
 
 .org-search-row {
 	display: flex;
 	align-items: center;
 	gap: 14rpx;
-	margin-bottom: 22rpx;
+	margin-top: 18rpx;
 }
 
 .org-search-input {
 	flex: 1;
-	height: 82rpx;
+	min-width: 0;
+	height: 76rpx;
 	padding: 0 24rpx;
-	border-radius: 999rpx;
-	background: rgba(79, 122, 99, 0.06);
-	border: 2rpx solid rgba(79, 122, 99, 0.16);
-	color: #2d4a3b;
 	box-sizing: border-box;
+	border-radius: 16rpx;
+	font-size: 24rpx;
+	color: var(--qs-brand-deep);
+	background: rgba(138, 75, 42, 0.05);
+	border: 2rpx solid rgba(138, 75, 42, 0.14);
 }
 
 .org-search-placeholder {
@@ -504,139 +556,355 @@
 }
 
 .org-search-btn {
-	padding: 14rpx 28rpx;
-	border-radius: 999rpx;
-	background: linear-gradient(135deg, #4f7a63 0%, #6b9a80 100%);
-	color: #fff;
-	box-shadow: 0 12rpx 24rpx rgba(79, 122, 99, 0.22);
-}
-
-.org-user-info {
-	flex: 1;
-	min-width: 0;
-	display: flex;
-	flex-direction: column;
-	gap: 6rpx;
-	padding-right: 80rpx;
-}
-
-.org-user-name-row {
-	display: flex;
-	align-items: center;
-	gap: 10rpx;
-	flex-wrap: wrap;
-}
-
-.org-inline-labels {
-	display: inline-flex;
-	align-items: center;
-	gap: 6rpx;
-}
-
-.org-mini-label {
-	padding: 4rpx 10rpx;
-	border-radius: 999rpx;
-	background: rgba(79, 122, 99, 0.12);
-	color: #4f7a63;
-}
-
-.org-intro {
-	line-height: 1.7;
-	color: var(--vus-text-secondary);
-	overflow: hidden;
-	text-overflow: ellipsis;
-	display: -webkit-box;
-	-webkit-line-clamp: 2;
-	-webkit-box-orient: vertical;
-}
-
-.org-stat-chip {
-	padding: 6rpx 14rpx;
-	border-radius: 999rpx;
-	background: rgba(79, 122, 99, 0.1);
-	color: #4f7a63;
+	padding: 0 30rpx;
+	height: 76rpx;
+	line-height: 76rpx;
+	border-radius: 16rpx;
+	font-size: 24rpx;
+	color: #fffaf0;
+	background: var(--qs-action);
+	box-shadow: 0 10rpx 20rpx rgba(138, 75, 42, 0.18);
 }
 
 .org-stat-grid {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 14rpx;
+	margin-top: 16rpx;
 }
 
 .org-stat-item {
-	padding: 18rpx 14rpx;
-	border-radius: 22rpx;
-	background: rgba(255, 255, 255, 0.94);
-	text-align: center;
+	position: relative;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: 6rpx;
-	transition: all 0.2s ease;
-	box-shadow: 0 16rpx 38rpx rgba(63, 47, 31, 0.07);
-	border: 2rpx solid rgba(208, 184, 156, 0.18);
+	gap: 2rpx;
+	padding: 6rpx 0;
+}
+
+.org-stat-item + .org-stat-item::before {
+	content: '';
+	position: absolute;
+	left: 0;
+	top: 20%;
+	bottom: 20%;
+	width: 1px;
+	background: rgba(138, 75, 42, 0.12);
+}
+
+.org-stat-value {
+	font-family: var(--vus-font-serif);
+	font-size: 40rpx;
+	line-height: 1.15;
+	color: var(--qs-brand-deep);
+}
+
+.org-stat-value.warm { color: var(--qs-brand); }
+.org-stat-value.green { color: var(--qs-success); }
+
+.org-stat-label {
+	font-size: 21rpx;
+	letter-spacing: 1rpx;
+	color: var(--qs-subtle);
+	transition: color 0.2s ease;
+}
+
+.org-stat-item.active .org-stat-label {
+	color: var(--qs-brand);
+	font-weight: 600;
 }
 
 .org-stat-item.active {
-	background: linear-gradient(135deg, #eaf2ed 0%, #d5e4da 100%);
-	border: 2rpx solid rgba(79, 122, 99, 0.32);
-	box-shadow: 0 16rpx 38rpx rgba(79, 122, 99, 0.14);
+	border-radius: 16rpx;
+	background: rgba(138, 75, 42, 0.06);
 }
 
-.org-stat-value.warm { color: #4f7a63; }
-.org-stat-value.green { color: #5c7d4b; }
-.org-stat-value { color: #2d4a3b; }
+/* ---------- 状态 / 空态 ---------- */
+.org-status-block,
+.org-empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 12rpx;
+	padding: 44rpx 28rpx;
+	border-radius: 26rpx;
+	text-align: center;
+	color: var(--vus-text-secondary);
+	background: rgba(255, 252, 246, 0.9);
+	border: 2rpx solid rgba(208, 184, 156, 0.24);
+}
+
+.org-empty-title {
+	font-family: var(--vus-font-serif);
+	font-size: 30rpx;
+	color: var(--qs-brand-deep);
+}
+
+.org-empty-desc {
+	font-size: 23rpx;
+	line-height: 1.7;
+	color: var(--vus-text-secondary);
+}
+
+.org-secondary-btn {
+	width: 200rpx;
+	height: 80rpx;
+	line-height: 80rpx;
+	margin-top: 10rpx;
+	border-radius: 18rpx;
+	font-size: 24rpx;
+	text-align: center;
+	color: var(--qs-brand);
+	background: rgba(138, 75, 42, 0.06);
+	border: 2rpx solid rgba(138, 75, 42, 0.22);
+}
+
+/* ---------- 组织档案卡 ---------- */
+.org-list {
+	display: flex;
+	flex-direction: column;
+	gap: 18rpx;
+}
 
 .org-list-card {
 	position: relative;
-	padding: 24rpx;
-	border-radius: 30rpx;
-	background: rgba(255, 255, 255, 0.94);
-	box-shadow: 0 16rpx 38rpx rgba(63, 47, 31, 0.07);
-	border: 2rpx solid rgba(208, 184, 156, 0.18);
+	padding: 24rpx 24rpx 18rpx;
+	border-radius: 26rpx;
+	overflow: hidden;
+	background: var(--vus-surface-card);
+	border: 2rpx solid rgba(208, 184, 156, 0.28);
+	box-shadow: 0 10rpx 26rpx rgba(126, 94, 58, 0.06);
+	transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.org-favorite-btn {
+.org-list-card.expanded {
+	border-color: rgba(155, 71, 51, 0.35);
+	box-shadow: 0 16rpx 34rpx rgba(126, 94, 58, 0.12);
+}
+
+.org-list-card:active {
+	background: #fdf6ec;
+}
+
+/* 右上角：展开 / 收起 */
+.org-card-toggle {
 	position: absolute;
-	right: 24rpx;
-	bottom: 24rpx;
-	width: 68rpx;
-	height: 68rpx;
-	border-radius: 50%;
+	top: 18rpx;
+	right: 18rpx;
+	z-index: 1;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: rgba(79, 122, 99, 0.08);
-	border: 2rpx solid rgba(79, 122, 99, 0.2);
-	transition: all 0.2s ease;
+	width: 64rpx;
+	height: 64rpx;
+	border-radius: 50%;
+	background: rgba(138, 75, 42, 0.06);
+	border: 2rpx solid rgba(138, 75, 42, 0.16);
+	transition: background 0.2s ease, border-color 0.2s ease;
 }
 
-.org-favorite-btn.active {
-	background: rgba(79, 122, 99, 0.22);
-	border-color: #4f7a63;
+.org-card-toggle.open {
+	background: rgba(138, 75, 42, 0.14);
+	border-color: rgba(138, 75, 42, 0.3);
 }
 
-.org-create-fab {
-	position: fixed;
-	right: 36rpx;
-	bottom: 60rpx;
-	z-index: 20;
-	display: inline-flex;
+.org-card-chev {
+	display: flex;
 	align-items: center;
-	gap: 10rpx;
-	padding: 20rpx 34rpx;
-	border-radius: 999rpx;
-	background: linear-gradient(135deg, #4f7a63 0%, #6b9a80 100%);
-	color: #fff;
-	box-shadow: 0 16rpx 32rpx rgba(79, 122, 99, 0.3);
+	justify-content: center;
+	transition: transform 0.24s ease;
+}
+
+.org-card-toggle.open .org-card-chev {
+	transform: rotate(180deg);
+}
+
+.org-card-main {
+	display: flex;
+	align-items: flex-start;
+	gap: 20rpx;
+	padding-right: 66rpx;
 }
 
 .org-cover-image {
-	width: 132rpx;
-	height: 132rpx;
-	border-radius: 22rpx;
-	background: #efe4d9;
+	width: 112rpx;
+	height: 112rpx;
 	flex-shrink: 0;
+	border-radius: 18rpx;
+	background: #efe4d9;
+	object-fit: cover;
+}
+
+.org-initial {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font: 700 40rpx/1 var(--vus-font-serif);
+	color: var(--qs-brand);
+	background: #efe2ce;
+	box-shadow: inset 0 0 0 4rpx #f8efe0;
+}
+
+.org-user-info {
+	flex: 1;
+	min-width: 0;
+}
+
+.org-user-name-row {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 10rpx;
+}
+
+.org-user-name {
+	font-family: var(--vus-font-serif);
+	font-size: 32rpx;
+	line-height: 1.35;
+	letter-spacing: 1rpx;
+	color: var(--qs-brand-deep);
+	overflow-wrap: anywhere;
+}
+
+/* 印章感方章标签 */
+.org-role-tag {
+	padding: 1rpx 10rpx;
+	border-radius: 6rpx;
+	font-size: 19rpx;
+	line-height: 1.5;
+	letter-spacing: 1rpx;
+	color: #9b4733;
+	border: 1rpx solid rgba(155, 71, 51, 0.45);
+}
+
+.org-role-tag.member {
+	color: #5f7d63;
+	border-color: rgba(119, 147, 122, 0.55);
+}
+
+.org-role-tag.guest {
+	color: #8b8177;
+	border-color: rgba(160, 150, 138, 0.45);
+}
+
+.org-inline-labels {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6rpx;
+	margin-top: 8rpx;
+}
+
+.org-mini-label {
+	padding: 2rpx 12rpx;
+	border-radius: 999rpx;
+	font-size: 19rpx;
+	line-height: 1.6;
+	color: var(--qs-brand);
+	background: rgba(138, 75, 42, 0.08);
+}
+
+.org-intro {
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+	margin-top: 8rpx;
+	font-size: 23rpx;
+	line-height: 1.6;
+	color: var(--vus-text-secondary);
+}
+
+.org-meta-line {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8rpx;
+	margin-top: 10rpx;
+	font-size: 21rpx;
+	letter-spacing: 0.5rpx;
+	color: var(--qs-subtle);
+}
+
+.org-meta-dot {
+	color: rgba(138, 75, 42, 0.35);
+}
+
+/* ---------- 展开的入口面板 ---------- */
+.org-action-sheet {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12rpx;
+	margin-top: 16rpx;
+	padding-top: 16rpx;
+	border-top: 1rpx dashed rgba(138, 75, 42, 0.18);
+	animation: orgSheetIn 0.22s ease both;
+}
+
+@keyframes orgSheetIn {
+	from { opacity: 0; transform: translateY(-10rpx); }
+	to { opacity: 1; transform: translateY(0); }
+}
+
+.org-action-tile {
+	display: flex;
+	align-items: center;
+	gap: 12rpx;
+	padding: 16rpx 18rpx;
+	border-radius: 18rpx;
+	background: rgba(138, 75, 42, 0.035);
+	border: 1rpx solid rgba(208, 184, 156, 0.42);
+	transition: all 0.18s ease;
+}
+
+.org-action-tile:active {
+	background: rgba(138, 75, 42, 0.1);
+	transform: scale(0.98);
+}
+
+.org-action-icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 56rpx;
+	height: 56rpx;
+	border-radius: 50%;
+	background: rgba(138, 75, 42, 0.08);
+}
+
+.org-action-icon.primary {
+	background: var(--qs-action);
+	box-shadow: 0 8rpx 18rpx rgba(138, 75, 42, 0.24);
+}
+
+.org-action-icon.starred {
+	background: rgba(217, 161, 60, 0.16);
+}
+
+.org-action-label {
+	font-size: 22rpx;
+	line-height: 1.3;
+	letter-spacing: 1rpx;
+	color: var(--qs-brand-deep);
+}
+
+/* ---------- 悬浮新建按钮 ---------- */
+.org-create-fab {
+	position: fixed;
+	right: 32rpx;
+	bottom: 64rpx;
+	z-index: 20;
+	display: inline-flex;
+	align-items: center;
+	gap: 8rpx;
+	padding: 20rpx 32rpx;
+	border-radius: 20rpx;
+	font-size: 24rpx;
+	color: #fffaf0;
+	background: linear-gradient(135deg, var(--qs-action) 0%, #7c3a26 100%);
+	box-shadow: 0 14rpx 30rpx rgba(124, 58, 38, 0.32);
+}
+
+.org-create-fab:active {
+	opacity: 0.86;
 }
 
 /* #ifdef H5 */
@@ -648,31 +916,66 @@
 		box-sizing: border-box;
 	}
 
-	.org-page :deep(.uni-scroll-view-content) {
+	.org-list {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
 		gap: 16px;
-	}
-
-	/* 头部、筛选卡等非列表项占满整行，只有组织卡片参与多列 */
-	.org-page :deep(.uni-scroll-view-content > *:not(.org-list-card)) {
-		grid-column: 1 / -1;
-	}
-
-	.org-list-card {
-		margin-bottom: 0;
+		align-items: start;
 	}
 
 	.org-cover-image {
-		width: 96px;
-		height: auto;
-		aspect-ratio: 4 / 3;
-		object-fit: cover;
+		width: 74px;
+		height: 74px;
+		border-radius: 12px;
+	}
+
+	.org-list-card {
+		padding: 16px 16px 12px;
+		border-radius: 16px;
+		cursor: pointer;
+	}
+
+	.org-card-main {
+		padding-right: 34px;
+	}
+
+	.org-card-toggle {
+		top: 12px;
+		right: 12px;
+		width: 30px;
+		height: 30px;
+	}
+
+	.org-action-sheet {
+		gap: 8px;
+		margin-top: 12px;
+		padding-top: 12px;
+	}
+
+	.org-action-tile {
+		gap: 8px;
+		padding: 10px 12px;
+		border-radius: 12px;
+	}
+
+	.org-action-icon {
+		width: 32px;
+		height: 32px;
+		flex-shrink: 0;
+	}
+
+	.org-action-label {
+		font-size: 12px;
 	}
 
 	.org-create-fab {
 		right: calc((100vw - 960px) / 2 + 32px);
 		bottom: 100px;
+	}
+
+	.org-action-tile:hover,
+	.org-list-card:hover {
+		background: rgba(138, 75, 42, 0.05);
 	}
 }
 /* #endif */

@@ -1,6 +1,6 @@
 <template>
 	<view class="life-header">
-		<ArchiveLandscape />
+		<ArchiveLandscape fill />
 		<!-- #ifdef H5 -->
 		<view v-if="addVisible" class="header-add-btn" @click.stop="emit('addEvent')">
 			<uni-icons type="plusempty" size="18" color="#fff"></uni-icons>

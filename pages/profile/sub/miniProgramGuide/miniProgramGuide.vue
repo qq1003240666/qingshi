@@ -1,5 +1,4 @@
 <template>
-	<h5-back-btn />
 	<scroll-view scroll-y class="qs-page guide-page">
 		<view class="guide-hero qs-panel">
 			<text class="guide-kicker">MINI PROGRAM GUIDE</text>

@@ -207,10 +207,16 @@ async function saveTag() {
 	justify-content: space-between;
 	padding: 22rpx 28rpx;
 	border-bottom: 2rpx solid rgba(208, 184, 156, 0.24);
+	background: linear-gradient(115deg, #f3e4cd, var(--vus-bg-card));
+	flex-shrink: 0;
 }
 
 .tag-title {
 	color: var(--vus-primary-dark);
+	font-family: "Songti SC", SimSun, serif;
+	border-left: 5rpx solid #9b4733;
+	padding-left: 14rpx;
+	overflow-wrap: anywhere;
 }
 
 .tag-close {
@@ -218,6 +224,9 @@ async function saveTag() {
 	font-size: 40rpx;
 	line-height: 1;
 	padding: 0 8rpx;
+	min-width: 54rpx;
+	text-align: center;
+	cursor: pointer;
 }
 
 .tag-member-bar {
@@ -354,5 +363,10 @@ async function saveTag() {
 
 .tag-footer-btn.disabled {
 	opacity: 0.55;
+}
+
+.tag-dialog { background: var(--vus-surface-card); border-radius: var(--qs-round); box-shadow: var(--qs-pop-shadow); box-sizing: border-box; max-width: 94vw; }
+@media (orientation: landscape) and (max-height: 540px) {
+	.tag-dialog { max-width: 620px; max-height: 88vh; overflow-y: auto; border-radius: 16px; }
 }
 </style>

@@ -1,6 +1,5 @@
 <template>
 	<view class="life-container">
-		<h5-back-btn />
 		<scroll-view class="page-scroll" scroll-y="true" :show-scrollbar="false">
 			<view class="life-inner-wrapper">
 				<CareerAvatarBar
@@ -288,9 +287,6 @@ const CONSTS = {
 	SCROLL_DEBOUNCE_TIME: 5,
 	SCROLL_TIMEOUT_DELAY: 50,
 	MAX_AGE: 120,
-	PHASE_EVENT_HEIGHT: 20,
-	PHASE_EVENT_GAP: 8,
-	PHASE_EVENT_BASE_TOP: 120,
 	MAX_PHASE_EVENT_LAYER: 3
 }
 
@@ -365,7 +361,6 @@ const {
 	defaultAvatar,
 	formatCareerExperience,
 	afterLoad: async () => {
-		processedPhaseExperiences.value = []
 		nearestExperiences.value = []
 		await initTimeline()
 	},
@@ -425,7 +420,7 @@ const nearestExperiences = ref([])
 const scrollLeftValue = ref(0)
 // 时间轴实际滚动位置：用户拖动时实时更新，用于判定离中心光标最近的事件节点
 const timelineScrollLeft = ref(0)
-const processedPhaseExperiences = ref([])
+const processedPhaseExperiences = computed(processPhaseExperiences)
 const granularityOptions = ref([
 	{ label: '5年/屏幕宽度', value: 5 },
 	{ label: '1年/屏幕宽度', value: 1 }
@@ -733,11 +728,6 @@ watch(scrollLeftValue, (value) => {
 	_maybeLoadAroundScroll(timelineScrollLeft.value)
 })
 
-// 当前所选时间（滚动 currentLeftYear / 粒度变化 / 数据加载）变化后重算时间轴阶段条。
-// 阶段条只取与当前时间重叠的事件，随滚动切换，保证显示的就是当前发生的阶段事件。
-watch(currentTimePhaseExperiences, () => {
-	nextTick(() => processPhaseExperiences())
-})
 // 数据（含分段懒加载 merge 追加）变化后刷新下方事件列表
 watch(lifeExperiences, () => {
 	nextTick(() => calculateNearestExperiences())
@@ -890,32 +880,26 @@ function normalizeVisibilityValue(careerItem = {}) {
 
 function setFilterLabel(label) {
 	activeFilterLabel.value = label
-	processPhaseExperiences()
 	calculateNearestExperiences()
 }
 
 function processPhaseExperiences() {
 	if (!character.value.birthday || filteredLifeExperiences.value.length === 0) {
-		processedPhaseExperiences.value = []
-		return
+		return []
 	}
 	// 只排列与当前所选时间重叠的阶段事件；层级上限 3 层：≤3 条全显，>3 条并发时仅显示 3 条
 	const phaseExperiences = currentTimePhaseExperiences.value
 		.filter(experience => experience.end_date)
 		.sort((firstItem, secondItem) => toDateNumber(firstItem.start_date) - toDateNumber(secondItem.start_date))
 
-	const phaseEventHeightPx = CONSTS.PHASE_EVENT_HEIGHT * rpxToPxRatio
-	const phaseEventGapPx = CONSTS.PHASE_EVENT_GAP * rpxToPxRatio
-	const baseTopPx = CONSTS.PHASE_EVENT_BASE_TOP * rpxToPxRatio
 	const timelineStartDateText = String(timelineStartDate.value || '').trim()
 	if (!timelineStartDateText) {
-		processedPhaseExperiences.value = []
-		return
+		return []
 	}
 	// 按“最低空闲层”分配阶段条层级：某层内所有已放区间都与新事件不重叠时，才能放进该层；
 	// 找不到空闲层且已达层数上限（3）时隐藏该条。≤3 条并发全显，>3 条只显 3 条。
 	const phaseLayers = []
-	processedPhaseExperiences.value = phaseExperiences.map(experience => {
+	return phaseExperiences.map(experience => {
 		const startMonths = getTotalMonthsBetweenDates(timelineStartDateText, experience.start_date)
 		const endMonths = getTotalMonthsBetweenDates(timelineStartDateText, experience.end_date)
 		const left = startMonths * monthUnitWidth.value
@@ -943,7 +927,6 @@ function processPhaseExperiences() {
 			...experience,
 			left,
 			width,
-			top: baseTopPx - (layerIndex * (phaseEventHeightPx + phaseEventGapPx)),
 			zIndex: layerIndex + 1,
 			label: experience.label || 'record'
 		}
@@ -1533,7 +1516,6 @@ function initCharacterInfo() {
 		nearest5YearScale.value = character.value.deathYear
 		scrollLeftValue.value = 0
 	}
-	processPhaseExperiences()
 	calculateNearestExperiences()
 }
 
@@ -1635,7 +1617,6 @@ function switchGranularity(index) {
 	isCalendarMode.value = false
 	granularityIndex.value = index
 	nextTick(() => {
-		processPhaseExperiences()
 		scrollToTargetYear(currentLeftYear.value, currentLeftMonth.value)
 		calculateNearestExperiences()
 	})
@@ -1774,7 +1755,6 @@ onShow(async () => {
 	if (preservedLeftYear && preservedLeftMonth) {
 		await scrollToTargetYear(preservedLeftYear, preservedLeftMonth)
 	}
-	processPhaseExperiences()
 	calculateNearestExperiences()
 })
 
@@ -2607,4 +2587,11 @@ onUnload(() => {
 	}
 }
 /* #endif */
+
+.share-popup-dialog, .share-detail-dialog { background: var(--vus-surface-card); border-radius: var(--qs-round); box-shadow: var(--qs-pop-shadow); box-sizing: border-box; max-width: 94vw; }
+.share-popup-title, .share-detail-title { color: var(--qs-brand-deep); font-family: var(--vus-font-serif); font-weight: 700; overflow-wrap: anywhere; }
+@media (orientation: landscape) and (max-height: 540px) {
+	.share-popup-dialog, .share-detail-dialog { max-width: 620px; max-height: 88vh; overflow-y: auto; border-radius: 16px; }
+	.share-popup-title, .share-detail-title { font-size: 17px; }
+}
 </style>

@@ -1,7 +1,7 @@
 <template>
-	<view v-if="visible" class="org-form-mask" @click="handleClose">
+	<view v-if="visible" class="org-form-mask" :class="{ standalone }" @click="!standalone && handleClose()">
 		<view class="org-form-dialog" @click.stop>
-			<view class="org-form-head">
+			<view class="org-form-head" v-if="!standalone">
 				<text class="org-form-title vus-fs-14 vus-fw-700">{{ mode === 'edit' ? '编辑组织信息' : '新建组织' }}</text>
 				<text class="org-form-close" @click="handleClose">×</text>
 			</view>
@@ -11,6 +11,7 @@
 					<text class="vus-fs-12">正在加载组织信息...</text>
 				</view>
 				<view v-else>
+					<view v-if="standalone" class="org-intro">建立组织档案</view>
 					<!-- 组织头像 -->
 					<view class="org-form-section">
 						<view class="org-form-section-head">
@@ -380,6 +381,7 @@
 	import { submitCreateOrg, submitEditOrgInfo } from '../services/orgProfileEditor'
 
 	const props = defineProps({
+		standalone: Boolean,
 		visible: { type: Boolean, default: false },
 		// create 新建组织 / edit 编辑组织信息
 		mode: { type: String, default: 'create' },
@@ -786,10 +788,16 @@
 	justify-content: space-between;
 	padding: 22rpx 28rpx;
 	border-bottom: 2rpx solid rgba(208, 184, 156, 0.24);
+	background: linear-gradient(115deg, #f3e4cd, var(--vus-bg-card));
+	flex-shrink: 0;
 }
 
 .org-form-title {
 	color: var(--vus-primary-dark);
+	font-family: "Songti SC", SimSun, serif;
+	border-left: 5rpx solid #9b4733;
+	padding-left: 14rpx;
+	overflow-wrap: anywhere;
 }
 
 .org-form-close {
@@ -797,6 +805,9 @@
 	font-size: 40rpx;
 	line-height: 1;
 	padding: 0 8rpx;
+	min-width: 54rpx;
+	text-align: center;
+	cursor: pointer;
 }
 
 .org-form-body {
@@ -1216,4 +1227,27 @@
 	background: linear-gradient(90deg, var(--vus-accent) 0%, var(--vus-accent) 100%);
 	transition: width 0.2s ease;
 }
+
+.org-form-dialog { background: var(--vus-surface-card); border-radius: var(--qs-round); box-shadow: var(--qs-pop-shadow); box-sizing: border-box; max-width: 94vw; }
+.org-form-input, .org-form-textarea { background: var(--qs-field); border: var(--qs-stroke); border-radius: var(--qs-field-round); color: var(--vus-text-title); box-sizing: border-box; }
+.org-form-input:focus-within, .org-form-textarea:focus-within { border-color: #ad774c; box-shadow: 0 0 0 2px rgba(138,75,42,.08); }
+.org-form-founder-card { background: var(--vus-surface-card); border: var(--qs-stroke); border-radius: var(--qs-round); box-shadow: var(--vus-shadow-sm); }
+.org-form-title { color: var(--qs-brand-deep); font-family: var(--vus-font-serif); font-weight: 700; overflow-wrap: anywhere; }
+.org-form-body { min-height: 0; }
+.org-form-field-label { font-weight: 600; color: var(--vus-text-title); }
+@media (orientation: landscape) and (max-height: 540px) {
+	.org-form-dialog { max-width: 620px; max-height: 88vh; overflow-y: auto; border-radius: 16px; }
+	.org-form-input, .org-form-textarea { font-size: 15px; padding: 10px 12px; border-radius: 9px; }
+	.org-form-input { height: 44px; padding: 0 12px; }
+	.org-form-founder-card { border-radius: 14px; padding: 14px; }
+	.org-form-title { font-size: 17px; }
+	.org-form-body { padding: 12px 16px; }
+	.org-form-field-label { font-size: 14px; }
+}
+.org-form-mask.standalone { top: var(--window-top, 0px); background: #f7f0e5; }
+.standalone .org-form-dialog { width: 100%; max-width: 760px; border: 0; border-radius: 0; box-shadow: none; background: transparent; height: 100%; max-height: none; overflow: hidden; }
+.standalone .org-form-body { height: 0; max-height: none; padding: 0 14px; }
+.org-intro { font: 700 22px var(--vus-font-serif); color: var(--qs-brand-deep); margin: 20px 4px; }
+.standalone .org-form-section { background: var(--vus-surface-card); padding: 16px; border: var(--qs-stroke); border-radius: 14px; margin-bottom: 12px; }
+.standalone .org-form-footer { background: #fffaf3; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
 </style>

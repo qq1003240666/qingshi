@@ -80,15 +80,23 @@
 					<view class="timeline-outer-container" :style="{ width: timelineOuterWidth + 'px' }">
 						<view class="timeline-container" :style="{ width: timelineWidth + 'px', left: blankSpace + 'px' }">
 							<view class="timeline-line"></view>
+							<view v-if="todayLeft >= 0" class="today-pin" :style="{ left: todayLeft + 'px' }"
+								aria-label="今天添加生涯事件" @click.stop="emit('addToday')">
+								<view class="today-icon-box">
+									<text class="today-plus">＋</text>
+								</view>
+								<view class="today-vertical-line"></view>
+							</view>
 							<view class="phase-events-container">
 								<view
 									v-for="phaseExperience in processedPhaseExperiences"
 									:key="phaseExperience.id"
 									class="phase-event-block"
+									:class="'phase-layer-' + phaseExperience.zIndex"
 									:style="{
 										left: phaseExperience.left + 'px',
 										width: phaseExperience.width + 'px',
-										top: phaseExperience.top + 'px',
+
 										backgroundColor: getPhaseColor(phaseExperience),
 										zIndex: phaseExperience.zIndex
 									}"
@@ -154,6 +162,7 @@ defineProps({
 	currentGranularity: { type: Number, default: 1 },
 	nearest5YearScale: { type: Number, default: 0 },
 	timelineOuterWidth: { type: Number, default: 0 },
+	todayLeft: { type: Number, default: -1 },
 	timelineWidth: { type: Number, default: 0 },
 	blankSpace: { type: Number, default: 0 },
 	scrollIntoViewId: { type: String, default: '' },
@@ -168,7 +177,7 @@ defineProps({
 	getLabelIcon: { type: Function, default: () => '' }
 })
 
-const emit = defineEmits(['dateChange', 'changeYear', 'toggleCalendarMode', 'switchGranularity', 'timelineScroll', 'scrollTouchStart', 'scrollTouchEnd', 'openExperienceDetail'])
+const emit = defineEmits(['addToday', 'dateChange', 'changeYear', 'toggleCalendarMode', 'switchGranularity', 'timelineScroll', 'scrollTouchStart', 'scrollTouchEnd', 'openExperienceDetail'])
 
 const scrollViewRef = ref(null)
 const childInstance = getCurrentInstance()
@@ -667,11 +676,15 @@ defineExpose({ scrollViewRef, queryScrollLeft, queryScrollViewWidth })
 	position: absolute;
 	overflow: hidden;
 	left: 0;
-	top: 25px;
+	top: 50rpx;
 	right: 0;
 	height: 150rpx;
 }
 
+/* 阶段条与刻度统一使用 rpx，避免宽屏 H5 的窗口宽度与实际标尺比例不同。 */
+.phase-layer-1 { top: 120rpx; }
+.phase-layer-2 { top: 92rpx; }
+.phase-layer-3 { top: 64rpx; }
 .phase-event-block {
 	position: absolute;
 	height: 18rpx;
@@ -846,4 +859,38 @@ defineExpose({ scrollViewRef, queryScrollLeft, queryScrollViewWidth })
 	border-color: #fff8ec;
 	box-shadow: 0 0 0 5rpx rgba(138, 109, 59, 0.16), 0 0 14rpx rgba(138, 109, 59, 0.3);
 }
+/* 今天节点：定位逻辑与普通事件节点一致（圆形在轴线上方 + 向下连线），默认不放大 */
+.today-pin {
+	position: absolute;
+	top: 120rpx;
+	transform: translateX(-50%);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	z-index: 6;
+	cursor: pointer;
+}
+.today-icon-box {
+	width: 58rpx;
+	height: 58rpx;
+	margin-top: -62rpx;
+	box-sizing: border-box;
+	border-radius: 50%;
+	border: 2rpx dashed rgba(138, 109, 59, 0.55);
+	background: transparent;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+.today-plus {
+	font-size: 30rpx;
+	line-height: 1;
+	color: var(--vus-primary);
+}
+.today-vertical-line {
+	width: 2rpx;
+	height: 94rpx;
+	background: linear-gradient(180deg, rgba(138, 109, 59, 0.32) 0%, rgba(138, 109, 59, 0.1) 100%);
+}
+.today-pin:active { opacity: .8; }
 </style>

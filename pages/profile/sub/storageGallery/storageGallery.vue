@@ -1,6 +1,5 @@
 ﻿<template>
 	<view class="qs-page">
-		<h5-back-btn />
 		<view class="qs-panel quota-panel">
 			<view class="quota-head">
 				<view class="quota-copy">
@@ -1018,6 +1017,11 @@ onShareAppMessage(() => {
 	flex-shrink: 0;
 	font-size: 28rpx;
 	color: var(--vus-primary);
+}
+
+.quota-card { background: var(--vus-surface-card); border: var(--qs-stroke); border-radius: var(--qs-round); box-shadow: var(--vus-shadow-sm); }
+@media (orientation: landscape) and (max-height: 540px) {
+	.quota-card { border-radius: 14px; padding: 14px; }
 }
 </style>
 

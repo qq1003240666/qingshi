@@ -1,6 +1,5 @@
 <template>
 	<view class="qs-page avatar-detail-page">
-		<h5-back-btn />
 		<view v-if="loading" class="detail-loading"><text class="vus-fs-13">加载中...</text></view>
 		<view v-else-if="!avatar.avatar_id" class="detail-empty"><text class="vus-fs-13">分身不存在或已被删除</text></view>
 		<view v-else class="detail-content">
@@ -12,7 +11,7 @@
 					<view class="hero-top">
 						<image class="hero-avatar" :src="avatar.avatar_icon || targetUserInfo.avatar_display_url || targetUserInfo.avatar || defaultAvatar" mode="aspectFill" />
 						<view class="hero-copy">
-							<text class="hero-kicker vus-fs-10">AI AVATAR</text>
+							<text class="hero-kicker vus-fs-10">分身档案</text>
 							<view class="hero-name-row">
 								<text v-if="!editingName" class="hero-name vus-fw-700" style="font-size:38rpx">{{ avatar.avatar_name || '未命名分身' }}</text>
 								<input v-else v-model="editNameValue" class="hero-name-input" maxlength="20" placeholder="输入分身名称" @blur="saveAvatarName" @confirm="saveAvatarName" />
@@ -30,7 +29,7 @@
 						</view>
 					</view>
 					<view v-if="avatar.status === 'active'" class="hero-share-btn" aria-label="分享二维码" @click="shareQrcodeVisible = true">
-						<QrCodeIcon :size="32" color="var(--vus-primary-dark)" />
+						<image class="hero-share-icon" src="/static/icons/qrCode.png" mode="aspectFit" />
 					</view>
 				</view>
 			</view>
@@ -42,7 +41,7 @@
 						<text v-if="voiceDone" class="step-check">✓</text>
 						<text v-else class="step-num vus-fw-700" style="font-size:26rpx">1</text>
 					</view>
-					<text class="progress-step-label vus-fs-10">声音复刻</text>
+					<text class="progress-step-label vus-fs-12">声音复刻</text>
 				</view>
 				<view class="progress-line" :class="{ filled: voiceDone }"></view>
 				<view class="progress-step" :class="{ done: skillDone, active: activeTab === 'skill' }" @click="activeTab = 'skill'">
@@ -50,7 +49,7 @@
 						<text v-if="skillDone" class="step-check">✓</text>
 						<text v-else class="step-num vus-fw-700" style="font-size:26rpx">2</text>
 					</view>
-					<text class="progress-step-label vus-fs-10">性格生成</text>
+					<text class="progress-step-label vus-fs-12">性格生成</text>
 				</view>
 				<view class="progress-line" :class="{ filled: skillDone }"></view>
 				<view class="progress-step" :class="{ done: permDone, active: activeTab === 'perm' }" @click="activeTab = 'perm'">
@@ -58,7 +57,7 @@
 						<text v-if="permDone" class="step-check">✓</text>
 						<text v-else class="step-num vus-fw-700" style="font-size:26rpx">3</text>
 					</view>
-					<text class="progress-step-label vus-fs-10">权限管理</text>
+					<text class="progress-step-label vus-fs-12">权限管理</text>
 				</view>
 			</view>
 
@@ -71,7 +70,7 @@
 							<view class="step-title-bar"></view>
 							<text class="step-title">朗读范本</text>
 						</view>
-						<text class="step-tag vus-fs-10">STEP 01</text>
+						<text class="step-tag vus-fs-10">第一步</text>
 					</view>
 					<view class="sample-text-box">
 						<text class="sample-text-content vus-fs-14">{{ sampleText }}</text>
@@ -109,7 +108,7 @@
 					<view class="record-btn" @touchstart="startReclone" @touchend="stopReclone" @touchcancel="stopReclone">
 						<view class="record-btn-ring"></view>
 						<view class="record-btn-core">
-							<text class="record-icon">🎤</text>
+							<uni-icons type="mic-filled" size="28" color="#fffaf2" />
 							<text class="record-text vus-fs-12">按住录音</text>
 						</view>
 					</view>
@@ -117,7 +116,7 @@
 				<view v-if="!avatar.voice_status && !reclone.recording && !reclone.hasRecorded && !reclone.uploading && !reclone.audioFile" class="upload-audio-area">
 					<text class="upload-audio-or vus-fs-10">— 或 —</text>
 					<view class="upload-audio-btn" @click="chooseAudioFile">
-						<text class="upload-audio-icon">📁</text>
+						<uni-icons type="upload" size="19" color="#8a4b2a" />
 						<text class="upload-audio-text vus-fs-12">选择音频文件</text>
 					</view>
 					<text class="upload-audio-hint vus-fs-10">支持 mp3、wav、m4a 格式，建议 10~30 秒</text>
@@ -209,7 +208,7 @@
 
 				<view v-else class="qs-panel quiz-card">
 					<view class="quiz-header">
-						<text class="step-kicker vus-fs-10">STEP 02 · 性格问卷</text>
+						<text class="step-kicker vus-fs-10">第二步 · 性格问卷</text>
 						<text class="quiz-progress-text vus-fs-10">{{ currentQuestionIdx + 1 }} / {{ questions.length }}</text>
 					</view>
 					<view class="quiz-progress-bar">
@@ -247,16 +246,16 @@
 			</view>
 
 			<!-- ==================== Tab: 权限管理 ==================== -->
-			<view v-if="activeTab === 'perm'" class="tab-content">
+			<view v-if="activeTab === 'perm'" class="tab-content permission-form">
 				<view class="qs-panel step-card">
 					<view class="step-card-head">
 						<view class="step-title-wrap">
 							<view class="step-title-bar"></view>
 							<text class="step-title">生涯读取范围</text>
 						</view>
-						<text class="step-tag vus-fs-10">STEP 03</text>
+						<text class="step-tag vus-fs-10">第三步</text>
 					</view>
-					<text class="step-hint-small vus-fs-10">该 AI 分身可以知晓主人的哪些生涯故事</text>
+					<text class="step-hint-small vus-fs-12">选择分身回答问题时可以参考的生涯记录。</text>
 					<view class="seg-control">
 						<view class="seg-item" :class="{active: permForm.career_scope === 'full'}" @click="permForm.career_scope = 'full'">
 							<text class="vus-fs-13">全部生涯</text>
@@ -278,10 +277,10 @@
 					<view class="step-card-head">
 						<view class="step-title-wrap">
 							<view class="step-title-bar"></view>
-							<text class="step-title">初始提示</text>
+							<text class="step-title">分身的开场白</text>
 						</view>
 					</view>
-					<text class="step-hint-small vus-fs-10">用户进入对话后看到的第一条消息，留空则使用默认提示</text>
+					<text class="step-hint-small vus-fs-12">用户进入对话后看到的第一条消息，留空则使用默认提示</text>
 					<textarea v-model="permForm.greeting" class="skill-textarea greeting-textarea" placeholder="你好，我是{name}的AI分身。你可以问我关于ta的过往经历、性格爱好和生活故事..." maxlength="200" />
 				</view>
 
@@ -289,11 +288,11 @@
 					<view class="step-card-head">
 						<view class="step-title-wrap">
 							<view class="step-title-bar"></view>
-							<text class="step-title">可见范围</text>
+							<text class="step-title">谁可以与分身对话</text>
 						</view>
 					</view>
-					<text class="step-hint-small vus-fs-10">设置哪些用户可以与该分身对话</text>
-					<view class="option-list">
+					<text class="step-hint-small vus-fs-12">选择谁可以和这个分身对话</text>
+					<view class="option-list visibility-options">
 						<view class="option-row" :class="{active: permForm.visibility === 'all'}" @click="permForm.visibility = 'all'">
 							<view class="option-copy">
 								<text class="option-title vus-fs-13">所有人可见</text>
@@ -340,10 +339,10 @@
 					<view class="step-card-head">
 						<view class="step-title-wrap">
 							<view class="step-title-bar"></view>
-							<text class="step-title">入口可见位置</text>
+							<text class="step-title">在哪里展示分身</text>
 						</view>
 					</view>
-					<text class="step-hint-small vus-fs-10">勾选后，该分身会在对应页面的 AI 分身入口中出现</text>
+					<text class="step-hint-small vus-fs-12">勾选后，访客可在对应页面找到这个分身</text>
 					<view class="option-list">
 						<view class="option-row">
 							<view class="option-copy">
@@ -469,7 +468,6 @@ import { getUserinfo } from '@/utils/userCache'
 import { logInfo } from '@/utils/logger'
 import UserPickerPopup from '@/components/user-picker-popup/user-picker-popup.vue'
 import AiAvatarSharePopup from '@/components/AiAvatarSharePopup.vue'
-import QrCodeIcon from '@/components/QrCodeIcon.vue'
 
 const defaultAvatar = '/static/navigationbar/profile.png'
 
@@ -1328,7 +1326,7 @@ onUnload(() => {
 }
 
 .qs-panel {
-	background: rgba(255, 255, 255, 0.92);
+	background: var(--vus-surface-card);
 	border-radius: 28rpx;
 	border: 1rpx solid rgba(138, 109, 59, 0.08);
 	box-shadow: 0 4rpx 16rpx rgba(95, 46, 24, 0.04);
@@ -1359,6 +1357,7 @@ onUnload(() => {
 	background: rgba(138, 75, 42, 0.22);
 }
 .hero-panel {
+	border-top: 5rpx double #cbb28f;
 	position: relative;
 	z-index: 1;
 	padding: 30rpx;
@@ -1379,10 +1378,15 @@ onUnload(() => {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	padding: 12rpx 14rpx;
+	padding: 10rpx 12rpx;
 	border-radius: 999rpx;
 	border: 1rpx solid rgba(138, 75, 42, 0.22);
 	background: rgba(138, 75, 42, 0.09);
+}
+.hero-share-icon {
+	width: 40rpx;
+	height: 40rpx;
+	flex-shrink: 0;
 }
 .hero-avatar {
 	width: 132rpx;
@@ -1398,6 +1402,7 @@ onUnload(() => {
 	flex-direction: column;
 	gap: 8rpx;
 	min-width: 0;
+	min-width: 0;
 }
 .hero-kicker {
 	letter-spacing: 6rpx;
@@ -1411,6 +1416,8 @@ onUnload(() => {
 .hero-name {
 	color: var(--qs-brand-deep);
 	line-height: 1.2;
+	font-family: "Songti SC", SimSun, serif;
+	overflow-wrap: anywhere;
 }
 .hero-name-input {
 	flex: 1;
@@ -1435,7 +1442,7 @@ onUnload(() => {
 	flex-shrink: 0;
 }
 .hero-edit-btn.confirm {
-	background: #52c41a;
+	background: var(--qs-success);
 }
 .hero-edit-icon {
 	font-size: 26rpx;
@@ -1456,9 +1463,9 @@ onUnload(() => {
 	padding: 4rpx 14rpx;
 	border-radius: 10rpx;
 }
-.tag-active { background: rgba(82, 196, 26, 0.12); color: #52c41a; }
+.tag-active { background: rgba(66, 103, 75, 0.12); color: var(--qs-success); }
 .tag-creating { background: rgba(217, 164, 65, 0.15); color: var(--qs-accent); }
-.tag-disabled { background: rgba(0, 0, 0, 0.06); color: #999; }
+.tag-disabled { background: rgba(0, 0, 0, 0.06); color: var(--qs-subtle); }
 .hero-target {
 	color: var(--vus-text-secondary);
 }
@@ -1468,6 +1475,7 @@ onUnload(() => {
 	display: flex;
 	align-items: center;
 	padding: 28rpx 24rpx;
+	border-top: 5rpx double #cbb28f;
 }
 .progress-step {
 	display: flex;
@@ -1492,9 +1500,9 @@ onUnload(() => {
 	border-color: var(--vus-accent);
 	box-shadow: 0 6rpx 16rpx rgba(138, 75, 42, 0.3);
 }
-.progress-step.done .progress-step-dot {
-	background: linear-gradient(135deg, #6b8e23, #78a237);
-	border-color: #6b8e23;
+.progress-step.done:not(.active) .progress-step-dot {
+	background: var(--qs-success);
+	border-color: var(--qs-success);
 }
 .step-num {
 	color: var(--vus-primary);
@@ -1510,7 +1518,7 @@ onUnload(() => {
 	font-weight: 500;
 }
 .progress-step.active .progress-step-label { color: var(--qs-brand-deep); font-weight: 600; }
-.progress-step.done .progress-step-label { color: #6b8e23; }
+.progress-step.done:not(.active) .progress-step-label { color: var(--qs-success); }
 .progress-line {
 	flex: 1;
 	height: 4rpx;
@@ -1521,7 +1529,7 @@ onUnload(() => {
 	transition: background 0.3s;
 }
 .progress-line.filled {
-	background: linear-gradient(90deg, #6b8e23, #78a237);
+	background: var(--qs-success);
 }
 
 /* ===== Tab Content ===== */
@@ -1590,28 +1598,28 @@ onUnload(() => {
 	height: 16rpx;
 	border-radius: 50%;
 }
-.vsi-pending { background: #faad14; }
-.vsi-success { background: #52c41a; }
-.vsi-failed { background: #ff4d4f; }
+.vsi-pending { background: var(--qs-brand); }
+.vsi-success { background: var(--qs-success); }
+.vsi-failed { background: var(--qs-danger); }
 .voice-status-text {
 	font-size: 28rpx;
 	font-weight: 600;
 }
-.vs-pending { color: #faad14; }
-.vs-success { color: #52c41a; }
-.vs-failed { color: #ff4d4f; }
+.vs-pending { color: var(--qs-brand); }
+.vs-success { color: var(--qs-success); }
+.vs-failed { color: var(--qs-danger); }
 .voice-error-text {
-	color: #ff4d4f;
+	color: var(--qs-danger);
 }
 .voice-play-sample {
 	padding: 14rpx 24rpx;
 	border-radius: 24rpx;
-	background: rgba(138, 75, 42, 0.08);
+	background: var(--qs-action);
 	border: 1rpx solid rgba(138, 75, 42, 0.15);
-	align-self: flex-start;
+	text-align: center;
 }
 .voice-play-sample-text {
-	color: var(--vus-accent);
+	color: white;
 	font-weight: 500;
 }
 .voice-pending-hint {
@@ -1639,7 +1647,7 @@ onUnload(() => {
 	width: 180rpx;
 	height: 180rpx;
 	border-radius: 50%;
-	background: linear-gradient(135deg, var(--vus-primary) 0%, var(--vus-primary-dark) 100%);
+	background: var(--qs-action);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -1661,9 +1669,7 @@ onUnload(() => {
 	align-items: center;
 	gap: 8rpx;
 }
-.record-icon {
-	font-size: 48rpx;
-}
+
 .record-text {
 	color: #fff;
 	font-weight: 600;
@@ -1687,9 +1693,7 @@ onUnload(() => {
 	background: rgba(255, 255, 255, 0.9);
 	border: 1rpx solid rgba(138, 109, 59, 0.15);
 }
-.upload-audio-icon {
-	font-size: 32rpx;
-}
+
 .upload-audio-text {
 	color: var(--vus-accent);
 	font-weight: 500;
@@ -1724,11 +1728,11 @@ onUnload(() => {
 	border: 1rpx solid rgba(138, 109, 59, 0.15);
 }
 .preview-btn.play {
-	background: linear-gradient(135deg, rgba(82, 196, 26, 0.12), rgba(82, 196, 26, 0.06));
-	border-color: rgba(82, 196, 26, 0.3);
+	background: linear-gradient(135deg, rgba(66, 103, 75, 0.12), rgba(66, 103, 75, 0.06));
+	border-color: rgba(66, 103, 75, 0.3);
 }
 .preview-btn.play .preview-btn-icon,
-.preview-btn.play .preview-btn-text { color: #52c41a; }
+.preview-btn.play .preview-btn-text { color: var(--qs-success); }
 .preview-btn.redo {
 	background: rgba(138, 75, 42, 0.06);
 }
@@ -1765,7 +1769,7 @@ onUnload(() => {
 	width: 24rpx;
 	height: 24rpx;
 	border-radius: 50%;
-	background: #ff4d4f;
+	background: var(--qs-danger);
 	animation: recPulse 1s ease-in-out infinite;
 }
 @keyframes recPulse {
@@ -1784,10 +1788,10 @@ onUnload(() => {
 	transition: width 0.3s ease;
 }
 .progress-fill.yellow {
-	background: linear-gradient(90deg, #faad14, #ffc53d);
+	background: linear-gradient(90deg, var(--qs-brand), #ffc53d);
 }
 .progress-fill.green {
-	background: linear-gradient(90deg, #52c41a, #73d13d);
+	background: var(--qs-success);
 }
 .progress-info {
 	display: flex;
@@ -1799,10 +1803,10 @@ onUnload(() => {
 	font-weight: 600;
 }
 .progress-hint {
-	color: #faad14;
+	color: var(--qs-brand);
 }
 .progress-hint.green {
-	color: #52c41a;
+	color: var(--qs-success);
 }
 .stop-btn {
 	padding: 14rpx;
@@ -1812,7 +1816,7 @@ onUnload(() => {
 	text-align: center;
 }
 .stop-btn text {
-	color: #ff4d4f;
+	color: var(--qs-danger);
 	font-weight: 600;
 }
 
@@ -2024,7 +2028,7 @@ onUnload(() => {
 }
 .quiz-nav-btn.next text { color: #fff; }
 .quiz-nav-btn.submit {
-	background: linear-gradient(135deg, #6b8e23, #78a237);
+	background: var(--qs-success);
 }
 .quiz-nav-btn.submit text { color: #fff; }
 .quiz-nav-btn.disabled {
@@ -2038,14 +2042,10 @@ onUnload(() => {
 	align-items: center;
 	gap: 12rpx;
 }
-.step-title-bar {
-	width: 8rpx;
-	height: 30rpx;
-	border-radius: 4rpx;
-	background: linear-gradient(180deg, var(--vus-accent), var(--qs-accent));
-	flex-shrink: 0;
-}
+.step-title-bar { width: 5rpx; height: 32rpx; background: #9b4733; flex-shrink: 0; }
 .step-title {
+	font-family: "Songti SC", SimSun, serif;
+	overflow-wrap: anywhere;
 	font-size: 30rpx;
 	font-weight: 700;
 	color: var(--qs-brand-deep);
@@ -2305,6 +2305,7 @@ onUnload(() => {
 }
 .share-picker-title {
 	color: var(--qs-brand-deep);
+	font-family: "Songti SC", SimSun, serif;
 }
 .share-picker-close {
 	width: 52rpx;
@@ -2423,4 +2424,62 @@ onUnload(() => {
 	}
 }
 /* #endif */
+
+.progress-step.active .progress-step-dot { box-shadow: 0 0 0 8rpx var(--qs-tint); }
+.progress-line.filled { background: #b4c5b3; }
+.progress-step:active, .voice-status-refresh:active, .upload-audio-btn:active { opacity: .78; }
+.step-card { border: 1px solid var(--vus-hairline); }
+.voice-play-sample, .reclone-btn { padding: 20rpx 28rpx; }
+
+
+.permission-form .step-card { border: var(--qs-stroke); padding: 28rpx; }
+.permission-form .step-title { font-family: var(--vus-font-serif); font-size: 32rpx; }
+.permission-form .seg-control { background: var(--qs-tint); border-radius: 40rpx; padding: 6rpx; }
+.permission-form .seg-item { border-radius: 36rpx; text-align: center; }
+.permission-form .seg-item.active { background: var(--qs-action); color: white; }
+.option-row { border: var(--qs-stroke); background: var(--qs-field); min-height: 84rpx; box-sizing: border-box; }
+.option-row.active { background: #f8eddf; border-color: #b17b54; }
+.option-copy { min-width: 0; overflow-wrap: anywhere; }
+.option-check { flex-shrink: 0; }
+.permission-form .option-list + .entry-org-panel { padding-top: 14rpx; }
+@media (orientation: landscape) and (max-height: 540px) {
+	.detail-content { max-width: 720px; margin: 0 auto; gap: 12px; }
+	.hero-shell .hero-panel { padding: 12px 16px; }
+	.hero-top { gap: 14px; padding-right: 60px; }
+	.hero-avatar { width: 52px; height: 52px; border-width: 2px; }
+	.hero-copy { gap: 4px; }
+	.hero-kicker { display: none; }
+	.hero-name { font-size: 18px; }
+	.hero-tag, .hero-target { font-size: 12px; }
+	.hero-share-btn { top: 10px; right: 12px; width: 40px; height: 40px; }
+	.hero-share-icon { width: 20px; height: 20px; }
+	.permission-form .seg-item { padding: 8px 0; }
+	.permission-form .seg-item text, .permission-form .step-hint-small { font-size: 13px; }
+	.progress-panel, .permission-form .step-card { padding: 14px; gap: 10px; }
+	.progress-step-dot { width: 32px; height: 32px; }
+	.permission-form .step-title { font-size: 17px; }
+	.option-row { min-height: 46px; padding: 10px 14px; }
+	.option-list { gap: 8px; }
+	.option-title, .option-desc, .step-hint-small, .progress-step-label { font-size: 13px; }
+}
+
+.share-picker-dialog { background: var(--vus-surface-card); border-radius: var(--qs-round); box-shadow: var(--qs-pop-shadow); box-sizing: border-box; max-width: 94vw; }
+.skill-textarea, .quiz-input { background: var(--qs-field); border: var(--qs-stroke); border-radius: var(--qs-field-round); color: var(--vus-text-title); box-sizing: border-box; }
+.skill-textarea:focus-within, .quiz-input:focus-within { border-color: #ad774c; box-shadow: 0 0 0 2px rgba(138,75,42,.08); }
+.share-picker-title { color: var(--qs-brand-deep); font-family: var(--vus-font-serif); font-weight: 700; overflow-wrap: anywhere; }
+.share-picker-scroll { min-height: 0; }
+@media (orientation: landscape) and (max-height: 540px) {
+	.share-picker-dialog { max-width: 620px; max-height: 88vh; overflow-y: auto; border-radius: 16px; }
+	.skill-textarea, .quiz-input { font-size: 15px; padding: 10px 12px; border-radius: 9px; }
+	.share-picker-title { font-size: 17px; }
+	.share-picker-scroll { padding: 12px 16px; }
+}
+.avatar-detail-page .detail-content { max-width:760px; margin:auto; }
+.step-card .step-title { font-family:var(--vus-font-serif); color:var(--qs-brand-deep); }
+.step-card { box-shadow:none; border:var(--qs-stroke); padding:18px; gap:14px; }
+.progress-panel { background:linear-gradient(115deg,#fffaf4,#f5ead8); }
+.quiz-option, .entry-org-card, .share-selected-box { border-radius:12px; border:var(--qs-stroke); }
+.option-row.active { box-shadow:inset 3px 0 #9b5733; }
+.skill-textarea { line-height:1.8; }
+@media(min-width:768px){ .visibility-options {display:grid;grid-template-columns:repeat(3,1fr)} .visibility-options .option-row {align-items:flex-start;padding:14px;} .save-btn { min-width:240px; align-self:center; } }
 </style>

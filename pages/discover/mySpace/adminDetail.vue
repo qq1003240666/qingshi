@@ -1,6 +1,5 @@
 <template>
 	<view class="review-root">
-	<h5-back-btn />
 	<scroll-view scroll-y class="review-page" show-scrollbar="false" enhanced>
 		<view v-if="loading" class="review-status-block">
 			<text class="vus-fs-13">正在加载审核详情...</text>
@@ -8,8 +7,7 @@
 
 		<template v-else-if="detail.homepage_id">
 			<view class="review-hero">
-				<view class="review-hero-orb review-hero-orb-a"></view>
-				<view class="review-hero-orb review-hero-orb-b"></view>
+				<view class="folio-lines" aria-hidden="true"></view>
 				<view class="review-hero-main">
 					<view class="review-hero-head">
 						<text class="review-title vus-fw-700">{{ detail.title || '未命名主页' }}</text>
@@ -417,7 +415,7 @@ onLoad((options) => {
 	box-sizing: border-box;
 	background:
 		radial-gradient(circle at top right, rgba(214, 170, 122, 0.22), transparent 30%),
-		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f5f4f8 36%, #f7f8fb 100%);
+		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f9f3e9 36%, #f4ebdc 100%);
 }
 
 .review-hero,
@@ -425,17 +423,17 @@ onLoad((options) => {
 .review-status-block,
 .review-action-panel {
 	box-sizing: border-box;
-	background: rgba(255, 255, 255, 0.94);
+	background: var(--vus-surface-card);
 	border-radius: 30rpx;
-	box-shadow: 0 16rpx 38rpx rgba(63, 47, 31, 0.07);
+	box-shadow: var(--vus-shadow-sm);
 	border: 2rpx solid rgba(208, 184, 156, 0.18);
 }
 
 .review-hero {
 	position: relative;
 	overflow: hidden;
-	padding: 40rpx 34rpx;
-	background: linear-gradient(135deg, var(--vus-text-inverse) 0%, #f5e6d7 56%, #ecd7c2 100%);
+	padding: 30rpx;
+	background: linear-gradient(115deg, #fffaf1, #f2e2ce);
 	margin-bottom: 22rpx;
 	display: flex;
 	align-items: center;
@@ -452,26 +450,12 @@ onLoad((options) => {
 	gap: 12rpx;
 }
 
-.review-hero-orb {
+.folio-lines {
 	position: absolute;
-	border-radius: 50%;
+	inset: 10rpx;
+	border: 4rpx double rgba(157, 113, 63, 0.22);
+	border-radius: 20rpx;
 	pointer-events: none;
-}
-
-.review-hero-orb-a {
-	width: 220rpx;
-	height: 220rpx;
-	right: -70rpx;
-	top: -96rpx;
-	background: radial-gradient(circle, rgba(214, 170, 122, 0.55) 0%, rgba(214, 170, 122, 0) 70%);
-}
-
-.review-hero-orb-b {
-	width: 150rpx;
-	height: 150rpx;
-	right: 90rpx;
-	bottom: -80rpx;
-	background: radial-gradient(circle, rgba(126, 82, 52, 0.24) 0%, rgba(126, 82, 52, 0) 70%);
 }
 
 .review-hero-seal {
@@ -480,11 +464,11 @@ onLoad((options) => {
 	width: 100rpx;
 	height: 100rpx;
 	border-radius: 50%;
-	background: linear-gradient(135deg, var(--vus-accent) 0%, #b4764a 100%);
+	background: #9b4733;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	box-shadow: inset 0 0 0 4rpx rgba(255, 246, 235, 0.32), 0 14rpx 28rpx rgba(126, 82, 52, 0.24);
+	box-shadow: inset 0 0 0 5rpx #9b4733, inset 0 0 0 7rpx #ffe9cd;
 	flex-shrink: 0;
 }
 
@@ -503,6 +487,8 @@ onLoad((options) => {
 }
 
 .review-title {
+	font-family: "Songti SC", SimSun, serif;
+	overflow-wrap: anywhere;
 	flex: 1;
 	min-width: 0;
 	font-size: 44rpx;
@@ -892,4 +878,14 @@ onLoad((options) => {
 	}
 }
 /* #endif */
+
+.review-dialog { background: var(--vus-surface-card); border-radius: var(--qs-round); box-shadow: var(--qs-pop-shadow); box-sizing: border-box; max-width: 94vw; }
+.review-dialog-textarea { background: var(--qs-field); border: var(--qs-stroke); border-radius: var(--qs-field-round); color: var(--vus-text-title); box-sizing: border-box; }
+.review-dialog-textarea:focus-within { border-color: #ad774c; box-shadow: 0 0 0 2px rgba(138,75,42,.08); }
+.review-panel { background: var(--vus-surface-card); border: var(--qs-stroke); border-radius: var(--qs-round); box-shadow: var(--vus-shadow-sm); }
+@media (orientation: landscape) and (max-height: 540px) {
+	.review-dialog { max-width: 620px; max-height: 88vh; overflow-y: auto; border-radius: 16px; }
+	.review-dialog-textarea { font-size: 15px; padding: 10px 12px; border-radius: 9px; }
+	.review-panel { border-radius: 14px; padding: 14px; }
+}
 </style>

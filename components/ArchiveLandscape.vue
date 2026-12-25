@@ -1,5 +1,5 @@
 <template>
-	<view class="archive-landscape" :class="{ 'on-canvas': canvas }" aria-hidden="true">
+	<view class="archive-landscape" :class="{ 'on-canvas': canvas, 'is-fill': fill }" aria-hidden="true">
 		<image class="ink-scene" :src="source" mode="aspectFill" lazy-load @error="source = vignette" />
 	</view>
 </template>
@@ -9,7 +9,8 @@ import { ref } from 'vue'
 import { APP_CONFIG } from '@/config/app'
 import vignette from '@/static/icons/ink-vignette.png'
 
-defineProps({ canvas: Boolean })
+// fill：铺满父容器高度（不再限制 260rpx），用于内容较高的卡片，避免顶部露出空白
+defineProps({ canvas: Boolean, fill: Boolean })
 const source = ref(APP_CONFIG.archiveLandscapeUrl || vignette)
 </script>
 
@@ -37,6 +38,10 @@ const source = ref(APP_CONFIG.archiveLandscapeUrl || vignette)
 	position: absolute;
 	inset: 0;
 	background: radial-gradient(ellipse 43% 86% at 50% 66%, #fffaf1 14%, rgba(255, 250, 241, 0.72) 50%, transparent 100%);
+}
+
+.is-fill {
+	max-height: none;
 }
 
 .on-canvas {

@@ -1,6 +1,5 @@
 <template>
 	<view class="webview-page">
-		<h5-back-btn />
 		<web-view v-if="webviewUrl" :src="webviewUrl"></web-view>
 
 		<view v-else class="webview-error">
@@ -8,7 +7,7 @@
 			<view class="webview-orb webview-orb-b"></view>
 			<view class="webview-error-card">
 				<view class="webview-error-icon">
-					<text class="webview-error-icon-text">主</text>
+					<image src="/static/icons/myspace.png" class="space-symbol" mode="aspectFit" lazy-load />
 				</view>
 				<text class="webview-error-title vus-fs-14 vus-fw-700">无法打开个人主页</text>
 				<text class="webview-error-reason vus-fs-12">缺少主页标识，请确认链接或二维码是否完整。</text>
@@ -144,7 +143,7 @@ onShareTimeline(() => {
 	justify-content: center;
 	background:
 		radial-gradient(circle at top right, rgba(214, 170, 122, 0.22), transparent 30%),
-		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f5f4f8 36%, #f7f8fb 100%);
+		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f9f3e9 36%, #f4ebdc 100%);
 }
 
 .webview-orb {
@@ -176,13 +175,14 @@ onShareTimeline(() => {
 	padding: 56rpx 40rpx;
 	box-sizing: border-box;
 	border-radius: 30rpx;
-	background: rgba(255, 255, 255, 0.94);
+	background: var(--vus-surface-card);
 	border: 2rpx solid rgba(208, 184, 156, 0.18);
-	box-shadow: 0 16rpx 38rpx rgba(63, 47, 31, 0.07);
+	box-shadow: var(--vus-shadow-sm);
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	gap: 20rpx;
+	border-top: 6rpx double #cbb28f;
 }
 
 .webview-error-icon {
@@ -205,6 +205,8 @@ onShareTimeline(() => {
 }
 
 .webview-error-title {
+	font-family: "Songti SC", SimSun, serif;
+	overflow-wrap: anywhere;
 	font-size: 32rpx;
 	line-height: 1.4;
 	letter-spacing: 1rpx;
@@ -254,4 +256,5 @@ onShareTimeline(() => {
 	}
 }
 /* #endif */
+.space-symbol { width: 72rpx; height: 72rpx; }
 </style>

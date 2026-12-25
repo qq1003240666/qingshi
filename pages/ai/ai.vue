@@ -19,9 +19,6 @@
 				</view>
 				<text class="voice-switch-label vus-fs-10 vus-fw-600">朗读</text>
 			</view>
-			<view class="hero-interview-btn" @click="openInterviewMode">
-				<text class="hero-interview-btn-text vus-fs-10" style="letter-spacing:2rpx">访谈</text>
-			</view>
 			<view class="hero-clear-btn" @click="clearChatHistory">
 				<text class="hero-clear-btn-text vus-fs-10" style="letter-spacing:2rpx">清空</text>
 			</view>
@@ -40,14 +37,36 @@
 					v-for="item in chatList" 
 					:key="item.id" 
 					class="chat-item" 
-					:class="`chat-item-${item.role}`"
+					:class="[`chat-item-${item.role}`, { introduction: atStart }]"
 				>
-					<view class="chat-avatar">
+					<view v-if="!atStart" class="chat-avatar">
 						<image v-if="item.role === 'user'" :src="currentUserAvatar" mode="aspectFill" />
 						<image v-else src="/static/base/qingling.png" mode="aspectFit" />
 					</view>
 					<view class="chat-bubble">
-						<text class="chat-text vus-fs-13">{{ item.content }}</text>
+						<template v-if="atStart">
+							<view class="story-cover">
+								<image v-if="cover" class="story-art" :src="cover" mode="scaleToFill" lazy-load @error="cover = ''" />
+								<template v-else>
+									<ArchiveLandscape />
+									<image class="story-guide" src="/static/base/qingling.png" mode="aspectFit" />
+								</template>
+								<view class="spirit"><view class="orbit"></view><view class="orb"><view class="eyes"></view></view></view>
+								<view class="story-greeting">
+									<text class="vus-show">你好，我是青灵</text>
+									<text class="story-question">想从哪段故事开始？</text>
+								</view>
+							</view>
+							<view class="story-options">
+								<view v-for="idea in ideas" :key="idea.text" class="story-prompt vus-box nowrap items-center" @click="draftIdea(idea.text)">
+									<image class="story-symbol" :src="idea.icon" mode="aspectFit" />
+									<text class="vus-flex-1">{{ idea.text }}</text>
+									<uni-icons type="arrow-right" size="15" color="var(--vus-primary)" />
+								</view>
+							</view>
+							<text class="story-foot">也可以问我怎么用青史，或发一段文字让我润色。</text>
+						</template>
+						<text v-else class="chat-text vus-fs-14" user-select>{{ item.content }}</text>
 						<!-- 每条 AI 消息独立的重听按钮（4 态：未播放/合成中/播放中/暂停） -->
 						<view
 							v-if="item.role === 'ai' && item.audioId"
@@ -213,6 +232,9 @@
 				</view>
 			</view>
 		</view>
+
+		<!-- 访谈模式复用助手弹窗，隐藏侧边悬浮按钮，避免与页面内入口重复 -->
+		<AiFloatingAssistant hide-trigger ref="aiFabRef" />
 	</view>
 </template>
 
@@ -221,10 +243,14 @@ import { assistantWelcome, assistantPlaceholder } from '@/common/assistantText'
 import { ref, nextTick, onUnmounted, computed, inject } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { httpRequest } from '@/utils/request'
+import ArchiveLandscape from '@/components/ArchiveLandscape.vue'
+import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 import { APP_CONFIG } from '@/config/app'
 import { useAsrVoice } from '@/composables/useAsrVoice'
 import { useTtsPlayer } from '@/composables/useTtsPlayer'
 import ttsFileCache from '@/utils/ttsFileCache.js'
+
+const aiFabRef = ref(null)
 
 const aiFormContext = inject('aiFormContext', ref(null))
 
@@ -342,6 +368,21 @@ function performCacheHousekeeping() {
 const chatList = ref([])
 const isListening = ref(false)
 const inputText = ref('')
+const atStart = computed(() => chatList.value.length === 1 && chatList.value[0].role === 'ai' && chatList.value[0].content === assistantWelcome)
+const cover = ref(APP_CONFIG.qinglingStoryUrl)
+const ideas = [
+	{ text: '爷爷年轻时做过什么？', icon: '/static/icons/userManage.png' },
+	{ text: '帮我总结去年的经历。', icon: '/static/icons/timeline.png' },
+	{ text: '帮我记录今天的家庭聚会。', icon: '/static/icons/journal.png' },
+]
+function draftIdea(text) {
+	if (isSending.value || isRecording.value || isCareerAnalyzing.value) return
+	if (inputText.value.trim()) {
+		uni.showToast({ title: '请先发送或清空已输入的内容', icon: 'none' })
+		return
+	}
+	inputText.value = text
+}
 const scrollTop = ref(0)
 const isSending = ref(false)
 const isCareerAnalyzing = ref(false)
@@ -499,7 +540,8 @@ function clearRecognizedText() {
 
 function openInterviewMode() {
 	try { stopCurrent() } catch (_) {}
-	uni.navigateTo({ url: '/pages/career/sub/interview' })
+	// 访谈已并入青灵助手：整页聊天里点模型给出的按钮，打开助手弹窗并以访谈态进入
+	aiFabRef.value?.openInterviewMode()
 }
 
 function filterCareerEventsForAnalysis(eventList, action = {}) {
@@ -1146,6 +1188,12 @@ function handleAction(action, item) {
 		return
 	}
 
+	// 访谈入口：模型识别到"进入访谈模式"后给出按钮，整页里点击打开助手弹窗
+	if (action.type === 'enter_interview') {
+		openInterviewMode()
+		return
+	}
+
 	if (!action.path) return
 
 	const isCapsuleCreate = action.path === '/pages/discover/timeCapsule/create'
@@ -1315,7 +1363,7 @@ onUnmounted(() => {
 	display: flex;
 	flex-direction: column;
 	height: 100vh;
-	background: var(--vus-bg-panel);
+	background: linear-gradient(180deg, #f7efdf, #f4ebdd 55%, #efe1cc);
 	overflow: hidden;
 }
 
@@ -1325,7 +1373,7 @@ onUnmounted(() => {
 	display: flex;
 	align-items: center;
 	gap: 16rpx;
-	background: rgba(255, 255, 255, 0.9);
+	background: var(--vus-bg-card);
 	border-bottom: 1rpx solid rgba(138, 109, 59, 0.1);
 	flex-shrink: 0;
 }
@@ -1350,6 +1398,7 @@ onUnmounted(() => {
 }
 
 .hero-title {
+	font-family: "Songti SC", SimSun, serif;
 	font-size: 30rpx;
 	color: var(--vus-text-title);
 }
@@ -1357,21 +1406,6 @@ onUnmounted(() => {
 .hero-subtitle {
 	font-size: 21rpx;
 	color: var(--vus-text-secondary);
-}
-
-.hero-interview-btn {
-	padding: 10rpx 20rpx;
-	border-radius: 24rpx;
-	border: 2rpx solid rgba(52, 104, 95, 0.28);
-	background: rgba(52, 104, 95, 0.06);
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	flex-shrink: 0;
-}
-
-.hero-interview-btn-text {
-	color: #34685f;
 }
 
 .hero-clear-btn {
@@ -1414,7 +1448,7 @@ onUnmounted(() => {
 }
 
 .chat-item-user .chat-bubble {
-	background: linear-gradient(135deg, var(--vus-primary) 0%, var(--vus-primary-dark) 100%);
+	background: linear-gradient(135deg, #406f64, #2c554e);
 	color: #fff;
 	border-radius: 20rpx 20rpx 4rpx 20rpx;
 }
@@ -1453,6 +1487,7 @@ onUnmounted(() => {
 	border-radius: 20rpx 20rpx 20rpx 4rpx;
 	box-shadow: 0 2rpx 8rpx rgba(103, 65, 35, 0.06);
 	animation: bubbleIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+	border: 1rpx solid var(--vus-hairline);
 }
 
 .chat-item-user .chat-bubble {
@@ -1681,7 +1716,7 @@ onUnmounted(() => {
 }
 
 .option-send .option-bar-icon {
-	color: #52c41a;
+	color: var(--qs-brand);
 }
 
 .option-bar-active.option-cancel {
@@ -1696,8 +1731,8 @@ onUnmounted(() => {
 }
 
 .option-bar-active.option-send {
-	background: linear-gradient(135deg, #52c41a 0%, #3cb371 100%);
-	border-color: #52c41a;
+	background: var(--qs-action);
+	border-color: var(--qs-brand);
 	box-shadow: 0 4rpx 16rpx rgba(138, 75, 42, 0.3);
 }
 
@@ -1764,6 +1799,7 @@ onUnmounted(() => {
 	line-height: 40rpx;
 	color: var(--vus-text-title);
 	box-sizing: border-box;
+	box-shadow: inset 0 2rpx 6rpx rgba(97, 62, 35, 0.05);
 }
 
 .char-count {
@@ -2062,4 +2098,75 @@ onUnmounted(() => {
 	}
 }
 /* #endif */
+
+.introduction .chat-bubble {
+	width: 100%;
+	max-width: 100%;
+	padding: 0;
+	background: none;
+	box-shadow: none;
+	border: 0;
+}
+.story-cover {
+	position: relative;
+	border-radius: 26rpx;
+	overflow: hidden;
+	background: #faf1dd;
+	padding-top: 33.33%;
+}
+.story-art, .story-guide {
+	position: absolute;
+	top: 0;
+	right: 0;
+	width: 100%;
+	height: 100%;
+}
+.story-cover::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(90deg, #fff7e8de, #fff7e8a8 37%, transparent 67%);
+}
+.story-guide { width: 34%; }
+.story-greeting {
+	z-index: 1;
+	position: absolute;
+	top: 50%;
+	left: 6%;
+	transform: translateY(-50%);
+	font: 700 40rpx/1.55 "Songti SC", SimSun, serif;
+	color: var(--vus-text-title);
+	text-shadow: 0 0 8rpx #fff7e7;
+}
+.story-question { font: 26rpx/1.6 sans-serif; color: var(--vus-primary-dark); }
+.story-options {
+	margin: 24rpx 0;
+	padding: 0 24rpx;
+	border-radius: 22rpx;
+	background: var(--vus-bg-card);
+	box-shadow: var(--vus-shadow-sm);
+}
+.story-prompt {
+	min-height: 100rpx;
+	gap: 18rpx;
+	font-size: 28rpx;
+	color: var(--vus-text-title);
+	cursor: pointer;
+}
+.story-prompt + .story-prompt { border-top: 1rpx solid var(--vus-hairline); }
+.story-prompt:active { background: var(--vus-bg-deep); }
+.story-symbol { width: 44rpx; height: 44rpx; }
+.story-foot { color: var(--vus-text-secondary); font-size: 23rpx; line-height: 1.6; }
+.introduction .tts-replay-btn { vertical-align: middle; margin: 0 0 0 8rpx; }
+.chat-text { overflow-wrap: anywhere; line-height: 1.75; }
+.spirit { position:absolute; left:51%; top:24%; width:48px;height:48px;animation:floatSpirit 4s ease-in-out infinite; pointer-events:none; }
+.orb { position:absolute; inset:8px; background:radial-gradient(circle at 33% 20%,#dbffff,#439b97 46%,#173e46); border:1px solid #fff; border-radius:50%; box-shadow:0 0 12px #5ec6bf; }
+.eyes { margin:10px auto;width:8px;height:7px;border-left:3px solid white;border-right:3px solid white;animation:blinkSpirit 5s infinite; }
+.orbit { position:absolute;inset:0;border:1px solid #449a98;border-radius:50%;animation:spinSpirit 7s linear infinite; }
+.orbit:before {content:'';position:absolute;top:3px;left:6px;width:6px;height:6px;background:#bd783c;border-radius:50%;}
+@keyframes spinSpirit {to{transform:rotate(360deg)}}
+@keyframes blinkSpirit {0%,90%,96%,100%{transform:scaleY(1)}93%{transform:scaleY(.12)}}
+@keyframes floatSpirit {50%{transform:translateY(-6px)}}
+@media(min-width:768px){.story-cover .story-greeting{font-size:29px}.story-cover .story-question,.story-prompt{font-size:17px}.spirit{top:40%;left:48%;transform:scale(1.4)}}
+@media(prefers-reduced-motion:reduce){.orbit,.eyes,.spirit{animation:none}}
 </style>

@@ -1,6 +1,5 @@
 <template>
 	<view class="invite-accept-page">
-		<h5-back-btn />
 		<view class="invite-card">
 			<!-- 加载中 -->
 			<view v-if="loading" class="invite-state">

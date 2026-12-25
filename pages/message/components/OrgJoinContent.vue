@@ -69,13 +69,15 @@ const orgDisplayAvatar = computed(() => cachedOrgProfile.value.avatar_display_ur
 
 <style scoped>
 .detail-rich-content {
+	min-width: 0;
+	overflow-wrap: anywhere;
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 10rpx;
-	font-size: 24rpx;
+	font-size: 28rpx;
 	line-height: 1.7;
-	color: var(--vus-text-secondary);
+	color: var(--vus-text-body);
 }
 .inline-user-avatar {
 	width: 42rpx;
@@ -91,8 +93,8 @@ const orgDisplayAvatar = computed(() => cachedOrgProfile.value.avatar_display_ur
 	margin-top: 18rpx;
 	padding: 22rpx;
 	border-radius: 18rpx;
-	background: rgba(255, 250, 242, 0.9);
-	border: 2rpx solid rgba(138, 75, 42, 0.08);
+	background: #faf2e6;
+	border: 1rpx solid var(--vus-hairline);
 }
 .org-summary-row {
 	display: flex;
@@ -130,7 +132,7 @@ const orgDisplayAvatar = computed(() => cachedOrgProfile.value.avatar_display_ur
 }
 .meta-row {
 	display: flex;
-	align-items: center;
+	align-items: flex-start;
 	justify-content: space-between;
 	gap: 20rpx;
 	padding: 14rpx 0;
@@ -141,12 +143,14 @@ const orgDisplayAvatar = computed(() => cachedOrgProfile.value.avatar_display_ur
 	padding-bottom: 0;
 }
 .meta-label {
-	font-size: 22rpx;
+	font-size: 24rpx;
 	color: var(--vus-primary);
 	flex-shrink: 0;
 }
 .meta-value {
-	font-size: 24rpx;
+	min-width: 0;
+	overflow-wrap: anywhere;
+	font-size: 26rpx;
 	line-height: 1.6;
 	color: var(--vus-text-title);
 	text-align: right;

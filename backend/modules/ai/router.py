@@ -10,7 +10,7 @@ from shared.response import build_api_response
 from shared.auth_deps import require_valid_token, ensure_experience_user_action_allowed
 from shared.tts_synthesis import iter_tts_events, resolve_tts_segments, _TTS_STREAM_FIRST_MAX_CHARS
 from utils.mongodb_utils import db_operator
-from modules.ai.service import build_realtime_asr_auth, process_ai_chat, process_career_analysis, find_managed_users, process_polish, match_user_by_ai, find_user_by_appellation, build_execute_success_content, process_family_question, synthesize_tts
+from modules.ai.service import build_realtime_asr_auth, process_ai_chat, process_career_analysis, find_managed_users, process_polish, match_user_by_ai, find_user_by_appellation, build_execute_success_content, process_family_question, synthesize_tts, check_interview_utterance
 from modules.ai.tools import execute_write_tool, WRITE_TOOLS
 
 router = APIRouter(prefix='/ai', tags=['AI'])
@@ -119,6 +119,41 @@ async def api_asr_auth(token: dict = Depends(require_valid_token)):
     if result.get('success'):
         return build_api_response(200, 'success', result.get('data'))
     return build_api_response(500, result.get('message', '语音识别鉴权失败'))
+
+
+@router.post('/interview/utterance_check')
+async def api_interview_utterance_check(request: Request, token: dict = Depends(require_valid_token)):
+    """访谈模式：判断用户这一段口述是否已经说完。
+
+    前端每段识别结果都会调用一次，因此这里必须快且稳：
+    超时、异常、未配置 Key 时统一返回 incomplete，由前端继续监听并拼接后续内容。
+    """
+    if token.get('code') != 200:
+        return build_api_response(401, token.get('message', '登录已失效，请重新登录'))
+    try:
+        body = await request.json()
+    except Exception:
+        return build_api_response(400, '请求格式错误')
+
+    text = str(body.get('text', '')).strip()
+    if not text:
+        return build_api_response(400, '缺少口述内容')
+
+    segment_count = body.get('segment_count') or 1
+    elapsed_ms = body.get('elapsed_ms') or 0
+    recent = body.get('recent') if isinstance(body.get('recent'), list) else None
+
+    try:
+        segment_count = max(int(segment_count), 1)
+    except (TypeError, ValueError):
+        segment_count = 1
+    try:
+        elapsed_ms = max(int(elapsed_ms), 0)
+    except (TypeError, ValueError):
+        elapsed_ms = 0
+
+    result = await run_in_threadpool(check_interview_utterance, text, segment_count, elapsed_ms, recent)
+    return build_api_response(200, 'success', result.get('data') or {})
 
 
 @router.post('/find_users')

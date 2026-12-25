@@ -217,4 +217,13 @@ defineExpose({ load })
 	font-size: 32rpx;
 	color: #9a7d63;
 }
+
+.aep-sheet { background: var(--vus-surface-card); border-radius: var(--qs-round) var(--qs-round) 0 0; }
+.aep-title { color: var(--qs-brand-deep); font-family: var(--vus-font-serif); font-weight: 700; overflow-wrap: anywhere; }
+.aep-scroll { min-height: 0; }
+@media (orientation: landscape) and (max-height: 540px) {
+	.aep-sheet { max-height: 90vh; overflow-y: auto; }
+	.aep-title { font-size: 17px; }
+	.aep-scroll { padding: 12px 16px; }
+}
 </style>

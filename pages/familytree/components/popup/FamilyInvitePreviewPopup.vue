@@ -624,4 +624,16 @@ watch(
 .confirm-button {
 	width: 100%;
 }
+
+.invite-preview-popup { background: var(--vus-surface-card); border-radius: var(--qs-round); box-shadow: var(--qs-pop-shadow); box-sizing: border-box; max-width: 94vw; }
+.confirm-button { background: var(--qs-action); color: #fffaf2; border-radius: 999rpx; }
+.confirm-button:active { opacity: .82; }
+.popup-title { color: var(--qs-brand-deep); font-family: var(--vus-font-serif); font-weight: 700; overflow-wrap: anywhere; }
+.popup-body { min-height: 0; }
+@media (orientation: landscape) and (max-height: 540px) {
+	.invite-preview-popup { max-width: 620px; max-height: 88vh; overflow-y: auto; border-radius: 16px; }
+	.confirm-button { font-size: 15px; min-height: 42px; line-height: 42px; padding-top: 0; padding-bottom: 0; }
+	.popup-title { font-size: 17px; }
+	.popup-body { padding: 12px 16px; }
+}
 </style>

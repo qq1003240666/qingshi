@@ -2,7 +2,7 @@
 	<view v-if="visible" class="org-right-menu-mask" @click="$emit('close')">
 		<view class="org-right-menu-popup" @click.stop>
 			<!-- 通用头部：直接复用族谱的头部组件，保持信息结构一致 -->
-			<MenuHeader :uid="cardInfo.uid || ''" :userinfo="userinfo" />
+			<MenuHeader :uid="cardInfo.uid || ''" :userinfo="userinfo" @close="$emit('close')" />
 
 			<view class="org-menu-buttons-group">
 				<!-- 展开/收缩方向按钮：与族谱一致，根据卡片最近展开方向隐藏另一侧 -->
@@ -78,23 +78,15 @@
 }
 
 .org-right-menu-popup {
-	width: 50vw;
-	min-width: 320rpx;
-	max-width: 520rpx;
-	height: 100vh;
+	width: 76vw;
+	max-width: 620rpx;
+	height: 100%;
+	box-sizing: border-box;
 	overflow-y: auto;
-	padding: 26rpx 22rpx 34rpx;
-	border-left: 2rpx solid rgba(138, 109, 59, 0.18);
-	border-top-left-radius: 20rpx;
-	border-bottom-left-radius: 20rpx;
-	/* 顶部金线 + 右上柔光 + 竖向纸纹 + 米色底 */
-	background:
-		linear-gradient(90deg, rgba(185, 141, 78, 0) 0%, rgba(185, 141, 78, 0.85) 18%, rgba(223, 192, 138, 0.95) 50%, rgba(185, 141, 78, 0.85) 82%, rgba(185, 141, 78, 0) 100%) top left / 100% 3px no-repeat,
-		radial-gradient(120% 60% at 100% 0%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 60%),
-		repeating-linear-gradient(90deg, rgba(138, 109, 59, 0.035) 0, rgba(138, 109, 59, 0.035) 1px, rgba(138, 109, 59, 0) 1px, rgba(138, 109, 59, 0) 7rpx),
-		linear-gradient(180deg, rgba(255, 251, 244, 0.99) 0%, rgba(247, 238, 227, 0.99) 100%);
-	box-shadow: -18rpx 0 42rpx rgba(39, 25, 17, 0.18), inset 1px 0 0 rgba(255, 255, 255, 0.55);
-	animation: menuSlideIn 0.26s ease;
+	padding: 32rpx 24rpx calc(36rpx + env(safe-area-inset-bottom));
+	border-radius: 30rpx 0 0 30rpx;
+	background: linear-gradient(160deg, #e1ece3, var(--vus-bg-card) 28%, #f6eddd);
+	box-shadow: -12rpx 0 40rpx rgba(63, 38, 19, 0.14);
 }
 
 @keyframes menuSlideIn {
@@ -127,19 +119,25 @@
 
 .org-menu-button {
 	width: 100%;
-	padding: 0 18rpx;
-	height: 82rpx;
-	line-height: 82rpx;
-	border-radius: 18rpx;
-	background: linear-gradient(180deg, rgba(255, 248, 236, 0.98) 0%, rgba(243, 227, 203, 0.98) 100%);
-	border: 2rpx solid rgba(150, 108, 54, 0.3);
-	color: #6b3f1d;
-	font-size: 24rpx;
-	font-weight: 600;
-	box-shadow: 0 4rpx 10rpx rgba(120, 80, 36, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.7);
 	display: flex;
 	align-items: center;
-	justify-content: center;
+	justify-content: space-between;
+	background: transparent;
+	color: var(--vus-text-body);
+	font-size: 28rpx;
+	padding: 0 14rpx;
+	min-height: 86rpx;
+	border-bottom: 1rpx solid var(--vus-hairline);
+}
+.org-menu-button::after { border: none; }
+.org-menu-button::before {
+	content: '';
+	order: 1;
+	width: 12rpx;
+	height: 12rpx;
+	transform: rotate(45deg);
+	border-top: 2rpx solid #957c55;
+	border-right: 2rpx solid #957c55;
 }
 
 /* #ifdef H5 */

@@ -1,13 +1,11 @@
 <template>
-	<h5-back-btn />
 	<scroll-view scroll-y class="create-page" show-scrollbar="false" enhanced>
 		<view class="create-hero">
-			<view class="create-hero-orb create-hero-orb-a"></view>
-			<view class="create-hero-orb create-hero-orb-b"></view>
+			<view class="folio-lines" aria-hidden="true"></view>
 			<view class="create-hero-main">
-				<text class="create-eyebrow vus-fs-10">CREATE HOMEPAGE</text>
+				<text class="create-eyebrow">个人主页</text>
 				<text class="create-title vus-fw-700">新建个人主页</text>
-				<text class="create-desc vus-fs-10">三步完成：选择归属用户、选择生涯数据、复制提示词并上传打包好的 ZIP。</text>
+				<text class="create-desc">选择人物和生涯资料，再按提示上传网页 ZIP 包。</text>
 			</view>
 			<view class="create-step-chip">
 				<text class="create-step-chip-num">{{ currentStep }}</text>
@@ -758,7 +756,7 @@ async function handleSubmit() {
 	box-sizing: border-box;
 	background:
 		radial-gradient(circle at top right, rgba(214, 170, 122, 0.22), transparent 30%),
-		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f5f4f8 36%, #f7f8fb 100%);
+		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f9f3e9 36%, #f4ebdc 100%);
 }
 
 .create-hero,
@@ -766,17 +764,17 @@ async function handleSubmit() {
 .create-progress-panel,
 .create-steps {
 	box-sizing: border-box;
-	background: rgba(255, 255, 255, 0.94);
+	background: var(--vus-surface-card);
 	border-radius: 30rpx;
-	box-shadow: 0 16rpx 38rpx rgba(63, 47, 31, 0.07);
+	box-shadow: var(--vus-shadow-sm);
 	border: 2rpx solid rgba(208, 184, 156, 0.18);
 }
 
 .create-hero {
 	position: relative;
 	overflow: hidden;
-	padding: 40rpx 34rpx;
-	background: linear-gradient(135deg, var(--vus-text-inverse) 0%, #f5e6d7 56%, #ecd7c2 100%);
+	padding: 30rpx;
+	background: linear-gradient(115deg, #fffaf1, #f2e2ce);
 	margin-bottom: 24rpx;
 	display: flex;
 	align-items: center;
@@ -794,26 +792,12 @@ async function handleSubmit() {
 	gap: 10rpx;
 }
 
-.create-hero-orb {
+.folio-lines {
 	position: absolute;
-	border-radius: 50%;
+	inset: 10rpx;
+	border: 4rpx double rgba(157, 113, 63, 0.22);
+	border-radius: 20rpx;
 	pointer-events: none;
-}
-
-.create-hero-orb-a {
-	width: 220rpx;
-	height: 220rpx;
-	right: -70rpx;
-	top: -96rpx;
-	background: radial-gradient(circle, rgba(214, 170, 122, 0.5) 0%, rgba(214, 170, 122, 0) 70%);
-}
-
-.create-hero-orb-b {
-	width: 140rpx;
-	height: 140rpx;
-	left: 40%;
-	bottom: -84rpx;
-	background: radial-gradient(circle, rgba(126, 82, 52, 0.2) 0%, rgba(126, 82, 52, 0) 70%);
 }
 
 .create-step-chip {
@@ -845,11 +829,19 @@ async function handleSubmit() {
 }
 
 .create-eyebrow {
-	letter-spacing: 4rpx;
-	color: var(--vus-primary);
+	position: relative;
+	z-index: 1;
+	align-self: flex-start;
+	border-left: 4rpx solid #9b4733;
+	padding-left: 12rpx;
+	font-size: 23rpx;
+	letter-spacing: 2rpx;
+	color: var(--vus-accent);
 }
 
 .create-title {
+	font-family: "Songti SC", SimSun, serif;
+	overflow-wrap: anywhere;
 	font-size: 44rpx;
 	line-height: 1.25;
 	letter-spacing: 2rpx;
@@ -1176,7 +1168,7 @@ async function handleSubmit() {
 .create-prompt-body {
 	height: 560rpx;
 	border-radius: 18rpx;
-	background: rgba(255, 255, 255, 0.92);
+	background: var(--vus-surface-card);
 	padding: 18rpx;
 	box-sizing: border-box;
 }
@@ -1352,6 +1344,8 @@ async function handleSubmit() {
 	.create-option-list :deep(.uni-scroll-view-content) {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+		align-content: start;
+		grid-auto-rows: max-content;
 		gap: 16px;
 	}
 
@@ -1377,4 +1371,19 @@ async function handleSubmit() {
 	}
 }
 /* #endif */
+
+.create-form-input, .create-form-textarea { background: var(--qs-field); border: var(--qs-stroke); border-radius: var(--qs-field-round); color: var(--vus-text-title); box-sizing: border-box; }
+.create-form-input:focus-within, .create-form-textarea:focus-within { border-color: #ad774c; box-shadow: 0 0 0 2px rgba(138,75,42,.08); }
+.create-submit-btn { background: var(--qs-action); color: #fffaf2; border-radius: 999rpx; }
+.create-submit-btn:active { opacity: .82; }
+.create-panel { background: var(--vus-surface-card); border: var(--qs-stroke); border-radius: var(--qs-round); box-shadow: var(--vus-shadow-sm); }
+.create-form-label { font-weight: 600; color: var(--vus-text-title); }
+@media (orientation: landscape) and (max-height: 540px) {
+	.create-form-input, .create-form-textarea { font-size: 15px; padding: 10px 12px; border-radius: 9px; }
+	.create-form-input { height: 44px; padding: 0 12px; }
+	.create-submit-btn { font-size: 15px; min-height: 42px; line-height: 42px; padding-top: 0; padding-bottom: 0; }
+	.create-panel { border-radius: 14px; padding: 14px; }
+	.create-form-label { font-size: 14px; }
+}
+.create-owner-item { min-width: 0; box-sizing: border-box; }
 </style>

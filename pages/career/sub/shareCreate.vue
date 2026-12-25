@@ -1,6 +1,5 @@
 <template>
 	<view class="share-create-container">
-		<h5-back-btn />
 		<!-- 头部信息（原生导航栏已含返回按钮，此处显示头像+名字+确认按钮） -->
 		<view class="share-navbar">
 			<view class="share-navbar-left">
@@ -181,9 +180,6 @@ const CONSTS = {
 	BLANK_SPACE_RATIO: 0.5,
 	SCROLL_TIMEOUT_DELAY: 50,
 	MAX_AGE: 120,
-	PHASE_EVENT_HEIGHT: 20,
-	PHASE_EVENT_GAP: 8,
-	PHASE_EVENT_BASE_TOP: 120,
 	MAX_PHASE_EVENT_LAYER: 3
 }
 const defaultAvatar = '/static/navigationbar/profile.png'
@@ -220,7 +216,7 @@ const nearest5YearScale = ref(0)
 const scrollLeftValue = ref(0)
 // 时间轴实际滚动位置：用户拖动时实时更新，用于判定离中心光标最近的事件节点
 const timelineScrollLeft = ref(0)
-const processedPhaseExperiences = ref([])
+const processedPhaseExperiences = computed(processPhaseExperiences)
 const granularityOptions = ref([{ label: '1年/屏幕宽度', value: 1 }, { label: '5年/屏幕宽度', value: 5 }])
 const granularityIndex = ref(0)
 const activeFilterLabels = ref([])
@@ -438,7 +434,6 @@ function setFilterLabel(label) {
 		targetIds.forEach(id => s.add(id))
 	}
 	selectedEventIds.value = s
-	processPhaseExperiences()
 }
 
 // 取消勾选所有不在当前时间范围内的事件
@@ -457,39 +452,33 @@ function uncheckOutOfRange() {
 
 function processPhaseExperiences() {
 	if (!character.value.birthday || filteredLifeExperiences.value.length === 0) {
-		processedPhaseExperiences.value = []
-		return
+		return []
 	}
 	const phaseExps = filteredLifeExperiences.value
 		.filter(e => e.is_phase_event && e.start_date && e.end_date)
 		.sort((a, b) => toDateNumber(a.start_date) - toDateNumber(b.start_date))
-	const ph = CONSTS.PHASE_EVENT_HEIGHT * rpxToPxRatio
-	const pg = CONSTS.PHASE_EVENT_GAP * rpxToPxRatio
-	const bt = CONSTS.PHASE_EVENT_BASE_TOP * rpxToPxRatio
 	const occ = []
 	const tss = String(timelineStartDate.value || '').trim()
 	if (!tss) {
-		processedPhaseExperiences.value = []
-		return
+		return []
 	}
-	processedPhaseExperiences.value = phaseExps.map(exp => {
+	return phaseExps.map(exp => {
 		const sm = getTotalMonthsBetweenDates(tss, exp.start_date)
 		const em = getTotalMonthsBetweenDates(tss, exp.end_date)
 		const left = sm * monthUnitWidth.value
 		const width = Math.max((em - sm) * monthUnitWidth.value, monthUnitWidth.value)
-		let top = bt, zi = 1, oc = 0
+		let zi = 1, oc = 0
 		for (const o of occ) {
 			if (!(em <= o.startMonths || sm >= o.endMonths)) {
 				oc++
 				if (oc < CONSTS.MAX_PHASE_EVENT_LAYER) {
-					top = bt - (oc * (ph + pg))
 					zi = oc + 1
 				}
 			}
 		}
 		if (oc >= CONSTS.MAX_PHASE_EVENT_LAYER) return null
-		occ.push({ startMonths: sm, endMonths: em, top, height: ph })
-		return { ...exp, left, width, top, zIndex: zi, label: exp.label || 'record' }
+		occ.push({ startMonths: sm, endMonths: em })
+		return { ...exp, left, width, zIndex: zi, label: exp.label || 'record' }
 	}).filter(Boolean)
 }
 
@@ -534,7 +523,6 @@ function clearRange() {
 	rangeStart.value = ''
 	rangeEnd.value = ''
 	uncheckOutOfRange()
-	processPhaseExperiences()
 }
 function formatRangeDate(dateStr) {
 	if (!dateStr) return ''
@@ -543,12 +531,10 @@ function formatRangeDate(dateStr) {
 function onRangeStartChange(value) {
 	rangeStart.value = String(value || '')
 	uncheckOutOfRange()
-	processPhaseExperiences()
 }
 function onRangeEndChange(value) {
 	rangeEnd.value = String(value || '')
 	uncheckOutOfRange()
-	processPhaseExperiences()
 }
 // 时间轴可视宽度必须以真实容器宽度为准：
 // H5 桌面端 uni-page-body 被限宽 960px，用窗口宽度推算会偏大，
@@ -586,7 +572,6 @@ function switchGranularity(index) {
 	if (granularityIndex.value === index) return
 	granularityIndex.value = index
 	nextTick(() => {
-		processPhaseExperiences()
 		scrollToTargetYear(currentLeftYear.value, currentLeftMonth.value)
 	})
 }
@@ -780,7 +765,6 @@ onLoad(async (options) => {
 		initCharacterInfo()
 		await nextTick()
 		await syncTimelineViewportWidth()
-		processPhaseExperiences()
 	} catch (e) {
 		console.error('load error', e)
 		loadError.value = '加载失败'
@@ -1176,4 +1160,15 @@ onUnload(() => {
 	}
 }
 /* #endif */
+
+.name-dialog { background: var(--vus-surface-card); border-radius: var(--qs-round); box-shadow: var(--qs-pop-shadow); box-sizing: border-box; max-width: 94vw; }
+.name-dialog-input { background: var(--qs-field); border: var(--qs-stroke); border-radius: var(--qs-field-round); color: var(--vus-text-title); box-sizing: border-box; }
+.name-dialog-input:focus-within { border-color: #ad774c; box-shadow: 0 0 0 2px rgba(138,75,42,.08); }
+.name-dialog-title { color: var(--qs-brand-deep); font-family: var(--vus-font-serif); font-weight: 700; overflow-wrap: anywhere; }
+@media (orientation: landscape) and (max-height: 540px) {
+	.name-dialog { max-width: 620px; max-height: 88vh; overflow-y: auto; border-radius: 16px; }
+	.name-dialog-input { font-size: 15px; padding: 10px 12px; border-radius: 9px; }
+	.name-dialog-input { height: 44px; padding: 0 12px; }
+	.name-dialog-title { font-size: 17px; }
+}
 </style>

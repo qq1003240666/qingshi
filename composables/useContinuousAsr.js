@@ -21,7 +21,7 @@ const AUTH_CACHE_MS = 120000 // 鉴权参数复用时长
 const PRE_BUFFER_LIMIT = 24 // 建连期间缓存的音频帧数（约 4.6s）
 const RESUME_QUIET_MS = 250 // 恢复监听后忽略的静音时长（避免播报尾音）
 
-export function useContinuousAsr({ onSend, debugTag = 'CONTINUOUS_ASR' } = {}) {
+export function useContinuousAsr({ onSend, onUtterance, debugTag = 'CONTINUOUS_ASR' } = {}) {
 	const isListening = ref(false)
 	const volume = ref(0)
 	const partialText = ref('')
@@ -155,12 +155,23 @@ export function useContinuousAsr({ onSend, debugTag = 'CONTINUOUS_ASR' } = {}) {
 						const candidates = [resultText, finalText, partialText.value]
 							.map(item => String(item || '').trim())
 						const text = candidates.reduce((longest, item) => (item.length > longest.length ? item : longest), '')
+						// 断句时长要在 resetUtterance 之前取，供上层判断“是不是只说了半句”
+						const durationMs = utteranceStartTs ? Math.max(Date.now() - utteranceStartTs, 0) : 0
 						session = null
 						connecting = false
 						isConnecting.value = false
 						resetUtterance()
 						prefetchAuth()
 						if (!text || destroyed || !isListening.value || paused) return
+						// onUtterance 按“段”回调，由上层决定是否提交；onSend 保持旧行为直接提交
+						if (typeof onUtterance === 'function') {
+							try {
+								onUtterance({ text, durationMs })
+							} catch (error) {
+								logInfo(debugTag, 'onUtterance failed', error)
+							}
+							return
+						}
 						if (typeof onSend === 'function') onSend(text)
 					},
 					onError: (error) => {

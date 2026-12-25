@@ -1,6 +1,5 @@
 <template>
 	<view class="life-container">
-		<h5-back-btn />
 		<scroll-view class="page-scroll" scroll-y="true" :show-scrollbar="false">
 			<view class="life-inner-wrapper">
 				<!-- 头部信息 -->
@@ -173,9 +172,6 @@ const CONSTS = {
 	SCROLL_DEBOUNCE_TIME: 5,
 	SCROLL_TIMEOUT_DELAY: 50,
 	MAX_AGE: 120,
-	PHASE_EVENT_HEIGHT: 20,
-	PHASE_EVENT_GAP: 8,
-	PHASE_EVENT_BASE_TOP: 120,
 	MAX_PHASE_EVENT_LAYER: 3
 }
 
@@ -246,7 +242,7 @@ const nearestExperiences = ref([])
 const scrollLeftValue = ref(0)
 // 时间轴实际滚动位置：用户拖动时实时更新，用于判定离中心光标最近的事件节点
 const timelineScrollLeft = ref(0)
-const processedPhaseExperiences = ref([])
+const processedPhaseExperiences = computed(processPhaseExperiences)
 const granularityOptions = ref([{ label: '5年/屏幕宽度', value: 5 }, { label: '1年/屏幕宽度', value: 1 }])
 const granularityIndex = ref(1)
 const activeFilterLabel = ref('')
@@ -470,32 +466,30 @@ function getExperienceDateDesc(exp) {
 }
 function setFilterLabel(label) {
 	activeFilterLabel.value = label
-	processPhaseExperiences()
 	calculateNearestExperiences()
 }
 
 function processPhaseExperiences() {
-	if (!character.value.birthday || filteredLifeExperiences.value.length === 0) { processedPhaseExperiences.value = []; return }
+	if (!character.value.birthday || filteredLifeExperiences.value.length === 0) { return [] }
 	const phaseExps = filteredLifeExperiences.value.filter(e => e.is_phase_event && e.start_date && e.end_date).sort((a, b) => toDateNumber(a.start_date) - toDateNumber(b.start_date))
-	const ph = CONSTS.PHASE_EVENT_HEIGHT * rpxToPxRatio, pg = CONSTS.PHASE_EVENT_GAP * rpxToPxRatio, bt = CONSTS.PHASE_EVENT_BASE_TOP * rpxToPxRatio
 	const occ = []
 	const tss = String(timelineStartDate.value || '').trim()
-	if (!tss) { processedPhaseExperiences.value = []; return }
-	processedPhaseExperiences.value = phaseExps.map(exp => {
+	if (!tss) { return [] }
+	return phaseExps.map(exp => {
 		const sm = getTotalMonthsBetweenDates(tss, exp.start_date), em = getTotalMonthsBetweenDates(tss, exp.end_date)
 		const left = sm * monthUnitWidth.value
 		const width = Math.max((em - sm) * monthUnitWidth.value, monthUnitWidth.value)
-		let top = bt, zi = 1, oc = 0
+		let zi = 1, oc = 0
 		for (const o of occ) {
 			if (!(em <= o.startMonths || sm >= o.endMonths)) {
 				oc++
-				if (oc < CONSTS.MAX_PHASE_EVENT_LAYER) { top = bt - (oc * (ph + pg)); zi = oc + 1 }
+				if (oc < CONSTS.MAX_PHASE_EVENT_LAYER) { zi = oc + 1 }
 			}
 		}
 		// 同一时间超过 MAX_PHASE_EVENT_LAYER 个阶段事件，多余的不显示
 		if (oc >= CONSTS.MAX_PHASE_EVENT_LAYER) return null
-		occ.push({ startMonths: sm, endMonths: em, top, height: ph })
-		return { ...exp, left, width, top, zIndex: zi, label: exp.label || 'record' }
+		occ.push({ startMonths: sm, endMonths: em })
+		return { ...exp, left, width, zIndex: zi, label: exp.label || 'record' }
 	}).filter(Boolean)
 }
 function isExperienceInCurrentRange(exp) {
@@ -622,7 +616,7 @@ function switchGranularity(index) {
 	if (!isCalendarMode.value && granularityIndex.value === index) return
 	isCalendarMode.value = false
 	granularityIndex.value = index
-	nextTick(() => { processPhaseExperiences(); scrollToTargetYear(currentLeftYear.value, currentLeftMonth.value); calculateNearestExperiences() })
+	nextTick(() => { scrollToTargetYear(currentLeftYear.value, currentLeftMonth.value); calculateNearestExperiences() })
 }
 function toggleCalendarMode() {
 	if (!isCalendarMode.value) { calendarYear.value = currentLeftYear.value || new Date().getFullYear(); calendarMonth.value = currentLeftMonth.value || (new Date().getMonth() + 1) }
@@ -675,7 +669,6 @@ function initCharacterInfo() {
 	currentDate.value = `${character.value.deathYear}-${String(character.value.deathMonth).padStart(2, '0')}-01`
 	nearest5YearScale.value = character.value.deathYear
 	scrollLeftValue.value = 0
-	processPhaseExperiences()
 	calculateNearestExperiences()
 }
 
@@ -727,7 +720,6 @@ onLoad(async options => {
 			initCharacterInfo()
 			await nextTick()
 			await syncTimelineViewportWidth()
-			processPhaseExperiences()
 			calculateNearestExperiences()
 		} else { loadError.value = res?.message || '分享不存在或已删除' }
 	} catch (e) { loadError.value = '加载失败' } finally { loading.value = false }

@@ -1,7 +1,12 @@
 export const APP_CONFIG = {
 	appName: '青史永存',
+	qinglingStoryUrl: 'https://oss.iyouwc.cn/base/qingling-story-v1.jpg',
 	// 生涯与宣纸族谱共用的山水图，留空或加载失败时使用轻量图标。
 	archiveLandscapeUrl: 'https://oss.iyouwc.cn/base/qingshi-landscape.jpg',
+	familyPlaques: {
+		wood: ['https://oss.iyouwc.cn/base/qingshi-pine-m-v1.png', 'https://oss.iyouwc.cn/base/qingshi-bamboo-f-v1.png'],
+		ink: ['https://oss.iyouwc.cn/base/qingshi-onyx-m-v1.png', 'https://oss.iyouwc.cn/base/qingshi-lotus-f-v1.png'],
+	},
 	// 后端API地址
 	apiBaseUrl: 'https://api.iyouwc.cn',
 	// 个人主页静态托管地址

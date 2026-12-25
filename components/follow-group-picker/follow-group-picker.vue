@@ -410,4 +410,13 @@ function handleCancelFollow() {
 	}
 }
 /* #endif */
+
+.follow-picker-card { background: var(--vus-surface-card); border-radius: var(--qs-round); box-shadow: var(--qs-pop-shadow); box-sizing: border-box; max-width: 94vw; }
+.follow-remark-input { background: var(--qs-field); border: var(--qs-stroke); border-radius: var(--qs-field-round); color: var(--vus-text-title); box-sizing: border-box; }
+.follow-remark-input:focus-within { border-color: #ad774c; box-shadow: 0 0 0 2px rgba(138,75,42,.08); }
+@media (orientation: landscape) and (max-height: 540px) {
+	.follow-picker-card { max-width: 620px; max-height: 88vh; overflow-y: auto; border-radius: 16px; }
+	.follow-remark-input { font-size: 15px; padding: 10px 12px; border-radius: 9px; }
+	.follow-remark-input { height: 44px; padding: 0 12px; }
+}
 </style>

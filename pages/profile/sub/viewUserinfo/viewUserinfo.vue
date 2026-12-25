@@ -1,6 +1,5 @@
 <template>
 	<view class="vus-page vus-pa-16" style="padding-bottom: 120rpx;">
-		<h5-back-btn />
 		<view class="vus-panel vus-radius-base vus-mb-16 vus-overflow-hidden">
 			<view class="vus-pa-24 vus-bg--brown3">
 				<text class="vus-color--brown vus-text-base vus-font-semibold">基本信息</text>
@@ -1183,4 +1182,18 @@ onLoad(async options => {
 	}
 }
 /* #endif */
+
+.modal-card { background: var(--vus-surface-card); border-radius: var(--qs-round); box-shadow: var(--qs-pop-shadow); box-sizing: border-box; max-width: 94vw; }
+.modal-input { background: var(--qs-field); border: var(--qs-stroke); border-radius: var(--qs-field-round); color: var(--vus-text-title); box-sizing: border-box; }
+.modal-input:focus-within { border-color: #ad774c; box-shadow: 0 0 0 2px rgba(138,75,42,.08); }
+.modal-btn-primary { background: var(--qs-action); color: #fffaf2; border-radius: 999rpx; }
+.modal-btn-primary:active { opacity: .82; }
+.modal-title { color: var(--qs-brand-deep); font-family: var(--vus-font-serif); font-weight: 700; overflow-wrap: anywhere; }
+@media (orientation: landscape) and (max-height: 540px) {
+	.modal-card { max-width: 620px; max-height: 88vh; overflow-y: auto; border-radius: 16px; }
+	.modal-input { font-size: 15px; padding: 10px 12px; border-radius: 9px; }
+	.modal-input { height: 44px; padding: 0 12px; }
+	.modal-btn-primary { font-size: 15px; min-height: 42px; line-height: 42px; padding-top: 0; padding-bottom: 0; }
+	.modal-title { font-size: 17px; }
+}
 </style>

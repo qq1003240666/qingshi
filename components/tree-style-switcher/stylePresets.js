@@ -277,6 +277,8 @@ export const CANVAS_STYLE_PRESETS = [
 ]
 
 // ── 卡片样式预设 ────────────────────────────────────────────────────────
+// 说明：族谱与组织关系树现在都通过 FamilyPlaque 渲染牌面（读 APP_CONFIG.familyPlaques 的 OSS 牌面图），
+// 下面 texture/plateBase/crown 仅作为旧本地贴图方案的兜底数据保留，对应的 static/textures 已移到 archive/textures 不参与打包。
 
 export const CARD_STYLE_PRESETS = [
 	{

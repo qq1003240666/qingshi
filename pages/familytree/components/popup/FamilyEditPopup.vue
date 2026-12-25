@@ -624,4 +624,11 @@ function findMemberContext(uid) {
 	margin-top: 4rpx;
 	width: 100%;
 }
+
+.edit-popup { background: var(--vus-surface-card); border-radius: var(--qs-round); box-shadow: var(--qs-pop-shadow); box-sizing: border-box; max-width: 94vw; }
+.popup-body { min-height: 0; }
+@media (orientation: landscape) and (max-height: 540px) {
+	.edit-popup { max-width: 620px; max-height: 88vh; overflow-y: auto; border-radius: 16px; }
+	.popup-body { padding: 12px 16px; }
+}
 </style>

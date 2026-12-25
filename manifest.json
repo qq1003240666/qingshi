@@ -60,6 +60,10 @@
             "postcss" : true
         },
         "usingComponents" : true,
+        /* 分包优化：把仅被分包页面引用的 js 打进对应分包，减小主包体积 */
+        "optimization" : {
+            "subPackages" : true
+        },
         "permission" : {
             "scope.userLocation" : {
                 "desc" : "事件需要选择位置"

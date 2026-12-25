@@ -1,20 +1,15 @@
 <template>
 	<view class="avatar-list-page">
-		<h5-back-btn />
 		<scroll-view scroll-y class="avatar-scroll" show-scrollbar="false" enhanced>
 			<!-- Hero 区：统一发现页子功能风格 -->
 			<view class="avatar-hero">
-				<!-- 青莲同心双环装饰（与 discover.vue 入口 card-avatar 造型呼应） -->
-				<view class="avatar-hero-deco">
-					<view class="avatar-hero-ring ring-outer"></view>
-					<view class="avatar-hero-ring ring-inner"></view>
-				</view>
+				<image class="avatar-scroll-art" src="/static/icons/avatar.png" mode="aspectFit" lazy-load aria-hidden="true" />
 				<view class="avatar-hero-content">
-					<text class="avatar-eyebrow">AI AVATAR</text>
+					<text class="avatar-eyebrow">声音与记忆</text>
 					<text class="avatar-title vus-fw-700">AI 分身</text>
-					<text class="avatar-desc vus-fs-10">为本人或管理的用户创建 AI 分身，录制声音、填写性格问卷，让 ta 的故事以对话的形式延续。</text>
+					<text class="avatar-desc">为自己或你管理的人物录制声音，留下可以对话的故事。</text>
 				</view>
-				<view class="avatar-create-btn" @click="goCreate">
+				<view v-if="hasAnyAvatar" class="avatar-create-btn" @click="goCreate">
 					<text class="avatar-create-btn-text vus-fs-12 vus-fw-600">+ 创建分身</text>
 				</view>
 			</view>
@@ -25,10 +20,10 @@
 			<!-- 空状态 -->
 			<view v-else-if="!hasAnyAvatar" class="avatar-empty">
 				<view class="avatar-empty-icon">
-					<text class="avatar-empty-emoji">🤖</text>
+					<image class="avatar-symbol" src="/static/icons/first-page.png" mode="aspectFit" lazy-load />
 				</view>
 				<text class="avatar-empty-title vus-fs-16 vus-fw-700">还没有 AI 分身</text>
-				<text class="avatar-empty-desc vus-fs-10">点击上方「创建分身」，录制声音并填写问卷即可生成专属分身。</text>
+				<text class="avatar-empty-desc vus-fs-10">先为分身起个名字，之后再录音、填写性格问卷。</text>
 				<view class="avatar-empty-btn" @click="goCreate">去创建分身</view>
 			</view>
 
@@ -41,31 +36,47 @@
 					</view>
 					<view v-if="group.list.length" class="avatar-group-list">
 						<view v-for="item in group.list" :key="item.avatar_id" class="avatar-item" @click="goDetail(item.avatar_id)">
-							<image class="avatar-item-icon" :src="item.avatar_icon || getUserDisplay(item.target_uid).avatar || defaultAvatar" mode="aspectFill" />
-							<view class="avatar-item-main">
-								<view class="avatar-item-name-row">
-									<text class="avatar-item-name vus-fs-14 vus-fw-600">{{ item.avatar_name || '未命名分身' }}</text>
-									<text class="avatar-item-tag" :class="`tag-${item.status}`">{{ statusText(item.status) }}</text>
+							<view class="avatar-item-head">
+								<image class="avatar-item-icon" :src="item.avatar_icon || getUserDisplay(item.target_uid).avatar || defaultAvatar" mode="aspectFill" />
+								<view class="avatar-item-main">
+									<view class="avatar-item-name-row">
+										<text class="avatar-item-name vus-fw-700">{{ item.avatar_name || '未命名分身' }}</text>
+										<text class="avatar-item-tag" :class="`tag-${item.status}`">{{ statusText(item.status) }}</text>
+									</view>
+									<text class="avatar-item-target">归属：{{ getUserDisplay(item.target_uid).nickname || '加载中...' }}</text>
+									<view class="avatar-item-steps">
+										<view class="step-chip" :class="voiceStepClass(item)">
+											<view class="step-mark"></view>
+											<text class="step-label">声音</text>
+										</view>
+										<view class="step-chip" :class="skillStepClass(item)">
+											<view class="step-mark"></view>
+											<text class="step-label">性格</text>
+										</view>
+										<view class="step-chip" :class="permStepClass(item)">
+											<view class="step-mark"></view>
+											<text class="step-label">权限</text>
+										</view>
+									</view>
 								</view>
-								<text class="avatar-item-target vus-fs-10">归属：{{ getUserDisplay(item.target_uid).nickname || '加载中...' }}</text>
-								<view class="avatar-item-steps">
-									<text class="step-dot" :class="voiceStepClass(item)">声音{{ voiceStepText(item) }}</text>
-									<text class="step-dot" :class="skillStepClass(item)">性格{{ skillStepText(item) }}</text>
-									<text class="step-dot" :class="permStepClass(item)">权限{{ permStepText(item) }}</text>
+								<view v-if="item.status === 'active'" class="avatar-chat-btn" @click.stop="openChat(item)">
+									<text class="avatar-chat-text">对话</text>
 								</view>
 							</view>
-							<view class="avatar-item-actions">
-								<view v-if="item.status === 'active'" class="avatar-action-btn share" aria-label="分享二维码" @click.stop="openShare(item)">
-									<QrCodeIcon :size="28" color="#a37342" />
+
+							<view class="avatar-item-foot">
+								<view class="avatar-foot-del" @click.stop="confirmDelete(item)">
+									<uni-icons type="trash" size="13" color="var(--qs-danger)"></uni-icons>
+									<text class="avatar-foot-del-text">删除</text>
 								</view>
-								<view v-if="item.status === 'active'" class="avatar-action-btn chat" @click.stop="openChat(item)">
-									<text class="avatar-action-text vus-fs-10 vus-fw-600">对话</text>
-								</view>
-								<view class="avatar-action-btn config" @click.stop="goDetail(item.avatar_id)">
-									<text class="avatar-action-text vus-fs-10 vus-fw-600">配置</text>
-								</view>
-								<view class="avatar-action-btn del" @click.stop="confirmDelete(item)">
-									<text class="avatar-action-text vus-fs-10 vus-fw-600">删除</text>
+								<view class="avatar-foot-actions">
+									<view v-if="item.status === 'active'" class="avatar-foot-btn" @click.stop="openShare(item)">
+										<image class="avatar-foot-qr" src="/static/icons/qrCode.png" mode="aspectFit" />
+										<text class="avatar-foot-btn-text">二维码</text>
+									</view>
+									<view class="avatar-foot-btn" @click.stop="goDetail(item.avatar_id)">
+										<text class="avatar-foot-btn-text">配置</text>
+									</view>
 								</view>
 							</view>
 						</view>
@@ -105,7 +116,6 @@ import { getUserinfo } from '@/utils/userCache'
 import { logInfo } from '@/utils/logger'
 import AiAvatarFloatingAssistant from '@/components/AiAvatarFloatingAssistant/AiAvatarFloatingAssistant.vue'
 import AiAvatarSharePopup from '@/components/AiAvatarSharePopup.vue'
-import QrCodeIcon from '@/components/QrCodeIcon.vue'
 
 const defaultAvatar = '/static/navigationbar/profile.png'
 
@@ -155,20 +165,11 @@ function voiceStepClass(item) {
 	const s = String(item.voice_status || '')
 	if (s === 'success') return 'step-done'
 	if (s === 'pending') return 'step-pending'
+	if (s === 'failed') return 'step-failed'
 	return 'step-todo'
-}
-function voiceStepText(item) {
-	const s = String(item.voice_status || '')
-	if (s === 'success') return '✓'
-	if (s === 'pending') return '⏳'
-	if (s === 'failed') return '✗'
-	return '○'
 }
 function skillStepClass(item) {
 	return String(item.skill_text || '').trim() ? 'step-done' : 'step-todo'
-}
-function skillStepText(item) {
-	return String(item.skill_text || '').trim() ? '✓' : '○'
 }
 function permStepClass(item) {
 	const perm = item.permission || {}
@@ -181,9 +182,6 @@ function permStepClass(item) {
 		entriesOpen = true
 	}
 	return vis && entriesOpen ? 'step-done' : 'step-todo'
-}
-function permStepText(item) {
-	return permStepClass(item) === 'step-done' ? '✓' : '○'
 }
 
 async function confirmDelete(item) {
@@ -295,9 +293,9 @@ onPullDownRefresh(() => {
 	padding: 0;
 	box-sizing: border-box;
 	background:
-		radial-gradient(circle at top right, rgba(110, 90, 143, 0.18), transparent 30%),
+		radial-gradient(circle at top right, rgba(138, 75, 42, 0.18), transparent 30%),
 		radial-gradient(circle at left 60%, rgba(214, 170, 122, 0.12), transparent 28%),
-		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f5f4f8 36%, #f7f8fb 100%);
+		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f9f3e9 36%, #f4ebdc 100%);
 }
 
 .avatar-scroll {
@@ -310,61 +308,28 @@ onPullDownRefresh(() => {
 .avatar-hero {
 	position: relative;
 	overflow: hidden;
-	padding: 40rpx 30rpx;
+	padding: 30rpx;
 	margin-bottom: 24rpx;
-	background: linear-gradient(135deg, #f8f5fc 0%, #ede7f5 48%, #e8def3 100%);
+	background: linear-gradient(115deg, #fffaf1, #f3e5d1);
 	border-radius: 30rpx;
-	box-shadow: 0 16rpx 38rpx rgba(63, 47, 31, 0.07);
-	border: 2rpx solid rgba(110, 90, 143, 0.16);
+	box-shadow: var(--vus-shadow-sm);
+	border: 2rpx solid rgba(138, 75, 42, 0.16);
 	display: flex;
 	flex-direction: column;
 	gap: 12rpx;
-	animation: hero-fade-in 0.5s ease-out;
+	border-top: 5rpx double #cbb28f;
 }
 
-@keyframes hero-fade-in {
-	from { opacity: 0; transform: translateY(12rpx); }
-	to   { opacity: 1; transform: translateY(0); }
-}
 
 /* 青莲同心双环装饰（与 discover.vue 入口 card-avatar 造型呼应） */
-.avatar-hero-deco {
+.avatar-scroll-art {
 	position: absolute;
-	right: -40rpx;
-	top: -30rpx;
-	width: 220rpx;
-	height: 220rpx;
-	pointer-events: none;
+	top: 34rpx;
+	right: 24rpx;
+	width: 136rpx;
+	height: 136rpx;
+	opacity: 0.72;
 }
-
-.avatar-hero-ring {
-	position: absolute;
-	border-radius: 50%;
-	border: 2rpx solid rgba(110, 90, 143, 0.34);
-	background: rgba(110, 90, 143, 0.08);
-}
-
-.avatar-hero-ring.ring-outer {
-	right: 0;
-	top: 0;
-	width: 180rpx;
-	height: 180rpx;
-}
-
-.avatar-hero-ring.ring-inner {
-	right: 36rpx;
-	top: 36rpx;
-	width: 108rpx;
-	height: 108rpx;
-	background: rgba(110, 90, 143, 0.14);
-	animation: ring-pulse 4s ease-in-out infinite;
-}
-
-@keyframes ring-pulse {
-	0%, 100% { transform: scale(1);   opacity: 0.8; }
-	50%      { transform: scale(1.06); opacity: 1; }
-}
-
 .avatar-hero-content {
 	position: relative;
 	z-index: 1;
@@ -374,22 +339,30 @@ onPullDownRefresh(() => {
 }
 
 .avatar-eyebrow {
-	letter-spacing: 4rpx;
-	font-size: 20rpx;
-	color: #6e5a8f;
+	position: relative;
+	z-index: 1;
+	align-self: flex-start;
+	border-left: 4rpx solid #9b4733;
+	padding-left: 12rpx;
+	font-size: 23rpx;
+	letter-spacing: 2rpx;
+	color: var(--vus-accent);
 }
 
 .avatar-title {
+	font-family: "Songti SC", SimSun, serif;
+	overflow-wrap: anywhere;
 	font-size: 44rpx;
 	line-height: 1.25;
-	color: #3d2f5c;
+	color: var(--qs-brand-deep);
 	letter-spacing: 2rpx;
 }
 
 .avatar-desc {
+	font-size: 25rpx;
 	line-height: 1.7;
-	color: #7a6c94;
-	max-width: 80%;
+	color: var(--qs-subtle);
+	max-width: 74%;
 }
 
 .avatar-create-btn {
@@ -399,8 +372,8 @@ onPullDownRefresh(() => {
 	margin-top: 8rpx;
 	padding: 16rpx 30rpx;
 	border-radius: 999rpx;
-	background: linear-gradient(135deg, #6e5a8f 0%, #8b72b0 100%);
-	box-shadow: 0 12rpx 24rpx rgba(110, 90, 143, 0.28);
+	background: linear-gradient(135deg, var(--qs-brand) 0%, var(--qs-brand-deep) 100%);
+	box-shadow: 0 12rpx 24rpx rgba(138, 75, 42, 0.28);
 	transition: transform 0.2s ease, opacity 0.2s ease;
 }
 
@@ -418,8 +391,8 @@ onPullDownRefresh(() => {
 	padding: 80rpx 28rpx;
 	text-align: center;
 	border-radius: 30rpx;
-	background: rgba(255, 255, 255, 0.94);
-	box-shadow: 0 16rpx 38rpx rgba(63, 47, 31, 0.07);
+	background: var(--vus-surface-card);
+	box-shadow: var(--vus-shadow-sm);
 	border: 2rpx solid rgba(208, 184, 156, 0.18);
 	color: var(--vus-text-secondary);
 }
@@ -431,8 +404,8 @@ onPullDownRefresh(() => {
 	align-items: center;
 	gap: 14rpx;
 	border-radius: 30rpx;
-	background: rgba(255, 255, 255, 0.94);
-	box-shadow: 0 16rpx 38rpx rgba(63, 47, 31, 0.07);
+	background: var(--vus-surface-card);
+	box-shadow: var(--vus-shadow-sm);
 	border: 2rpx solid rgba(208, 184, 156, 0.18);
 	margin-bottom: 24rpx;
 }
@@ -441,25 +414,22 @@ onPullDownRefresh(() => {
 	width: 120rpx;
 	height: 120rpx;
 	border-radius: 50%;
-	background: radial-gradient(circle at 30% 25%, #f0e8fa 0%, #d4c3e8 100%);
+	background: radial-gradient(circle at 30% 25%, #fff7ea 0%, #eadcc4 100%);
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	box-shadow: 0 14rpx 30rpx rgba(110, 90, 143, 0.18);
+	box-shadow: 0 14rpx 30rpx rgba(138, 75, 42, 0.18);
 	margin-bottom: 6rpx;
 }
 
-.avatar-empty-emoji {
-	font-size: 56rpx;
-	line-height: 1;
-}
+.avatar-symbol { width: 112rpx; height: 72rpx; }
 
 .avatar-empty-title {
-	color: #3d2f5c;
+	color: var(--qs-brand-deep);
 }
 
 .avatar-empty-desc {
-	color: #8c7fa4;
+	color: #69614f;
 	text-align: center;
 	line-height: 1.7;
 }
@@ -470,8 +440,8 @@ onPullDownRefresh(() => {
 	border-radius: 999rpx;
 	font-size: 26rpx;
 	font-weight: 600;
-	color: #6e5a8f;
-	background: rgba(110, 90, 143, 0.12);
+	color: var(--qs-brand);
+	background: rgba(138, 75, 42, 0.12);
 }
 
 /* ---------- 列表 ---------- */
@@ -490,12 +460,15 @@ onPullDownRefresh(() => {
 }
 
 .avatar-group-title {
-	color: #3d2f5c;
+	color: var(--qs-brand-deep);
+	font-family: "Songti SC", SimSun, serif;
+	padding-left: 14rpx;
+	border-left: 5rpx solid #9b4733;
 }
 
 .avatar-group-count {
-	color: #6e5a8f;
-	background: rgba(110, 90, 143, 0.12);
+	color: var(--qs-brand);
+	background: rgba(138, 75, 42, 0.12);
 	padding: 4rpx 14rpx;
 	border-radius: 16rpx;
 }
@@ -506,149 +479,212 @@ onPullDownRefresh(() => {
 	gap: 18rpx;
 }
 
+/* ---------- 分身卡片 ---------- */
 .avatar-item {
 	display: flex;
-	align-items: center;
-	gap: 20rpx;
-	padding: 24rpx;
-	background: rgba(255, 255, 255, 0.94);
-	border-radius: 30rpx;
-	border: 2rpx solid rgba(208, 184, 156, 0.18);
-	box-shadow: 0 16rpx 38rpx rgba(63, 47, 31, 0.07);
-	transition: transform 0.2s ease, box-shadow 0.2s ease;
+	flex-direction: column;
+	gap: 16rpx;
+	padding: 22rpx 22rpx 16rpx;
+	background: var(--vus-surface-card);
+	border-radius: 26rpx;
+	border: 2rpx solid rgba(208, 184, 156, 0.24);
+	box-shadow: 0 8rpx 22rpx rgba(126, 94, 58, 0.05);
+	transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .avatar-item:active {
-	transform: scale(0.995);
-	box-shadow: 0 8rpx 22rpx rgba(63, 47, 31, 0.08);
+	background: #fdf7ee;
+}
+
+.avatar-item-head {
+	display: flex;
+	align-items: flex-start;
+	gap: 20rpx;
 }
 
 .avatar-item-icon {
-	width: 88rpx;
-	height: 88rpx;
-	border-radius: 22rpx;
-	background: rgba(110, 90, 143, 0.12);
+	width: 96rpx;
+	height: 96rpx;
+	border-radius: 24rpx;
 	flex-shrink: 0;
+	background: rgba(138, 75, 42, 0.12);
+	border: 1rpx solid rgba(208, 184, 156, 0.5);
 }
 
 .avatar-item-main {
 	flex: 1;
+	min-width: 0;
 	display: flex;
 	flex-direction: column;
-	gap: 8rpx;
-	min-width: 0;
+	gap: 6rpx;
 }
 
 .avatar-item-name-row {
 	display: flex;
 	align-items: center;
-	gap: 12rpx;
-}
-
-.avatar-item-name {
-	color: #3d2f5c;
-}
-
-.avatar-item-tag {
-	font-size: 20rpx;
-	padding: 4rpx 14rpx;
-	border-radius: 999rpx;
-}
-
-.tag-active {
-	color: #52c41a;
-	background: rgba(82, 196, 26, 0.12);
-}
-
-.tag-creating {
-	color: #6e5a8f;
-	background: rgba(110, 90, 143, 0.14);
-}
-
-.tag-disabled {
-	color: #999;
-	background: rgba(153, 153, 153, 0.12);
-}
-
-.avatar-item-target {
-	color: #8c7fa4;
-}
-
-.avatar-item-steps {
-	display: flex;
 	gap: 10rpx;
 	flex-wrap: wrap;
 }
 
-.step-dot {
-	font-size: 20rpx;
-	padding: 4rpx 12rpx;
-	border-radius: 10rpx;
+.avatar-item-name {
+	font-family: var(--vus-font-serif);
+	font-size: 32rpx;
+	line-height: 1.35;
+	letter-spacing: 1rpx;
+	color: var(--qs-brand-deep);
+	overflow-wrap: anywhere;
 }
 
-.step-dot.step-done {
-	background: rgba(82, 196, 26, 0.1);
-	color: #52c41a;
+/* 印章感方章状态 */
+.avatar-item-tag {
+	padding: 1rpx 10rpx;
+	border-radius: 6rpx;
+	font-size: 19rpx;
+	line-height: 1.6;
+	letter-spacing: 1rpx;
 }
 
-.step-dot.step-pending {
-	background: rgba(250, 173, 20, 0.1);
-	color: #faad14;
+.tag-active {
+	color: #5f7d63;
+	background: rgba(66, 103, 75, 0.08);
+	border: 1rpx solid rgba(119, 147, 122, 0.5);
 }
 
-.step-dot.step-todo {
-	background: rgba(0, 0, 0, 0.04);
-	color: #bfbfbf;
+.tag-creating {
+	color: var(--qs-brand);
+	background: rgba(138, 75, 42, 0.07);
+	border: 1rpx solid rgba(138, 75, 42, 0.35);
 }
 
-.avatar-item-actions {
-	width: auto;
+.tag-disabled {
+	color: #8b8177;
+	background: rgba(153, 153, 153, 0.06);
+	border: 1rpx solid rgba(160, 150, 138, 0.4);
+}
+
+.avatar-item-target {
+	font-size: 22rpx;
+	line-height: 1.5;
+	color: #69614f;
+	overflow-wrap: anywhere;
+}
+
+/* 三段式完成度：圆点 + 名称 */
+.avatar-item-steps {
 	display: flex;
-	flex-wrap: nowrap;
 	align-items: center;
-	justify-content: flex-end;
-	gap: 10rpx;
-	flex-shrink: 0;
+	flex-wrap: wrap;
+	gap: 18rpx;
+	margin-top: 4rpx;
 }
 
-.avatar-action-btn {
+.step-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 8rpx;
+}
+
+.step-mark {
+	width: 10rpx;
+	height: 10rpx;
+	border-radius: 50%;
+	background: #c9bfb2;
+}
+
+.step-label {
+	font-size: 20rpx;
+	letter-spacing: 1rpx;
+	color: var(--qs-subtle);
+}
+
+.step-chip.step-done .step-mark { background: var(--qs-success); }
+.step-chip.step-done .step-label { color: #5f7d63; }
+.step-chip.step-pending .step-mark { background: #d9a13c; }
+.step-chip.step-pending .step-label { color: #a8762a; }
+.step-chip.step-failed .step-mark { background: var(--qs-danger); }
+.step-chip.step-failed .step-label { color: var(--qs-danger); }
+
+.avatar-chat-btn {
+	flex-shrink: 0;
+	align-self: center;
 	display: flex;
 	align-items: center;
 	justify-content: center;
+	height: 68rpx;
+	padding: 0 30rpx;
+	border-radius: 999rpx;
+	background: linear-gradient(135deg, var(--qs-brand) 0%, var(--qs-brand-deep) 100%);
+	box-shadow: 0 10rpx 20rpx rgba(138, 75, 42, 0.22);
+	transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.avatar-chat-btn:active {
+	transform: scale(0.96);
+	opacity: 0.9;
+}
+
+.avatar-chat-text {
+	font-size: 25rpx;
+	font-weight: 600;
+	letter-spacing: 1rpx;
+	color: #fffaf2;
+}
+
+/* 卡片底栏：删除 × 次要入口 */
+.avatar-item-foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12rpx;
+	padding-top: 14rpx;
+	border-top: 1rpx solid var(--vus-hairline);
+}
+
+.avatar-foot-del {
+	display: inline-flex;
+	align-items: center;
+	gap: 6rpx;
+	padding: 6rpx 4rpx;
+}
+
+.avatar-foot-del-text {
+	font-size: 21rpx;
+	letter-spacing: 1rpx;
+	color: var(--qs-danger);
+}
+
+.avatar-foot-actions {
+	display: flex;
+	align-items: center;
+	gap: 10rpx;
+}
+
+.avatar-foot-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 8rpx;
+	padding: 8rpx 20rpx;
+	border-radius: 999rpx;
+	background: rgba(138, 75, 42, 0.05);
+	border: 2rpx solid rgba(138, 75, 42, 0.16);
+}
+
+.avatar-foot-btn:active {
+	background: rgba(138, 75, 42, 0.12);
+}
+
+.avatar-foot-btn-text {
+	font-size: 21rpx;
+	letter-spacing: 1rpx;
+	color: var(--qs-brand);
+}
+
+.avatar-foot-qr {
+	width: 30rpx;
+	height: 30rpx;
 	flex-shrink: 0;
-	padding: 12rpx 18rpx;
-	border-radius: 18rpx;
-	border: 2rpx solid rgba(208, 184, 156, 0.22);
-	white-space: nowrap;
-	transition: transform 0.2s ease;
+	opacity: 0.82;
 }
-
-.avatar-action-btn:active {
-	transform: scale(0.95);
-}
-
-.avatar-action-btn.share {
-	background: rgba(179, 132, 77, 0.09);
-	border-color: rgba(179, 132, 77, 0.24);
-}
-
-.avatar-action-btn.chat {
-	background: rgba(82, 196, 26, 0.08);
-	border-color: rgba(82, 196, 26, 0.26);
-}
-.avatar-action-btn.chat .avatar-action-text { color: #52c41a; }
-
-.avatar-action-btn.config {
-	background: rgba(110, 90, 143, 0.1);
-	border-color: rgba(110, 90, 143, 0.22);
-}
-.avatar-action-btn.config .avatar-action-text { color: #6e5a8f; }
-
-.avatar-action-btn.del {
-	background: rgba(255, 77, 79, 0.06);
-	border-color: rgba(255, 77, 79, 0.2);
-}
-.avatar-action-btn.del .avatar-action-text { color: #ff4d4f; }
 
 /* ---------- 底部提示 ---------- */
 .avatar-tips {
@@ -656,11 +692,11 @@ onPullDownRefresh(() => {
 	padding: 20rpx 24rpx;
 	text-align: center;
 	border-radius: 22rpx;
-	background: rgba(110, 90, 143, 0.06);
+	background: rgba(138, 75, 42, 0.06);
 }
 
 .avatar-tips-text {
-	color: #8c7fa4;
+	color: #69614f;
 }
 
 /* #ifdef H5 */
@@ -690,22 +726,45 @@ onPullDownRefresh(() => {
 	}
 
 	.avatar-item {
-		padding: 16px;
+		padding: 16px 16px 12px;
 		gap: 12px;
-		flex-wrap: wrap;
 		border-radius: 16px;
 	}
 
 	.avatar-item-icon {
-		width: 56px;
-		height: 56px;
-		border-radius: 14px;
+		width: 48px;
+		height: 48px;
+		border-radius: 12px;
 	}
 
-	.avatar-item-actions {
-		width: 100%;
-		justify-content: flex-end;
+	.avatar-chat-btn {
+		height: 34px;
+		padding: 0 16px;
+	}
+
+	.avatar-chat-text {
+		font-size: 13px;
+	}
+
+	.avatar-foot-btn {
+		padding: 6px 12px;
+		gap: 5px;
+	}
+
+	.avatar-foot-btn-text,
+	.avatar-foot-del-text {
+		font-size: 12px;
+	}
+
+	.avatar-foot-qr {
+		width: 16px;
+		height: 16px;
 	}
 }
 /* #endif */
+
+.avatar-item-name-row { flex-wrap: wrap; }
+.avatar-item-name, .avatar-item-target { overflow-wrap: anywhere; }
+
+
 </style>

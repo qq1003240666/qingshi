@@ -38,7 +38,7 @@
 
 	<!-- 聊天弹窗 -->
 	<view v-if="isChatOpen" class="ai-chat-mask" @click="closeChat">
-		<view class="ai-chat-popup" @click.stop>
+		<view class="ai-chat-popup" :class="{ 'interview-skin': assistantMode === 'interview' }" :style="chatPopupStyle" @click.stop>
 			<!-- 弹窗头部 -->
 			<view class="chat-header">
 				<view class="chat-header-close" @click="closeChat">
@@ -75,6 +75,53 @@
 				</view>
 			</view>
 
+			<!-- 模式切换：助手 / 访谈 -->
+			<view class="mode-switch-bar">
+				<view class="mode-switch">
+					<view class="mode-switch-item" :class="{ 'mode-switch-active': assistantMode === 'normal' }" @click="setAssistantMode('normal')">助手</view>
+					<view class="mode-switch-item" :class="{ 'mode-switch-active': assistantMode === 'interview' }" @click="setAssistantMode('interview')">访谈</view>
+				</view>
+				<text v-if="assistantMode === 'interview'" class="mode-switch-tip">口述记录</text>
+			</view>
+
+			<!-- 访谈归属：正在为谁做访谈 -->
+			<view v-if="assistantMode === 'interview'" class="interview-owner-bar" @click="openInterviewOwnerPicker">
+				<image class="interview-owner-avatar" :src="interviewOwner.avatar || currentUserAvatar" mode="aspectFill" />
+				<view class="interview-owner-copy">
+					<text class="interview-owner-title">正在为「{{ interviewOwner.nickname || '我' }}」做访谈</text>
+					<text class="interview-owner-sub">青灵会陪你慢慢说，整理好再确认写入</text>
+				</view>
+				<text class="interview-owner-switch">切换</text>
+			</view>
+
+			<!-- 访谈归属选择弹窗：头像 + 昵称列表 -->
+			<view v-if="interviewOwnerVisible" class="interview-owner-mask" @click="interviewOwnerVisible = false">
+				<view class="interview-owner-sheet" @click.stop>
+					<view class="interview-owner-sheet-head">
+						<text class="interview-owner-sheet-title">为谁记录这段访谈</text>
+						<text class="interview-owner-sheet-close" @click="interviewOwnerVisible = false">×</text>
+					</view>
+					<scroll-view scroll-y class="interview-owner-sheet-list" :show-scrollbar="false">
+						<view v-if="interviewOwnerLoading" class="interview-owner-sheet-empty">正在加载…</view>
+						<view v-else-if="!interviewOwnerOptions.length" class="interview-owner-sheet-empty">暂无可选记录对象</view>
+						<view
+							v-for="item in interviewOwnerOptions"
+							:key="item.target_uid"
+							class="interview-owner-sheet-item"
+							:class="{ 'interview-owner-sheet-item-active': item.target_uid === interviewOwner.target_uid }"
+							@click="selectInterviewOwner(item)"
+						>
+							<image class="interview-owner-sheet-avatar" :src="item.avatar || defaultAvatar" mode="aspectFill" />
+							<view class="interview-owner-sheet-copy">
+								<text class="interview-owner-sheet-name">{{ item.nickname || '未命名' }}</text>
+								<text class="interview-owner-sheet-type">{{ interviewOwnerTypeText(item.target_type) }}</text>
+							</view>
+							<text v-if="item.target_uid === interviewOwner.target_uid" class="interview-owner-sheet-check">✓</text>
+						</view>
+					</scroll-view>
+				</view>
+			</view>
+
 			<!-- 聊天记录 -->
 			<scroll-view 
 				class="chat-scroll" 
@@ -84,12 +131,11 @@
 				scroll-with-animation
 			>
 				<view class="chat-list">
-					<view 
-						v-for="item in chatList" 
-						:key="item.id" 
-						class="chat-item" 
-						:class="`chat-item-${item.role}`"
-					>
+					<template v-for="item in chatList" :key="item.id">
+						<view v-if="item.role === 'divider'" class="chat-mode-divider">
+							<text class="chat-mode-divider-text">{{ item.content }}</text>
+						</view>
+						<view v-else class="chat-item" :class="`chat-item-${item.role}`">
 						<view class="chat-avatar">
 							<image v-if="item.role === 'user'" class="chat-avatar-img" :src="currentUserAvatar" mode="aspectFill" />
 							<image v-else class="chat-avatar-img" src="/static/base/qingling.png" mode="aspectFit" />
@@ -144,6 +190,7 @@
 							</view>
 						</view>
 					</view>
+					</template>
 
 					<view v-if="isListening" class="chat-item chat-item-ai">
 						<view class="chat-avatar">
@@ -217,7 +264,7 @@
 						<textarea
 						v-model="inputText"
 						class="text-input"
-						:placeholder="assistantPlaceholder"
+						:placeholder="assistantMode === 'interview' ? '也可以打字补充，我会一起整理' : assistantPlaceholder"
 						confirm-type="send"
 						:auto-height="true"
 						maxlength="200"
@@ -240,8 +287,30 @@
 					</button>
 				</view>
 
+				<!-- 访谈模式：草稿 + 监听开关 -->
+				<view v-if="assistantMode === 'interview'" class="interview-dock">
+					<view v-if="interviewSession.hasDraft.value" class="interview-draft">
+						<text class="interview-draft-label">正在记录</text>
+						<text class="interview-draft-text">{{ interviewSession.draftText.value }}</text>
+					</view>
+					<view v-if="interviewSession.hasDraft.value" class="interview-manual-btn" @click="handleInterviewSubmitNow">
+						<text class="interview-manual-text">我说完了，开始分析</text>
+					</view>
+					<view
+						class="interview-listen-btn"
+						:class="{ 'interview-listen-active': interviewSession.isListening.value, 'interview-listen-busy': interviewSession.isJudging.value }"
+						@click="toggleInterviewListening"
+					>
+						<view class="interview-wave">
+							<view v-for="n in 5" :key="n" class="interview-wave-bar" :style="{ animationDelay: `${(n - 1) * 90}ms` }"></view>
+						</view>
+						<text class="interview-listen-text">{{ interviewListenText }}</text>
+					</view>
+					<text class="interview-dock-hint">{{ interviewDockHint }}</text>
+				</view>
+
 				<!-- 语音按钮 -->
-				<view class="voice-area">
+				<view v-if="assistantMode !== 'interview'" class="voice-area">
 					<view 
 						class="voice-btn" 
 						:class="{ 'voice-btn-active': isRecording, 'voice-btn-disabled': isSending }"
@@ -268,6 +337,7 @@ import { httpRequest } from '@/utils/request'
 import { APP_CONFIG } from '@/config/app'
 import { refreshUnreadMessageCount, syncUnreadMessageCountToTabBarBadge, unreadMessageCount } from '@/utils/messageUnread'
 import { useAsrVoice } from '@/composables/useAsrVoice'
+import { useInterviewSession } from '@/composables/useInterviewSession'
 import { useTtsPlayer } from '@/composables/useTtsPlayer'
 import ttsFileCache from '@/utils/ttsFileCache.js'
 
@@ -417,6 +487,20 @@ const props = defineProps({ hideTrigger: Boolean })
 const isExpanded = ref(false)
 const isChatOpen = ref(false)
 
+// 聊天弹窗高度：统一按整屏高度换算成固定 px。
+// 直接用 85vh 会随页面类型变化（tabBar 页的 vh 不含 tabBar，带原生导航栏的页面还会扣掉导航栏），
+// 于是「添加生涯」「生涯页」「侧边栏」打开时弹窗高度不一致。
+const chatPopupHeight = ref('')
+const chatPopupStyle = computed(() => (chatPopupHeight.value ? { height: chatPopupHeight.value } : {}))
+
+function calcChatPopupHeight() {
+	// #ifndef H5
+	const sysInfo = uni.getWindowInfo ? uni.getWindowInfo() : uni.getSystemInfoSync()
+	const fullHeight = Number(sysInfo.screenHeight || 0) || Number(sysInfo.windowHeight || 0) || 667
+	chatPopupHeight.value = Math.round(fullHeight * 0.75) + 'px'
+	// #endif
+}
+
 // 拖动相关状态
 const fabLeft = ref(0)
 const fabTop = ref(0)
@@ -478,6 +562,7 @@ function initPosition() {
 	const sysInfo = uni.getWindowInfo ? uni.getWindowInfo() : uni.getSystemInfoSync()
 	screenWidth = sysInfo.windowWidth || sysInfo.screenWidth || 375
 	screenHeight = sysInfo.windowHeight || sysInfo.screenHeight || 667
+	calcChatPopupHeight()
 
 	const savedY = uni.getStorageSync('aiButtonY')
 	const savedSide = uni.getStorageSync('aiButtonSide')
@@ -599,6 +684,7 @@ function resetToInitial() {
 	isRecording.value = false
 	isConnecting.value = false
 	isRecognizing.value = false
+	interviewSession.stopListening(true)
 	syncUnreadMessageCountToTabBarBadge()
 
 	// 关闭弹窗和展开状态
@@ -655,6 +741,288 @@ const {
 	},
 })
 
+// ---- 访谈模式 ----
+// 助手与访谈共用同一个弹窗，靠 assistantMode 切换；访谈态使用连续监听 + 后端断句判定。
+const assistantMode = ref('normal')
+const interviewOwner = ref({ target_uid: '', nickname: '', avatar: '' })
+const interviewOwnerOptions = ref([])
+const interviewOwnerVisible = ref(false)
+const interviewOwnerLoading = ref(false)
+// 进入访谈前用户自己的朗读偏好，退出访谈时还原，避免把"访谈必须朗读"写进普通模式
+let voiceEnabledBeforeInterview = null
+
+const interviewSession = useInterviewSession({
+	debugTag: 'AI-FAB-INTERVIEW',
+	getRecentHistory: (limit) => chatList.value
+		.filter(item => item && item.mode === 'interview' && (item.role === 'user' || item.role === 'ai') && String(item.content || '').trim())
+		.slice(-limit)
+		.map(item => ({ role: item.role, content: item.content })),
+	onComplete: (text) => handleInterviewComplete(text),
+	onSpeakHint: (hint) => speakInterviewHint(hint)
+})
+
+const interviewListenText = computed(() => {
+	if (interviewSession.isJudging.value) return '正在判断…'
+	if (interviewSession.isListening.value) return '正在听你说 · 点按暂停'
+	return '点按开始访谈'
+})
+
+const interviewDockHint = computed(() => {
+	if (isSending.value) return '青灵正在整理，稍等一下…'
+	if (interviewSession.isJudging.value) return '正在判断这句话说完没有…'
+	if (interviewSession.phase.value === 'merging') return '继续说，我在记…'
+	if (!interviewSession.isListening.value) return '点一下开始，说完停顿一下就好'
+	return '想到哪说到哪，我会把话接起来'
+})
+
+function getMyInterviewOwner() {
+	const myUid = String(uni.getStorageSync(APP_CONFIG.storageKeys.myUid) || '').trim()
+	const allUserinfo = uni.getStorageSync(APP_CONFIG.storageKeys.allUserinfo) || {}
+	const info = allUserinfo[myUid]?.data || {}
+	return {
+		target_uid: myUid,
+		nickname: info.nickname || info.username || '我',
+		avatar: info.avatar_display_url || info.avatar || info.avatar_url || ''
+	}
+}
+
+function ensureInterviewOwner() {
+	if (String(interviewOwner.value?.target_uid || '').trim()) return
+	interviewOwner.value = getMyInterviewOwner()
+}
+
+function interviewOwnerTypeText(type) {
+	const map = { self: '本人', virtual: '虚拟用户', managed: '被管理用户' }
+	return map[type] || '用户'
+}
+
+async function openInterviewOwnerPicker() {
+	interviewOwnerVisible.value = true
+	if (interviewOwnerOptions.value.length || interviewOwnerLoading.value) return
+	interviewOwnerLoading.value = true
+	try {
+		const response = await httpRequest('/ai_avatar/target_candidates', {}, { method: 'GET', showErrorToast: false })
+		if (response.code === 200 && response.data) {
+			interviewOwnerOptions.value = Array.isArray(response.data.candidates) ? response.data.candidates : []
+		}
+	} catch (error) {
+		console.warn('[INTERVIEW] 加载可记录对象失败', error)
+	} finally {
+		interviewOwnerLoading.value = false
+	}
+}
+
+function selectInterviewOwner(item) {
+	interviewOwnerVisible.value = false
+	applyInterviewOwner(item)
+}
+
+function applyInterviewOwner(item) {
+	const nextUid = String(item?.target_uid || '').trim()
+	if (!nextUid || nextUid === interviewOwner.value.target_uid) return
+	// 换人必须清空草稿，否则会把这个人没说完的话记到另一个人名下
+	interviewSession.stopListening()
+	interviewOwner.value = {
+		target_uid: nextUid,
+		nickname: item.nickname || '未命名',
+		avatar: item.avatar || ''
+	}
+	const tip = addMessage('ai', `好，我们改为记录「${interviewOwner.value.nickname}」的经历。之前没说完的内容已经清空，你接着说吧。`, null, null, { mode: 'interview' })
+	startInterviewListeningWhenReady(tip)
+}
+
+// 等欢迎语/提示语播完再开麦；如果 TTS 还在忙就隔一会儿重试，避免把自己的播报录进去
+function startInterviewListeningWhenReady(message = null, attempt = 0) {
+	waitForTtsIdle(message?.audioId).then(() => {
+		if (!canInterviewListen()) return
+		if (isTtsBusy()) {
+			if (attempt < 8) {
+				setTimeout(() => startInterviewListeningWhenReady(null, attempt + 1), 800)
+			}
+			return
+		}
+		interviewSession.startListening()
+	})
+}
+
+function addModeDivider(content) {
+	chatList.value.push({
+		id: `divider_${Date.now()}`,
+		role: 'divider',
+		content,
+		mode: assistantMode.value
+	})
+	scrollToBottom()
+}
+
+function setAssistantMode(next) {
+	const target = next === 'interview' ? 'interview' : 'normal'
+	if (assistantMode.value === target) return
+	// 两套录音不能同时跑：切换前先把按住说话的录音彻底停掉
+	destroyAsr()
+	isRecording.value = false
+	isConnecting.value = false
+	isRecognizing.value = false
+	interviewSession.stopListening(true)
+	assistantMode.value = target
+	if (target === 'interview') {
+		ensureInterviewOwner()
+		// 访谈必须能听到青灵的回应：进入时临时开启朗读，退出时还原用户原本的偏好
+		if (voiceEnabledBeforeInterview === null) voiceEnabledBeforeInterview = voiceEnabled.value
+		voiceEnabled.value = true
+		nextTick(() => {
+			const welcomeMsg = addInterviewWelcome()
+			startInterviewListeningWhenReady(welcomeMsg)
+		})
+	} else {
+		if (voiceEnabledBeforeInterview !== null) {
+			voiceEnabled.value = voiceEnabledBeforeInterview
+			voiceEnabledBeforeInterview = null
+		}
+		addModeDivider('已回到普通助手')
+	}
+}
+
+// 进入访谈的欢迎语：同一次会话只发一次，重复切换不重复打扰；发完自动朗读
+function addInterviewWelcome() {
+	// 从 eventEdit 发布成功返回：先接着邀请用户聊下一段（原访谈页行为）
+	if (uni.getStorageSync('interviewPublishSuccess')) {
+		uni.removeStorageSync('interviewPublishSuccess')
+		uni.removeStorageSync('aiPreFillData')
+		return addMessage('ai', '已经成功添加了这段经历，你还想和我聊些什么故事呢？', null, null, { mode: 'interview' })
+	}
+	if (chatList.value.some(item => item && item.interviewWelcome)) return null
+	return addMessage(
+		'ai',
+		'访谈模式已开启。你想到哪说到哪，我会一段一段接住你的话，等你说完再整理成经历。',
+		null,
+		null,
+		{ mode: 'interview', interviewWelcome: true }
+	)
+}
+
+function canInterviewListen() {
+	return isChatOpen.value && assistantMode.value === 'interview' && !isSending.value && !isCareerAnalyzing.value
+}
+
+function isTtsBusy() {
+	return Object.keys(ttsStates).some((id) => {
+		const state = ttsStates[id]?.state
+		return state === TTS_STATE.PLAYING || state === TTS_STATE.SYNTHESIZING
+	})
+}
+
+function waitForTtsIdle(audioId, timeout = 120000, initialDelay = 400) {
+	if (!audioId) return Promise.resolve()
+	return new Promise((resolve) => {
+		const startedAt = Date.now()
+		const tick = () => {
+			const state = getTtsState(audioId)
+			const busy = state === TTS_STATE.PLAYING || state === TTS_STATE.SYNTHESIZING
+			if (!busy || Date.now() - startedAt > timeout) {
+				resolve()
+				return
+			}
+			setTimeout(tick, 250)
+		}
+		// 先等一下，给合成状态一点时间进入 SYNTHESIZING，否则会误判为“已经播完”
+		setTimeout(tick, initialDelay)
+	})
+}
+
+async function speakInterviewHint(hint) {
+	const text = String(hint || '').trim()
+	if (!text || !voiceEnabled.value) return
+	if (!interviewSession.isListening.value) return
+	// 播报前先停录音，避免把提示音录进去；播完再恢复
+	interviewSession.pause()
+	const audioId = generateAudioId()
+	try {
+		await play(audioId, text)
+		await waitForTtsIdle(audioId)
+	} catch (error) {
+		console.warn('[INTERVIEW] 提示播报失败', error)
+	} finally {
+		if (canInterviewListen()) interviewSession.resume()
+	}
+}
+
+function buildInterviewHistory() {
+	const list = chatList.value.filter(item => item && item.mode === 'interview'
+		&& (item.role === 'user' || item.role === 'ai')
+		&& String(item.content || '').trim() && !item.action)
+	const maxChars = APP_CONFIG.aiContextMaxChars || 12000
+	const history = []
+	let totalChars = 0
+	for (let i = list.length - 1; i >= 0; i -= 1) {
+		const length = String(list[i].content).length
+		if (totalChars + length > maxChars) break
+		history.unshift({ role: list[i].role, content: list[i].content })
+		totalChars += length
+	}
+	return history.slice(-30)
+}
+
+function toggleInterviewListening() {
+	if (isSending.value || interviewSession.isJudging.value) {
+		uni.showToast({ title: '青灵正在整理，稍等一下', icon: 'none' })
+		return
+	}
+	if (interviewSession.isListening.value) {
+		// 暂停时保留草稿，方便下次接着记
+		interviewSession.stopListening(true)
+		return
+	}
+	if (!canInterviewListen()) return
+	interviewSession.startListening()
+}
+
+function handleInterviewSubmitNow() {
+	if (isSending.value) return
+	interviewSession.submitNow()
+}
+
+async function handleInterviewComplete(text) {
+	if (isSending.value) return
+	isSending.value = true
+	lastUserMessage.value = text
+	isListening.value = true
+	loadingText.value = '青灵正在整理这段经历…'
+	addMessage('user', text)
+
+	const pages = getCurrentPages()
+	const currentPath = pages.length ? pages[pages.length - 1].route : ''
+	const params = {
+		message: text,
+		pagePath: currentPath || 'pages/career/career',
+		interview: true,
+		target_uid: String(interviewOwner.value?.target_uid || '').trim()
+	}
+	const history = buildInterviewHistory()
+	if (history.length) params.history = history
+
+	let replyMessage = null
+	try {
+		const response = await httpRequest('/ai/chat', params, { showErrorToast: false, timeout: 60000 })
+		if (response.code === 200) {
+			const aiResponse = response.data || {}
+			replyMessage = addMessage('ai', aiResponse.content || '抱歉，我没听懂', aiResponse.action || null)
+		} else {
+			replyMessage = addMessage('ai', response.message || '服务暂时不可用，请稍后再试')
+		}
+	} catch (error) {
+		replyMessage = addMessage('ai', '网络连接失败，请检查网络后重试')
+	} finally {
+		isListening.value = false
+		loadingText.value = defaultLoadingText
+		isSending.value = false
+	}
+
+	// 等朗读播完再恢复监听，否则会把自己的播报当成用户说话
+	await waitForTtsIdle(replyMessage?.audioId)
+	if (canInterviewListen() && !isTtsBusy()) interviewSession.resume()
+}
+
 // 打开聊天弹窗
 function openChat(hintMessage = '') {
 	isChatOpen.value = true
@@ -666,6 +1034,14 @@ function openChat(hintMessage = '') {
 	}
 	nextTick(() => {
 		setTimeout(scrollToBottom, 300)
+		// 从其它入口带着访谈态打开时，自动进入监听（欢迎语播完再开麦）
+		if (assistantMode.value === 'interview') {
+			ensureInterviewOwner()
+			setTimeout(() => {
+				const welcomeMsg = addInterviewWelcome()
+				startInterviewListeningWhenReady(welcomeMsg)
+			}, 400)
+		}
 	})
 }
 
@@ -703,7 +1079,8 @@ function loadHistory() {
 function saveHistory() {
 	try {
 		const maxItems = APP_CONFIG.aiHistoryMaxRounds * 2
-		const toSave = chatList.value.slice(-maxItems)
+		// 模式分隔提示只是展示用，不写入本地历史
+		const toSave = chatList.value.filter(item => item && item.role !== 'divider').slice(-maxItems)
 		// 保存前顺便跑一次缓存淘汰，保证只保留当前活跃 audioId
 		performCacheHousekeeping()
 		// 历史里不需要存 UI 派生字段（按钮/action 等可保存），但 audioId 必须保留
@@ -714,6 +1091,8 @@ function saveHistory() {
 			action: m.action || null,
 			buttons: m.buttons || null,
 			audioId: m.audioId || '',
+			mode: m.mode || 'normal',
+			interviewWelcome: !!m.interviewWelcome,
 			_pendingAction: m._pendingAction || null,
 			_searchName: m._searchName || '',
 		}))
@@ -755,6 +1134,8 @@ function closeChat() {
 	isConnecting.value = false
 	isRecognizing.value = false
 	isChatOpen.value = false
+	// 访谈监听一并停掉，草稿保留，下次打开还能接着记
+	interviewSession.stopListening(true)
 	// 关闭弹窗时停止播放（不删除缓存），避免后台继续朗读
 	try { stopCurrent() } catch (_) {}
 }
@@ -790,6 +1171,8 @@ function addMessage(role, content, action = null, buttons = null, extra = {}) {
 		action,
 		buttons,
 		audioId,
+		mode: extra.mode || assistantMode.value,
+		interviewWelcome: !!extra.interviewWelcome,
 		_pendingAction: extra._pendingAction || null,
 		_searchName: extra._searchName || ''
 	}
@@ -906,10 +1289,19 @@ async function sendText() {
 	lastUserMessage.value = text
 	addMessage('user', text)
 	isListening.value = true
+	// 访谈态打字补充时，先停录音，避免把朗读声录进去
+	const isInterviewTurn = assistantMode.value === 'interview'
+	if (isInterviewTurn) interviewSession.pause()
 
 	const pages = getCurrentPages()
 	const currentPath = pages.length ? pages[pages.length - 1].route : ''
 	const params = { message: text, pagePath: currentPath }
+	if (isInterviewTurn) {
+		params.interview = true
+		params.target_uid = String(interviewOwner.value?.target_uid || '').trim()
+		const interviewHistory = buildInterviewHistory()
+		if (interviewHistory.length) params.history = interviewHistory
+	}
 	const fc = aiFormContext.value
 	if (fc && (fc.title || fc.content)) {
 		params.formContext = { title: fc.title, content: fc.content }
@@ -918,10 +1310,11 @@ async function sendText() {
 	if (pc && (pc.share_id || pc.target_uid)) {
 		params.pageContext = { page: pc.page, share_id: pc.share_id || '', target_uid: pc.target_uid || '', target_nickname: pc.target_nickname || '' }
 	}
-	if (chatList.value.length > 2) {
+	if (!isInterviewTurn && chatList.value.length > 2) {
 		const maxChars = APP_CONFIG.aiContextMaxChars
 		const validItems = chatList.value
-			.filter(item => !item.isLoading && !item.isUnreadReminder && item.role && item.content)
+			.filter(item => !item.isLoading && !item.isUnreadReminder && item.role
+				&& item.role !== 'divider' && item.mode !== 'interview' && item.content)
 		const history = []
 		let totalChars = 0
 		for (let i = validItems.length - 1; i >= 0; i--) {
@@ -973,6 +1366,13 @@ async function sendText() {
 		loadingText.value = defaultLoadingText
 		isSending.value = false
 		addMessage('ai', '网络连接失败，请检查网络')
+	}
+
+	// 访谈态：等这条回复的朗读播完再恢复监听
+	if (isInterviewTurn) {
+		const lastAiMessage = [...chatList.value].reverse().find(item => item.role === 'ai')
+		await waitForTtsIdle(lastAiMessage?.audioId)
+		if (canInterviewListen() && !isTtsBusy()) interviewSession.resume()
 	}
 }
 
@@ -1441,6 +1841,13 @@ function cancelConfirm(item) {
 function handleAction(action, item) {
 	if (!action) return
 
+	// 模型识别到"进入访谈模式"：当前就是弹窗，直接切到访谈态
+	if (action.type === 'enter_interview') {
+		item.action = null
+		setAssistantMode('interview')
+		return
+	}
+
 	if (action.type === 'confirm') {
 		handleConfirm(action, item)
 		return
@@ -1495,7 +1902,9 @@ function handleAction(action, item) {
 			event_tag: action.event_tag || '',
 			is_stage: !!action.is_stage,
 			target_uid: action.target_uid || '',
-			unlock_date: action.unlock_date || ''
+			unlock_date: action.unlock_date || '',
+			// 访谈态整理出的经历：eventEdit 据此隐藏 AI 入口并在发布成功后回写标记
+			from_interview: assistantMode.value === 'interview'
 		})
 		closeChat()
 		setTimeout(() => {
@@ -1619,6 +2028,7 @@ function handleAction(action, item) {
 }
 
 onMounted(() => {
+	calcChatPopupHeight()
 	if (!props.hideTrigger) {
 		initPosition()
 		uni.onWindowResize?.(initPosition)
@@ -1632,12 +2042,27 @@ onMounted(() => {
 onUnmounted(() => {
 	if (!props.hideTrigger) uni.offWindowResize?.(initPosition)
 	destroyAsr()
+	interviewSession.destroy()
 	try { destroyTts() } catch (_) {}
 	try { stopCurrent() } catch (_) {}
 	uni.$off('tts:quota-exhausted', handleTtsQuotaExhausted)
 })
 
-defineExpose({ resetToInitial, openChat })
+// 其它入口（AI 整页、事件表单）唤起访谈态：直接调用该实例方法
+function openInterviewMode(payload = {}) {
+	const targetUid = String(payload?.target_uid || '').trim()
+	if (targetUid) {
+		interviewOwner.value = {
+			target_uid: targetUid,
+			nickname: payload.nickname || '未命名',
+			avatar: payload.avatar || ''
+		}
+	}
+	openChat()
+	setAssistantMode('interview')
+}
+
+defineExpose({ resetToInitial, openChat, openInterviewMode, setAssistantMode })
 </script>
 
 <style scoped>
@@ -1772,6 +2197,8 @@ defineExpose({ resetToInitial, openChat })
 .ai-chat-popup {
 	width: 100%;
 	height: 85vh;
+	/* 兜底：可用高度不足时（横屏、小屏、带 tabBar 的页面）不溢出 */
+	max-height: calc(100vh - 120rpx);
 	background: linear-gradient(180deg, #fbf6ea 0%, #fffaf4 100%);
 	border-radius: 32rpx;
 	display: flex;
@@ -2518,4 +2945,346 @@ defineExpose({ resetToInitial, openChat })
 	padding-bottom: calc(20rpx + env(safe-area-inset-bottom, 0px));
 }
 /* #endif */
+
+/* ---- 模式切换 ---- */
+.mode-switch-bar {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 12rpx;
+	padding: 12rpx 24rpx;
+	background: rgba(255, 255, 255, 0.92);
+	border-bottom: 1rpx solid rgba(138, 109, 59, 0.08);
+	flex-shrink: 0;
+}
+
+.mode-switch {
+	display: flex;
+	padding: 4rpx;
+	border-radius: 999rpx;
+	background: rgba(138, 109, 59, 0.08);
+}
+
+.mode-switch-item {
+	padding: 8rpx 28rpx;
+	border-radius: 999rpx;
+	font-size: 24rpx;
+	color: #8a6d3b;
+}
+
+.mode-switch-active {
+	background: #fffdf8;
+	color: #5d4037;
+	font-weight: 600;
+	box-shadow: 0 2rpx 8rpx rgba(93, 64, 55, 0.12);
+}
+
+.mode-switch-tip {
+	font-size: 22rpx;
+	color: #8a6d3b;
+}
+
+/* ---- 访谈态：黛蓝皮肤，与普通助手的暖米色区分 ---- */
+.ai-chat-popup.interview-skin {
+	background: linear-gradient(180deg, #eef3f8 0%, #e5edf5 100%);
+}
+
+.interview-skin .chat-header {
+	background: #dbe6f2;
+	border-bottom: 1rpx solid rgba(52, 84, 120, 0.16);
+}
+
+.interview-skin .mode-switch-bar {
+	background: #dbe6f2;
+	border-bottom: 1rpx solid rgba(52, 84, 120, 0.16);
+}
+
+.interview-skin .mode-switch {
+	background: rgba(52, 84, 120, 0.12);
+}
+
+.interview-skin .mode-switch-item {
+	color: #3f5a78;
+}
+
+.interview-skin .mode-switch-active {
+	background: #ffffff;
+	color: #22303f;
+}
+
+.interview-skin .mode-switch-tip {
+	color: #3f5a78;
+}
+
+.interview-skin .chat-text {
+	color: #22303f;
+}
+
+.interview-skin .chat-item-user .chat-bubble {
+	background: #cfe0f2;
+	color: #22303f;
+}
+
+.interview-skin .chat-item-user .chat-text {
+	color: #22303f;
+}
+
+.interview-skin .bottom-area {
+	background: #e8eff6;
+	border-top: 1rpx solid rgba(52, 84, 120, 0.14);
+}
+
+/* ---- 访谈归属条 ---- */
+.interview-owner-bar {
+	display: flex;
+	align-items: center;
+	gap: 16rpx;
+	padding: 16rpx 24rpx;
+	background: #e3ecf5;
+	border-bottom: 1rpx solid rgba(52, 84, 120, 0.14);
+	flex-shrink: 0;
+}
+
+.interview-owner-avatar {
+	width: 60rpx;
+	height: 60rpx;
+	border-radius: 50%;
+	background: #cfdcea;
+	flex-shrink: 0;
+}
+
+.interview-owner-copy {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	gap: 4rpx;
+	min-width: 0;
+}
+
+.interview-owner-title {
+	font-size: 26rpx;
+	font-weight: 600;
+	color: #22303f;
+}
+
+.interview-owner-sub {
+	font-size: 20rpx;
+	color: #5b6b7d;
+}
+
+.interview-owner-switch {
+	font-size: 22rpx;
+	color: #2f5a86;
+	padding: 8rpx 16rpx;
+	border-radius: 999rpx;
+	background: rgba(47, 90, 134, 0.1);
+}
+
+/* ---- 模式切换分隔提示 ---- */
+.chat-mode-divider {
+	display: flex;
+	justify-content: center;
+	padding: 8rpx 0;
+}
+
+.chat-mode-divider-text {
+	font-size: 22rpx;
+	color: #8a7c6a;
+	background: rgba(255, 255, 255, 0.7);
+	padding: 6rpx 18rpx;
+	border-radius: 999rpx;
+}
+
+/* ---- 访谈底部：草稿 + 监听开关 ---- */
+.interview-dock {
+	display: flex;
+	flex-direction: column;
+	gap: 12rpx;
+	padding-bottom: 8rpx;
+}
+
+.interview-draft {
+	display: flex;
+	flex-direction: column;
+	gap: 4rpx;
+	padding: 14rpx 18rpx;
+	border-radius: 14rpx;
+	background: rgba(255, 255, 255, 0.9);
+	border: 1rpx dashed rgba(52, 84, 120, 0.34);
+}
+
+.interview-draft-label {
+	font-size: 20rpx;
+	color: #5b6b7d;
+}
+
+.interview-draft-text {
+	font-size: 24rpx;
+	line-height: 1.5;
+	color: #22303f;
+	max-height: 120rpx;
+	overflow: hidden;
+}
+
+.interview-manual-btn {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	height: 68rpx;
+	border-radius: 999rpx;
+	border: 1rpx solid rgba(47, 90, 134, 0.4);
+	background: rgba(255, 255, 255, 0.9);
+}
+
+.interview-manual-text {
+	font-size: 24rpx;
+	color: #2f5a86;
+}
+
+.interview-listen-btn {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 14rpx;
+	height: 96rpx;
+	border-radius: 999rpx;
+	background: linear-gradient(135deg, #4a7aa8 0%, #35597f 100%);
+}
+
+.interview-listen-active {
+	background: linear-gradient(135deg, #3f7a6a 0%, #2f5d52 100%);
+}
+
+.interview-listen-busy {
+	opacity: 0.7;
+}
+
+.interview-listen-text {
+	font-size: 26rpx;
+	color: #fff;
+}
+
+.interview-wave {
+	display: flex;
+	align-items: center;
+	gap: 4rpx;
+	height: 36rpx;
+}
+
+.interview-wave-bar {
+	width: 4rpx;
+	height: 8rpx;
+	border-radius: 999rpx;
+	background: rgba(255, 255, 255, 0.9);
+}
+
+.interview-listen-active .interview-wave-bar {
+	animation: interviewWave 0.9s ease-in-out infinite;
+}
+
+@keyframes interviewWave {
+	0%, 100% { height: 8rpx; }
+	50% { height: 30rpx; }
+}
+
+.interview-dock-hint {
+	font-size: 20rpx;
+	color: #5b6b7d;
+	text-align: center;
+}
+
+/* ---- 访谈归属选择弹窗 ---- */
+.interview-owner-mask {
+	position: fixed;
+	inset: 0;
+	z-index: 10000;
+	background: rgba(20, 33, 48, 0.45);
+	display: flex;
+	align-items: flex-end;
+}
+
+.interview-owner-sheet {
+	width: 100%;
+	max-height: 70vh;
+	background: #f6f9fc;
+	border-radius: 28rpx 28rpx 0 0;
+	padding: 24rpx 24rpx calc(24rpx + env(safe-area-inset-bottom, 0px));
+	display: flex;
+	flex-direction: column;
+	gap: 16rpx;
+}
+
+.interview-owner-sheet-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.interview-owner-sheet-title {
+	font-size: 30rpx;
+	font-weight: 600;
+	color: #22303f;
+}
+
+.interview-owner-sheet-close {
+	font-size: 34rpx;
+	color: #5b6b7d;
+	padding: 0 8rpx;
+}
+
+.interview-owner-sheet-list {
+	max-height: 56vh;
+}
+
+.interview-owner-sheet-empty {
+	padding: 40rpx 0;
+	text-align: center;
+	font-size: 24rpx;
+	color: #5b6b7d;
+}
+
+.interview-owner-sheet-item {
+	display: flex;
+	align-items: center;
+	gap: 16rpx;
+	padding: 18rpx 16rpx;
+	border-radius: 18rpx;
+	background: #ffffff;
+	margin-bottom: 12rpx;
+}
+
+.interview-owner-sheet-item-active {
+	border: 1rpx solid rgba(47, 90, 134, 0.5);
+}
+
+.interview-owner-sheet-avatar {
+	width: 76rpx;
+	height: 76rpx;
+	border-radius: 50%;
+	background: #cfdcea;
+	flex-shrink: 0;
+}
+
+.interview-owner-sheet-copy {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	gap: 4rpx;
+	min-width: 0;
+}
+
+.interview-owner-sheet-name {
+	font-size: 28rpx;
+	color: #22303f;
+}
+
+.interview-owner-sheet-type {
+	font-size: 22rpx;
+	color: #5b6b7d;
+}
+
+.interview-owner-sheet-check {
+	font-size: 30rpx;
+	color: #2f5a86;
+}
 </style>

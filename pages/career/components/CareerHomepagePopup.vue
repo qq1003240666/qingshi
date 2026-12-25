@@ -326,4 +326,11 @@ function handleCreate() {
 	background: #d8ccbd;
 	box-shadow: none;
 }
+
+.homepage-popup-dialog { background: var(--vus-surface-card); border-radius: var(--qs-round); box-shadow: var(--qs-pop-shadow); box-sizing: border-box; max-width: 94vw; }
+.homepage-card { background: var(--vus-surface-card); border: var(--qs-stroke); border-radius: var(--qs-round); box-shadow: var(--vus-shadow-sm); }
+@media (orientation: landscape) and (max-height: 540px) {
+	.homepage-popup-dialog { max-width: 620px; max-height: 88vh; overflow-y: auto; border-radius: 16px; }
+	.homepage-card { border-radius: 14px; padding: 14px; }
+}
 </style>

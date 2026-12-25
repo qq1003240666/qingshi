@@ -388,4 +388,9 @@ function handleClear() {
 	background: var(--vus-accent, #8a4b2a);
 	color: #ffffff;
 }
+
+.picker-title { color: var(--qs-brand-deep); font-family: var(--vus-font-serif); font-weight: 700; overflow-wrap: anywhere; }
+@media (orientation: landscape) and (max-height: 540px) {
+	.picker-title { font-size: 17px; }
+}
 </style>

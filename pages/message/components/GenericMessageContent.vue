@@ -25,13 +25,15 @@ const formattedPayload = computed(() => {
 	margin-top: 18rpx;
 	padding: 22rpx;
 	border-radius: 18rpx;
-	background: rgba(255, 250, 242, 0.9);
-	border: 2rpx solid rgba(138, 75, 42, 0.08);
+	background: #faf2e6;
+	border: 1rpx solid var(--vus-hairline);
 }
 .payload-text {
-	font-size: 22rpx;
+	min-width: 0;
+	overflow-wrap: anywhere;
+	font-size: 28rpx;
 	line-height: 1.7;
-	color: var(--qs-subtle);
+	color: var(--vus-text-body);
 	white-space: pre-wrap;
 	word-break: break-all;
 }

@@ -215,4 +215,11 @@ defineEmits(['close', 'update:tab', 'preview', 'select', 'edit', 'create'])
 	font-weight: 600;
 	color: #fff;
 }
+
+.share-popup-dialog { background: var(--vus-surface-card); border-radius: var(--qs-round); box-shadow: var(--qs-pop-shadow); box-sizing: border-box; max-width: 94vw; }
+.share-popup-title { color: var(--qs-brand-deep); font-family: var(--vus-font-serif); font-weight: 700; overflow-wrap: anywhere; }
+@media (orientation: landscape) and (max-height: 540px) {
+	.share-popup-dialog { max-width: 620px; max-height: 88vh; overflow-y: auto; border-radius: 16px; }
+	.share-popup-title { font-size: 17px; }
+}
 </style>

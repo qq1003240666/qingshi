@@ -1,6 +1,5 @@
 <template>
 	<view class="detail-root">
-	<h5-back-btn />
 	<scroll-view scroll-y class="detail-page" show-scrollbar="false" enhanced>
 		<view v-if="loading" class="detail-status-block">
 			<text class="vus-fs-13">正在加载主页详情...</text>
@@ -8,8 +7,7 @@
 
 		<template v-else-if="detail.homepage_id">
 			<view class="detail-hero">
-				<view class="detail-hero-orb detail-hero-orb-a"></view>
-				<view class="detail-hero-orb detail-hero-orb-b"></view>
+				<view class="folio-lines" aria-hidden="true"></view>
 				<view class="detail-hero-content">
 				<view class="detail-hero-head">
 					<text class="detail-title vus-fw-700">{{ detail.title || '未命名主页' }}</text>
@@ -810,7 +808,7 @@ onLoad((options) => {
 	box-sizing: border-box;
 	background:
 		radial-gradient(circle at top right, rgba(214, 170, 122, 0.22), transparent 30%),
-		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f5f4f8 36%, #f7f8fb 100%);
+		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f9f3e9 36%, #f4ebdc 100%);
 }
 
 .detail-hero,
@@ -821,17 +819,17 @@ onLoad((options) => {
 .detail-status-block,
 .detail-action-panel {
 	box-sizing: border-box;
-	background: rgba(255, 255, 255, 0.94);
+	background: var(--vus-surface-card);
 	border-radius: 30rpx;
-	box-shadow: 0 16rpx 38rpx rgba(63, 47, 31, 0.07);
+	box-shadow: var(--vus-shadow-sm);
 	border: 2rpx solid rgba(208, 184, 156, 0.18);
 }
 
 .detail-hero {
 	position: relative;
 	overflow: hidden;
-	padding: 40rpx 34rpx;
-	background: linear-gradient(135deg, var(--vus-text-inverse) 0%, #f5e6d7 56%, #ecd7c2 100%);
+	padding: 30rpx;
+	background: linear-gradient(115deg, #fffaf1, #f2e2ce);
 	margin-bottom: 24rpx;
 }
 
@@ -843,26 +841,12 @@ onLoad((options) => {
 	gap: 12rpx;
 }
 
-.detail-hero-orb {
+.folio-lines {
 	position: absolute;
-	border-radius: 50%;
+	inset: 10rpx;
+	border: 4rpx double rgba(157, 113, 63, 0.22);
+	border-radius: 20rpx;
 	pointer-events: none;
-}
-
-.detail-hero-orb-a {
-	width: 230rpx;
-	height: 230rpx;
-	right: -80rpx;
-	top: -100rpx;
-	background: radial-gradient(circle, rgba(214, 170, 122, 0.52) 0%, rgba(214, 170, 122, 0) 70%);
-}
-
-.detail-hero-orb-b {
-	width: 140rpx;
-	height: 140rpx;
-	left: -50rpx;
-	bottom: -70rpx;
-	background: radial-gradient(circle, rgba(126, 82, 52, 0.2) 0%, rgba(126, 82, 52, 0) 70%);
 }
 
 .detail-hero-head {
@@ -873,6 +857,8 @@ onLoad((options) => {
 }
 
 .detail-title {
+	font-family: "Songti SC", SimSun, serif;
+	overflow-wrap: anywhere;
 	flex: 1;
 	min-width: 0;
 	font-size: 44rpx;
@@ -1254,7 +1240,7 @@ onLoad((options) => {
 	margin-bottom: 14rpx;
 	border-radius: 22rpx;
 	border: 2rpx solid rgba(208, 184, 156, 0.3);
-	background: rgba(255, 255, 255, 0.94);
+	background: var(--vus-surface-card);
 	box-sizing: border-box;
 }
 
@@ -1618,4 +1604,15 @@ onLoad((options) => {
 	}
 }
 /* #endif */
+
+.detail-dialog { background: var(--vus-surface-card); border-radius: var(--qs-round); box-shadow: var(--qs-pop-shadow); box-sizing: border-box; max-width: 94vw; }
+.detail-dialog-input, .detail-dialog-textarea { background: var(--qs-field); border: var(--qs-stroke); border-radius: var(--qs-field-round); color: var(--vus-text-title); box-sizing: border-box; }
+.detail-dialog-input:focus-within, .detail-dialog-textarea:focus-within { border-color: #ad774c; box-shadow: 0 0 0 2px rgba(138,75,42,.08); }
+.detail-panel { background: var(--vus-surface-card); border: var(--qs-stroke); border-radius: var(--qs-round); box-shadow: var(--vus-shadow-sm); }
+@media (orientation: landscape) and (max-height: 540px) {
+	.detail-dialog { max-width: 620px; max-height: 88vh; overflow-y: auto; border-radius: 16px; }
+	.detail-dialog-input, .detail-dialog-textarea { font-size: 15px; padding: 10px 12px; border-radius: 9px; }
+	.detail-dialog-input { height: 44px; padding: 0 12px; }
+	.detail-panel { border-radius: 14px; padding: 14px; }
+}
 </style>

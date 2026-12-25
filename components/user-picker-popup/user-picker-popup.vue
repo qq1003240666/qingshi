@@ -928,4 +928,16 @@ function handleConfirm() {
 	}
 }
 /* #endif */
+
+.picker-card { background: var(--vus-surface-card); border-radius: var(--qs-round); box-shadow: var(--qs-pop-shadow); box-sizing: border-box; max-width: 94vw; }
+.picker-confirm-btn { background: var(--qs-action); color: #fffaf2; border-radius: 999rpx; }
+.picker-confirm-btn:active { opacity: .82; }
+.picker-title { color: var(--qs-brand-deep); font-family: var(--vus-font-serif); font-weight: 700; overflow-wrap: anywhere; }
+.picker-list-scroll { min-height: 0; }
+@media (orientation: landscape) and (max-height: 540px) {
+	.picker-card { max-width: 620px; max-height: 88vh; overflow-y: auto; border-radius: 16px; }
+	.picker-confirm-btn { font-size: 15px; min-height: 42px; line-height: 42px; padding-top: 0; padding-bottom: 0; }
+	.picker-title { font-size: 17px; }
+	.picker-list-scroll { padding: 12px 16px; }
+}
 </style>

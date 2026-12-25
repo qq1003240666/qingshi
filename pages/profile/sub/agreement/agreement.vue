@@ -1,12 +1,15 @@
 <template>
 	<view class="qs-page">
-		<h5-back-btn />
 		<view class="qs-panel agreement-panel vus-box column">
-			<text class="qs-title">{{ pageTitle }}</text>
+			<text v-if="!content.startsWith('# ')" class="qs-title">{{ pageTitle }}</text>
 			<!-- <text class="qs-subtitle">当前内容来自新的后端协议接口；如果接口未启动，会先显示本地占位提示。</text> -->
 			<view class="agreement-scroll-shell vus-radius-12">
 				<scroll-view scroll-y enhanced :show-scrollbar="false" class="agreement-scroll" @scroll="handleAgreementScroll">
-					<text class="agreement-content vus-color--brown">{{ content }}</text>
+					<view class="agreement-content vus-color--brown">
+						<view v-for="(line,i) in lines" :key="i" :class="'legal-' + line.kind">
+							<text v-for="(part,j) in line.parts" :key="j" :class="{ emphasis: part.bold }">{{ part.text }}</text>
+						</view>
+					</view>
 				</scroll-view>
 				<view v-if="shouldShowScrollBar" class="agreement-scrollbar">
 					<view class="agreement-scrollbar-thumb" :style="scrollThumbStyle"></view>
@@ -24,6 +27,14 @@ import { httpRequest } from '@/utils/request'
 
 const pageInstance = getCurrentInstance()
 const agreementType = ref('user')
+// 仅处理两份协议用到的 Markdown 子集，服务端内容始终作为文本显示。
+const lines = computed(() => content.value.split(/\r?\n/).map(raw => raw.trim()).filter(Boolean).map(raw => {
+	const title = raw.match(/^(#{1,3})\s+/)
+	const kind = title ? 'h' + title[1].length : 'p'
+	const body = raw.replace(/^#{1,3}\s+/, '').replace(/^- /, '• ')
+	return { kind, parts: body.split(/(\*\*[^*]+\*\*)/g).map((text,i) =>
+		i % 2 ? { text: text.slice(2,-2), bold: true } : { text, bold: false }) }
+}))
 const content = ref('协议内容加载中...')
 const scrollTop = ref(0)
 const scrollViewHeight = ref(0)
@@ -153,4 +164,9 @@ onLoad(async options => {
 	}
 }
 /* #endif */
+.legal-h1, .legal-h2, .legal-h3, .emphasis { color: var(--qs-brand-deep); font-weight: 700; }
+.legal-h1 { font: 700 21px/1.5 var(--vus-font-serif); }
+.legal-h2 { border-top: var(--qs-stroke); margin-top: 20px; padding-top: 16px; font-size: 17px; }
+.legal-h3 { margin-top: 16px; font-size: 15px; }
+.legal-p { margin-top: 10px; line-height: 1.85; overflow-wrap: anywhere; }
 </style>

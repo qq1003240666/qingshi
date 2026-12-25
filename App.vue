@@ -136,9 +136,9 @@
 </script>
 
 <style>
+	/* Vusui-CSS 已裁剪为仅保留项目实际使用的 32 个工具类（原 2671 个），完整版见 git 历史 */
 	@import '@/common/vusui-uni.css';
-        /* 精简版图标字体：仅保留 ttf，去除 base64 woff2 + woff，主包瘦身约187KB（生成自 @vusui/icon/font/index.css） */
-        @import '@/common/vusui-icon-font.css';
+	/* 图标字体全局引入已移除：全站未使用任何 vusuiIcon/vi-* 字体图标，画布图标改用 common/canvasControlIcons.js 的 SVG，主包减约 176KB */
 
 	/*每个页面公共css */
 
@@ -193,7 +193,16 @@
 		--qs-ink: #1f1a17;
 		--qs-subtle: #6f6255;
 		--qs-line: #d8ccb9;
-		--qs-brand: #8a4b2a;
+		--qs-brand: var(--vus-accent);
+		--qs-action: linear-gradient(135deg, #9b5733, #783919);
+		--qs-success: #42674b;
+		--qs-danger: #a2392c;
+		--qs-tint: #f5ebdd;
+		--qs-field: #fcf7ef;
+		--qs-stroke: 1px solid #e7d8c4;
+		--qs-round: 24rpx;
+		--qs-field-round: 16rpx;
+		--qs-pop-shadow: 0 12px 36px rgba(63, 38, 19, .16);
 		--qs-brand-deep: #5f2e18;
 		--qs-accent: #d9a441;
 		background:
@@ -365,10 +374,10 @@
 	}
 
 	.qs-panel {
-		background: rgba(255, 250, 242, 0.92);
-		border: 2rpx solid rgba(138, 75, 42, 0.14);
-		border-radius: 28rpx;
-		box-shadow: 0 20rpx 60rpx rgba(95, 46, 24, 0.08);
+		background: var(--vus-surface-card);
+		border: var(--qs-stroke);
+		border-radius: var(--qs-round);
+		box-shadow: var(--vus-shadow-sm);
 		/* 不使用 backdrop-filter：它会让面板成为 position: fixed 子元素的包含块，
 		   导致面板内的弹窗遮罩只覆盖面板而不是整个屏幕 */
 	}
@@ -417,6 +426,9 @@
 		color: var(--qs-subtle);
 	}
 
+	.qs-button:active, .qs-button-light:active, button:active {
+		opacity: .8;
+	}
 	.qs-button {
 		display: flex;
 		align-items: center;
@@ -424,7 +436,7 @@
 		height: 88rpx;
 		border-radius: 999rpx;
 		border: none;
-		background: linear-gradient(135deg, var(--qs-brand) 0%, #a86432 100%);
+		background: var(--qs-action);
 		color: #fff8ef;
 		font-size: 30rpx;
 		font-weight: 600;
@@ -523,4 +535,10 @@
 		}
 	}
 	/* #endif */
+	@media (orientation: landscape) and (max-height: 540px) {
+		.qs-page { padding: 12px 20px; box-sizing: border-box; }
+		.qs-button { height: 42px; font-size: 15px; }
+		.qs-title { font-size: 20px; }
+		.qs-subtitle { font-size: 13px; }
+	}
 </style>

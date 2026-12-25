@@ -1,6 +1,5 @@
 <template>
 	<view class="myspace-root">
-	<h5-back-btn />
 	<scroll-view
 		scroll-y
 		class="myspace-page"
@@ -11,12 +10,11 @@
 		@refresherrefresh="handleRefresherRefresh"
 	>
 		<view class="myspace-hero">
-			<view class="myspace-hero-orb myspace-hero-orb-a"></view>
-			<view class="myspace-hero-orb myspace-hero-orb-b"></view>
+			<view class="folio-lines" aria-hidden="true"></view>
 			<view class="myspace-hero-main">
-				<text class="myspace-eyebrow vus-fs-10">PERSONAL HOMEPAGE</text>
+				<text class="myspace-eyebrow">记录与分享</text>
 				<text class="myspace-title vus-fw-700">个人主页</text>
-				<text class="myspace-desc vus-fs-10">上传个人主页压缩包，审核通过后即可拥有专属的个人展示页面。</text>
+				<text class="myspace-desc">上传网页压缩包，审核通过后即可分享你的主页。</text>
 			</view>
 			<view class="myspace-hero-seal">
 				<text class="myspace-hero-seal-text">主页</text>
@@ -48,7 +46,7 @@
 		</view>
 		<view v-else-if="!homepageList.length" class="myspace-empty">
 			<view class="myspace-empty-icon">
-				<text class="myspace-empty-icon-text">主</text>
+				<image class="space-art" src="/static/icons/myspace.png" mode="aspectFit" lazy-load />
 			</view>
 			<text class="myspace-empty-title vus-fs-14 vus-fw-700">还没有个人主页</text>
 			<text class="myspace-empty-desc vus-fs-10">上传一个静态网站 ZIP 压缩包，把想展示的内容做成自己的个人主页。</text>
@@ -309,7 +307,7 @@ onShow(() => {
 	box-sizing: border-box;
 	background:
 		radial-gradient(circle at top right, rgba(214, 170, 122, 0.22), transparent 30%),
-		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f5f4f8 36%, #f7f8fb 100%);
+		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f9f3e9 36%, #f4ebdc 100%);
 }
 
 .myspace-hero,
@@ -318,23 +316,23 @@ onShow(() => {
 .myspace-empty,
 .myspace-status-block {
 	box-sizing: border-box;
-	background: rgba(255, 255, 255, 0.94);
+	background: var(--vus-surface-card);
 	border-radius: 30rpx;
-	box-shadow: 0 16rpx 38rpx rgba(63, 47, 31, 0.07);
+	box-shadow: var(--vus-shadow-sm);
 	border: 2rpx solid rgba(208, 184, 156, 0.18);
 }
 
 .myspace-hero {
 	position: relative;
 	overflow: hidden;
-	padding: 40rpx 34rpx;
-	background: linear-gradient(135deg, #fffaf4 0%, #f5e6d7 56%, #ecd7c2 100%);
+	padding: 30rpx;
+	background: linear-gradient(115deg, #fffaf1, #f2e2ce);
 	margin-bottom: 24rpx;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: 20rpx;
-	animation: hero-fade-in 0.5s ease-out;
+	border-top: 5rpx double #cbb28f;
 }
 
 @keyframes hero-fade-in {
@@ -352,39 +350,25 @@ onShow(() => {
 	gap: 10rpx;
 }
 
-.myspace-hero-orb {
+.folio-lines {
 	position: absolute;
-	border-radius: 50%;
+	inset: 10rpx;
+	border: 4rpx double rgba(157, 113, 63, 0.22);
+	border-radius: 20rpx;
 	pointer-events: none;
-}
-
-.myspace-hero-orb-a {
-	width: 220rpx;
-	height: 220rpx;
-	right: -70rpx;
-	top: -96rpx;
-	background: radial-gradient(circle, rgba(214, 170, 122, 0.55) 0%, rgba(214, 170, 122, 0) 70%);
-}
-
-.myspace-hero-orb-b {
-	width: 150rpx;
-	height: 150rpx;
-	right: 90rpx;
-	bottom: -80rpx;
-	background: radial-gradient(circle, rgba(126, 82, 52, 0.24) 0%, rgba(126, 82, 52, 0) 70%);
 }
 
 .myspace-hero-seal {
 	position: relative;
 	z-index: 1;
-	width: 104rpx;
-	height: 104rpx;
-	border-radius: 24rpx;
-	background: linear-gradient(135deg, var(--vus-accent) 0%, #b4764a 100%);
+	width: 86rpx;
+	height: 86rpx;
+	border-radius: 12rpx;
+	background: #9b4733;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	box-shadow: inset 0 0 0 4rpx rgba(255, 246, 235, 0.32), 0 14rpx 28rpx rgba(126, 82, 52, 0.24);
+	box-shadow: inset 0 0 0 5rpx #9b4733, inset 0 0 0 7rpx #ffe9cd;
 	transform: rotate(-6deg);
 	flex-shrink: 0;
 }
@@ -398,11 +382,19 @@ onShow(() => {
 }
 
 .myspace-eyebrow {
-	letter-spacing: 4rpx;
-	color: var(--vus-primary);
+	position: relative;
+	z-index: 1;
+	align-self: flex-start;
+	border-left: 4rpx solid #9b4733;
+	padding-left: 12rpx;
+	font-size: 23rpx;
+	letter-spacing: 2rpx;
+	color: var(--vus-accent);
 }
 
 .myspace-title {
+	font-family: "Songti SC", SimSun, serif;
+	overflow-wrap: anywhere;
 	font-size: 44rpx;
 	line-height: 1.25;
 	letter-spacing: 2rpx;
@@ -597,12 +589,7 @@ onShow(() => {
 	margin-bottom: 6rpx;
 }
 
-.myspace-empty-icon-text {
-	font-size: 44rpx;
-	font-weight: 700;
-	color: var(--vus-accent);
-	line-height: 1;
-}
+.space-art { width: 68rpx; height: 68rpx; }
 
 .myspace-card-head {
 	display: flex;
@@ -612,6 +599,8 @@ onShow(() => {
 }
 
 .myspace-card-title {
+	font-family: "Songti SC", SimSun, serif;
+	overflow-wrap: anywhere;
 	flex: 1;
 	min-width: 0;
 	color: var(--vus-primary-dark);
@@ -860,4 +849,11 @@ onShow(() => {
 	}
 }
 /* #endif */
+
+.myspace-dialog { background: var(--vus-surface-card); border-radius: var(--qs-round); box-shadow: var(--qs-pop-shadow); box-sizing: border-box; max-width: 94vw; }
+.myspace-card { background: var(--vus-surface-card); border: var(--qs-stroke); border-radius: var(--qs-round); box-shadow: var(--vus-shadow-sm); }
+@media (orientation: landscape) and (max-height: 540px) {
+	.myspace-dialog { max-width: 620px; max-height: 88vh; overflow-y: auto; border-radius: 16px; }
+	.myspace-card { border-radius: 14px; padding: 14px; }
+}
 </style>

@@ -1,6 +1,5 @@
 <template>
 	<view class="life-container">
-		<h5-back-btn />
 		<scroll-view class="page-scroll" scroll-y="true" :show-scrollbar="false">
 			<view class="life-inner-wrapper">
 				<CareerAvatarBar
@@ -274,9 +273,6 @@ const CONSTS = {
 	SCROLL_DEBOUNCE_TIME: 5,
 	SCROLL_TIMEOUT_DELAY: 50,
 	MAX_AGE: 120,
-	PHASE_EVENT_HEIGHT: 20,
-	PHASE_EVENT_GAP: 8,
-	PHASE_EVENT_BASE_TOP: 120,
 	MAX_PHASE_EVENT_LAYER: 3
 }
 
@@ -345,7 +341,6 @@ const {
 	defaultAvatar,
 	formatCareerExperience,
 	afterLoad: async () => {
-		processedPhaseExperiences.value = []
 		nearestExperiences.value = []
 		await initTimeline()
 	}
@@ -396,7 +391,7 @@ const nearestExperiences = ref([])
 const scrollLeftValue = ref(0)
 // 时间轴实际滚动位置：用户拖动时实时更新，用于判定离中心光标最近的事件节点
 const timelineScrollLeft = ref(0)
-const processedPhaseExperiences = ref([])
+const processedPhaseExperiences = computed(processPhaseExperiences)
 const granularityOptions = ref([
 	{ label: '5年/屏幕宽度', value: 5 },
 	{ label: '1年/屏幕宽度', value: 1 }
@@ -803,34 +798,27 @@ function normalizeVisibilityValue(careerItem = {}) {
 
 function setFilterLabel(label) {
 	activeFilterLabel.value = label
-	processPhaseExperiences()
 	calculateNearestExperiences()
 }
 
 function processPhaseExperiences() {
 	if (!character.value.birthday || filteredLifeExperiences.value.length === 0) {
-		processedPhaseExperiences.value = []
-		return
+		return []
 	}
 	const phaseExperiences = filteredLifeExperiences.value
 		.filter(experience => experience.is_phase_event && experience.start_date && experience.end_date)
 		.sort((firstItem, secondItem) => toDateNumber(firstItem.start_date) - toDateNumber(secondItem.start_date))
 
-	const phaseEventHeightPx = CONSTS.PHASE_EVENT_HEIGHT * rpxToPxRatio
-	const phaseEventGapPx = CONSTS.PHASE_EVENT_GAP * rpxToPxRatio
-	const baseTopPx = CONSTS.PHASE_EVENT_BASE_TOP * rpxToPxRatio
 	const occupiedIntervals = []
 	const timelineStartDateText = String(timelineStartDate.value || '').trim()
 	if (!timelineStartDateText) {
-		processedPhaseExperiences.value = []
-		return
+		return []
 	}
-	processedPhaseExperiences.value = phaseExperiences.map(experience => {
+	return phaseExperiences.map(experience => {
 		const startMonths = getTotalMonthsBetweenDates(timelineStartDateText, experience.start_date)
 		const endMonths = getTotalMonthsBetweenDates(timelineStartDateText, experience.end_date)
 		const left = startMonths * monthUnitWidth.value
 		const width = Math.max((endMonths - startMonths) * monthUnitWidth.value, monthUnitWidth.value)
-		let top = baseTopPx
 		let zIndex = 1
 		let overlapCount = 0
 
@@ -839,7 +827,6 @@ function processPhaseExperiences() {
 			if (isOverlap) {
 				overlapCount += 1
 				if (overlapCount < CONSTS.MAX_PHASE_EVENT_LAYER) {
-					top = baseTopPx - (overlapCount * (phaseEventHeightPx + phaseEventGapPx))
 					zIndex = overlapCount + 1
 				}
 			}
@@ -850,13 +837,12 @@ function processPhaseExperiences() {
 			return null
 		}
 
-		occupiedIntervals.push({ startMonths, endMonths, top, height: phaseEventHeightPx })
+		occupiedIntervals.push({ startMonths, endMonths })
 
 		return {
 			...experience,
 			left,
 			width,
-			top,
 			zIndex,
 			label: experience.label || 'record'
 		}
@@ -1361,7 +1347,6 @@ function initCharacterInfo() {
 		nearest5YearScale.value = character.value.deathYear
 		scrollLeftValue.value = 0
 	}
-	processPhaseExperiences()
 	calculateNearestExperiences()
 }
 
@@ -1459,7 +1444,6 @@ function switchGranularity(index) {
 	isCalendarMode.value = false
 	granularityIndex.value = index
 	nextTick(() => {
-		processPhaseExperiences()
 		scrollToTargetYear(currentLeftYear.value, currentLeftMonth.value)
 		calculateNearestExperiences()
 	})
@@ -1521,7 +1505,6 @@ onShow(async () => {
 	if (preservedLeftYear && preservedLeftMonth) {
 		await scrollToTargetYear(preservedLeftYear, preservedLeftMonth)
 	}
-	processPhaseExperiences()
 	calculateNearestExperiences()
 })
 
@@ -2342,4 +2325,11 @@ onUnload(() => {
 	}
 }
 /* #endif */
+
+.share-popup-dialog, .share-detail-dialog { background: var(--vus-surface-card); border-radius: var(--qs-round); box-shadow: var(--qs-pop-shadow); box-sizing: border-box; max-width: 94vw; }
+.share-popup-title, .share-detail-title { color: var(--qs-brand-deep); font-family: var(--vus-font-serif); font-weight: 700; overflow-wrap: anywhere; }
+@media (orientation: landscape) and (max-height: 540px) {
+	.share-popup-dialog, .share-detail-dialog { max-width: 620px; max-height: 88vh; overflow-y: auto; border-radius: 16px; }
+	.share-popup-title, .share-detail-title { font-size: 17px; }
+}
 </style>

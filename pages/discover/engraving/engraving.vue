@@ -68,8 +68,9 @@
 				</view>
 
 				<view v-if="!loading && !visibleEngravingList.length" class="board-empty-card">
-					<text class="board-empty-title">当前视口暂无雕刻内容</text>
-					<text class="board-empty-desc">可以上传图片进行雕刻,我们将永久为您保留雕刻数据。</text>
+					<image class="blank-illustration" src="/static/icons/first-page.png" mode="aspectFit" lazy-load />
+					<text class="board-empty-title">这里还是空白</text>
+					<text class="board-empty-desc">拖动画布寻找其他记录，或上传图片，留下此刻。</text>
 				</view>
 
 				<view
@@ -93,28 +94,9 @@
 				</view>
 			</view>
 
-			<view class="top-zoom-group">
-				<view class="zoom-capsule">
-					<view class="zoom-control-btn" @click="zoomIn">
-						<image class="zoom-control-icon" :src="CANVAS_ICON_ZOOM_IN" mode="aspectFit" />
-					</view>
-					<view class="zoom-control-btn" @click="jumpToHomeCoord">
-						<image class="zoom-control-icon" :src="CANVAS_ICON_CENTER" mode="aspectFit" />
-					</view>
-					<view class="zoom-control-btn" @click="zoomOut">
-						<image class="zoom-control-icon" :src="CANVAS_ICON_ZOOM_OUT" mode="aspectFit" />
-					</view>
-				</view>
-				<view class="style-switch-btn" @click="openSharePopup">
-					<uni-icons type="redo" size="22" color="#7b5636"></uni-icons>
-				</view>
-				<view class="style-switch-btn" @click="openCanvasStylePopup">
-					<uni-icons type="color-filled" size="22" color="#7b5636"></uni-icons>
-				</view>
-				<view class="style-switch-btn" :class="{ active: hideImageAuthorInfo }" @click="toggleImageAuthorInfo">
-					<uni-icons type="eye" size="22" :color="hideImageAuthorInfo ? 'var(--vus-text-secondary)' : '#7b5636'"></uni-icons>
-				</view>
-			</view>
+			<FamilyCanvasControls custom-nav show-share show-author home-below :author-hidden="hideImageAuthorInfo"
+				@zoom-in="zoomIn" @center="jumpToHomeCoord" @zoom-out="zoomOut"
+				@change-style="openCanvasStylePopup" @share="openSharePopup" @toggle-author="toggleImageAuthorInfo" />
 
 			<view v-if="pendingUpload.visible" class="pending-config-panel qs-panel">
 				<view class="pending-config-section">
@@ -691,8 +673,8 @@
 		<view v-if="canvasStyleSwitcherVisible" class="style-switcher-overlay" @click="closeCanvasStylePopup">
 			<view class="style-switcher-dialog" @click.stop>
 				<view class="style-switcher-header">
-					<text class="style-switcher-title">星空</text>
-					<view class="style-switcher-close" @click="closeCanvasStylePopup">x</view>
+					<text class="style-switcher-title">画布样式</text>
+					<view class="style-switcher-close" @click="closeCanvasStylePopup">×</view>
 				</view>
 
 				<view class="style-switcher-tabs">
@@ -771,7 +753,7 @@ import { ENGRAVING_STORAGE_KEYS } from './constants'
 import { STARRY_STYLE_ID, generateStarryBgImage } from '@/components/tree-style-switcher/stylePresets'
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
 import { useCanvasViewport } from '@/composables/useCanvasViewport'
-import { CANVAS_ICON_ZOOM_IN, CANVAS_ICON_CENTER, CANVAS_ICON_ZOOM_OUT } from '@/common/canvasControlIcons'
+import FamilyCanvasControls from '@/pages/familytree/components/canvas/FamilyCanvasControls.vue'
 
 function getClientPlatform() {
 	// #ifdef MP-WEIXIN
@@ -4534,7 +4516,7 @@ onUnload(() => {
 
 .connect-line-item-linked {
 	font-size: 18rpx;
-	color: #0f766e;
+	color: var(--qs-success);
 }
 
 .connect-line-action {
@@ -5036,6 +5018,8 @@ onUnload(() => {
 }
 
 .board-empty-card {
+	align-items: center;
+	pointer-events: none;
 	position: absolute;
 	left: 50%;
 	top: 50%;
@@ -5053,6 +5037,8 @@ onUnload(() => {
 }
 
 .board-empty-title {
+	font-family: "Songti SC", SimSun, serif;
+	overflow-wrap: anywhere;
 	font-size: 28rpx;
 	font-weight: 700;
 	color: var(--vus-primary-dark);
@@ -5064,75 +5050,16 @@ onUnload(() => {
 	color: #7b6656;
 }
 
-.top-zoom-group {
-	position: fixed;
-	right: 24rpx;
-	/* 自定义导航后需避开小程序状态栏（H5 运行时该变量为 0px） */
-	top: calc(32rpx + var(--status-bar-height, 44px));
-	display: flex;
-	flex-direction: column;
-	gap: 14rpx;
-	z-index: 20;
-}
 
-/* #ifndef H5 */
-/* 小程序右上角胶囊按钮独占状态栏下方约 44px，右上控件需再下移避让 */
-.top-zoom-group {
-	top: calc(var(--status-bar-height, 44px) + 56px);
-}
-/* #endif */
 
-.style-switch-btn {
-	width: 78rpx;
-	height: 78rpx;
-	border-radius: 24rpx;
-	background: rgba(255, 250, 243, 0.96);
-	border: 2rpx solid rgba(138, 109, 59, 0.14);
-	box-shadow: 0 12rpx 28rpx rgba(93, 64, 55, 0.08);
-	display: flex;
-	align-items: center;
-	justify-content: center;
-}
+
 
 /* 放大 / 居中 / 缩小合并为一个整体胶囊，尺寸与右侧分享 / 样式 / 演示按钮完全一致 */
-.zoom-capsule {
-	width: 78rpx;
-	border-radius: 24rpx;
-	background: rgba(255, 250, 243, 0.96);
-	border: 2rpx solid rgba(138, 109, 59, 0.14);
-	box-shadow: 0 12rpx 28rpx rgba(93, 64, 55, 0.08);
-	box-sizing: border-box;
-	display: flex;
-	flex-direction: column;
-	overflow: hidden;
-}
 
-.zoom-control-btn {
-	width: 100%;
-	height: 78rpx;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	transition: background 0.15s ease;
-}
 
-.zoom-control-btn:active {
-	background: rgba(138, 109, 59, 0.16);
-}
 
-.zoom-control-btn + .zoom-control-btn {
-	border-top: 2rpx solid rgba(138, 109, 59, 0.1);
-}
 
-.zoom-control-icon {
-	width: 36rpx;
-	height: 36rpx;
-}
 
-.style-switch-btn.active {
-	background: rgba(138, 109, 59, 0.16);
-	border-color: rgba(138, 109, 59, 0.28);
-}
 
 .style-switcher-overlay {
 	position: fixed;
@@ -5181,6 +5108,7 @@ onUnload(() => {
 	font-size: 32rpx;
 	font-weight: 700;
 	color: var(--vus-primary-dark);
+	font-family: "Songti SC", SimSun, serif;
 }
 
 .share-popup-close {
@@ -5281,6 +5209,8 @@ onUnload(() => {
 	gap: 18rpx;
 	overflow: hidden;
 	animation: slideUpIn 0.28s ease;
+	padding-bottom: calc(28rpx + env(safe-area-inset-bottom));
+	box-sizing: border-box;
 }
 
 @keyframes slideUpIn {
@@ -5299,6 +5229,9 @@ onUnload(() => {
 	font-size: 32rpx;
 	font-weight: 700;
 	color: var(--vus-primary-dark);
+	font-family: "Songti SC", SimSun, serif;
+	border-left: 5rpx solid #9b4733;
+	padding-left: 14rpx;
 }
 
 .style-switcher-close {
@@ -5415,7 +5348,7 @@ onUnload(() => {
 	position: fixed;
 	left: 24rpx;
 	right: 24rpx;
-	bottom: 24rpx;
+	bottom: calc(24rpx + env(safe-area-inset-bottom));
 	display: flex;
 	align-items: stretch;
 	gap: 18rpx;
@@ -5584,10 +5517,33 @@ onUnload(() => {
 	color: #65452f;
 }
 
-/* #ifdef H5 */
-/* 本页已无原生导航栏，只需在左上浮动胶囊（top:12px + 高 64rpx）下方留出间距 */
-.top-zoom-group {
-	top: calc(12px + 64rpx + 16rpx);
+
+.blank-illustration { width: 172rpx; height: 86rpx; }
+
+.career-link-popup-dialog, .report-modal, .quick-locate-modal, .style-switcher-dialog, .share-popup-dialog { background: var(--vus-surface-card); border-radius: var(--qs-round); box-shadow: var(--qs-pop-shadow); box-sizing: border-box; max-width: 94vw; }
+.report-textarea { background: var(--qs-field); border: var(--qs-stroke); border-radius: var(--qs-field-round); color: var(--vus-text-title); box-sizing: border-box; }
+.report-textarea:focus-within { border-color: #ad774c; box-shadow: 0 0 0 2px rgba(138,75,42,.08); }
+.style-switcher-title, .share-popup-title { color: var(--qs-brand-deep); font-family: var(--vus-font-serif); font-weight: 700; overflow-wrap: anywhere; }
+@media (orientation: landscape) and (max-height: 540px) {
+	.career-link-popup-dialog, .report-modal, .quick-locate-modal, .style-switcher-dialog, .share-popup-dialog { max-width: 620px; max-height: 88vh; overflow-y: auto; border-radius: 16px; }
+	.report-textarea { font-size: 15px; padding: 10px 12px; border-radius: 9px; }
+	.style-switcher-title, .share-popup-title { font-size: 17px; }
 }
-/* #endif */
+/* 横屏给右侧六个画布操作留一列，避免上传和跳转按钮截获点击。 */
+@media (orientation: landscape) {
+	.bottom-toolbar {
+		left: calc(12px + env(safe-area-inset-left));
+		right: calc(80px + env(safe-area-inset-right));
+		bottom: calc(10px + env(safe-area-inset-bottom));
+		max-width: 680px;
+		gap: 10px;
+	}
+	.bottom-info-card { padding: 8px 12px; border-radius: 14px; gap: 5px; }
+	.floating-info-label, .floating-info-meta { font-size: 11px; }
+	.coordinate-input-item { padding: 5px 8px; gap: 5px; min-width: 0; }
+	.coordinate-prefix { width: 22px; height: 22px; font-size: 12px; }
+	.coordinate-input { font-size: 14px; }
+	.bottom-control-group { gap: 6px; }
+	.bottom-control-group .control-btn { width: 98px; min-width: 0; height: 44px; padding: 0 8px; font-size: 14px; border-radius: 12px; }
+}
 </style>

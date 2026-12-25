@@ -1,11 +1,9 @@
 <template>
-	<h5-back-btn />
 	<scroll-view scroll-y class="admin-page" show-scrollbar="false" enhanced>
 		<view class="admin-hero">
-			<view class="admin-hero-orb admin-hero-orb-a"></view>
-			<view class="admin-hero-orb admin-hero-orb-b"></view>
+			<view class="folio-lines" aria-hidden="true"></view>
 			<view class="admin-hero-main">
-				<text class="admin-eyebrow vus-fs-10">REVIEW</text>
+				<text class="admin-eyebrow">个人主页</text>
 				<text class="admin-title vus-fw-700">主页审核</text>
 				<text class="admin-desc vus-fs-10">审核用户提交的个人主页，处理举报与下架请求。</text>
 			</view>
@@ -222,24 +220,24 @@ onShow(async () => {
 	box-sizing: border-box;
 	background:
 		radial-gradient(circle at top right, rgba(214, 170, 122, 0.22), transparent 30%),
-		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f5f4f8 36%, #f7f8fb 100%);
+		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f9f3e9 36%, #f4ebdc 100%);
 }
 
 .admin-hero,
 .admin-card,
 .admin-status-block {
 	box-sizing: border-box;
-	background: rgba(255, 255, 255, 0.94);
+	background: var(--vus-surface-card);
 	border-radius: 30rpx;
-	box-shadow: 0 16rpx 38rpx rgba(63, 47, 31, 0.07);
+	box-shadow: var(--vus-shadow-sm);
 	border: 2rpx solid rgba(208, 184, 156, 0.18);
 }
 
 .admin-hero {
 	position: relative;
 	overflow: hidden;
-	padding: 40rpx 34rpx;
-	background: linear-gradient(135deg, var(--vus-text-inverse) 0%, #f5e6d7 56%, #ecd7c2 100%);
+	padding: 30rpx;
+	background: linear-gradient(115deg, #fffaf1, #f2e2ce);
 	margin-bottom: 22rpx;
 	display: flex;
 	align-items: center;
@@ -257,26 +255,12 @@ onShow(async () => {
 	gap: 10rpx;
 }
 
-.admin-hero-orb {
+.folio-lines {
 	position: absolute;
-	border-radius: 50%;
+	inset: 10rpx;
+	border: 4rpx double rgba(157, 113, 63, 0.22);
+	border-radius: 20rpx;
 	pointer-events: none;
-}
-
-.admin-hero-orb-a {
-	width: 220rpx;
-	height: 220rpx;
-	right: -70rpx;
-	top: -96rpx;
-	background: radial-gradient(circle, rgba(214, 170, 122, 0.5) 0%, rgba(214, 170, 122, 0) 70%);
-}
-
-.admin-hero-orb-b {
-	width: 140rpx;
-	height: 140rpx;
-	right: 100rpx;
-	bottom: -80rpx;
-	background: radial-gradient(circle, rgba(126, 82, 52, 0.2) 0%, rgba(126, 82, 52, 0) 70%);
 }
 
 .admin-hero-seal {
@@ -285,11 +269,11 @@ onShow(async () => {
 	width: 100rpx;
 	height: 100rpx;
 	border-radius: 50%;
-	background: linear-gradient(135deg, var(--vus-accent) 0%, #b4764a 100%);
+	background: #9b4733;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	box-shadow: inset 0 0 0 4rpx rgba(255, 246, 235, 0.32), 0 14rpx 28rpx rgba(126, 82, 52, 0.24);
+	box-shadow: inset 0 0 0 5rpx #9b4733, inset 0 0 0 7rpx #ffe9cd;
 	flex-shrink: 0;
 }
 
@@ -301,11 +285,19 @@ onShow(async () => {
 }
 
 .admin-eyebrow {
-	letter-spacing: 4rpx;
-	color: var(--vus-primary);
+	position: relative;
+	z-index: 1;
+	align-self: flex-start;
+	border-left: 4rpx solid #9b4733;
+	padding-left: 12rpx;
+	font-size: 23rpx;
+	letter-spacing: 2rpx;
+	color: var(--vus-accent);
 }
 
 .admin-title {
+	font-family: "Songti SC", SimSun, serif;
+	overflow-wrap: anywhere;
 	font-size: 44rpx;
 	line-height: 1.25;
 	letter-spacing: 2rpx;
@@ -361,7 +353,7 @@ onShow(async () => {
 	justify-content: center;
 	padding: 16rpx 28rpx;
 	border-radius: 999rpx;
-	background: rgba(255, 255, 255, 0.94);
+	background: var(--vus-surface-card);
 	border: 2rpx solid rgba(208, 184, 156, 0.18);
 	color: #8a786e;
 	line-height: 1;

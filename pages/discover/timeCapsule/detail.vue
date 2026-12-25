@@ -83,7 +83,7 @@
 
 					<view v-if="!capsuleData.can_view_content" class="event-body sealed-body">
 						<text class="sealed-title vus-fs-13 vus-fw-700">胶囊尚未解锁</text>
-						<text class="sealed-desc vus-fs-10">到 {{ capsuleData.unlock_date }} 后才能查看完整内容，请把这份期待留给未来。</text>
+						<text class="sealed-desc vus-fs-12">到 {{ capsuleData.unlock_date }} 后可以查看完整内容。</text>
 					</view>
 
 					<view class="info-card">
@@ -274,7 +274,17 @@ async function handleDeleteCapsule() {
 			return
 		}
 		uni.showToast({ title: '胶囊已删除', icon: 'success' })
-		setTimeout(() => { uni.redirectTo({ url: '/pages/discover/timeCapsule/list' }) }, 320)
+		setTimeout(() => {
+			// 上一页就是胶囊列表时直接返回：redirectTo 会在栈里再压一个列表页，
+			// 导致返回时又回到列表（看起来像没返回）。列表页 onShow 会重新拉数据。
+			const pages = getCurrentPages()
+			const prevRoute = pages.length > 1 ? String(pages[pages.length - 2].route || '') : ''
+			if (prevRoute === 'pages/discover/timeCapsule/list') {
+				uni.navigateBack({ delta: 1 })
+			} else {
+				uni.redirectTo({ url: '/pages/discover/timeCapsule/list' })
+			}
+		}, 320)
 	} finally {
 		deleting.value = false
 	}
@@ -499,6 +509,8 @@ onLoad(async options => {
 .status-badge.delivered { background: #e2f2ea; color: #2f7c58; }
 
 .event-title {
+	font-family: "Songti SC", SimSun, serif;
+	overflow-wrap: anywhere;
 	display: block;
 	font-size: 36rpx;
 	color: var(--vus-primary-dark);
@@ -520,6 +532,7 @@ onLoad(async options => {
 }
 
 .sealed-body {
+	border-top: 5rpx double #cbb28f;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -529,7 +542,9 @@ onLoad(async options => {
 	text-align: center;
 }
 
-.sealed-title { color: var(--vus-primary-dark); }
+.sealed-title {
+	font-family: "Songti SC", SimSun, serif;
+	overflow-wrap: anywhere; color: var(--vus-primary-dark); }
 .sealed-desc { line-height: 1.7; color: var(--vus-text-secondary); }
 
 .info-card {
@@ -635,4 +650,12 @@ onLoad(async options => {
 	}
 }
 /* #endif */
+
+.info-card { background: var(--vus-surface-card); border: var(--qs-stroke); border-radius: var(--qs-round); box-shadow: var(--vus-shadow-sm); }
+@media (orientation: landscape) and (max-height: 540px) {
+	.info-card { border-radius: 14px; padding: 14px; }
+}
+.info-card {border:var(--qs-stroke);background:#fffaf3}
+.sealed-body {padding:28px 18px;background:linear-gradient(#fffaf3,#f2e3cc);border-radius:16px}
+.event-title,.sealed-title {font-family:var(--vus-font-serif)}
 </style>

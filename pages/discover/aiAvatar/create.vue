@@ -1,14 +1,13 @@
 <template>
 	<view class="create-page">
-		<h5-back-btn />
 		<view class="create-header">
-			<text class="create-title vus-fw-700" style="font-size:40rpx">创建 AI 分身</text>
-			<text class="create-subtitle vus-fs-13">选择为谁创建分身并命名，之后可在详情页逐步完成声音复刻、性格生成和权限设置</text>
+			<text class="create-title vus-fw-700" style="font-size:40rpx">为故事留一个声音</text>
+			<text class="create-subtitle vus-fs-13">先选择人物，给分身起一个名字。声音、性格和可见权限可以稍后设置。</text>
 		</view>
 
 		<view class="form-section">
 			<view class="step-block">
-				<text class="step-block-title vus-fs-14 vus-fw-600">为谁创建分身</text>
+				<text class="step-block-title vus-fs-14 vus-fw-600">01　选择人物</text>
 				<view class="target-picker" @click="showTargetPicker = true">
 					<image class="target-picker-avatar" :src="targetUser.avatar || defaultAvatar" mode="aspectFill" />
 					<view class="target-picker-main">
@@ -20,14 +19,14 @@
 			</view>
 
 			<view class="step-block">
-				<text class="step-block-title vus-fs-14 vus-fw-600">分身名称</text>
-				<input v-model="avatarName" class="form-input" placeholder="给分身取个名字（选填，默认用昵称）" maxlength="20" />
+				<text class="step-block-title vus-fs-14 vus-fw-600">02　分身名称 · 选填</text>
+				<input v-model="avatarName" class="form-input" placeholder="不填写时使用人物昵称" maxlength="20" />
 			</view>
 		</view>
 
 		<view class="bottom-bar">
 			<view class="bottom-btn primary" :class="{ disabled: !canCreate || creating }" @click="handleCreate">
-				<text class="vus-fs-14 vus-fw-600">{{ creating ? '创建中...' : '创建并配置' }}</text>
+				<text class="vus-fs-14 vus-fw-600">{{ creating ? '创建中...' : '创建并配置声音' }}</text>
 			</view>
 		</view>
 
@@ -123,10 +122,14 @@ async function handleCreate() {
 }
 
 .create-header {
+	border-left: 5rpx solid #9b4733;
+	padding-left: 22rpx;
 	margin-bottom: 28rpx;
 }
 
 .create-title {
+	font-family: "Songti SC", SimSun, serif;
+	overflow-wrap: anywhere;
 	display: block;
 	color: var(--vus-text-title);
 	margin-bottom: 12rpx;
@@ -142,6 +145,7 @@ async function handleCreate() {
 	display: flex;
 	flex-direction: column;
 	gap: 20rpx;
+	border-top: 5rpx double #cbb28f;
 }
 
 .step-block {
@@ -155,6 +159,7 @@ async function handleCreate() {
 
 .step-block-title {
 	color: var(--vus-text-title);
+	font-family: "Songti SC", SimSun, serif;
 }
 
 .target-picker {
@@ -180,6 +185,7 @@ async function handleCreate() {
 
 .target-picker-name {
 	color: var(--vus-text-title);
+	overflow-wrap: anywhere;
 }
 
 .target-picker-tag {
@@ -268,4 +274,37 @@ async function handleCreate() {
 	}
 }
 /* #endif */
+
+.create-page { box-sizing: border-box; }
+.form-section { border-top: none; }
+.step-block { border: var(--qs-stroke); background: var(--vus-surface-card); box-shadow: var(--vus-shadow-sm); }
+.step-block-title { border-left: 3px solid var(--qs-brand); padding-left: 16rpx; }
+.target-picker { border: var(--qs-stroke); background: var(--qs-field); border-radius: var(--qs-field-round); }
+.target-picker-main { min-width: 0; overflow-wrap: anywhere; }
+.bottom-btn.primary { background: var(--qs-action); border-radius: 999rpx; }
+@media (orientation: landscape) and (max-height: 540px) {
+	.create-page { padding: 16px 24px calc(86px + env(safe-area-inset-bottom)); }
+	.create-header { margin-bottom: 12px; }
+	.create-title { font-size: 21px !important; }
+	.create-subtitle, .step-block-title, .bottom-btn text { font-size: 14px; }
+	.form-section { gap: 12px; }
+	.step-block { padding: 14px; gap: 8px; }
+	.bottom-bar { padding: 8px 20px calc(8px + env(safe-area-inset-bottom)); }
+	.bottom-btn { height: 42px; }
+}
+
+.form-input { background: var(--qs-field); border: var(--qs-stroke); border-radius: var(--qs-field-round); color: var(--vus-text-title); box-sizing: border-box; }
+.form-input:focus-within { border-color: #ad774c; box-shadow: 0 0 0 2px rgba(138,75,42,.08); }
+.step-block { background: var(--vus-surface-card); border: var(--qs-stroke); border-radius: var(--qs-round); box-shadow: var(--vus-shadow-sm); }
+@media (orientation: landscape) and (max-height: 540px) {
+	.form-input { font-size: 15px; padding: 10px 12px; border-radius: 9px; }
+	.form-input { height: 44px; padding: 0 12px; }
+	.step-block { border-radius: 14px; padding: 14px; }
+}
+.create-page { box-sizing:border-box; max-width:720px; margin:auto; padding-bottom:36px; }
+.create-header { padding:24px 20px; background:linear-gradient(120deg,#fffaf2,#ecdfcb); border-radius:14px; }
+.create-page .bottom-bar { position:static; padding:16px 0; background:none; border:0; }
+.create-page .step-block { padding:18px; gap:14px; }
+.form-input { min-height:44px; }
+@media(min-width:760px){ .bottom-bar { justify-content:flex-end } .bottom-btn { max-width:240px; } }
 </style>

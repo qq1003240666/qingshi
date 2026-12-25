@@ -1,11 +1,10 @@
 <template>
-	<view v-if="visible" class="style-switcher-overlay" :class="{ 'family-styles': family }" @click="$emit('update:visible', false)">
+	<view v-if="visible" class="style-switcher-overlay" :class="{ 'family-styles': family || organization }" @click="$emit('update:visible', false)">
 		<view class="style-switcher-dialog" @click.stop>
 			<view class="style-switcher-header">
-				<text class="style-switcher-title">{{ family ? '族谱样式' : '星空' }}</text>
+				<text class="style-switcher-title">{{ family ? '族谱样式' : organization ? '组织树样式' : '画布样式' }}</text>
 				<view class="style-switcher-close" @click="$emit('update:visible', false)">
-					<uni-icons v-if="family" type="closeempty" size="20" color="var(--vus-primary-dark)" />
-					<text v-else>x</text>
+					<uni-icons type="closeempty" size="20" color="var(--vus-primary-dark)" />
 				</view>
 			</view>
 
@@ -21,9 +20,9 @@
 			<view v-if="tab === 'canvas'" class="style-preset-list">
 				<view v-for="preset in canvasPresets" :key="preset.id" class="style-preset-card" :class="{ active: preset.id === canvasId }" @click="$emit('select-canvas', preset.id)">
 					<view class="preset-canvas-preview" :style="buildCanvasStyle(preset.canvas)">
-						<FamilyScenery v-if="family && preset.id !== STARRY_STYLE_ID" :theme="preset.id" />
-						<view v-else-if="family && preset.id === STARRY_STYLE_ID" class="night-preview"></view>
-						<view v-if="family" class="line-preview" :style="{ color: preset.lineColor }">
+						<FamilyScenery v-if="(family || organization) && preset.id !== STARRY_STYLE_ID" :theme="preset.id" />
+						<view v-else-if="(family || organization) && preset.id === STARRY_STYLE_ID" class="night-preview"></view>
+						<view v-if="family || organization" class="line-preview" :style="{ color: preset.lineColor }">
 							<view class="line-end"></view>
 							<view class="line-end"></view>
 						</view>
@@ -41,15 +40,12 @@
 
 			<view v-if="tab === 'card'" class="style-preset-list">
 				<view v-for="preset in cardPresets" :key="preset.id" class="style-preset-card" :class="{ active: preset.id === cardId }" @click="$emit('select-card', preset.id)">
-					<view v-if="family" class="preset-card-preview-row">
+					<!-- 卡片预览统一复用族谱牌面组件，与画布上的真实渲染保持一致 -->
+					<view class="preset-card-preview-row">
 						<view v-for="gender in [1, 2]" :key="gender" class="plate-preview">
 							<FamilyPlaque preview :theme="preset.id" :gender="gender" avatar="/static/navigationbar/profile.png"
 								:name="gender === 1 ? '知远' : '清禾'" :relation="gender === 1 ? '父亲' : '母亲'" />
 						</view>
-					</view>
-					<view v-else class="preset-card-preview-row">
-						<view class="preset-card-mini" :style="buildCardStyle(preset.card.male, preset.card.plateBase ? preset.card.plateBase + '_m.png' : preset.card.texture)" />
-						<view class="preset-card-mini" :style="buildCardStyle(preset.card.female, preset.card.plateBase ? preset.card.plateBase + '_f.png' : preset.card.texture)" />
 					</view>
 					<view class="preset-info">
 						<view class="preset-name-row">
@@ -71,6 +67,7 @@ import { STARRY_STYLE_ID } from './stylePresets'
 
 defineProps({
 	family: Boolean,
+	organization: Boolean,
 	visible: { type: Boolean, default: false },
 	canvasPresets: { type: Array, default: () => [] },
 	cardPresets: { type: Array, default: () => [] },
@@ -88,21 +85,6 @@ function buildCanvasStyle(canvas) {
 		backgroundImage: canvas.backgroundImage,
 		backgroundSize: canvas.backgroundSize,
 		backgroundPosition: canvas.backgroundPosition,
-	}
-}
-
-function buildCardStyle(cardStyle, texture) {
-	if (texture) {
-		return {
-			backgroundImage: `url(${texture})`,
-			backgroundSize: 'cover',
-			backgroundPosition: 'center',
-			border: cardStyle.border,
-		}
-	}
-	return {
-		background: cardStyle.background,
-		border: cardStyle.border,
 	}
 }
 </script>
@@ -280,7 +262,7 @@ function buildCardStyle(cardStyle, texture) {
 	line-height: 1.4;
 }
 
-/* 组织树共用此组件，仅族谱展示成双列预览。 */
+/* 双列展示，分别使用族谱与组织树的预览。 */
 .family-styles {
 	justify-content: center;
 	background: rgba(47, 32, 22, 0.42);
@@ -342,6 +324,10 @@ function buildCardStyle(cardStyle, texture) {
 	width: 38px;
 	height: 66px;
 }
+.family-styles .preset-card-mini {
+	width: 36px;
+	height: 64px;
+}
 .family-styles .preset-card-preview-row {
 	height: 74px;
 }
@@ -400,4 +386,11 @@ function buildCardStyle(cardStyle, texture) {
 	cursor: pointer;
 }
 /* #endif */
+
+.style-switcher-dialog { background: var(--vus-surface-card); border-radius: var(--qs-round); box-shadow: var(--qs-pop-shadow); box-sizing: border-box; max-width: 94vw; }
+.style-switcher-title { color: var(--qs-brand-deep); font-family: var(--vus-font-serif); font-weight: 700; overflow-wrap: anywhere; }
+@media (orientation: landscape) and (max-height: 540px) {
+	.style-switcher-dialog { max-width: 620px; max-height: 88vh; overflow-y: auto; border-radius: 16px; }
+	.style-switcher-title { font-size: 17px; }
+}
 </style>

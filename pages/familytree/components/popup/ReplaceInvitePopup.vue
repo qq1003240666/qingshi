@@ -173,4 +173,9 @@ function handlePopupChange(event) {
 	color: var(--vus-accent);
 	flex-shrink: 0;
 }
+
+.replace-invite-modal { background: var(--vus-surface-card); border-radius: var(--qs-round); box-shadow: var(--qs-pop-shadow); box-sizing: border-box; max-width: 94vw; }
+@media (orientation: landscape) and (max-height: 540px) {
+	.replace-invite-modal { max-width: 620px; max-height: 88vh; overflow-y: auto; border-radius: 16px; }
+}
 </style>

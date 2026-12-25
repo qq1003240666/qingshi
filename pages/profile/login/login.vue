@@ -1170,4 +1170,11 @@ async function loadInviteInfoFromBackend(recordId) {
 	}
 }
 /* #endif */
+
+.qs-input { background: var(--qs-field); border: var(--qs-stroke); border-radius: var(--qs-field-round); color: var(--vus-text-title); box-sizing: border-box; }
+.qs-input:focus-within { border-color: #ad774c; box-shadow: 0 0 0 2px rgba(138,75,42,.08); }
+@media (orientation: landscape) and (max-height: 540px) {
+	.qs-input { font-size: 15px; padding: 10px 12px; border-radius: 9px; }
+	.qs-input { height: 44px; padding: 0 12px; }
+}
 </style>

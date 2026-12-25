@@ -548,4 +548,13 @@ function closeHelp() {
 	line-height: 1.6;
 	flex: 1;
 }
+
+.privacy-popup-dialog, .privacy-help-dialog { background: var(--vus-surface-card); border-radius: var(--qs-round); box-shadow: var(--qs-pop-shadow); box-sizing: border-box; max-width: 94vw; }
+.privacy-popup-title, .privacy-help-title { color: var(--qs-brand-deep); font-family: var(--vus-font-serif); font-weight: 700; overflow-wrap: anywhere; }
+.privacy-popup-body { min-height: 0; }
+@media (orientation: landscape) and (max-height: 540px) {
+	.privacy-popup-dialog, .privacy-help-dialog { max-width: 620px; max-height: 88vh; overflow-y: auto; border-radius: 16px; }
+	.privacy-popup-title, .privacy-help-title { font-size: 17px; }
+	.privacy-popup-body { padding: 12px 16px; }
+}
 </style>

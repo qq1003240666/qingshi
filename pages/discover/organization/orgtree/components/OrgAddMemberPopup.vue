@@ -338,12 +338,18 @@ watch(
 	padding: 28rpx 32rpx;
 	border-bottom: 2rpx solid rgba(138, 109, 59, 0.12);
 	background: linear-gradient(135deg, rgba(138, 75, 42, 0.06), rgba(200, 150, 101, 0.06));
+	background: linear-gradient(115deg, #f3e4cd, var(--vus-bg-card));
+	flex-shrink: 0;
 }
 
 .popup-title {
 	font-size: 34rpx;
 	font-weight: 700;
 	color: var(--vus-text-title);
+	font-family: "Songti SC", SimSun, serif;
+	border-left: 5rpx solid #9b4733;
+	padding-left: 14rpx;
+	overflow-wrap: anywhere;
 }
 
 .popup-close {
@@ -353,6 +359,9 @@ watch(
 	height: 56rpx;
 	line-height: 50rpx;
 	text-align: center;
+	min-width: 54rpx;
+	text-align: center;
+	cursor: pointer;
 }
 
 .tab-bar {
@@ -709,5 +718,23 @@ watch(
 
 .action-button[disabled] {
 	opacity: 0.6;
+}
+
+.add-popup { background: var(--vus-surface-card); border-radius: var(--qs-round); box-shadow: var(--qs-pop-shadow); box-sizing: border-box; max-width: 94vw; }
+.form-input { background: var(--qs-field); border: var(--qs-stroke); border-radius: var(--qs-field-round); color: var(--vus-text-title); box-sizing: border-box; }
+.form-input:focus-within { border-color: #ad774c; box-shadow: 0 0 0 2px rgba(138,75,42,.08); }
+.confirm-button { background: var(--qs-action); color: #fffaf2; border-radius: 999rpx; }
+.confirm-button:active { opacity: .82; }
+.popup-title { color: var(--qs-brand-deep); font-family: var(--vus-font-serif); font-weight: 700; overflow-wrap: anywhere; }
+.popup-body { min-height: 0; }
+.form-label { font-weight: 600; color: var(--vus-text-title); }
+@media (orientation: landscape) and (max-height: 540px) {
+	.add-popup { max-width: 620px; max-height: 88vh; overflow-y: auto; border-radius: 16px; }
+	.form-input { font-size: 15px; padding: 10px 12px; border-radius: 9px; }
+	.form-input { height: 44px; padding: 0 12px; }
+	.confirm-button { font-size: 15px; min-height: 42px; line-height: 42px; padding-top: 0; padding-bottom: 0; }
+	.popup-title { font-size: 17px; }
+	.popup-body { padding: 12px 16px; }
+	.form-label { font-size: 14px; }
 }
 </style>

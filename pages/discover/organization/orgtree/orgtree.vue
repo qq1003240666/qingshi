@@ -1,8 +1,11 @@
 <template>
 	<view class="orgtree-page" :style="isStarryMode ? 'background:#050810' : ''">
-		<h5-back-btn />
+		<TreeGate ref="treeGate" organization />
 		<FamilyCanvasBoard
+			family-badges
 			:canvas-container-style="canvasContainerStyle"
+			:canvas-theme="canvasStyleId"
+			:card-theme="cardStyleId"
 			:starry-bg-src="isStarryMode ? starryBgSrc : ''"
 			:line-color="canvasLineColor"
 			:card-style-config="cardStyleConfig"
@@ -25,20 +28,12 @@
 			:on-card-press-end="handleCardPressEnd"
 		/>
 
-		<FamilyCanvasControls
+		<FamilyCanvasControls show-share @share="openOrgShareQrcode"
 			@zoom-out="handleMagnifierTap('small')"
 			@center="handleCenterCanvas"
 			@zoom-in="handleMagnifierTap('big')"
+			@change-style="styleSwitcherVisible = true"
 		/>
-
-		<view class="style-switch-btn" @click="styleSwitcherVisible = true">
-			<uni-icons type="color-filled" size="22" color="#7b5636"></uni-icons>
-		</view>
-
-		<!-- 组织分享按钮：右上角控件区，点击生成分享二维码 -->
-		<view class="org-share-btn" @click="openOrgShareQrcode">
-			<uni-icons type="redo" size="22" color="#7b5636"></uni-icons>
-		</view>
 
 		<!-- 组织分享二维码弹窗 -->
 		<view v-if="orgShareVisible" class="org-share-mask" @click="closeOrgShareQrcode">
@@ -193,6 +188,7 @@
 		/>
 
 		<TreeStyleSwitcher
+			organization
 			:visible="styleSwitcherVisible"
 			:canvas-presets="canvasStylePresets"
 			:card-presets="cardStylePresets"
@@ -203,13 +199,16 @@
 			@select-card="handleSelectCard"
 		/>
 
-		<AiFloatingAssistant ref="aiFabRef" />
+		<view v-show="!styleSwitcherVisible && !cardMenuVisible && !orgInfoVisible && !orgEditVisible && !orgShareVisible && !editRelationVisible && !tagManagerVisible && !orgAddMemberVisible && !privacyPopupVisible">
+			<AiFloatingAssistant ref="aiFabRef" />
+		</view>
 	</view>
 </template>
 
 <script setup>
+import TreeGate from '@/components/TreeGate.vue'
 	import { computed, ref, watch } from 'vue'
-	import { onLoad, onShow, onUnload } from '@dcloudio/uni-app'
+	import { onLoad, onShow, onUnload, onReady, onHide } from '@dcloudio/uni-app'
 	import { logInfo, logRequestError } from '@/utils/logger'
 	import { httpRequest } from '@/utils/request'
 	import { getCachedUser, getUserinfo, searchCachedUsers, getUserinfoBySelect } from '@/utils/userCache'
@@ -1730,7 +1729,16 @@
 		loadOrgDetail().then(() => initCanvas())
 	})
 
-	onShow(() => {
+	const treeGate = ref(null)
+let replayGate = false
+onReady(() => treeGate.value?.open())
+onHide(() => {
+	treeGate.value?.close()
+	replayGate = true
+})
+onShow(() => {
+	if (replayGate) treeGate.value?.open()
+	replayGate = false
 		aiFabRef.value?.resetToInitial?.()
 		if (isStarryMode.value) {
 			refreshStarryBg()
@@ -1770,7 +1778,7 @@
 	/* ===== 组织悬浮入口（固定左上，点击打开组织详情） ===== */
 	.org-float-entry {
 		position: fixed;
-		top: 24rpx;
+		top: calc(var(--window-top, 0px) + 20rpx);
 		left: 24rpx;
 		z-index: 30;
 		display: flex;
@@ -1802,48 +1810,6 @@
 	}
 
 	/* ===== 画布样式切换按钮 ===== */
-	.style-switch-btn {
-		position: fixed;
-		right: 24rpx;
-		top: 370rpx;
-		width: 48px;
-		height: 48px;
-		border-radius: 14px;
-		background: rgba(255, 252, 246, 0.94);
-		border: 1px solid rgba(138, 109, 59, 0.14);
-		box-shadow: 0 12px 28px rgba(62, 35, 23, 0.14), inset 0 1rpx 0 rgba(255, 255, 255, 0.9);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		z-index: 20;
-		transition: transform 0.15s ease;
-	}
-
-	.style-switch-btn:active {
-		transform: scale(0.94);
-	}
-
-	/* ===== 组织分享按钮 + 二维码弹窗 ===== */
-	.org-share-btn {
-		position: fixed;
-		right: 24rpx;
-		top: 480rpx;
-		width: 48px;
-		height: 48px;
-		border-radius: 14px;
-		background: rgba(255, 252, 246, 0.94);
-		border: 1px solid rgba(138, 109, 59, 0.14);
-		box-shadow: 0 12px 28px rgba(62, 35, 23, 0.14), inset 0 1rpx 0 rgba(255, 255, 255, 0.9);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		z-index: 20;
-		transition: transform 0.15s ease;
-	}
-
-	.org-share-btn:active {
-		transform: scale(0.94);
-	}
 
 	.org-share-mask {
 		position: fixed;
@@ -1861,6 +1827,7 @@
 	}
 
 	.org-share-dialog {
+	border-top: 6rpx double #cbb28f;
 		width: 680rpx;
 		max-width: 100%;
 		max-height: 90vh;
@@ -1876,6 +1843,8 @@
 	}
 
 	.org-share-title {
+	font-family: "Songti SC", SimSun, serif;
+	overflow-wrap: anywhere;
 		font-size: 32rpx;
 		font-weight: 700;
 		color: #5b3a22;
@@ -1989,4 +1958,9 @@
 	}
 	/* #endif */
 
+
+.org-share-dialog { background: var(--vus-surface-card); border-radius: var(--qs-round); box-shadow: var(--qs-pop-shadow); box-sizing: border-box; max-width: 94vw; }
+@media (orientation: landscape) and (max-height: 540px) {
+	.org-share-dialog { max-width: 620px; max-height: 88vh; overflow-y: auto; border-radius: 16px; }
+}
 </style>

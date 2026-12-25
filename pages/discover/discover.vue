@@ -1,10 +1,14 @@
 <template>
 	<view class="discover-page">
 		<view class="feature-sections">
-			<view v-for="section in featureSections" :key="section.title" class="feature-section">
-				<text class="feature-heading vus-show vus-fw-700">{{ section.title }}</text>
+			<view v-for="(section, index) in featureSections" :key="section.title" class="feature-section" :class="{ gallery: index > 0 }">
+				<view class="feature-heading vus-box nowrap items-center">
+					<text class="chapter-mark">{{ section.mark }}</text>
+					<text class="vus-fw-700">{{ section.title }}</text>
+					<view class="chapter-rule vus-flex-1"></view>
+				</view>
 				<view class="feature-list">
-					<view v-for="item in section.items" :key="item.key" class="feature-row vus-box nowrap items-center">
+					<view v-for="item in section.items" :key="item.key" class="feature-row vus-box nowrap items-center" :class="'tile-' + item.key">
 						<view class="feature-main vus-flex-1 vus-box nowrap items-center" hover-class="feature-pressed" @click="openFeature(item.key)">
 							<image class="feature-icon" :src="item.icon" mode="aspectFit" lazy-load aria-hidden="true" />
 							<view class="feature-copy vus-flex-1">
@@ -35,9 +39,11 @@
 
 		<!-- 用户列表弹窗 -->
 		<uni-popup ref="tmpUserManagerPopupRef" type="bottom" :mask-click="true" :safeArea="false">
-			<view class="tmp-user-panel">
+			<view class="tmp-user-panel" :class="{ compact: (userPanelTab === 'manage' ? filteredTmpUserList : filteredFollowList).length < 3 }">
 				<view class="tmp-user-header-row">
 					<text class="tmp-user-title">{{ userPanelTab === 'manage' ? '用户管理' : '好友管理' }}</text>
+					<view class="tmp-user-close" @click="closeTmpUserManagerPopup">×</view>
+				</view>
 					<view class="tmp-user-header-actions">
 						<view v-if="userPanelTab === 'manage'" class="tmp-user-search">
 							<input
@@ -70,8 +76,6 @@
 						</view>
 						<view v-if="userPanelTab === 'manage'" class="tmp-user-create-btn" @click="openCreateTmpUserPopup">添加</view>
 						<view v-else class="tmp-user-create-btn" @click="openFollowAddPopup">添加</view>
-						<view class="tmp-user-close" @click="closeTmpUserManagerPopup">×</view>
-					</view>
 				</view>
 
 				<!-- 两个可切换页面：用户管理（可管理用户） / 好友管理（我关注的人） -->
@@ -425,20 +429,20 @@ function feature(key, summary) {
 
 const featureSections = [
 	{
-		title: '人物与关系',
+		title: '常用工具', mark: '壹',
 		items: [
 			feature('userManage', '管理人物档案和关注的好友'),
 			feature('message', '查看通知、审批和邀请'),
-			feature('org', '用关系树整理组织成员'),
 		],
 	},
 	{
-		title: '记录与分享',
+		title: '功能模块', mark: '贰',
 		items: [
-			feature('avatar', '用声音和故事创建分身'),
-			feature('capsule', '封存照片和文字，约定开启日期'),
-			feature('engraving', '用连线串起照片和生涯事件'),
-			feature('myspace', '上传个人网页，生成分享二维码'),
+			feature('org', '用关系树整理组织成员'),
+			feature('avatar', '留住声音，用对话讲故事'),
+			feature('capsule', '给未来寄一封信'),
+			feature('engraving', '把照片与往事连起来'),
+			feature('myspace', '制作并分享个人网页'),
 		],
 	},
 ]
@@ -1188,10 +1192,23 @@ onShow(() => {
 }
 
 .feature-section + .feature-section {
-	margin-top: 36rpx;
+	margin-top: 30rpx;
 }
 
+.chapter-mark {
+	padding: 5rpx 7rpx;
+	background: #994b36;
+	color: #fffaef;
+	border-radius: 6rpx;
+	font: 600 22rpx/1.1 "Songti SC", SimSun, serif;
+}
+.chapter-rule {
+	height: 1px;
+	background: linear-gradient(90deg, #cfb894, transparent);
+}
 .feature-heading {
+	gap: 14rpx;
+	font-family: "Songti SC", SimSun, serif;
 	margin: 0 8rpx 16rpx;
 	font-size: 32rpx;
 	letter-spacing: 2rpx;
@@ -1210,8 +1227,9 @@ onShow(() => {
 }
 
 .feature-main {
+	box-sizing: border-box;
 	min-width: 0;
-	min-height: 132rpx;
+	min-height: 120rpx;
 	padding: 20rpx 0 20rpx 26rpx;
 	gap: 26rpx;
 }
@@ -1254,6 +1272,45 @@ onShow(() => {
 	border: 0;
 }
 
+.gallery .feature-list {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 18rpx;
+	border: 0;
+	background: none;
+	border-radius: 0;
+	overflow: visible;
+}
+.gallery .feature-row {
+	position: relative;
+	border: 1rpx solid var(--vus-hairline);
+	border-radius: 24rpx;
+	overflow: hidden;
+	box-shadow: var(--vus-shadow-sm);
+}
+.tile-org { background: linear-gradient(115deg, #f8ebd8, #e9e4d0); }
+.tile-avatar { background: linear-gradient(145deg, #e2ece2, #fbfaf0); }
+.tile-capsule { background: linear-gradient(145deg, #f6dfcf, #fff9ee); }
+.tile-engraving { background: linear-gradient(145deg, #f3e4c5, #fffaf0); }
+.tile-myspace { background: linear-gradient(145deg, #dfe9eb, #faf9ef); }
+.gallery .feature-main {
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 16rpx;
+	min-height: 230rpx;
+	padding: 26rpx 18rpx 22rpx 24rpx;
+	cursor: pointer;
+}
+.gallery .feature-icon { width: 76rpx; height: 76rpx; }
+.gallery .feature-copy { flex: none; }
+.gallery .feature-title { font-family: "Songti SC", SimSun, serif; font-size: 32rpx; }
+.gallery .feature-summary { font-size: 23rpx; }
+.gallery .feature-help-btn {
+	position: absolute;
+	top: 0;
+	right: 0;
+	margin: 0;
+}
 .feature-pressed {
 	background: rgba(138, 75, 42, 0.08);
 }
@@ -1286,10 +1343,11 @@ onShow(() => {
 	height: 85vh;
 	padding: 28rpx 28rpx 0;
 	border-radius: 32rpx 32rpx 0 0;
-	background: linear-gradient(180deg, #fffaf4 0%, #fff 100%);
+	background: var(--vus-bg-panel, #fbf5eb);
+	box-sizing: border-box;
 	display: flex;
 	flex-direction: column;
-	gap: 24rpx;
+	gap: 16rpx;
 }
 
 .tmp-user-header-row {
@@ -1339,7 +1397,7 @@ onShow(() => {
 	font-size: 24rpx;
 	font-weight: 600;
 	color: #fff;
-	background: linear-gradient(135deg, #0f766e 0%, #14b8a6 100%);
+	background: var(--qs-action);
 	flex-shrink: 0;
 }
 
@@ -1394,8 +1452,9 @@ onShow(() => {
 .tmp-user-item {
 	padding: 22rpx;
 	border-radius: 26rpx;
-	background: rgba(255, 255, 255, 0.96);
-	box-shadow: 0 14rpx 34rpx rgba(95, 46, 24, 0.08);
+	background: var(--vus-surface-card);
+	border: 1px solid var(--vus-hairline);
+	box-shadow: var(--vus-shadow-sm);
 	display: flex;
 	align-items: center;
 	gap: 18rpx;
@@ -1451,8 +1510,8 @@ onShow(() => {
 	padding: 6rpx 14rpx;
 	border-radius: 999rpx;
 	font-size: 20rpx;
-	color: #0f766e;
-	background: rgba(15, 118, 110, 0.12);
+	color: var(--qs-brand);
+	background: rgba(138, 75, 42, 0.12);
 }
 
 .tmp-user-badge.tmp-badge {
@@ -1461,8 +1520,8 @@ onShow(() => {
 }
 
 .tmp-user-badge.formal-badge {
-	color: #1d4ed8;
-	background: rgba(59, 130, 246, 0.14);
+	color: var(--qs-brand);
+	background: rgba(138, 75, 42, 0.14);
 }
 
 .tmp-user-meta {
@@ -1498,7 +1557,7 @@ onShow(() => {
 	font-size: 24rpx;
 	font-weight: 600;
 	color: #fff;
-	background: linear-gradient(135deg, #8b5e34 0%, #b98453 100%);
+	background: var(--qs-action);
 }
 
 .tmp-user-action.secondary {
@@ -1732,8 +1791,8 @@ onShow(() => {
 	border-radius: 999rpx;
 	font-size: 24rpx;
 	font-weight: 600;
-	color: #0f766e;
-	background: rgba(15, 118, 110, 0.12);
+	color: var(--qs-brand);
+	background: rgba(138, 75, 42, 0.12);
 }
 
 .tmp-user-avatar-upload-btn.disabled {
@@ -1849,10 +1908,9 @@ onShow(() => {
 }
 
 .tmp-user-tab.active {
-	background: #fff;
-	color: #5f2e18;
-	font-weight: 700;
-	box-shadow: 0 6rpx 16rpx rgba(95, 46, 24, 0.1);
+	background: var(--qs-action);
+	color: #fff;
+	font-weight: 600;
 }
 
 /* 好友分组筛选 */
@@ -2077,7 +2135,7 @@ onShow(() => {
 	line-height: 64rpx;
 	padding: 0 26rpx;
 	border-radius: 999rpx;
-	background: linear-gradient(135deg, #0f766e 0%, #14b8a6 100%);
+	background: var(--qs-action);
 	color: #fff;
 	font-size: 24rpx;
 	font-weight: 600;
@@ -2137,8 +2195,8 @@ onShow(() => {
 	flex-shrink: 0;
 	padding: 10rpx 20rpx;
 	border-radius: 999rpx;
-	background: rgba(15, 118, 110, 0.1);
-	color: #0f766e;
+	background: rgba(138, 75, 42, 0.1);
+	color: var(--qs-brand);
 	font-size: 23rpx;
 	font-weight: 600;
 	text-align: center;
@@ -2444,4 +2502,70 @@ onShow(() => {
 	}
 }
 /* #endif */
+
+.tmp-user-header-actions .tmp-user-search {
+	flex: 1;
+	min-width: 0;
+	max-width: none;
+	height: 72rpx;
+	background: var(--vus-surface-card);
+	border: 1px solid var(--vus-hairline);
+}
+.tmp-user-header-actions .tmp-user-create-btn {
+	height: 72rpx;
+	padding: 0 32rpx;
+	display: flex;
+	align-items: center;
+	background: var(--qs-action);
+	box-sizing: border-box;
+}
+.tmp-user-header-row .tmp-user-close { width: 68rpx; height: 68rpx; }
+.tmp-user-name { max-width: 100%; overflow-wrap: anywhere; }
+.tmp-user-list { padding-bottom: calc(32rpx + env(safe-area-inset-bottom)); }
+.tmp-user-action:active, .tmp-user-create-btn:active { opacity: .8; }
+
+
+.feature-help-modal, .follow-group-modal, .follow-add-modal, .tmp-user-detail-modal, .tmp-user-create-modal { background: var(--vus-surface-card); border-radius: var(--qs-round); box-shadow: var(--qs-pop-shadow); box-sizing: border-box; max-width: 94vw; }
+.follow-group-input, .follow-add-input, .tmp-user-form-input { background: var(--qs-field); border: var(--qs-stroke); border-radius: var(--qs-field-round); color: var(--vus-text-title); box-sizing: border-box; }
+.follow-group-input:focus-within, .follow-add-input:focus-within, .tmp-user-form-input:focus-within { border-color: #ad774c; box-shadow: 0 0 0 2px rgba(138,75,42,.08); }
+.feature-help-confirm, .follow-group-submit { background: var(--qs-action); color: #fffaf2; border-radius: 999rpx; }
+.feature-help-confirm:active, .follow-group-submit:active { opacity: .82; }
+.feature-help-title, .tmp-user-create-title, .tmp-user-detail-title { color: var(--qs-brand-deep); font-family: var(--vus-font-serif); font-weight: 700; overflow-wrap: anywhere; }
+.tmp-user-form-label { font-weight: 600; color: var(--vus-text-title); }
+@media (orientation: landscape) and (max-height: 540px) {
+	.feature-help-modal, .follow-group-modal, .follow-add-modal, .tmp-user-detail-modal, .tmp-user-create-modal { max-width: 620px; max-height: 88vh; overflow-y: auto; border-radius: 16px; }
+	.follow-group-input, .follow-add-input, .tmp-user-form-input { font-size: 15px; padding: 10px 12px; border-radius: 9px; }
+	.follow-group-input, .follow-add-input, .tmp-user-form-input { height: 44px; padding: 0 12px; }
+	.feature-help-confirm, .follow-group-submit { font-size: 15px; min-height: 42px; line-height: 42px; padding-top: 0; padding-bottom: 0; }
+	.feature-help-title, .tmp-user-create-title, .tmp-user-detail-title { font-size: 17px; }
+	.tmp-user-form-label { font-size: 14px; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+	.discover-page { padding: 12px 18px; }
+	.feature-sections { display: grid; grid-template-columns: 2fr 3fr; align-items: start; gap: 16px; }
+	.feature-section + .feature-section { margin-top: 0; }
+	.gallery .feature-list { gap: 8px; }
+	.feature-main, .gallery .feature-main { padding: 10px 10px 10px 10px; gap: 8px; min-height: 68px; }
+	.feature-icon, .gallery .feature-icon { width: 32px; height: 32px; }
+	.feature-title, .gallery .feature-title, .feature-heading { font-size: 15px; }
+	.feature-summary, .gallery .feature-summary { font-size: 12px; }
+	.feature-help-btn, .gallery .feature-help-btn { width: 36px; height: 36px; }
+	.tmp-user-panel { height: 86vh; overflow-y: auto; padding: 10px 16px; gap: 8px; }
+	.tmp-user-scroll { flex: none; height: 55vh; }
+	.tmp-user-subtitle { font-size: 12px; }
+	.tmp-user-header-row .tmp-user-close, .tmp-user-header-actions .tmp-user-search,
+	.tmp-user-header-actions .tmp-user-create-btn, .tmp-user-tab { height: 36px; line-height: 36px; }
+}
+.tmp-user-create-modal, .tmp-user-detail-modal, .follow-add-modal, .follow-group-modal { background: #fffaf3; }
+.tmp-user-panel.compact { height: 540px; max-height: 78vh; }
+.feature-sections { display: block; max-width: 960px; margin: 0 auto; }
+.feature-section + .feature-section { margin-top: 26rpx; }
+.gallery .feature-main { box-sizing: border-box; flex-direction: column; align-items: flex-start; padding: 22rpx; min-height: 202rpx; gap: 12rpx; }
+@media (min-width: 750px) {
+ .feature-section .feature-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+ .gallery .feature-main { flex-direction: row; align-items: center; padding: 18px 38px 18px 18px; min-height: 108px; }
+ .gallery .feature-copy { flex: 1; min-width: 0; }
+ .feature-row + .feature-row { border-top: none; }
+ .gallery .feature-row { border: var(--qs-stroke); }
+}
 </style>

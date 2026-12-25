@@ -15,7 +15,6 @@
 			:initial-data="initialData"
 			@submit="handleSubmit"
 			@openAi="openAiAssistant"
-			@openInterview="openInterviewMode"
 		/>
 		<view v-if="uploadingMedia" class="upload-progress-mask">
 			<view class="upload-progress-card">
@@ -27,6 +26,15 @@
 			</view>
 		</view>
 		<AiFloatingAssistant ref="aiAssistantRef" />
+		<insert-ceremony
+			:visible="ceremonyVisible"
+			kind="career"
+			:title="ceremonyTitle"
+			:date="ceremonyDate"
+			:meta="ceremonyMeta"
+			:icon="ceremonyIcon"
+			stamp="已入册"
+		/>
 	</view>
 </template>
 
@@ -36,10 +44,12 @@ import { onLoad, onShow } from '@dcloudio/uni-app'
 import EventForm from '../components/EventForm.vue'
 import { httpRequest } from '@/utils/request'
 import { uploadFilesWithOss } from '@/utils/upload'
-import { normalizeCareerMediaList } from '../useCareerDisplay'
+import { normalizeCareerMediaList, getCareerTagIcon } from '../useCareerDisplay'
 import { getUserinfo } from '@/utils/userCache'
 import { getOrgInfo } from '@/utils/orgCache'
 import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
+import InsertCeremony from '@/components/InsertCeremony.vue'
+import { CEREMONY_TOTAL_MS } from '@/common/ceremonyTiming'
 import { APP_CONFIG } from '@/config/app'
 
 const submitting = ref(false)
@@ -47,6 +57,11 @@ const uploadingMedia = ref(false)
 const eventFormRef = ref(null)
 const aiAssistantRef = ref(null)
 const fromInterview = ref(false)
+const ceremonyVisible = ref(false)
+const ceremonyTitle = ref('')
+const ceremonyDate = ref('')
+const ceremonyMeta = ref('')
+const ceremonyIcon = ref('')
 
 provide('aiFormContext', computed(() => {
 	const fd = eventFormRef.value?.formData
@@ -123,11 +138,24 @@ async function uploadLocalMedia(localMediaList) {
 	})
 }
 
+// 新增事件成功后的入册过场：史轴展开 → 新节点插入 → 逐字录入 → 青史朱印落下
+function playInsertCeremony(payload) {
+	const title = String(payload?.title || '').trim()
+	ceremonyTitle.value = title || '生涯事件'
+	// 完整日期，公元前形如 -0399-01-01，由过场组件解析展示
+	ceremonyDate.value = String(payload?.start_date || '').trim()
+	// 节点圆圈里放事件类型图标
+	ceremonyIcon.value = getCareerTagIcon(payload?.event_tag || 'record')
+	ceremonyMeta.value = '已写入生涯时间轴'
+	ceremonyVisible.value = true
+}
+
 async function handleSubmit(payload) {
 	if (submitting.value) {
 		return
 	}
 	submitting.value = true
+	let backDelay = 800
 	try {
 		const uploadResult = await uploadLocalMedia(payload.local_media_list)
 		uploadProgress.value = uploadResult.success ? 100 : uploadProgress.value
@@ -189,12 +217,13 @@ async function handleSubmit(payload) {
 				org_id: targetOrgId.value,
 				event_id: response.data?.event_id || response.event_id || ''
 			})
-			uni.showToast({ title: '事件已发布', icon: 'success' })
 			if (fromInterview.value) {
 				uni.setStorageSync('interviewPublishSuccess', '1')
 			}
+			playInsertCeremony(payload)
+			backDelay = CEREMONY_TOTAL_MS
 		}
-		setTimeout(() => uni.navigateBack(), 800)
+		setTimeout(() => uni.navigateBack(), backDelay)
 	} finally {
 		uploadingMedia.value = false
 		uploadProgress.value = 0
@@ -325,13 +354,7 @@ function applyPolishContent(data) {
 }
 
 function openAiAssistant() {
-	aiAssistantRef.value?.openChat('请告诉我你想记录的内容，比如"2024年夏天和朋友去海边的经历"，我会帮你润色成更生动的描述～')
-}
-
-function openInterviewMode() {
-	const uid = targetType.value === 'organization' ? '' : targetUid.value
-	const query = uid ? `?target_uid=${encodeURIComponent(uid)}` : ''
-	uni.navigateTo({ url: `/pages/career/sub/interview${query}` })
+	aiAssistantRef.value?.openChat('把这段经历讲给我听，我帮你润色成更生动的描述；也可以说"进入访谈模式"，我边聊边帮你整理成事件～')
 }
 
 onMounted(() => {

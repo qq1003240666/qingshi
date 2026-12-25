@@ -1,10 +1,9 @@
 <template>
 	<view class="qs-page message-page">
-		<h5-back-btn />
 		<view class="qs-panel hero-panel">
-			<text class="hero-kicker">MESSAGE CENTER</text>
+			<text class="hero-kicker">青史 · 收件簿</text>
 			<text class="qs-title">消息中心</text>
-			<text class="qs-subtitle">在这里查看审批、邀请和系统通知。</text>
+			<text class="qs-subtitle">审批、邀请与系统通知</text>
 		</view>
 
 		<scroll-view class="tab-scroll" scroll-x show-scrollbar="false">
@@ -50,6 +49,7 @@
 					v-for="messageItem in messageList"
 					:key="messageItem.message_id"
 					class="qs-panel message-card"
+					:class="{ fresh: shouldShowUnreadDot(messageItem) }"
 					@click="openMessageDetail(messageItem)"
 				>
 					<view class="message-avatar-box">
@@ -62,7 +62,7 @@
 							<text class="message-title">{{ getMessageTitle(messageItem) }}</text>
 							<text class="message-time">{{ formatMessageTime(messageItem.carete_at) }}</text>
 						</view>
-						<text class="message-summary">{{ getMessageSummary(messageItem) }}</text>
+						<text class="message-summary">{{ compactSummary(messageItem) }}</text>
 						<view class="message-bottom-row">
 							<text class="message-sender">{{ getSenderName(messageItem) }}</text>
 							<view class="status-chip" :class="`status-chip-${getMessageStatusType(messageItem)}`">
@@ -84,6 +84,13 @@
 </template>
 
 <script setup>
+function compactSummary(item) {
+	const summary = String(getMessageSummary(item) || '').trim()
+	const sender = String(getSenderName(item) || '').trim()
+	if (!sender || !summary.startsWith(sender)) return summary
+	const rest = summary.slice(sender.length)
+	return /^[\s：:，,]/.test(rest) ? rest.replace(/^[\s：:，,]+/, '') || summary : summary
+}
 import { computed, ref } from 'vue'
 import { onLoad, onPullDownRefresh, onShow, onUnload } from '@dcloudio/uni-app'
 import { APP_CONFIG } from '@/config/app'
@@ -363,7 +370,9 @@ onUnload(() => {
 }
 
 .message-scroll {
-	height: calc(100vh - 280rpx);
+	flex: 1;
+	min-height: 0;
+	height: 0;
 }
 
 .message-list {
@@ -484,8 +493,8 @@ onUnload(() => {
 	}
 
 	.message-scroll {
-		height: calc(100vh - 340px);
-		min-height: 320px;
+		height: 0;
+		min-height: 0;
 	}
 
 	.message-list {
@@ -511,4 +520,48 @@ onUnload(() => {
 	}
 }
 /* #endif */
+
+.message-page {
+	height: calc(100vh - var(--window-top, 0px) - var(--window-bottom, 0px));
+	min-height: 0;
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+}
+.hero-panel, .tab-scroll { flex-shrink: 0; }
+.hero-panel {
+	border-top: 4rpx double #c7a37b;
+	background: linear-gradient(120deg, #fffbf4, #f3e6d2);
+}
+.hero-kicker { letter-spacing: 3rpx; }
+.hero-panel .qs-title { font-family: var(--vus-font-serif); }
+.tab-chip { min-height: 68rpx; box-sizing: border-box; padding: 12rpx 24rpx; }
+.tab-chip-active { background: var(--qs-action); }
+.tab-chip-active .tab-chip-text { color: white; font-weight: 600; }
+.message-card { padding: 24rpx; margin-bottom: 16rpx; border-left: 3px solid transparent; }
+.message-card.fresh { border-left-color: var(--qs-brand); background: #fffbf3; }
+.fresh .message-title { color: var(--qs-brand-deep); font-weight: 700; }
+.message-top-row, .message-bottom-row { flex-wrap: wrap; gap: 6rpx 12rpx; }
+.message-title, .message-sender, .message-summary { overflow-wrap: anywhere; }
+.message-time { font-size: 22rpx; margin-left: auto; }
+.message-summary { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.message-card:active { background: var(--qs-tint); }
+.message-list { padding-bottom: env(safe-area-inset-bottom); }
+@media (orientation: landscape) and (max-height: 540px) {
+	.message-page { padding: 8px 16px; }
+	.hero-panel { display: none; }
+	.tab-scroll { margin-bottom: 8px; }
+	.tab-chip { min-height: 36px; padding: 6px 14px; }
+	.tab-chip-text, .message-summary, .message-sender, .status-text { font-size: 13px; }
+	.message-card { padding: 12px; gap: 12px; margin-bottom: 8px; }
+	.message-avatar, .message-avatar-box { width: 42px; height: 42px; }
+	.message-title { font-size: 16px; }
+	.message-time, .status-chip-text { font-size: 12px; }
+}
+.message-card { box-shadow: none; }
+.message-card .message-main { gap: 8rpx; }
+.message-card .message-summary { font-size: 26rpx; line-height: 1.55; color: var(--qs-subtle); }
+.message-card .message-sender { color: var(--qs-brand); font-size: 23rpx; }
+.message-bottom-row { border-top: 1px solid var(--vus-hairline); padding-top: 10rpx; }
+@media (orientation: landscape) { .message-card .message-summary { font-size: 14px; } .message-card .message-sender { font-size: 12px; } }
 </style>

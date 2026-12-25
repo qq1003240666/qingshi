@@ -423,4 +423,9 @@ watch(() => props.visible, nextVisible => {
 	font-size: 28rpx;
 	color: #a07f57;
 }
+
+.quota-popup-panel { background: var(--vus-surface-card); border-radius: var(--qs-round); box-shadow: var(--qs-pop-shadow); box-sizing: border-box; max-width: 94vw; }
+@media (orientation: landscape) and (max-height: 540px) {
+	.quota-popup-panel { max-width: 620px; max-height: 88vh; overflow-y: auto; border-radius: 16px; }
+}
 </style>

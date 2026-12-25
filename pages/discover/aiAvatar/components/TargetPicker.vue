@@ -95,10 +95,16 @@ function select(item) {
 	justify-content: space-between;
 	padding: 28rpx 28rpx 20rpx;
 	border-bottom: 1rpx solid rgba(138, 109, 59, 0.1);
+	background: linear-gradient(115deg, #f3e4cd, var(--vus-bg-card));
+	flex-shrink: 0;
 }
 
 .tp-title {
 	color: var(--vus-text-title);
+	font-family: "Songti SC", SimSun, serif;
+	border-left: 5rpx solid #9b4733;
+	padding-left: 14rpx;
+	overflow-wrap: anywhere;
 }
 
 .tp-close {
@@ -107,6 +113,9 @@ function select(item) {
 	display: flex;
 	align-items: center;
 	justify-content: center;
+	min-width: 54rpx;
+	text-align: center;
+	cursor: pointer;
 }
 
 .tp-close text {
@@ -160,5 +169,10 @@ function select(item) {
 
 .tp-item-arrow {
 	color: #c4ad8e;
+}
+
+.tp-sheet { background: var(--vus-surface-card); border-radius: var(--qs-round) var(--qs-round) 0 0; }
+@media (orientation: landscape) and (max-height: 540px) {
+	.tp-sheet { max-height: 90vh; overflow-y: auto; }
 }
 </style>

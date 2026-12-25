@@ -840,4 +840,18 @@ onShareAppMessage(() => {
 }
 
 
+
+.redeem-popup-panel { background: var(--vus-surface-card); border-radius: var(--qs-round); box-shadow: var(--qs-pop-shadow); box-sizing: border-box; max-width: 94vw; }
+.redeem-popup-input { background: var(--qs-field); border: var(--qs-stroke); border-radius: var(--qs-field-round); color: var(--vus-text-title); box-sizing: border-box; }
+.redeem-popup-input:focus-within { border-color: #ad774c; box-shadow: 0 0 0 2px rgba(138,75,42,.08); }
+.redeem-popup-submit { background: var(--qs-action); color: #fffaf2; border-radius: 999rpx; }
+.redeem-popup-submit:active { opacity: .82; }
+.redeem-popup-title { color: var(--qs-brand-deep); font-family: var(--vus-font-serif); font-weight: 700; overflow-wrap: anywhere; }
+@media (orientation: landscape) and (max-height: 540px) {
+	.redeem-popup-panel { max-width: 620px; max-height: 88vh; overflow-y: auto; border-radius: 16px; }
+	.redeem-popup-input { font-size: 15px; padding: 10px 12px; border-radius: 9px; }
+	.redeem-popup-input { height: 44px; padding: 0 12px; }
+	.redeem-popup-submit { font-size: 15px; min-height: 42px; line-height: 42px; padding-top: 0; padding-bottom: 0; }
+	.redeem-popup-title { font-size: 17px; }
+}
 </style>

@@ -259,12 +259,18 @@
 	padding: 24rpx 28rpx;
 	border-bottom: 2rpx solid rgba(138, 109, 59, 0.1);
 	flex-shrink: 0;
+	background: linear-gradient(115deg, #f3e4cd, var(--vus-bg-card));
+	flex-shrink: 0;
 }
 
 .org-edit-title {
 	font-size: 32rpx;
 	font-weight: 700;
 	color: var(--vus-primary-dark);
+	font-family: "Songti SC", SimSun, serif;
+	border-left: 5rpx solid #9b4733;
+	padding-left: 14rpx;
+	overflow-wrap: anywhere;
 }
 
 .org-edit-close {
@@ -272,6 +278,9 @@
 	color: var(--vus-primary);
 	line-height: 1;
 	padding: 0 8rpx;
+	min-width: 54rpx;
+	text-align: center;
+	cursor: pointer;
 }
 
 .org-edit-tip {
@@ -299,5 +308,10 @@
 	overflow: hidden;
 	display: flex;
 	flex-direction: column;
+}
+
+.org-edit-dialog { background: var(--vus-surface-card); border-radius: var(--qs-round); box-shadow: var(--qs-pop-shadow); box-sizing: border-box; max-width: 94vw; }
+@media (orientation: landscape) and (max-height: 540px) {
+	.org-edit-dialog { max-width: 620px; max-height: 88vh; overflow-y: auto; border-radius: 16px; }
 }
 </style>

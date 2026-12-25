@@ -1,6 +1,5 @@
 <template>
 	<view class="vus-page complete-page">
-		<h5-back-btn />
 		<view class="page-bg-deco">
 			<view class="deco-blob deco-blob-a"></view>
 			<view class="deco-blob deco-blob-b"></view>

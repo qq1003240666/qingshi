@@ -1,43 +1,43 @@
 <template>
-	<h5-back-btn />
 	<scroll-view scroll-y class="time-capsule-page" show-scrollbar="false" enhanced>
 		<view class="capsule-hero">
-			<text class="capsule-eyebrow vus-fs-10">TIME CAPSULE</text>
-			<text class="capsule-title vus-fw-700">把这一刻封存</text>
-			<text class="capsule-title vus-fw-700">留给未来打开</text>
-			<text class="capsule-desc vus-fs-10">一枚时光胶囊，可以是一段心情、一组照片，或一份想留给家人的未来回应。</text>
+			<view class="letter" aria-hidden="true"><view class="letter-seal"></view></view>
+			<text class="capsule-eyebrow">时光胶囊</text>
+			<text class="capsule-title vus-fw-700">寄给未来的信</text>
+
+			<text class="capsule-desc">写给家人，也写给未来的自己。</text>
 		</view>
 
 		<view class="capsule-grid">
 			<view class="capsule-entry-card create-theme" @click="goTo('/pages/discover/timeCapsule/create')">
-				<view class="capsule-entry-icon">✎</view>
+				<view class="capsule-entry-icon"><uni-icons type="compose" size="20" color="#fffaf0" /></view>
 				<view class="capsule-entry-body">
-					<text class="capsule-entry-title vus-fs-14 vus-fw-700">新增胶囊</text>
-					<text class="capsule-entry-desc vus-fs-10">写下标题和文字，配上图片，选择接收人与解锁日期，把当下交给未来。</text>
+					<text class="capsule-entry-title vus-fs-14 vus-fw-700">写时光胶囊</text>
+					<text class="capsule-entry-desc vus-fs-12">写一段话，附上照片或视频，约定开启日期。</text>
 				</view>
-				<view class="capsule-entry-link vus-fs-10 vus-fw-600">
-					<text>开始封存</text>
+				<view class="capsule-entry-link vus-fs-12 vus-fw-600">
+					<text>开始写信</text>
 					<text class="capsule-entry-arrow">›</text>
 				</view>
 			</view>
 
 			<view class="capsule-entry-card mine-theme" @click="goTo('/pages/discover/timeCapsule/list')">
-				<view class="capsule-entry-icon">◷</view>
+				<view class="capsule-entry-icon"><uni-icons type="calendar" size="20" color="#fffaf0" /></view>
 				<view class="capsule-entry-body">
 					<text class="capsule-entry-title vus-fs-14 vus-fw-700">我的胶囊</text>
-					<text class="capsule-entry-desc vus-fs-10">查看我发送的胶囊和我收到的胶囊，看看哪些已经解锁，哪些仍在安静等待。</text>
+					<text class="capsule-entry-desc vus-fs-12">查看寄出和收到的胶囊，看看哪一封已经可以打开。</text>
 				</view>
-				<view class="capsule-entry-link vus-fs-10 vus-fw-600">
-					<text>进入查看</text>
+				<view class="capsule-entry-link vus-fs-12 vus-fw-600">
+					<text>打开信箱</text>
 					<text class="capsule-entry-arrow">›</text>
 				</view>
 			</view>
 		</view>
 
 		<view class="capsule-card">
-			<text class="capsule-section-title vus-fs-13 vus-fw-700">当前规则</text>
+			<text class="capsule-section-title vus-fs-13 vus-fw-700">开启前，谁能看见内容？</text>
 			<view class="capsule-note-box">
-				<text class="capsule-note-text vus-fs-12">时光胶囊当前支持文字、图片和视频内容。你可以把它们封存；解锁之前，接收人只能看到外层信息，无法查看完整内容。</text>
+				<text class="capsule-note-text vus-fs-12">开启前，收件人只能看到胶囊的基本信息。到了约定日期，才能查看其中的文字、照片和视频。</text>
 			</view>
 		</view>
 
@@ -61,7 +61,7 @@ function goTo(url) {
 	background:
 		radial-gradient(circle at top right, rgba(214, 170, 122, 0.22), transparent 30%),
 		radial-gradient(circle at left center, rgba(119, 147, 122, 0.12), transparent 28%),
-		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f5f4f8 36%, #f7f8fb 100%);
+		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f9f3e9 36%, #f4ebdc 100%);
 }
 
 .capsule-hero,
@@ -76,47 +76,58 @@ function goTo(url) {
 .capsule-hero {
 	position: relative;
 	overflow: hidden;
-	padding: 40rpx 30rpx;
-	background: linear-gradient(135deg, #fdf6f3 0%, #f7e3dc 48%, #efd0c4 100%);
+	padding: 30rpx;
+	background: linear-gradient(115deg, #fffaf1, #f5e1cb);
 	margin-bottom: 22rpx;
 	display: flex;
 	flex-direction: column;
 	gap: 10rpx;
-	animation: hero-fade-in 0.5s ease-out;
+	border-top: 5rpx double #cbb28f;
 }
 
-@keyframes hero-fade-in {
-	from { opacity: 0; transform: translateY(12rpx); }
-	to   { opacity: 1; transform: translateY(0); }
-}
 
 /* 朱砂时轮星装饰（与 discover.vue 入口 card-capsule 造型呼应 —— 十二芒星，十二时辰封存） */
-.capsule-hero::after {
-	content: '';
+.letter {
 	position: absolute;
-	right: -20rpx;
-	top: -16rpx;
-	width: 180rpx;
-	height: 180rpx;
-	background-color: rgba(176, 87, 74, 0.28);
-	clip-path: polygon(50% 0%, 45.6% 33.6%, 25% 6.7%, 38% 38%, 6.7% 25%, 33.6% 45.6%, 0% 50%, 33.6% 54.4%, 6.7% 75%, 38% 62%, 25% 93.3%, 45.6% 66.4%, 50% 100%, 54.4% 66.4%, 75% 93.3%, 62% 62%, 93.3% 75%, 66.4% 54.4%, 100% 50%, 66.4% 45.6%, 93.3% 25%, 62% 38%, 75% 6.7%, 54.4% 33.6%);
-	animation: star-spin 30s linear infinite;
+	right: 36rpx;
+	top: 70rpx;
+	width: 178rpx;
+	height: 116rpx;
+	border: 2rpx solid #c6a376;
+	border-radius: 8rpx;
+	transform: rotate(9deg);
+	background: linear-gradient(32deg, transparent 49%, #d8b78c 50%, transparent 51%),
+		linear-gradient(-32deg, transparent 49%, #d8b78c 50%, transparent 51%), #fff6df;
+	box-shadow: 0 10rpx 18rpx #7e512422;
+}
+.letter-seal {
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: 26%;
+	padding-top: 26%;
+	border-radius: 50%;
+	transform: translate(-50%, -50%);
+	background: #a34e36;
+	box-shadow: inset 0 0 0 4rpx #9a452e, inset 0 0 0 6rpx #d29264;
 }
 
-@keyframes star-spin {
-	from { transform: rotate(0deg); }
-	to   { transform: rotate(360deg); }
-}
+
 
 .capsule-eyebrow {
 	position: relative;
 	z-index: 1;
-	letter-spacing: 4rpx;
-	color: var(--vus-primary);
-	margin-bottom: 6rpx;
+	align-self: flex-start;
+	border-left: 4rpx solid #9b4733;
+	padding-left: 12rpx;
+	font-size: 23rpx;
+	letter-spacing: 2rpx;
+	color: var(--vus-accent);
 }
 
 .capsule-title {
+	font-family: "Songti SC", SimSun, serif;
+	overflow-wrap: anywhere;
 	position: relative;
 	z-index: 1;
 	line-height: 1.3;
@@ -125,6 +136,7 @@ function goTo(url) {
 }
 
 .capsule-desc {
+	font-size: 25rpx;
 	position: relative;
 	z-index: 1;
 	margin-top: 10rpx;
@@ -156,7 +168,7 @@ function goTo(url) {
 }
 
 .capsule-entry-card.mine-theme {
-	background: linear-gradient(135deg, #b87a68 0%, #d4a08c 100%);
+	background: linear-gradient(135deg, #315b54, #4b7467);
 }
 
 .capsule-entry-icon {
@@ -209,12 +221,8 @@ function goTo(url) {
 }
 
 .capsule-note-box {
-	margin-top: 18rpx;
-	padding: 22rpx;
-	border-radius: 30rpx;
-	background: rgba(255, 255, 255, 0.94);
-	box-shadow: 0 16rpx 38rpx rgba(63, 47, 31, 0.07);
-	border: 2rpx solid rgba(208, 184, 156, 0.18);
+	margin-top: 14rpx;
+	color: var(--vus-text-secondary);
 }
 
 .capsule-note-text {
@@ -233,7 +241,7 @@ function goTo(url) {
 
 	.capsule-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 16px;
 	}
 
@@ -242,4 +250,11 @@ function goTo(url) {
 	}
 }
 /* #endif */
+.capsule-grid .capsule-entry-card { border-radius:16px; padding:20px; border:1px solid #e9d6bd; box-shadow:var(--vus-shadow-sm); }
+.capsule-grid .create-theme {background:linear-gradient(130deg,#80442e,#a65d3f)}
+.capsule-grid .mine-theme {background:linear-gradient(130deg,#38534a,#587467)}
+.capsule-entry-card .capsule-entry-title {font:700 20px var(--vus-font-serif)}
+.capsule-entry-link {align-self:flex-start;margin-top:auto}
+.capsule-grid {margin-bottom:16px}
+@media(min-width:768px){.capsule-entry-card{min-height:208px}}
 </style>

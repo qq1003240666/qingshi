@@ -1,5 +1,6 @@
 <template>
 	<view class="tree-page" :style="isStarryMode ? 'background:#050810' : ''">
+		<TreeGate ref="treeGate" />
 		<FamilyCanvasBoard
 			family-badges
 			:canvas-container-style="canvasContainerStyle"
@@ -28,17 +29,11 @@
 		/>
 
 		<FamilyCanvasControls
-			show-labels
-			top-offset="calc(var(--window-top, 0rpx) + 20rpx)"
 			@zoom-out="handleMagnifierTap('small')"
 			@center="handleCenterCanvas"
 			@zoom-in="handleMagnifierTap('big')"
-		>
-			<view class="style-switch-btn vus-flex-col" @click="styleSwitcherVisible = true">
-				<image class="style-symbol" src="/static/icons/brush.png" mode="aspectFit" />
-				<text>样式</text>
-			</view>
-		</FamilyCanvasControls>
+			@change-style="styleSwitcherVisible = true"
+		/>
 
 		<FamilyRightMenu
 			:visible="popupVisible"
@@ -173,8 +168,9 @@
 </template>
 
 <script setup>
+import TreeGate from '@/components/TreeGate.vue'
 import { computed, ref, watch } from 'vue'
-import { onLoad, onShow, onUnload } from '@dcloudio/uni-app'
+import { onLoad, onShow, onUnload, onReady, onHide } from '@dcloudio/uni-app'
 import { getUserinfo } from '@/utils/userCache'
 import { detectClientPlatform } from '@/utils/platform'
 import FamilyCanvasBoard from './components/canvas/FamilyCanvasBoard.vue'
@@ -204,7 +200,16 @@ const store = useFamilyTreeStore()
 const aiFabRef = ref(null)
 const clientPlatform = ref(detectClientPlatform())
 
+const treeGate = ref(null)
+let replayGate = false
+onReady(() => treeGate.value?.open())
+onHide(() => {
+	treeGate.value?.close()
+	replayGate = true
+})
 onShow(() => {
+	if (replayGate) treeGate.value?.open()
+	replayGate = false
 	// 每次进入/返回页面时初始化：关闭残留弹窗（右侧菜单、修改关系、添加成员、隐私、分享、替换邀请、样式切换、AI分身选择）
 	store.closeAllPopups()
 	styleSwitcherVisible.value = false
@@ -255,9 +260,8 @@ const {
 	selectedCareerShareTitle,
 	canViewLevelLabels,
 	canvasStylePresets,
-	cardStylePresets,
 	canvasStyleId,
-	cardStyleId,
+	cardStyleId: savedCardStyle,
 	setCanvasStyle,
 	setCardStyle,
 	refreshStarryBg,
@@ -292,6 +296,9 @@ const { initRootCard, getCardUserinfo } = useCard({
 })
 
 const styleSwitcherVisible = ref(false)
+// 沿用已有存储值，旧主题仅在展示时回退，不改写用户缓存。
+const cardStylePresets = [{ id: 'wood', name: '松风玉竹' }, { id: 'ink', name: '玄玉白莲' }]
+const cardStyleId = computed(() => savedCardStyle.value === 'ink' ? 'ink' : 'wood')
 const familyOverlayVisible = computed(() => styleSwitcherVisible.value || popupVisible.value ||
 	familyEditPopupVisible.value || familyAddPopupVisible.value || replaceInvitePopupVisible.value)
 
@@ -586,25 +593,5 @@ onUnload(() => {
 		linear-gradient(180deg, #f5efe5 0%, #efe7da 100%);
 }
 
-.style-switch-btn {
-	width: 86rpx;
-	height: 88rpx;
-	gap: 4rpx;
-	border-top: 1rpx solid var(--vus-hairline);
-	color: var(--vus-primary-dark);
-	font-size: 21rpx;
-	line-height: 1.2;
-	align-items: center;
-	justify-content: center;
-	cursor: pointer;
-	transition: transform 0.15s ease;
-}
 
-.style-symbol {
-	width: 38rpx;
-	height: 38rpx;
-}
-.style-switch-btn:active {
-	transform: scale(0.94);
-}
 </style>

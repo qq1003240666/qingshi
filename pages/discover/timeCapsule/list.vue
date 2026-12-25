@@ -1,5 +1,4 @@
 <template>
-	<h5-back-btn />
 	<scroll-view
 		scroll-y
 		class="time-capsule-page"
@@ -10,9 +9,10 @@
 		@refresherrefresh="handleRefresherRefresh"
 	>
 		<view class="capsule-hero">
-			<text class="capsule-eyebrow vus-fs-10">MY CAPSULES</text>
+			<view class="letter" aria-hidden="true"><view class="letter-seal"></view></view>
+			<text class="capsule-eyebrow">时光胶囊</text>
 			<text class="capsule-title vus-fw-700">我的胶囊</text>
-			<text class="capsule-desc vus-fs-10">在这里查看我发出的胶囊，也查看别人留给我的未来回应。</text>
+			<text class="capsule-desc">在这里查看寄出和收到的胶囊。</text>
 		</view>
 
 		<view class="capsule-card">
@@ -228,7 +228,7 @@
 	background:
 		radial-gradient(circle at top right, rgba(214, 170, 122, 0.22), transparent 30%),
 		radial-gradient(circle at left center, rgba(119, 147, 122, 0.12), transparent 28%),
-		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f5f4f8 36%, #f7f8fb 100%);
+		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f9f3e9 36%, #f4ebdc 100%);
 }
 
 .capsule-hero,
@@ -245,34 +245,53 @@
 .capsule-hero {
 	position: relative;
 	overflow: hidden;
-	padding: 36rpx 30rpx;
-	background: linear-gradient(135deg, var(--vus-bg-card) 0%, #f4e4d6 56%, #ead5c2 100%);
+	padding: 30rpx;
+	background: linear-gradient(115deg, #fffaf1, #f5e1cb);
 	margin-bottom: 22rpx;
 	display: flex;
 	flex-direction: column;
 	gap: 10rpx;
 }
 
-.capsule-hero::after {
-	content: '';
+.letter {
 	position: absolute;
-	right: -36rpx;
-	top: -24rpx;
-	width: 180rpx;
-	height: 180rpx;
+	right: 36rpx;
+	top: 36rpx;
+	width: 122rpx;
+	height: 79rpx;
+	border: 2rpx solid #c6a376;
+	border-radius: 8rpx;
+	transform: rotate(9deg);
+	background: linear-gradient(32deg, transparent 49%, #d8b78c 50%, transparent 51%),
+		linear-gradient(-32deg, transparent 49%, #d8b78c 50%, transparent 51%), #fff6df;
+	box-shadow: 0 10rpx 18rpx #7e512422;
+}
+.letter-seal {
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: 26%;
+	padding-top: 26%;
 	border-radius: 50%;
-	background: rgba(255, 255, 255, 0.18);
-	pointer-events: none;
+	transform: translate(-50%, -50%);
+	background: #a34e36;
+	box-shadow: inset 0 0 0 4rpx #9a452e, inset 0 0 0 6rpx #d29264;
 }
 
 .capsule-eyebrow {
 	position: relative;
 	z-index: 1;
-	letter-spacing: 4rpx;
-	color: var(--vus-primary);
+	align-self: flex-start;
+	border-left: 4rpx solid #9b4733;
+	padding-left: 12rpx;
+	font-size: 23rpx;
+	letter-spacing: 2rpx;
+	color: var(--vus-accent);
 }
 
 .capsule-title {
+	font-family: "Songti SC", SimSun, serif;
+	overflow-wrap: anywhere;
 	position: relative;
 	z-index: 1;
 	font-size: 42rpx;
@@ -289,6 +308,7 @@
 }
 
 .capsule-desc {
+	font-size: 25rpx;
 	position: relative;
 	z-index: 1;
 	margin-top: 6rpx;
@@ -529,4 +549,13 @@
 	}
 }
 /* #endif */
+
+.capsule-list-card { background: var(--vus-surface-card); border: var(--qs-stroke); border-radius: var(--qs-round); box-shadow: var(--vus-shadow-sm); }
+@media (orientation: landscape) and (max-height: 540px) {
+	.capsule-list-card { border-radius: 14px; padding: 14px; }
+}
+.capsule-stat-item {box-shadow:none;border:0}
+.capsule-list-card {border-left:4px solid #ad7850;box-shadow:none}
+.capsule-filter.active {background:var(--qs-action);color:white}
+.capsule-empty {padding:36px 16px;background:#fffaf3;border:var(--qs-stroke)}
 </style>

@@ -11,25 +11,15 @@
 			</view>
 		</view>
 
-		<!-- AI 入口：润色 / 访谈 -->
-		<view v-if="showAiEntries && !eventId" class="ai-entry-row">
-			<view class="ai-hint-banner" @click="emit('openAi')">
-				<view class="ai-hint-icon">✦</view>
-				<view class="ai-hint-text">
-					<text class="ai-hint-title">青灵润色</text>
-					<text class="ai-hint-desc">优化标题和内容</text>
-				</view>
-			</view>
-			<view class="ai-hint-banner ai-hint-interview" @click="emit('openInterview')">
-				<view class="ai-hint-icon">✎</view>
-				<view class="ai-hint-text">
-					<text class="ai-hint-title">AI 访谈</text>
-					<text class="ai-hint-desc">聊聊经历自动整理</text>
-				</view>
-			</view>
+		<!-- AI 入口：一行提示，点击唤起青灵助手（润色与访谈都在助手内） -->
+		<view v-if="showAiEntries && !eventId" class="ai-hint-bar" @click="emit('openAi')">
+			<image class="ai-hint-icon" src="/static/base/qingling.png" mode="aspectFit" />
+			<text class="ai-hint-text vus-flex-1">问青灵：润色这段经历，或聊聊往事自动整理</text>
+			<uni-icons type="right" size="16" color="var(--vus-primary)" />
 		</view>
 
 		<view class="qs-panel form-card">
+			<text class="form-chapter">事件信息</text>
 			<view class="field-block">
 				<text class="field-label">标题</text>
 				<input v-model="formData.title" class="field-input" maxlength="30" placeholder="给这段经历起一个名字" />
@@ -68,6 +58,9 @@
 			<text class="field-counter">{{ contentCount }}/2000</text>
 			</view>
 
+		</view>
+		<view class="qs-panel form-card">
+			<text class="form-chapter">地点与人物</text>
 			<view class="field-block">
 				<view class="field-head">
 					<text class="field-label">事件地点</text>
@@ -131,6 +124,9 @@
 				</view>
 			</view>
 
+		</view>
+		<view class="qs-panel form-card">
+			<text class="form-chapter">照片与附件</text>
 			<view class="field-block">
 				<view class="field-head">
 					<text class="field-label">媒体</text>
@@ -202,7 +198,7 @@
 		}
 	})
 
-	const emit = defineEmits(['submit', 'delete', 'openAi', 'openInterview'])
+	const emit = defineEmits(['submit', 'delete', 'openAi'])
 
 	// 小程序端自定义导航：胶囊按钮独占状态栏下方一条带（约 44px），
 	// 所以顶栏内容整体下移到胶囊下方，避免「发布」被胶囊按钮遮挡；
@@ -550,58 +546,27 @@
 		padding-bottom: 120rpx;
 	}
 
-	/* AI 入口并排按钮 */
-	.ai-entry-row {
-		display: flex;
-		gap: 20rpx;
-		margin: 20rpx 30rpx;
-	}
-
-	.ai-hint-banner {
-		flex: 1;
+	/* AI 入口：一行提示条 */
+	.ai-hint-bar {
 		display: flex;
 		align-items: center;
-		padding: 20rpx 22rpx;
-		background: linear-gradient(135deg, rgba(138, 75, 42, 0.08), rgba(138, 75, 42, 0.03));
-		border: 1rpx solid rgba(138, 75, 42, 0.12);
-		border-radius: 16rpx;
-	}
-
-	.ai-hint-interview {
-		background: linear-gradient(135deg, rgba(46, 84, 150, 0.09), rgba(46, 84, 150, 0.03));
-		border-color: rgba(46, 84, 150, 0.14);
-	}
-
-	.ai-hint-interview .ai-hint-icon,
-	.ai-hint-interview .ai-hint-title,
-	.ai-hint-interview .ai-hint-desc {
-		color: #2e5496;
+		gap: 12rpx;
+		margin: 20rpx 30rpx;
+		padding: 16rpx 24rpx;
+		border-radius: 18rpx;
+		background: linear-gradient(110deg, #f3e3cb, #faf3e6);
+		border: 1rpx solid var(--vus-hairline);
 	}
 
 	.ai-hint-icon {
-		font-size: 36rpx;
-		color: var(--vus-accent);
-		margin-right: 16rpx;
+		width: 36rpx;
+		height: 36rpx;
+		flex-shrink: 0;
 	}
 
 	.ai-hint-text {
-		flex: 1;
-		display: flex;
-		flex-direction: column;
-	}
-
-	.ai-hint-title {
 		font-size: 26rpx;
-		font-weight: 600;
-		color: var(--vus-text-title);
-		line-height: 1.4;
-	}
-
-	.ai-hint-desc {
-		font-size: 22rpx;
-		color: var(--vus-accent);
-		line-height: 1.5;
-		opacity: 0.7;
+		color: var(--vus-primary-dark);
 	}
 
 	.top-nav {
@@ -818,7 +783,7 @@
 			box-sizing: border-box;
 		}
 
-		.ai-entry-row,
+		.ai-hint-bar,
 		.form-card {
 			width: 100%;
 			max-width: 720px;
@@ -999,4 +964,45 @@
 			padding: 24rpx;
 		}
 	} */
+
+.form-card { box-sizing: border-box; width: calc(100% - 48rpx); max-width: 760px; padding: 28rpx; }
+.form-chapter {
+	display: block;
+	font-family: var(--vus-font-serif);
+	color: var(--qs-brand-deep);
+	font-weight: 700;
+	font-size: 32rpx;
+	border-left: 3px solid var(--qs-brand);
+	padding-left: 16rpx;
+}
+.field-block + .field-block { border-top: 1px solid var(--vus-hairline); padding-top: 24rpx; }
+.field-head { flex-wrap: wrap; gap: 10rpx; }
+.field-label { font-weight: 600; }
+.ai-hint-bar { max-width: 760px; margin: 20rpx auto; width: calc(100% - 48rpx); box-sizing: border-box; }
+@media (orientation: landscape) and (max-height: 540px) {
+	.form-card { width: 94%; padding: 16px; gap: 14px; }
+	.ai-hint-bar { margin: 10px auto; width: 94%; padding: 8px 12px; border-radius: 9px; }
+	.ai-hint-icon { width: 18px; height: 18px; }
+	.ai-hint-text, .nav-action-text { font-size: 14px; }
+	.nav-title { font-size: 17px; }
+	/* #ifdef H5 */
+	.top-nav { padding: 12px 20px; }
+	.form-page { padding-top: calc(48px + env(safe-area-inset-top)); }
+	/* #endif */
+	.form-chapter { font-size: 17px; }
+	.field-block { gap: 8px; }
+	.field-block + .field-block { padding-top: 12px; }
+	.field-label, .field-input, .field-textarea { font-size: 15px; }
+	.field-input { height: 44px; padding: 0 12px; }
+	.field-textarea { min-height: 104px; padding: 12px; }
+	.field-tip, .field-counter, .switch-label { font-size: 12px; }
+}
+
+.field-input, .field-textarea { background: var(--qs-field); border: var(--qs-stroke); border-radius: var(--qs-field-round); color: var(--vus-text-title); box-sizing: border-box; }
+.field-input:focus-within, .field-textarea:focus-within { border-color: #ad774c; box-shadow: 0 0 0 2px rgba(138,75,42,.08); }
+@media (orientation: landscape) and (max-height: 540px) {
+	.field-input, .field-textarea { font-size: 15px; padding: 10px 12px; border-radius: 9px; }
+	.field-input { height: 44px; padding: 0 12px; }
+}
+.form-page { background: #f7f0e5; min-height: 100vh; box-sizing: border-box; }
 </style>

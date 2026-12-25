@@ -460,4 +460,9 @@ watch(() => props.visible, nextVisible => {
 	line-height: 1.7;
 	color: var(--vus-text-secondary);
 }
+
+.invite-popup-panel { background: var(--vus-surface-card); border-radius: var(--qs-round); box-shadow: var(--qs-pop-shadow); box-sizing: border-box; max-width: 94vw; }
+@media (orientation: landscape) and (max-height: 540px) {
+	.invite-popup-panel { max-width: 620px; max-height: 88vh; overflow-y: auto; border-radius: 16px; }
+}
 </style>

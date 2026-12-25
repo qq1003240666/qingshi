@@ -1,15 +1,20 @@
 <template>
-	<h5-back-btn />
-	<scroll-view scroll-y class="time-capsule-page" show-scrollbar="false" enhanced>
-		<view class="capsule-hero">
-			<text class="capsule-eyebrow vus-fs-10">CREATE CAPSULE</text>
-			<text class="capsule-title vus-fw-700">新增胶囊</text>
-			<text class="capsule-desc vus-fs-10">把想写给未来的文字、照片或一段视频封存起来，等到约定的时间再被打开。</text>
+	<view class="capsule-page">
+		<view class="top-nav" :style="mpNavStyle">
+			<view class="nav-action nav-action-left" @click="goBack">
+				<uni-icons type="left" size="18" color="var(--vus-accent)"></uni-icons>
+				<text class="nav-action-text">返回</text>
+			</view>
+			<text class="nav-title">写时光胶囊</text>
+			<view class="nav-action nav-action-right" :class="{ 'nav-action-disabled': submitting || mediaUploading }" @click="submitCapsule">
+				<text class="nav-action-text nav-action-text-strong">{{ submitting ? '封存中' : '确认封存' }}</text>
+			</view>
 		</view>
 
+	<scroll-view scroll-y class="time-capsule-page" show-scrollbar="false" enhanced :style="mpPageStyle">
 		<view class="capsule-panel">
 			<view class="capsule-section-head">
-				<text class="capsule-section-title vus-fs-13 vus-fw-700">胶囊标题</text>
+				<text class="capsule-section-title vus-fs-13 vus-fw-700">信件标题</text>
 				<text class="capsule-input-count vus-fs-10">{{ form.title.length }}/30</text>
 			</view>
 			<input
@@ -20,11 +25,8 @@
 				:value="form.title"
 				@input="onTitleInput"
 			/>
-		</view>
-
-		<view class="capsule-panel">
 			<view class="capsule-section-head">
-				<text class="capsule-section-title vus-fs-13 vus-fw-700">文字内容</text>
+				<text class="capsule-section-title vus-fs-13 vus-fw-700">写给未来的话</text>
 				<text class="capsule-input-count vus-fs-10">{{ form.textContent.length }}/500</text>
 			</view>
 			<textarea
@@ -39,7 +41,7 @@
 
 		<view class="capsule-panel">
 			<view class="capsule-section-head">
-				<text class="capsule-section-title vus-fs-13 vus-fw-700">媒体内容</text>
+				<text class="capsule-section-title vus-fs-13 vus-fw-700">随信照片与视频</text>
 				<text class="capsule-input-count vus-fs-10">{{ combinedMediaList.length }}/9</text>
 			</view>
 			<view class="capsule-image-grid">
@@ -74,7 +76,7 @@
 
 		<view class="capsule-panel">
 			<view class="capsule-section-head">
-				<text class="capsule-section-title vus-fs-13 vus-fw-700">接收人</text>
+				<text class="capsule-section-title vus-fs-13 vus-fw-700">寄给谁</text>
 			</view>
 			<view class="capsule-selector-box" @click="openReceiverPopup">
 				<view v-if="selectedReceiverList.length" class="receiver-preview-row">
@@ -93,7 +95,7 @@
 
 		<view class="capsule-panel">
 			<view class="capsule-section-head">
-				<text class="capsule-section-title vus-fs-13 vus-fw-700">解锁时间</text>
+				<text class="capsule-section-title vus-fs-13 vus-fw-700">哪天开启</text>
 			</view>
 			<HistoryDatePicker
 				:model-value="form.unlockDate"
@@ -112,8 +114,6 @@
 				</view>
 			</HistoryDatePicker>
 		</view>
-
-		<button class="capsule-primary-btn vus-fs-13 vus-fw-700" :loading="submitting || mediaUploading" @click="submitCapsule">{{ submitButtonText }}</button>
 
 		<view v-if="mediaUploading" class="capsule-uploading-mask">
 			<view class="capsule-uploading-dialog">
@@ -134,8 +134,16 @@
 			@confirm="handleReceiverConfirm"
 		/>
 
-		<AiFloatingAssistant />
+		<AiFloatingAssistant v-if="!receiverPickerVisible" />
+
+		<capsule-ceremony
+			:visible="ceremonyVisible"
+			:title="ceremonyTitle"
+			:date="ceremonyDate"
+			:meta="ceremonyMeta"
+		/>
 	</scroll-view>
+	</view>
 </template>
 
 <script setup>
@@ -143,6 +151,8 @@
 	import { onLoad, onShow } from '@dcloudio/uni-app'
 	import UserPickerPopup from '@/components/user-picker-popup/user-picker-popup.vue'
 	import AiFloatingAssistant from '@/components/AiFloatingAssistant/AiFloatingAssistant.vue'
+	import CapsuleCeremony from '@/components/CapsuleCeremony.vue'
+	import { CAPSULE_TOTAL_MS } from '@/common/ceremonyTiming'
 	import HistoryDatePicker from '@/components/history-date-picker/HistoryDatePicker.vue'
 	import { getCurrentUid } from '@/utils/request'
 	import { getCachedUser, getUserinfo } from '@/utils/userCache'
@@ -164,6 +174,10 @@
 	const mediaUploading = ref(false)
 	const mediaUploadProgress = ref(0)
 	const submitting = ref(false)
+	const ceremonyVisible = ref(false)
+	const ceremonyTitle = ref('')
+	const ceremonyDate = ref('')
+	const ceremonyMeta = ref('')
 	const form = reactive({
 		title: '',
 		textContent: '',
@@ -191,11 +205,36 @@
 			contentType: item.contentType || ''
 		}))
 	})
-	const submitButtonText = computed(() => {
-		if (mediaUploading.value) return '等待媒体上传完成'
-		if (submitting.value) return '封存中'
-		return '确认封存'
-	})
+	// 小程序端自定义导航：胶囊按钮独占状态栏下方一条带（约 44px），
+	// 顶栏内容整体下移到胶囊下方；H5 端这两个样式串为空，走样式表里的 H5 规则。
+	let mpNavStyle = ''
+	let mpPageStyle = ''
+	// #ifdef MP
+	try {
+		const sys = uni.getSystemInfoSync()
+		const statusBarHeight = Number(sys.statusBarHeight) || 0
+		let menuBandHeight = 44
+		try {
+			const menu = uni.getMenuButtonBoundingClientRect()
+			if (menu && menu.height) {
+				menuBandHeight = (menu.top - statusBarHeight) * 2 + menu.height
+			}
+		} catch (e) {}
+		const navTop = statusBarHeight + menuBandHeight
+		const navHeight = navTop + 44
+		mpNavStyle = `padding-top:${navTop}px;padding-bottom:0;height:${navHeight}px;box-sizing:border-box;`
+		mpPageStyle = `padding-top:${navHeight + 8}px;`
+	} catch (e) {}
+	// #endif
+
+	function goBack() {
+		if (getCurrentPages().length > 1) {
+			uni.navigateBack()
+			return
+		}
+		// 直接打开（页面栈只有 1 层）时回发现页兜底
+		uni.switchTab({ url: '/pages/discover/discover' })
+	}
 
 	function buildReceiverCard(userinfo = {}, fallbackUid = '') {
 		const safeUid = String(userinfo.uid || fallbackUid || '').trim()
@@ -378,8 +417,20 @@
 				uni.showToast({ title: response?.message || '封存失败', icon: 'none' })
 				return
 			}
-			uni.showToast({ title: '胶囊已封存', icon: 'success' })
-			setTimeout(() => { uni.redirectTo({ url: '/pages/discover/timeCapsule/list' }) }, 420)
+			ceremonyTitle.value = form.title.trim() || '时光胶囊'
+			ceremonyDate.value = String(form.unlockDate || '')
+			ceremonyMeta.value = `开启 · 交给 ${selectedReceiverList.value.length} 位接收人`
+			ceremonyVisible.value = true
+			setTimeout(() => {
+				// 从胶囊列表进来的话直接返回，避免 redirectTo 在栈里再压一个列表页
+				const pages = getCurrentPages()
+				const prevRoute = pages.length > 1 ? String(pages[pages.length - 2].route || '') : ''
+				if (prevRoute === 'pages/discover/timeCapsule/list') {
+					uni.navigateBack({ delta: 1 })
+				} else {
+					uni.redirectTo({ url: '/pages/discover/timeCapsule/list' })
+				}
+			}, CAPSULE_TOTAL_MS)
 		} finally {
 			mediaUploading.value = false
 			submitting.value = false
@@ -427,6 +478,63 @@
 </script>
 
 <style scoped>
+.capsule-page {
+	position: relative;
+	min-height: 100vh;
+}
+
+.top-nav {
+	position: fixed;
+	left: 0;
+	right: 0;
+	top: 0;
+	z-index: 30;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: calc(18rpx + env(safe-area-inset-top)) 24rpx 18rpx;
+	/* #ifndef H5 */
+	padding: calc(18rpx + var(--status-bar-height, 44px)) 24rpx 18rpx;
+	/* #endif */
+	background: rgba(251, 246, 234, 0.96);
+	backdrop-filter: blur(8px);
+	border-bottom: 2rpx solid rgba(138, 75, 42, 0.08);
+}
+
+.nav-title {
+	font-size: 30rpx;
+	font-weight: 700;
+	color: var(--vus-text-title);
+}
+
+.nav-action {
+	display: flex;
+	align-items: center;
+	gap: 6rpx;
+	min-width: 108rpx;
+}
+
+.nav-action-left {
+	justify-content: flex-start;
+}
+
+.nav-action-right {
+	justify-content: flex-end;
+}
+
+.nav-action-disabled {
+	opacity: 0.45;
+}
+
+.nav-action-text {
+	font-size: 26rpx;
+	color: var(--vus-accent);
+}
+
+.nav-action-text-strong {
+	font-weight: 700;
+}
+
 .time-capsule-page {
 	min-height: 100vh;
 	padding: 24rpx;
@@ -434,10 +542,9 @@
 	background:
 		radial-gradient(circle at top right, rgba(214, 170, 122, 0.22), transparent 30%),
 		radial-gradient(circle at left center, rgba(119, 147, 122, 0.12), transparent 28%),
-		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f5f4f8 36%, #f7f8fb 100%);
+		linear-gradient(180deg, var(--vus-bg-panel) 0%, #f9f3e9 36%, #f4ebdc 100%);
 }
 
-.capsule-hero,
 .capsule-panel {
 	box-sizing: border-box;
 	background: rgba(255, 255, 255, 0.94);
@@ -446,56 +553,11 @@
 	border: 2rpx solid rgba(208, 184, 156, 0.18);
 }
 
-.capsule-hero {
-	position: relative;
-	overflow: hidden;
-	padding: 36rpx 30rpx;
-	background: linear-gradient(135deg, var(--vus-bg-card) 0%, #f4e4d6 56%, #ead5c2 100%);
-	margin-bottom: 22rpx;
-	display: flex;
-	flex-direction: column;
-	gap: 10rpx;
-}
-
-.capsule-hero::after {
-	content: '';
-	position: absolute;
-	right: -36rpx;
-	top: -24rpx;
-	width: 180rpx;
-	height: 180rpx;
-	border-radius: 50%;
-	background: rgba(255, 255, 255, 0.18);
-	pointer-events: none;
-}
-
-.capsule-eyebrow {
-	position: relative;
-	z-index: 1;
-	letter-spacing: 4rpx;
-	color: var(--vus-primary);
-}
-
-.capsule-title {
-	position: relative;
-	z-index: 1;
-	font-size: 42rpx;
-	line-height: 1.3;
-	color: var(--vus-primary-dark);
-}
-
-.capsule-desc,
 .capsule-small-desc,
 .capsule-hint,
 .capsule-input-count {
 	line-height: 1.7;
 	color: var(--vus-text-secondary);
-}
-
-.capsule-desc {
-	position: relative;
-	z-index: 1;
-	margin-top: 6rpx;
 }
 
 .capsule-panel {
@@ -651,20 +713,6 @@
 	color: #443128;
 }
 
-.capsule-primary-btn {
-	height: 92rpx;
-	line-height: 92rpx;
-	border-radius: 999rpx;
-	background: linear-gradient(135deg, #7b5033 0%, #b17645 100%);
-	color: var(--vus-bg-card);
-	box-shadow: 0 16rpx 28rpx rgba(123, 80, 51, 0.22);
-	margin-top: 10rpx;
-}
-
-.capsule-primary-btn::after {
-	border: none;
-}
-
 .capsule-uploading-mask {
 	position: fixed;
 	left: 0;
@@ -711,20 +759,23 @@
 	.time-capsule-page {
 		max-width: 960px;
 		margin: 0 auto;
-		padding: 24px 32px 40px;
+		padding: 96px 32px 40px;
 		box-sizing: border-box;
 	}
 
-	.capsule-hero,
-	.capsule-panel {
-		width: 100%;
-		max-width: 760px;
-		margin-left: auto;
-		margin-right: auto;
+	.top-nav {
+		padding: 14px 24px;
 	}
 
-	.capsule-primary-btn {
-		display: block;
+	.nav-title {
+		font-size: 17px;
+	}
+
+	.nav-action-text {
+		font-size: 14px;
+	}
+
+	.capsule-panel {
 		width: 100%;
 		max-width: 760px;
 		margin-left: auto;
@@ -745,4 +796,33 @@
 	}
 }
 /* #endif */
+
+.capsule-panel { background: var(--vus-surface-card); border: var(--qs-stroke); border-radius: var(--qs-round); box-shadow: var(--vus-shadow-sm); }
+.capsule-section-title { font-family: var(--vus-font-serif); border-left: 3px solid var(--qs-brand); padding-left: 16rpx; color: var(--qs-brand-deep); }
+.capsule-textarea, .capsule-title-input { box-sizing: border-box; width: 100%; }
+.capsule-title-input { height: 90rpx; padding: 0 22rpx; }
+.capsule-selector-box { min-height: 86rpx; box-sizing: border-box; }
+.capsule-selector-box:active { background: var(--qs-tint); }
+@media (orientation: landscape) and (max-height: 540px) {
+	.time-capsule-page { padding: 12px 20px; }
+	.capsule-panel { padding: 16px; margin-bottom: 12px; }
+	.capsule-section-title { font-size: 16px; }
+	.capsule-input-count { font-size: 13px; }
+	.capsule-textarea { min-height: 100px; padding: 12px; }
+	.capsule-selector-box { min-height: 44px; padding: 10px 12px; }
+}
+
+.capsule-title-input, .capsule-textarea, .capsule-selector-box { background: var(--qs-field); border: var(--qs-stroke); border-radius: var(--qs-field-round); color: var(--vus-text-title); box-sizing: border-box; }
+.capsule-title-input:focus-within, .capsule-textarea:focus-within, .capsule-selector-box:focus-within { border-color: #ad774c; box-shadow: 0 0 0 2px rgba(138,75,42,.08); }
+@media (orientation: landscape) and (max-height: 540px) {
+	.capsule-title-input, .capsule-textarea, .capsule-selector-box { font-size: 15px; padding: 10px 12px; border-radius: 9px; }
+	.capsule-title-input { height: 44px; padding: 0 12px; }
+}
+.time-capsule-page {height:calc(100vh - var(--window-top, 0px));background:#f7f0e5;padding-top: calc(108rpx + var(--status-bar-height, 44px));}
+.capsule-panel .capsule-section-head {margin-bottom:10px}
+.capsule-title-input + .capsule-section-head {margin-top:22px}
+.capsule-panel .capsule-textarea { background:repeating-linear-gradient(#fffcf6 0,#fffcf6 29px,#eadfcc 30px);line-height:30px;padding:0 12px;min-height:150px; }
+.capsule-panel .capsule-section-title {font-size:16px;}
+.capsule-panel .capsule-selector-box {background:#f9f1e5; border:0; }
+@media(min-width:768px){.capsule-panel{max-width:760px;margin-left:auto;margin-right:auto}}
 </style>

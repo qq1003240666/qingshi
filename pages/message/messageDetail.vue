@@ -1,6 +1,5 @@
 <template>
 	<view class="qs-page detail-page">
-		<h5-back-btn />
 		<view v-if="loading" class="qs-panel status-card">
 			<text class="status-text">正在加载消息详情...</text>
 		</view>
@@ -11,33 +10,23 @@
 
 		<template v-else>
 			<!-- 固定头部：标题、发送人、发送时间、消息状态、消息类型 -->
-			<view class="qs-panel detail-card">
-				<text class="detail-kicker">MESSAGE DETAIL</text>
+			<view class="qs-panel detail-card letter-head">
+				<view class="vus-flex-between">
+					<text class="detail-kicker">{{ needsApproval ? '审批消息' : '通知' }}</text>
+					<view class="status-chip" :class="`status-chip-${statusType}`">
+						<text class="status-chip-text">{{ statusText }}</text>
+					</view>
+				</view>
 				<text class="detail-title">{{ messageTitleText }}</text>
 				<view class="sender-row">
 					<image class="sender-avatar" :src="senderAvatar" mode="aspectFill"></image>
 					<view class="sender-copy">
 						<text class="sender-name">{{ senderName }}</text>
-						<text class="sender-meta">发送人</text>
-					</view>
-				</view>
-				<view class="meta-list">
-					<view class="meta-row">
-						<text class="meta-label">发送时间</text>
-						<text class="meta-value">{{ displayCreateTime }}</text>
-					</view>
-					<view class="meta-row">
-						<text class="meta-label">消息状态</text>
-						<view class="status-chip" :class="`status-chip-${statusType}`">
-							<text class="status-chip-text">{{ statusText }}</text>
-						</view>
-					</view>
-					<view class="meta-row">
-						<text class="meta-label">消息类型</text>
-						<text class="meta-value">{{ messageTypeLabel }}</text>
+						<text class="sender-meta">{{ displayCreateTime }}</text>
 					</view>
 				</view>
 			</view>
+
 
 			<!-- 消息内容：按 message_type 渲染对应组件（小程序不支持 <component :is>，使用 v-if 分支） -->
 			<view class="qs-panel detail-card">
@@ -416,12 +405,22 @@ onLoad(async options => {
 	padding: 30rpx;
 }
 
+.letter-head {
+	background: linear-gradient(120deg, #fffaf1, #f4e6d2);
+	border-top: 6rpx double #c7ad81;
+}
+.detail-kicker, .section-title {
+	border-left: 5rpx solid #99452e;
+	padding-left: 14rpx;
+}
 .detail-kicker {
-	display: block;
-	font-size: 20rpx;
-	letter-spacing: 6rpx;
-	color: var(--vus-primary);
-	margin-bottom: 10rpx;
+	font-size: 24rpx;
+	color: var(--vus-primary-dark);
+}
+.detail-card .detail-title {
+	margin-top: 20rpx;
+	font: 700 39rpx/1.45 "Songti SC", SimSun, serif;
+	overflow-wrap: anywhere;
 }
 
 .detail-title,
@@ -441,7 +440,8 @@ onLoad(async options => {
 	align-items: center;
 	gap: 16rpx;
 	margin-top: 18rpx;
-	margin-bottom: 18rpx;
+	padding-top: 20rpx;
+	border-top: 1rpx solid var(--vus-hairline);
 }
 
 .sender-avatar {
@@ -456,40 +456,9 @@ onLoad(async options => {
 	gap: 6rpx;
 }
 
-.meta-list {
-	display: flex;
-	flex-direction: column;
-	gap: 14rpx;
-}
-
-.meta-row {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 20rpx;
-	padding: 14rpx 0;
-	border-bottom: 2rpx solid rgba(138, 75, 42, 0.08);
-}
-
-.meta-row:last-child {
-	border-bottom: none;
-	padding-bottom: 0;
-}
-
-.meta-label {
-	font-size: 22rpx;
-	color: var(--vus-primary);
-	flex-shrink: 0;
-}
-
-.meta-value {
-	font-size: 24rpx;
-	line-height: 1.6;
-	color: var(--vus-text-title);
-	text-align: right;
-}
-
+.sender-copy { min-width: 0; }
 .sender-name {
+	overflow-wrap: anywhere;
 	font-size: 28rpx;
 	font-weight: 600;
 	color: var(--vus-text-title);
@@ -524,7 +493,7 @@ onLoad(async options => {
 }
 
 .status-chip-text {
-	font-size: 20rpx;
+	font-size: 23rpx;
 }
 
 .approval-group-list {
@@ -780,9 +749,7 @@ onLoad(async options => {
 		border-radius: 16px;
 	}
 
-	.meta-row {
-		padding: 10px 0;
-	}
+
 
 	.approval-group-card {
 		padding: 16px;
@@ -799,4 +766,15 @@ onLoad(async options => {
 	}
 }
 /* #endif */
+@media screen and (max-width: 375px) {
+	.approval-group-body { grid-template-columns: minmax(0, 1fr); }
+}
+
+.action-comment-input { background: var(--qs-field); border: var(--qs-stroke); border-radius: var(--qs-field-round); color: var(--vus-text-title); box-sizing: border-box; }
+.action-comment-input:focus-within { border-color: #ad774c; box-shadow: 0 0 0 2px rgba(138,75,42,.08); }
+.approval-group-card { background: var(--vus-surface-card); border: var(--qs-stroke); border-radius: var(--qs-round); box-shadow: var(--vus-shadow-sm); }
+@media (orientation: landscape) and (max-height: 540px) {
+	.action-comment-input { font-size: 15px; padding: 10px 12px; border-radius: 9px; }
+	.approval-group-card { border-radius: 14px; padding: 14px; }
+}
 </style>

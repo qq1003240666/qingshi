@@ -185,12 +185,18 @@
 	justify-content: space-between;
 	padding: 24rpx 28rpx 18rpx;
 	border-bottom: 2rpx solid rgba(138, 109, 59, 0.1);
+	background: linear-gradient(115deg, #f3e4cd, var(--vus-bg-card));
+	flex-shrink: 0;
 }
 
 .org-privacy-title {
 	font-size: 30rpx;
 	font-weight: 700;
 	color: var(--vus-primary-dark);
+	font-family: "Songti SC", SimSun, serif;
+	border-left: 5rpx solid #9b4733;
+	padding-left: 14rpx;
+	overflow-wrap: anywhere;
 }
 
 .org-privacy-close {
@@ -202,6 +208,9 @@
 	justify-content: center;
 	background: rgba(138, 75, 42, 0.08);
 	flex-shrink: 0;
+	min-width: 54rpx;
+	text-align: center;
+	cursor: pointer;
 }
 
 .org-privacy-body {
@@ -352,5 +361,14 @@
 	margin-top: 4rpx;
 	font-size: 20rpx;
 	color: #b0a89c;
+}
+
+.org-privacy-dialog { background: var(--vus-surface-card); border-radius: var(--qs-round); box-shadow: var(--qs-pop-shadow); box-sizing: border-box; max-width: 94vw; }
+.org-privacy-title { color: var(--qs-brand-deep); font-family: var(--vus-font-serif); font-weight: 700; overflow-wrap: anywhere; }
+.org-privacy-body { min-height: 0; }
+@media (orientation: landscape) and (max-height: 540px) {
+	.org-privacy-dialog { max-width: 620px; max-height: 88vh; overflow-y: auto; border-radius: 16px; }
+	.org-privacy-title { font-size: 17px; }
+	.org-privacy-body { padding: 12px 16px; }
 }
 </style>
